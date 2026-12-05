@@ -1,0 +1,48 @@
+{
+  "captured_at": "2026-12-05T22:58:11Z",
+  "chain": {
+    "block": 9658939,
+    "block_hash": "0xc133dbabd418ec2b130035b40c5f197d0377fa56142212084655bdd99a0ee450",
+    "chain": "Bittensor",
+    "endpoint": "wss://entrypoint-finney.opentensor.ai:443",
+    "finalized": true,
+    "network": "mainnet",
+    "subnets": {
+      "64": {
+        "emission_total": 295.20164632,
+        "emission_total_rao": 295201646320,
+        "error": null,
+        "exists": true,
+        "netuid": 64,
+        "registered_miners": 256,
+        "top1_emission_rao": 41794703597,
+        "top1_of_earning": 0.14158,
+        "top1_uid": 252,
+        "uid_count_emission": 256,
+        "uid_count_permits": 256,
+        "validators": 20
+      }
+    }
+  },
+  "date": "2026-12-05",
+  "network": "mainnet",
+  "prices": {},
+  "schema": 1,
+  "sha256": "sha256:f5e99bbe230537f6fe364b7c525fcc6a33127bf14b29ccbf6558b777e836d1c9",
+  "subnets": {
+    "64": {
+      "emission_total": 295.20164632,
+      "emission_total_rao": 295201646320,
+      "error": null,
+      "exists": true,
+      "netuid": 64,
+      "registered_miners": 256,
+      "top1_emission_rao": 41794703597,
+      "top1_of_earning": 0.14158,
+      "top1_uid": 252,
+      "uid_count_emission": 256,
+      "uid_count_permits": 256,
+      "validators": 20
+    }
+  }
+}
