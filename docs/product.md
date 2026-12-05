@@ -1,181 +1,202 @@
-# TaoTell — Bittensor 上的预测子网
+# TaoTell — A Prediction Subnet on Bittensor
 
-状态：产品名已定 TaoTell · 2026-12-06
+Status: P0 not frozen; review blockers being fixed · 2026-12-06
 
-## 一句话
+## One line
 
-一个公开的预测擂台：每个问题一个概率，到期用链上数据公开对答案，长期校准好的矿工拿奖励，读者拿到的是「带战绩的概率」。
+A public prediction arena: one probability per question, settled in public against named data sources: a pinned chain block or a named exchange candle. Miners with good long-run calibration earn rewards, and readers get a probability with a track record.
 
-## 产品分层（顺序不能反）
+## Product layers (order matters)
 
-1. **子网层（主体）**：miner、validator、protocol、weights、emission、testnet NetUID。Track 1 评的是这一层。
-2. **机制层**：题目、commit-reveal、Brier、聚合、结算、反作弊。这是 30% 机制分的来源。
-3. **产品层（窗口）**：网页看板、问题详情、战绩、机制页、API。它让评委和读者看见子网在做什么，但它不是子网本体。
+1. **Subnet layer (the product)**: miner, validator, protocol, weights, emissions, testnet NetUID. This is what Track 1 judges.
+2. **Mechanism layer**: questions, commit-reveal, Brier, aggregation, settlement, anti-gaming. This is the 30% mechanism score.
+3. **Product layer (the window)**: web board, question detail, track record, mechanism page, API. It lets judges and readers see the subnet; it is not the subnet.
 
-一句话：**先有子网，再有网页；网页不能替代子网。**
+One line: **subnet first, web second; the web cannot replace the subnet.**
 
-## 不做什么
+## Non-goals
 
-- 不做下注、不碰用户资金、不做结果代币
-- 不重造钱包、质押、交易；这些接 Bittensor 官方原语
-- 不做订单簿、不做自建 AMM、不做流动性池
-- 不做行情看板、不做旧站点
-- 不做通用聊天、生图、Agent 套壳
-- 不做 TUI；用户界面只有网页 + API，矿工入口是程序
+- No betting, no user funds, no outcome tokens.
+- No rebuilding wallet, staking, or trading; use Bittensor primitives.
+- No order book, no self-built AMM, no liquidity pool.
+- No market dashboard, no legacy site.
+- No generic chat, image generation, or agent wrapper.
+- No TUI. The user surface is web + API; the miner entry is a CLI.
 
-## 三类用户
+## Language
 
-| 用户 | 入口 | 做什么 |
+- Repository docs, code comments, and commit messages: English.
+- Product default copy: English. This is an international competition; the default UI must not contain Chinese.
+- v1: no language switcher.
+- If i18n is added later, Chinese is one locale behind the switcher, stored in locale files, never hardcoded in components or in the default UI.
+
+## Three user types
+
+| User | Entry | What they do |
 |---|---|---|
-| 读者（默认） | 网页，不登录 | 看问题、当前共识概率、历史战绩、结算结果 |
-| 预测者（矿工） | 矿工程序 + API | 拉题、提交概率和理由、看校准分、拿 emission |
-| 验证者/运营 | 验证者程序 + 后台 | 结算、打分、设权重、处理争议 |
+| Reader (default) | Web, no login | See questions, current consensus, track record, settlements |
+| Forecaster (miner) | CLI + API | Pull questions, submit probability and reason, see calibration, earn emission |
+| Validator/operator | Validator program + backend | Settle, score, set weights, handle disputes |
 
-## 三张核心页面 + 一张机制页
+## Three core pages + one mechanism page
 
-网页是子网的窗口，不是子网本体。没有子网层的 miner/validator/weights，这四张页面就是空壳。
+The web is the window, not the subnet. Without the subnet layer (miner/validator/weights), these pages are an empty shell.
 
-### 1. Board（问题板）
+### 1. Board
 
-首屏，按截止时间排序。每行：
+First screen, sorted by close time. Each row:
 
-- 问题标题
-- 类别（子网增长 / 集中度 / 验证者 / emission / 价格）
-- 截止时间
-- 当前共识概率（大号数字）
-- 参与矿工数
-- 状态（open / locked / resolved / void）
+- question title
+- category (subnet growth / concentration / validators / emission / price)
+- close time
+- current consensus probability (large number)
+- number of participating miners
+- status (open / locked / resolved / void)
 
-首屏顶部一句话说清是什么，不放营销文案。
+The first screen states what the product is in one sentence. No marketing copy.
 
-### 2. Question（问题详情）
+### 2. Question
 
-- 大号共识概率 + 分歧度
-- 矿工预测分布（直方图）
-- 结算规则四行：`结算源 / 截止时间 / 边界情况 / 无效怎么算`
-- 时间线：发布 → 截止 → 结算 → 计分
-- 到期后：真实结果、每个人的得分、理由哈希
-- 矿工入口：主路径是运行自己的 miner，通过 protocol 提交；网页表单只能是「托管矿工」的便利入口，不能是唯一入口
+- large consensus probability + dispersion
+- distribution of miner forecasts (histogram)
+- five settlement rules: `source / anchor / close + reveal / edge cases / void`
+- timeline: open → close → resolve → score
+- after settlement: outcome, each miner's score, reason hashes
+- miner entry: in v1 the canonical path is the CLI/program; the web is read-only and does not submit
 
-### 3. Track record（战绩）
+### 3. Track record
 
-- 校准曲线（预测概率 vs 实际频率）
-- Brier 分数随时间
-- 分类命中率
-- 矿工排行榜（至少 N 题才进榜）
-- 每个历史问题的可复查记录
+- calibration curve (predicted probability vs observed frequency)
+- Brier score over time
+- hit rate by category
+- miner leaderboard (minimum question count)
+- reproducible records for every historical question
 
-### 4. How it works（机制页）
+### 4. How it works
 
-- 四步机制图：出题 → commit → 结算 → 打分
-- 七类攻击的验证结果：honest / lazy / copy / collusion / sybil / stale / noise
-- testnet NetUID 与运行状态
-- 「参考线 / 阈值是本项目自选」的口径声明
+- four-step mechanism diagram: question → commit → resolve → score
+- results of seven attack tests: honest / lazy / copy / collusion / sybil / stale / noise
+- testnet NetUID and runtime status
+- statement that thresholds and reference lines are chosen by this project
 
-## 题目模型
+## Question model
 
-每道题必须在上线前写死：
+Every question is frozen before it opens:
 
 ```json
 {
-  "id": "sn42-miners-450-20261213",
-  "title": "CADmind 的注册矿工数会在 12/13 达到 450 吗？",
+  "id": "sn42-uids-450-20261213",
+  "title": "Will CADmind reach 450 registered UIDs at 2026-12-13T00:00:00Z?",
   "category": "subnet-growth",
   "opens_at": "2026-12-07T00:00:00Z",
-  "closes_at": "2026-12-12T23:59:00Z",
+  "closes_at": "2026-12-12T12:00:00Z",
+  "reveal_ends_at": "2026-12-12T18:00:00Z",
   "resolves_at": "2026-12-13T00:00:00Z",
-  "resolution_source": "daily-scan:2026-12-13T00:00:00Z",
-  "resolution_rule": "netuid=42 registered_miners >= 450",
-  "edge_cases": "等于 450 算 YES；子网注销算 VOID",
-  "void_rule": "不计分，不占最少题数"
+  "resolution_source": {
+    "kind": "chain",
+    "chain_id": "test",
+    "pallet": "SubtensorModule",
+    "item": "SubnetworkN",
+    "netuid": 42
+  },
+  "resolution_anchor": {
+    "kind": "block_time",
+    "chain_id": "test",
+    "at": "2026-12-13T00:00:00Z",
+    "selection": "first_block_at_or_after"
+  },
+  "resolution_rule": {
+    "kind": "threshold",
+    "unit": "uids",
+    "op": ">=",
+    "threshold": 450
+  },
+  "void_conditions": [
+    { "kind": "netuid_missing", "netuid": 42, "at": "anchor" }
+  ]
 }
 ```
 
-生命周期：
+Lifecycle: `draft → open → locked → resolving → resolved → archived`
+Exception: `resolving` longer than 2 hours → `void`, handled by `void_conditions`.
 
-`draft → open → locked → resolving → resolved → archived`
+## Mechanism
 
-异常：`resolving` 超过 2 小时 → `void`，按 `void_rule` 处理。
+### Submission
 
-## 机制
+- probability `p ∈ [0,1]`, two decimals
+- one-sentence reason + reason hash
+- commit-reveal: commit before `closes_at`, reveal before `reveal_ends_at`; no reveal = invalid; a committed-but-unrevealed submission triggers a one-question cooldown
 
-### 提交
+### Scoring
 
-- 概率 `p ∈ [0,1]`，保留两位小数
-- 附一句理由 + 理由哈希
-- commit-reveal：截止前提交哈希，截止后 30 分钟内 reveal；不 reveal 视为无效
+- per-question Brier: `(p - outcome)^2`, `outcome ∈ {0,1}`
+- per-question score: `1 - Brier` (0 to 1)
+- total: time-decayed weighted average
+- leaderboard threshold: at least N questions (v1: 5)
+- one submission per question; re-commit before close to change
 
-### 打分
+### Aggregation
 
-- 单题 Brier：`(p - outcome)^2`，`outcome ∈ {0,1}`
-- 单题分：`1 - Brier`（0 到 1）
-- 总分：按时间衰减的加权平均
-- 进榜门槛：至少参与 N 题（第一版 N=5）
-- 只提交一次；改主意要在截止前重新 commit
+- "subnet consensus" = stake-weighted median (robust to outliers)
+- also publish: simple median, mean, dispersion (IQR)
+- no single large stake decides consensus; weight caps are set by mechanism review
 
-### 聚合
+### Anti-gaming
 
-- 「子网共识」= stake 加权中位数（抗极端值）
-- 同时公布：简单中位数、均值、分歧度（IQR）
-- 不让单个大 stake 直接决定共识；权重上限待机制评审确定
-
-### 反作弊
-
-| 攻击 | 防线 |
+| Attack | Defense |
 |---|---|
-| lazy（空提交） | 无有效提交不得分 |
-| copy（抄别人） | commit-reveal + 提交相似度检测 |
-| collusion（串通） | 同质预测按簇折减 |
-| sybil（多号） | 每 UID 限额 + 注册成本 + stake 权重上限 |
-| stale（旧答案） | 截止时间 + 题目版本 + 时间戳 |
-| noise（乱给） | 校准下限 + 最少题数 |
-| honest | 正常参与，按校准分拿奖励 |
+| lazy (empty submission) | no valid submission, no score |
+| copy (copy a peer) | commit-reveal + submission similarity check |
+| collusion (ring) | homogeneous clusters are discounted |
+| sybil (many keys) | per-UID cap + registration cost + stake weight cap |
+| stale (old answer) | close time + question version + timestamp |
+| noise (random) | calibration floor + minimum question count |
+| honest | normal participation, rewarded by calibration |
 
-## 结算
+## Settlement
 
-- 链上题：每天 00:00 UTC 拍一次快照；取指定 subnet 的指定字段；快照文件 + sha256 公开。
-- 价格题：Gate.io 日线，取指定日期 00:00 UTC 开盘的那根 K 线的 close。
-- 缺数据：2 小时内重试；仍缺 → VOID。
-- 争议：24 小时窗口，任何人可提交证据；运营方复核并公告；争议期间分数冻结。
-- 边界：等于阈值算 YES；子网注销 → VOID；交易所异常 → 换备用源或 VOID。
+- Chain questions: pin `chain_id`, `block_number`, and `block_hash`; the anchor is the first block at or after the stated UTC time. Read the exact pallet/item for the netuid; publish the snapshot file, state hash, and sha256. Wall-clock windows are not an anchor.
+- Price questions: Gate.io daily candle whose open time is exactly the stated UTC date; `must_be_closed=true`; use the `close` field.
+- Missing data: retry for 2 hours; still missing → VOID.
+- Dispute: 24-hour window; anyone can submit evidence; the operator reviews and publishes a ruling; scores are written only after the resolution is finalized.
+- Edges: equality counts as YES; subnet deregistration at the anchor → VOID; exchange outage → VOID unless a pre-declared fallback is in the question.
 
-## MVP 范围（5 周）
+## MVP scope (5 weeks)
 
-- 10 道题（8 链上 + 2 价格）
-- 1 套打分 + 聚合 + 反作弊
-- 3 个 bootstrap 矿工（明确标注是 bootstrap，不假装是外部矿工）
-- 3 张页面 + API + 机制页
-- 1 台 VPS 跑 validator + 3 miners
+- 20 questions (8 chain + 2 price in the first wave; 20 total in MVP)
+- one scoring + aggregation + anti-gaming implementation
+- 3 bootstrap miners (labeled as bootstrap)
+- 3 pages + API + mechanism page
+- 1 VPS running validator + 3 miners
 
-明确不做：交易、资金、移动端、多语言、通用题、复杂前端动画。
+Explicitly out: trading, funds, mobile, multilingual UI, generic questions, complex frontend animation.
 
-## 时间表
+## Timeline
 
-| 日期 | 交付 |
+| Date | Deliverable |
 |---|---|
-| 12/06 | spec + 10 题 + 线框 + 演示脚本 + 集群，开工 |
-| 12/06–12/10 | NetUID 生死验证：钱包 → 测试 TAO → 注册 → 最小 miner/validator → 设权重 |
-| 12/11 | 冻结 MVP，三条线开工 |
-| 12/16 | 一道题端到端跑通（发布 → 截止 → 结算 → 计分） |
-| 12/18 | Checkpoint #2：原型 + 仓库 + 文档 |
-| 12/22 | 10 题 + 3 矿工 + 看板 |
-| 1/04 | 20 题 + 反作弊证据页 + 校准页 |
-| 1/05–1/09 | 视频、README、pitch、硬化 |
-| 1/10–1/12 | 提交缓冲，1/10 前提交 |
+| 12/07 | Spec + 10 questions + wireframes + demo script approved |
+| 12/07–12/10 | NetUID gate: wallet → test TAO → register → minimal miner/validator → set weights |
+| 12/11–12/16 | Freeze MVP, start three workstreams; one question end-to-end |
+| 12/17–12/22 | 20 questions + 3 miners + board |
+| 12/23–01/04 | 40-question stretch only if the pipeline is fully automated; anti-gaming + track record |
+| 01/05–01/09 | Hardening, docs, video, pitch |
+| 01/10–01/12 | Submission buffer; submit by 01/10 |
 
-## 演示脚本（2 分钟）
+## Demo script
 
-见 `demo-script.md`。所有功能必须先在脚本里出现，再进开发。
+See `demo-script.md`. Every feature must appear in the script before it is built.
 
-## 风险 / Kill criteria
+## Risks / kill criteria
 
-- 12/11 NetUID 不通 → 停，不铺开发
-- 12/20 端到端一题没跑通 → 砍范围，先保一题闭环
-- 1/09 演示不可信 → 交可用的，不造假
-- 题目质量不过关 → 不上线
+- 12/10 no NetUID → stop; do not start development
+- 12/16 no end-to-end question → cut scope, keep one question closed loop
+- 01/05 demo not credible → submit what works; no fake data
+- Question quality fails → do not ship it
 
-## 待定
+## Open items
 
-- 产品名：TaoTell（2026-12-06 已定）
-- VPS：不现在买；G1 通过后比价，报老板具体数字
-- 价格题：默认保留 2 道（Gate.io 已验证可用），等老板最终确认
+- Product name: TaoTell (fixed 2026-12-06)
+- VPS: do not buy now; compare after G1 and report the exact number
+- Price questions: keep two by default (Gate.io is available); final confirmation from the owner
