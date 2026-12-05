@@ -129,3 +129,23 @@ def test_question_and_resolution_are_stored_sealed(tmp_path):
     raw = read_json(store.question_path("q-20261205"))
     assert "sha256" in raw
     assert read_sealed(store.question_path("q-20261205")) == {"id": "q-20261205", "status": "open"}
+
+
+def test_v2_registry_files_are_not_mistaken_for_v1_artifacts(tmp_path):
+    from taotell.mechanism.verify import verify_all
+
+    store = new_store(tmp_path)
+    plain = tmp_path / "v2-question.json"
+    plain.write_text(
+        '{"id":"sn42-uids-450-20261224","schema":2,"resolution_rule":{"kind":"threshold"}}',
+        encoding="utf-8",
+    )
+    target = store.root / "questions" / "sn42-uids-450-20261224.json"
+    target.write_text(plain.read_text(), encoding="utf-8")
+
+    assert store.list_questions() == []
+    assert store.count_question_files() == 1
+    report = verify_all(store)
+    assert report["ok"] is True
+    assert report["n_questions"] == 0
+    assert report["skipped_unsealed"] == 1

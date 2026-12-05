@@ -150,10 +150,17 @@ class Store:
         return read_sealed(path)
 
     def list_questions(self) -> list[dict[str, Any]]:
+        """Sealed v1 question artifacts; unsealed v2 registry files are skipped."""
         out = []
         for path in sorted((self.root / "questions").glob("*.json")):
-            out.append(read_sealed(path))
+            raw = read_json(path)
+            if "sha256" not in raw:
+                continue
+            out.append(unseal(raw))
         return out
+
+    def count_question_files(self) -> int:
+        return len(list((self.root / "questions").glob("*.json")))
 
     # -- submissions --------------------------------------------------------
     def save_submission(self, payload: dict[str, Any], overwrite: bool = False) -> str:

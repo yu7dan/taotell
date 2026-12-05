@@ -272,12 +272,16 @@ def snapshot_field(question: Question, snapshot: dict[str, Any]) -> Any:
 
 
 def verify_all(store: Store, *, now: str | None = None) -> dict[str, Any]:
-    reports = [verify_question(store, q["id"], now=now) for q in store.list_questions()]
+    questions = store.list_questions()
+    reports = [verify_question(store, q["id"], now=now) for q in questions]
+    skipped = store.count_question_files() - len(questions)
     return {
         "schema": 1,
         "checked_at": now or format_utc(now_utc()),
-        "ok": all(report["ok"] for report in reports) and bool(reports),
+        "ok": all(report["ok"] for report in reports),
         "n_questions": len(reports),
+        "skipped_unsealed": skipped,
+        "note": "unsealed schema-2 registry files are validated by the questions-v2 command",
         "reports": reports,
     }
 

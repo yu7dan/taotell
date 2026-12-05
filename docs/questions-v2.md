@@ -53,6 +53,15 @@ This is the "unobservable before reveals end" invariant, enforced by
 - chain: `anchor.at == resolves_at` and `resolves_at > reveal_ends_at`;
 - price: `candle_open >= reveal_ends_at` and `resolves_at >= candle_open + 24h`.
 
+"Unobservable" is not "unpredictable". A miner can always look at the current
+state and guess; what must not exist is the resolution value itself. The
+selective-reveal attack -- commit, then reveal only if the current state looks
+favourable -- is handled by v2's rule that a committed-but-unrevealed
+submission is invalid and triggers the one-question cooldown (interfaces v2
+§2/§3). Q2 is the weakest question on this axis because its threshold is
+already met; it is kept as a retention question and the cooldown is the
+mitigation.
+
 ## 3. Units, rounding, equality
 
 No floats are stored anywhere (v2 invariant 3).
@@ -146,18 +155,23 @@ Worked example, TAO_USDT candle opening 2026-12-04T00:00:00Z: close `143.4` →
 All ten share opens/closes/reveal times from §2. "Baseline" is the value at
 block 9659014; "baseline result" is the v2 settler run against that block.
 
-| # | id | selector (pallet::item, netuid) | rule | unit | threshold | baseline | baseline result |
-|---|---|---|---|---|---|---|---|
-| Q1 | `sn42-uids-450-20261224` | `SubtensorModule::SubnetworkN`, 42 | `>=` | uids | 450 | 414 | NO |
-| Q2 | `sn130-uids-256-20261224` | `SubtensorModule::SubnetworkN`, 130 | `>=` | uids | 256 | 256 (cap 256) | YES |
-| Q3 | `sn129-uids-250-20261224` | `SubtensorModule::SubnetworkN`, 129 | `>=` | uids | 250 | 209 | NO |
-| Q4 | `sn34-top1-incentive-8000-20261224` | `SubtensorModule::Incentive`, 34 | `>=` | bp | 8000 | 8500 | YES |
-| Q5 | `sn11-top1-incentive-5000-20261224` | `SubtensorModule::Incentive`, 11 | `<=` | bp | 5000 | 3795 | YES |
-| Q6 | `sn18-top1-incentive-5000-20261224` | `SubtensorModule::Incentive`, 18 | `>=` | bp | 5000 | 5895 | YES |
-| Q7 | `sn64-validators-21-20261224` | `SubtensorModule::ValidatorPermit`, 64 | `>=` | uids | 21 | 20 | NO |
-| Q8 | `sn22-emission-295-20261224` | `SubtensorModule::Emission`, 22 | `>=` | rao | 295 000 000 000 | 294 529 544 828 | NO |
-| Q9 | `taousdt-close-150-20261225` | Gate.io `TAO_USDT` close | `>=` | price_e8 | 15 000 000 000 | 14 340 000 000 (12/04) | candle not yet open → VOID at baseline |
-| Q10 | `btcusdt-close-45000-20261225` | Gate.io `BTC_USDT` close | `>=` | price_e8 | 4 500 000 000 000 | 4 548 600 000 000 (12/04) | candle not yet open → VOID at baseline |
+| # | id | selector (pallet::item, netuid) | baseline block | rule | unit | threshold | baseline | baseline result |
+|---|---|---|---|---|---|---|---|---|
+| Q1 | `sn42-uids-450-20261224` | `SubtensorModule::SubnetworkN`, 42 | 9659014 | `>=` | uids | 450 | 414 | NO |
+| Q2 | `sn130-uids-256-20261224` | `SubtensorModule::SubnetworkN`, 130 | 9659014 | `>=` | uids | 256 | 256 (cap 256) | YES |
+| Q3 | `sn129-uids-250-20261224` | `SubtensorModule::SubnetworkN`, 129 | 9659014 | `>=` | uids | 250 | 209 | NO |
+| Q4 | `sn34-top1-incentive-8000-20261224` | `SubtensorModule::Incentive`, 34 | 9659014 | `>=` | bp | 8000 | 8500 | YES |
+| Q5 | `sn11-top1-incentive-5000-20261224` | `SubtensorModule::Incentive`, 11 | 9659014 | `<=` | bp | 5000 | 3795 | YES |
+| Q6 | `sn18-top1-incentive-5000-20261224` | `SubtensorModule::Incentive`, 18 | 9659014 | `>=` | bp | 5000 | 5895 | YES |
+| Q7 | `sn64-validators-21-20261224` | `SubtensorModule::ValidatorPermit`, 64 | 9659014 | `>=` | uids | 21 | 20 | NO |
+| Q8 | `sn22-emission-295-20261224` | `SubtensorModule::Emission`, 22 | 9659014 | `>=` | rao | 295 000 000 000 | 294 529 544 828 | NO |
+| Q9 | `taousdt-close-150-20261225` | Gate.io `TAO_USDT` close | — (candle 12/04) | `>=` | price_e8 | 15 000 000 000 | 14 340 000 000 (12/04) | candle not yet open → VOID at baseline |
+| Q10 | `btcusdt-close-45000-20261225` | Gate.io `BTC_USDT` close | — (candle 12/04) | `>=` | price_e8 | 4 500 000 000 000 | 4 548 600 000 000 (12/04) | candle not yet open → VOID at baseline |
+
+Every chain row is read at the same pinned block 9659014
+(`0x4d0d…fdbc`); "—" means the row is settled by a closed exchange candle, not
+a block. Settlement blocks are chosen by the time anchor in §2 and recorded in
+the resolution with their own `block_number`/`block_hash`.
 
 The price rows show VOID at the baseline on purpose: the settlement candle
 (12/24) does not exist yet, so the only honest baseline read is the previous
@@ -167,48 +181,53 @@ comparison itself is covered by a unit test with a matching, closed candle.
 ### Q1 — CADmind (netuid 42) reaches 450 registered UIDs
 
 - Selector: `SubnetworkN[42]` (registered UIDs, integer).
-- Baseline 414; `MaxAllowedUids[42] = 2500`, so 450 is reachable.
+- Rounding: exact count.
+- Baseline block 9659014: 414; `MaxAllowedUids[42] = 2500`, so 450 is reachable.
 - Equality at 450 = YES. VOID: `netuid_missing`, `storage_item_missing`.
 - Why: 2,500-slot subnet at 414; growth is the open question.
 
 ### Q2 — sha (netuid 130) keeps its 256-UID cap
 
 - Selector: `SubnetworkN[130]`.
-- Baseline 256 and `MaxAllowedUids[130] = 256`. The draft's 300 was impossible;
+- Rounding: exact count.
+- Baseline block 9659014: 256 and `MaxAllowedUids[130] = 256`. The draft's 300 was impossible;
   the P0 review flagged it. A threshold above the cap would be unbuyable, so the
   question is now a retention-at-cap question: does the subnet stay full?
 - Equality at 256 = YES. Any deregistration below 256 = NO.
 - The baseline cross-check in `questions_v2.check_against_baseline` rejects any
   `uids` threshold above `MaxAllowedUids` before a question can go live.
-- If root prefers a growth question, the alternative is a subnet with headroom
-  (e.g. netuid 58: 546 / 1,024). That changes the topic, so it needs a decision.
+- Caveat: a threshold already met at reveal time invites selective reveal, and
+  retention at the cap is likely. The mitigation is the v2 one-question
+  cooldown for committed-but-unrevealed submissions; if root prefers a growth
+  question, the alternative is a subnet with headroom (e.g. netuid 58:
+  546 / 1,024). That changes the topic, so it needs a decision.
 
 ### Q3 — Microtensor (netuid 129) reaches 250 registered UIDs
 
-- Selector: `SubnetworkN[129]`; baseline 209, cap 256.
+- Selector: `SubnetworkN[129]`; rounding exact; baseline block 9659014: 209, cap 256.
 - Equality at 250 = YES. VOID: `netuid_missing`, `storage_item_missing`.
 
 ### Q4 — Yugos (netuid 34) keeps top-1 incentive share ≥ 80.00%
 
-- Selector: `Incentive[34]`; baseline `max = 55704`, `sum = 65533` → 8500 bp.
+- Selector: `Incentive[34]`; rounding half up; baseline block 9659014: `max = 55704`, `sum = 65533` → 8500 bp.
 - Equality at 8000 bp = YES. VOID: `netuid_missing`, `storage_item_missing` on
   `Incentive`, `undefined_share` when `sum == 0`.
 
 ### Q5 — TrajectoryRL (netuid 11) top-1 incentive share ≤ 50.00%
 
-- Selector: `Incentive[11]`; baseline 3795 bp.
+- Selector: `Incentive[11]`; rounding half up; baseline block 9659014: 3795 bp.
 - Equality at 5000 bp = YES; VOID as Q4.
 
 ### Q6 — Zeus (netuid 18) keeps top-1 incentive share ≥ 50.00%
 
-- Selector: `Incentive[18]`; baseline 5895 bp.
+- Selector: `Incentive[18]`; rounding half up; baseline block 9659014: 5895 bp.
 - Equality at 5000 bp = YES; VOID as Q4.
 
 ### Q7 — Chutes (netuid 64) reaches 21 validators
 
-- Selector: `ValidatorPermit[64]`, **count of `true`**. The vector is aligned
+- Selector: `ValidatorPermit[64]`, **count of `true`**; rounding exact; baseline block 9659014. The vector is aligned
   with UIDs and its length equals `SubnetworkN[64] = 256`.
-- Baseline 20 (draft baseline 20, still true at the pinned block).
+- Baseline at block 9659014: 20 (the draft's 20 is still true).
 - Equality at 21 = YES. VOID: `netuid_missing`, `storage_item_missing` on
   `ValidatorPermit`.
 - This is not "Number of active validators" or "validator slots"
@@ -216,7 +235,7 @@ comparison itself is covered by a unit test with a matching, closed candle.
 
 ### Q8 — Desearch (netuid 22) keeps emission sum ≥ 295.0 TAO
 
-- Selector: `Emission[22]` summed to rao; baseline 294.529544828 TAO.
+- Selector: `Emission[22]` summed to rao; rounding exact; baseline block 9659014: 294.529544828 TAO.
 - Equality at 295 000 000 000 rao = YES. VOID: `netuid_missing`,
   `storage_item_missing` on `Emission`.
 
@@ -224,7 +243,7 @@ comparison itself is covered by a unit test with a matching, closed candle.
 
 - Selector: Gate.io `TAO_USDT` `interval=1d`, `candle_open =
   2026-12-24T00:00:00Z`, field `close`, `must_be_closed = true`.
-- Threshold 15 000 000 000 e8. Equality = YES.
+- Rounding: half up to price_e8. Threshold 15 000 000 000 e8. Equality = YES.
 - Baseline reference: the 2026-12-04 candle closed at 143.4 (14 340 000 000).
 - VOID: `exchange_candle_missing` (no candle after the 2h retry), or
   `exchange_candle_not_closed` (still open). An open candle is never a close.
@@ -233,8 +252,8 @@ comparison itself is covered by a unit test with a matching, closed candle.
 
 ### Q10 — BTC/USDT closes ≥ 45,000.00 on the 2026-12-24 candle
 
-- Same selector/interval/must_be_closed for `BTC_USDT`; threshold
-  4 500 000 000 000 e8.
+- Same selector/interval/must_be_closed for `BTC_USDT`; rounding half up to
+  price_e8; threshold 4 500 000 000 000 e8.
 - Baseline reference: the 2026-12-04 candle closed at 45,486
   (4 548 600 000 000), so the threshold is live, not already decided.
 - VOID: same two candle conditions.
@@ -265,14 +284,19 @@ taousdt-close-150-20261225          VOID exchange_candle_missing
 btcusdt-close-45000-20261225        VOID exchange_candle_missing
 ```
 
+Question files are plain schema-2 JSON, not v1 sealed artifacts. The v1
+`verify --all` scan therefore reports `skipped_unsealed: 10` and validates
+nothing; `questions-v2` is the validator for this registry. The archived v1
+demo under `data/archive/v1` still verifies with
+`--data data/archive/v1 verify --all`.
+
 Tests:
 
 ```sh
 PYTHONPATH=src python -m pytest tests/mechanism/test_questions_v2.py tests/mechanism/test_baseline_v2.py -q
 # 22 passed, 2 skipped (the two live network checks)
-TAOTELL_LIVE=1 PYTHONPATH=src python -m pytest tests/mechanism/test_baseline_v2.py -q
-# 2 passed: the node still serves block 9659014 and Gate.io still returns the
-# 12/04 candle with the recorded close
+TAOTELL_LIVE=1 PYTHONPATH=src python -m pytest tests/mechanism -q
+# 152 passed: the full mechanism suite, including the live block/candle re-reads
 ```
 
 The live test skips rather than fails if a non-archive node has pruned block

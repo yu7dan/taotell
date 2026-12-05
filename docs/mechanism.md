@@ -361,7 +361,7 @@ PYTHONPATH=src python -m taotell.mechanism.cli verify --all
 PYTHONPATH=src python -m taotell.mechanism.cli show --question <id>
 ```
 
-本机现状：`126 passed`（117 离线 + 9 live），三道题的 `verify --all` 全绿。
+本机现状：`152 passed`（141 离线 + 11 live），三道 v1 题的 `--data data/archive/v1 verify --all` 全绿；v2 十题见 `docs/questions-v2.md`。
 
 ---
 
