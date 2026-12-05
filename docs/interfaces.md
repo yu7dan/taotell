@@ -162,7 +162,9 @@ GET /miners/:hotkey/calibration
 GET /health
 ```
 
-托管矿工入口（可选，不是主路径）：
+### Deferred（v2，不在 v1）
+
+v1 只做 CLI + 只读 API；网页不提交、不连钱包、不签名。托管矿工入口等 v1 交付后再做。
 
 ```text
 POST /forecasts   Authorization: Bearer <hosted-miner-key>
