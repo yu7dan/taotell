@@ -95,3 +95,22 @@ def test_candle_cannot_be_used_before_it_closes():
             candle_date="2026-12-05",  # closes at 2026-12-06T00:00Z
             captured_at="2026-12-05T22:00:00Z",
         )
+
+
+def test_candle_snapshot_carries_an_rfc3339_open_time():
+    from datetime import datetime, timezone
+    from decimal import Decimal
+
+    from taotell.mechanism.gate import Candle, candle_to_snapshot
+
+    candle = Candle(
+        pair="TAO_USDT",
+        open_time=datetime(2026, 12, 4, tzinfo=timezone.utc),
+        close=Decimal("143.4"),
+        window_closed=True,
+        raw=["1796342400", "1", "143.4", "1", "1", "1", "1", "true"],
+    )
+    entry = candle_to_snapshot(candle)
+    assert entry["open_time"] == 1796342400
+    assert entry["open_time_utc"] == "2026-12-04T00:00:00Z"
+    assert entry["date"] == "2026-12-04"

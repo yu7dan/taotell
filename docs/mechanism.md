@@ -243,7 +243,8 @@ PYTHONPATH=src python -m taotell.mechanism.cli weights --min-questions 5 --halfl
   "prices": {
     "TAO_USDT": {
       "exchange": "gateio", "pair": "TAO_USDT", "date": "2026-12-04",
-      "open_time": 1796342400, "close": 143.4, "close_raw": "143.4",
+      "open_time": 1796342400, "open_time_utc": "2026-12-04T00:00:00Z",
+      "close": 143.4, "close_raw": "143.4",
       "window_closed": true,
       "raw": ["1796342400","4601129.15499000","143.4","178.35","131.07","175.91","28886.43900000","true"]
     }
@@ -360,7 +361,7 @@ PYTHONPATH=src python -m taotell.mechanism.cli verify --all
 PYTHONPATH=src python -m taotell.mechanism.cli show --question <id>
 ```
 
-本机现状：`125 passed`（116 离线 + 9 live），三道题的 `verify --all` 全绿。
+本机现状：`126 passed`（117 离线 + 9 live），三道题的 `verify --all` 全绿。
 
 ---
 

@@ -129,6 +129,7 @@ def candle_to_snapshot(candle: Candle) -> dict[str, Any]:
         "pair": candle.pair,
         "date": candle.date,
         "open_time": int(candle.open_time.timestamp()),
+        "open_time_utc": candle.open_time.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "close": float(candle.close),
         "close_raw": str(candle.close),
         "window_closed": candle.window_closed,

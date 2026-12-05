@@ -12,7 +12,6 @@ from taotell.mechanism.store import safe_hotkey
 from helpers import (
     CLOSE_NOW,
     HOTKEY_A,
-    LATE_NOW,
     NONCE,
     OPEN_NOW,
     REASON_A,
