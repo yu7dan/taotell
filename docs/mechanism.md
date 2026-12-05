@@ -372,3 +372,45 @@ PYTHONPATH=src python -m taotell.mechanism.cli show --question <id>
 - 女巫检测只看预测相似度，抓不到「同主但故意给不同概率」的多 hotkey；确定性方案需要链上 coldkey，属于接口变更。
 - 价格只用一个交易所（Gate.io），符合「结算简单」的产品决定；单一交易所停盘/异常 → VOID，不做多源交叉。
 - 30 分钟 reveal 窗口、2 小时快照重试窗、5 题进榜都是本项目自选阈值，不是外部标准。
+
+---
+
+## 11. v2 settlement selectors (for `docs/questions-v2.md`)
+
+The v2 question registry (`data/questions/*.json`, validated by
+`src/taotell/mechanism/questions_v2.py`) replaces the v1 field names with exact
+Subtensor items and integer units. This section is the reference the v2
+`formula` rule points at; it is separate from the v1 pipeline above, which is
+still the implemented scorer.
+
+All selectors are read at one pinned block (`chain_id` + `block_number` +
+`block_hash`). Units are integers, round half up, no floats.
+
+| selector | item | unit | definition |
+|---|---|---|---|
+| `SubnetworkN` threshold | `SubtensorModule::SubnetworkN[netuid]` | uids | registered UID count |
+| `validator_permit_true_count` | `SubtensorModule::ValidatorPermit[netuid]` | uids | number of `true` in the `Vec<bool>` aligned with UIDs |
+| `emission_sum_rao` | `SubtensorModule::Emission[netuid]` | rao | `sum(Vec<u64>)`, per-UID emission in rao |
+| `incentive_top1_share_bp` | `SubtensorModule::Incentive[netuid]` | bp | `round_half_up(10000 * max(v) / sum(v))`, `v` is `Vec<u16>` |
+
+Worked examples at mainnet block 9659014
+(`data/baselines/mainnet/9659014.json`):
+
+- `SubnetworkN[42] = 414`; `MaxAllowedUids[42] = 2500`.
+- `ValidatorPermit[64]`: 20 `true` out of 256 permits.
+- `Emission[22]`: sum `294_529_544_828` rao = 294.529544828 TAO.
+- `Incentive[34]`: `max = 55704`, `sum = 65533`;
+  `(2*55704*10000 + 65533) // (2*65533) = 8500` bp = 85.00%.
+- Gate.io `TAO_USDT` candle opening 2026-12-04T00:00:00Z: close `143.4` →
+  `14_340_000_000` price_e8.
+
+`incentive_top1_share_bp` is a share, not an amount: the raw `Incentive` values
+are u16 incentive scores, so they are never reported in rao. If `sum == 0` the
+share is undefined and the question is VOID (`undefined_share`), never 0%.
+
+Price questions settle on a closed Gate.io daily candle: `candle_open` is fixed
+in the question, `must_be_closed = true`, the close is `raw[2]` of the candle
+row, and an open candle is VOID, never a provisional close.
+
+The v2 registry, baseline and settlement commands live in
+`docs/questions-v2.md` §7.

@@ -162,6 +162,26 @@ def test_cli_verify_returns_nonzero_on_tampering(tmp_path, capsys):
     assert code == 1 and out["ok"] is False
 
 
+def test_cli_validates_and_settles_the_v2_question_registry(capsys):
+    repo = Path(__file__).resolve().parents[2]
+    code, out = run(
+        capsys,
+        [
+            "questions-v2",
+            "--dir", str(repo / "data" / "questions"),
+            "--baseline", str(repo / "data" / "baselines" / "mainnet" / "9659014.json"),
+        ],
+    )
+    assert code == 0 and out["ok"] is True
+    assert out["count"] == 10 and len(out["settlements"]) == 10
+    assert out["baseline"]["block_number"] == 9659014
+    assert not any(out["baseline_checks"].values())
+    by_id = {item["question_id"]: item for item in out["settlements"]}
+    assert by_id["sn42-uids-450-20261224"]["outcome"] == 0
+    assert by_id["sn130-uids-256-20261224"]["outcome"] == 1
+    assert by_id["taousdt-close-150-20261225"]["void"] is True
+
+
 def test_bootstrap_hotkeys_are_valid_and_deterministic():
     addresses = [bootstrap_hotkey(index) for index in (1, 2, 3)]
     assert len(set(addresses)) == 3

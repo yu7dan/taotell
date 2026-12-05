@@ -85,6 +85,14 @@ def decode_vec_u64(data: bytes) -> list[int]:
     return [int.from_bytes(data[i : i + 8], "little") for i in range(offset, end, 8)]
 
 
+def decode_vec_u16(data: bytes) -> list[int]:
+    length, offset = decode_compact_length(data)
+    end = offset + 2 * length
+    if len(data) < end:
+        raise ChainDataError(f"Vec<u16> truncated: want {end} bytes, have {len(data)}")
+    return [int.from_bytes(data[i : i + 2], "little") for i in range(offset, end, 2)]
+
+
 def decode_vec_bool(data: bytes) -> list[bool]:
     length, offset = decode_compact_length(data)
     end = offset + length
@@ -224,4 +232,124 @@ def capture_chain_fields(
             "block_hash": head_hash,
             "finalized": True,
             "subnets": subnets,
+        }
+
+
+# --- v2 baseline/selector reads (integer-only) --------------------------------
+
+SELECTOR_ITEMS = ("SubnetworkN", "ValidatorPermit", "Emission", "Incentive")
+
+
+def half_up_share_bp(part: int, total: int) -> int | None:
+    """round_half_up(part * 10000 / total) for non-negative integers."""
+    if total <= 0 or part < 0:
+        return None
+    return (2 * part * 10000 + total) // (2 * total)
+
+
+def read_netuid_state(rpc: SubstrateRpc, netuid: int, block_hash: str) -> dict[str, Any]:
+    """Integer-only state for the v2 selectors at one block.
+
+    All values are rao / uids / bp; no floats, so the artifact can be hashed
+    and compared byte for byte.
+    """
+    state: dict[str, Any] = {"netuid": netuid, "exists": False, "errors": []}
+    added_raw = rpc.storage(_key("NetworksAdded", netuid), block_hash)
+    if not added_raw or not decode_bool(added_raw):
+        state["errors"].append("netuid_missing")
+        return state
+    state["exists"] = True
+
+    n_raw = rpc.storage(_key("SubnetworkN", netuid), block_hash)
+    if n_raw is None:
+        state["errors"].append("SubnetworkN_missing")
+        return state
+    registered = decode_u16(n_raw)
+    state["registered_uids"] = registered
+
+    max_raw = rpc.storage(_key("MaxAllowedUids", netuid), block_hash)
+    state["max_uids"] = decode_u16(max_raw) if max_raw else None
+
+    vectors: dict[str, list[int] | list[bool] | None] = {}
+    for item in ("ValidatorPermit", "Emission", "Incentive"):
+        raw = rpc.storage(_key(item, netuid), block_hash)
+        try:
+            if item == "ValidatorPermit":
+                values: list[int] | list[bool] | None = decode_vec_bool(raw) if raw else []
+            elif item == "Incentive":
+                values = decode_vec_u16(raw) if raw else []
+            else:
+                values = decode_vec_u64(raw) if raw else []
+        except ChainDataError as exc:
+            state["errors"].append(f"{item}_decode_error:{exc}")
+            values = None
+        if values is not None and len(values) != registered:
+            state["errors"].append(f"{item}_length_{len(values)}_ne_{registered}")
+            values = None
+        vectors[item] = values
+
+    permits = vectors["ValidatorPermit"]
+    emission = vectors["Emission"]
+    incentive = vectors["Incentive"]
+    state["validators"] = sum(1 for flag in permits if flag) if permits is not None else None
+    state["emission_sum_rao"] = sum(emission) if emission is not None else None
+    if incentive is not None:
+        state["incentive_sum"] = sum(incentive)
+        if incentive and state["incentive_sum"] > 0:
+            top_uid = max(range(len(incentive)), key=lambda index: incentive[index])
+            state["incentive_top1_uid"] = top_uid
+            state["incentive_top1"] = incentive[top_uid]
+            state["incentive_top1_share_bp"] = half_up_share_bp(incentive[top_uid], state["incentive_sum"])
+        else:
+            state["incentive_top1_uid"] = None
+            state["incentive_top1"] = None
+            state["incentive_top1_share_bp"] = None
+    else:
+        state["incentive_sum"] = None
+        state["incentive_top1_uid"] = None
+        state["incentive_top1"] = None
+        state["incentive_top1_share_bp"] = None
+    state["uid_counts"] = {
+        "permits": len(permits) if permits is not None else None,
+        "emission": len(emission) if emission is not None else None,
+        "incentive": len(incentive) if incentive is not None else None,
+    }
+    return state
+
+
+def capture_block_state(
+    netuids: list[int],
+    *,
+    network: str = "mainnet",
+    endpoint: str | None = None,
+    block_number: int | None = None,
+) -> dict[str, Any]:
+    """Read the v2 selectors for each netuid at exactly one block."""
+    url = endpoint or NETWORKS.get(network)
+    if not url:
+        raise ValueError(f"unknown network {network!r}; known: {sorted(NETWORKS)}")
+    with SubstrateRpc(url) as rpc:
+        if block_number is None:
+            block_hash = rpc.finalized_head()
+            finalized = True
+        else:
+            block_hash = rpc.block_hash(block_number)
+            if block_hash is None:
+                raise ChainDataError(f"block {block_number} is not known to {url}")
+            finalized = True
+        header = rpc.header(block_hash)
+        number = int(header["number"], 16) if isinstance(header["number"], str) else int(header["number"])
+        if block_number is not None and number != block_number:
+            raise ChainDataError(f"asked for block {block_number}, node returned {number}")
+        chain_name = rpc.request("system_chain")
+        states = {str(netuid): read_netuid_state(rpc, netuid, block_hash) for netuid in netuids}
+        return {
+            "chain_id": network,
+            "network": network,
+            "endpoint": url,
+            "chain": chain_name,
+            "block_number": number,
+            "block_hash": block_hash,
+            "finalized": finalized,
+            "netuids": states,
         }

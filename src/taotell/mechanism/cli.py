@@ -214,6 +214,72 @@ def cmd_show(store: Store, args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_baseline(store: Store, args: argparse.Namespace) -> int:
+    from .baseline import build_baseline, save_baseline
+
+    payload = build_baseline(
+        netuids=[int(value) for value in args.netuids.split(",") if value.strip()],
+        pairs=[value.strip() for value in args.pairs.split(",") if value.strip()],
+        chain_id=args.network,
+        endpoint=args.endpoint,
+        block_number=args.block,
+        candle_date=args.candle_date,
+    )
+    path, sha = save_baseline(store, payload)
+    _print(
+        {
+            "ok": True,
+            "path": path,
+            "sha256": sha,
+            "chain_id": payload["chain_id"],
+            "block_number": payload["block_number"],
+            "block_hash": payload["block_hash"],
+            "captured_at": payload["captured_at"],
+            "netuids": payload["netuids"],
+            "prices": payload["prices"],
+        }
+    )
+    return 0
+
+
+def cmd_questions_v2(store: Store, args: argparse.Namespace) -> int:
+    from .questions_v2 import check_against_baseline, load_question_files, settle
+    from .store import read_json, unseal
+
+    questions = load_question_files(args.dir)
+    result: dict[str, Any] = {
+        "ok": True,
+        "count": len(questions),
+        "questions": [
+            {
+                "id": question["id"],
+                "unit": question["resolution_rule"].get("unit"),
+                "op": question["resolution_rule"]["op"],
+                "threshold": question["resolution_rule"]["threshold"],
+            }
+            for question in questions
+        ],
+    }
+    if args.baseline:
+        sealed = read_json(args.baseline)
+        state = unseal(sealed)
+        result["baseline"] = {
+            "path": args.baseline,
+            "sha256": sealed["sha256"],
+            "block_number": state["block_number"],
+            "block_hash": state["block_hash"],
+            "captured_at": state["captured_at"],
+        }
+        checks = {question["id"]: check_against_baseline(question, state) for question in questions}
+        result["baseline_checks"] = checks
+        result["settlements"] = [settle(question, state) for question in questions]
+        result["ok"] = all(
+            settlement["void"] or settlement["outcome"] in (0, 1) for settlement in result["settlements"]
+        ) and not any(checks.values())
+    _print(result)
+    return 0 if result["ok"] else 1
+
+
 def cmd_loop(store: Store, args: argparse.Namespace) -> int:
     from .live_loop import run_live_loop
 
@@ -327,6 +393,22 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-sybil-cap", action="store_true")
     _add_common(p)
     p.set_defaults(func=cmd_weights)
+
+    p = sub.add_parser("baseline")
+    p.add_argument("--network", default="mainnet", choices=sorted(NETWORKS))
+    p.add_argument("--endpoint", default=None)
+    p.add_argument("--netuids", required=True)
+    p.add_argument("--pairs", default="")
+    p.add_argument("--block", type=int, default=None)
+    p.add_argument("--candle-date", default=None)
+    _add_common(p)
+    p.set_defaults(func=cmd_baseline)
+
+    p = sub.add_parser("questions-v2")
+    p.add_argument("--dir", default="data/questions")
+    p.add_argument("--baseline", default=None, help="sealed baseline artifact to settle against")
+    _add_common(p)
+    p.set_defaults(func=cmd_questions_v2)
 
     p = sub.add_parser("show")
     p.add_argument("--question", required=True)

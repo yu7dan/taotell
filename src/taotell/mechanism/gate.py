@@ -14,7 +14,7 @@ import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_FLOOR
 from typing import Any
 
 BASE_URL = "https://api.gateio.ws/api/v4"
@@ -135,3 +135,12 @@ def candle_to_snapshot(candle: Candle) -> dict[str, Any]:
         "window_closed": candle.window_closed,
         "raw": candle.raw,
     }
+
+
+PRICE_SCALE = 10**8
+
+
+def price_e8(close: Decimal) -> int:
+    """Fixed-point price with 8 decimals (v2 storage unit), round half up."""
+    scaled = Decimal(close) * PRICE_SCALE
+    return int((scaled + Decimal("0.5")).to_integral_value(rounding=ROUND_FLOOR))
