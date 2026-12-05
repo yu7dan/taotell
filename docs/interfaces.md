@@ -1,135 +1,279 @@
-# Interface Contract v1
+# Interface Contract v2
 
-Status: P0 freeze draft · 2026-12-06
+Status: P0 fix draft, addresses review blockers S1–S8 / C1–C5 · 2026-12-06
 
-All times are UTC, RFC3339 with `Z`. All amounts are TAO with 9 decimals. All hashes are `sha256:<hex>`.
+All times are UTC, RFC3339 with `Z`. No floating point is stored. All integers are fixed point:
+
+- probability: basis points, `0..10000`
+- TAO: RAO, `1e9` per TAO
+- shares: parts per `1e9`
+- price: `1e8` per unit
+
+Display layers may format; storage and hashing use the fixed-point values.
+
+## 0. Types and canonical encoding
+
+- Hash: `sha256:<hex>`
+- Hotkey: SS58 string
+- `canonical_json(x)`: UTF-8, NFC-normalized strings, keys sorted, no insignificant whitespace, no floats. This is the only encoding used for hashing and signing.
+- `Signature`: `{ "scheme": "sr25519", "signer_hotkey": "...", "signature_hex": "...", "payload_sha256": "sha256:..." }`
+- `BlockRef`: `{ "chain_id": "test", "block_number": 9658945, "block_hash": "0x..." }`
 
 ## 1. Question
 
 ```json
 {
-  "id": "sn42-miners-450-20261213",
-  "title": "Will CADmind reach 450 registered miners by 2026-12-13?",
+  "id": "sn42-uids-450-20261213",
+  "schema": 2,
+  "title": "Will CADmind reach 450 registered UIDs at 2026-12-13T00:00:00Z?",
   "category": "subnet-growth",
   "opens_at": "2026-12-07T00:00:00Z",
-  "closes_at": "2026-12-12T23:59:00Z",
+  "closes_at": "2026-12-12T12:00:00Z",
+  "reveal_ends_at": "2026-12-12T18:00:00Z",
   "resolves_at": "2026-12-13T00:00:00Z",
-  "resolution_source": "daily-scan",
+  "resolution_source": {
+    "kind": "chain",
+    "chain_id": "test",
+    "pallet": "SubtensorModule",
+    "item": "SubnetworkN",
+    "netuid": 42
+  },
+  "resolution_anchor": {
+    "kind": "block_time",
+    "chain_id": "test",
+    "at": "2026-12-13T00:00:00Z",
+    "selection": "first_block_at_or_after"
+  },
   "resolution_rule": {
-    "kind": "chain_field",
-    "netuid": 42,
-    "field": "registered_miners",
+    "kind": "threshold",
+    "unit": "uids",
     "op": ">=",
     "threshold": 450
   },
-  "edge_cases": "450 counts as YES; subnet deregistration is VOID",
-  "void_rule": "exclude",
-  "status": "open"
+  "void_conditions": [
+    { "kind": "netuid_missing", "netuid": 42, "at": "anchor" }
+  ],
+  "status": "draft"
 }
 ```
 
 Rule kinds:
 
-- `chain_field`: `{netuid, field, op, threshold}`; `op ∈ {">=", "<=", ">", "<", "=="}`
-- `price_close`: `{exchange, pair, date, op, threshold}`; `date` is the UTC date of the daily candle open time
+- `threshold` with `unit ∈ {uids, rao, bp, price_e8}` and `op ∈ {">=", "<=", ">", "<"}`; `==` is not allowed.
+- `formula` with `name` and `args`; the named formula must exist in `docs/mechanism.md` with a worked example.
 
-State machine: `draft → open → locked → resolving → resolved | void → archived`
+Source kinds:
+
+- `chain`: `{chain_id, pallet, item, netuid}`; the item must be a real Subtensor storage function.
+- `exchange`: `{exchange, pair, interval, candle_open, field, must_be_closed}`.
+
+Anchor:
+
+- Chain: `first_block_at_or_after` a UTC timestamp; the resolution record must include `block_number` and `block_hash`.
+- Exchange: the candle whose `open_time` equals `candle_open`, and `must_be_closed=true`.
 
 Invariants:
 
-- After `open`, no field except `status` may change.
-- `id` is globally unique; format `{topic}-{slug}-{resolve_date}`.
+- `closes_at < reveal_ends_at < resolves_at`.
+- If the outcome can be observed before `reveal_ends_at`, the question is invalid.
+- After `open`, no field except `status` changes.
+- `void_conditions` are structured predicates, not prose.
 
-## 2. Submission
+## 2. Commit
 
 ```json
 {
-  "question_id": "sn42-miners-450-20261213",
+  "type": "commit",
+  "schema": 2,
+  "id": "sha256:...",
+  "question_id": "sn42-uids-450-20261213",
+  "submission_id": "sha256:...",
+  "version": 1,
+  "replaces_id": null,
   "miner_hotkey": "5F3a...",
   "commit": "sha256:...",
-  "committed_at": "2026-12-10T12:00:00Z",
-  "commit_block": 8597000,
-  "stake_snapshot_block": 8597000,
-  "stake": 12.5,
-  "probability": null,
-  "reason": null,
-  "reason_hash": null,
-  "nonce": null,
-  "revealed_at": null,
-  "valid": true
+  "chain_id": "test",
+  "tx_hash": null,
+  "anchor": "validator_log",
+  "created_at": "2026-12-10T12:00:00Z",
+  "signature": {
+    "scheme": "sr25519",
+    "signer_hotkey": "5F3a...",
+    "signature_hex": "0x...",
+    "payload_sha256": "sha256:..."
+  }
 }
 ```
 
-Commit calculation:
-
-```text
-sha256(question_id + "|" + miner_hotkey + "|" + probability + "|" + reason + "|" + nonce)
-```
-
-Invariants:
-
-- After commit, `commit`, `committed_at`, and `commit_block` cannot change.
-- Reveal only fills `probability`, `reason`, `reason_hash`, `nonce`, and `revealed_at`.
-- No reveal within 30 minutes after close → `valid=false`.
-- Probability is 0.00–1.00 with two decimals.
-
-## 3. Resolution
+Commit preimage (`canonical_json`):
 
 ```json
 {
-  "question_id": "sn42-miners-450-20261213",
-  "resolved_at": "2026-12-13T00:05:00Z",
-  "source": {
-    "kind": "snapshot",
-    "path": "data/snapshots/2026-12-13.json",
-    "sha256": "sha256:...",
-    "captured_at": "2026-12-13T00:00:12Z"
-  },
-  "observed": 461,
-  "outcome": 1,
-  "void": false,
-  "note": null,
+  "domain": "taotell.commit.v2",
+  "chain_id": "test",
+  "question_id": "sn42-uids-450-20261213",
+  "miner_hotkey": "5F3a...",
+  "probability_bp": 7200,
+  "reason": "NFC-normalized UTF-8, may contain any character including |",
+  "nonce": "32 random bytes, lowercase hex"
+}
+```
+
+`commit = sha256(canonical_json(preimage))`.
+
+Versioning:
+
+- Each commit is a new immutable record with `version = max + 1`.
+- `replaces_id` points to the previous version.
+- The latest version with `created_at < closes_at` is the one that can be revealed and scored.
+- Duplicate requests with the same `submission_id` are idempotent; a different `submission_id` is a new version.
+- `tx_hash` is optional; `anchor ∈ {validator_log, chain}`. If `anchor=chain`, `tx_hash` is required. The demo may claim on-chain anchoring only when `tx_hash` exists.
+
+## 3. Reveal
+
+```json
+{
+  "type": "reveal",
+  "schema": 2,
+  "id": "sha256:...",
+  "question_id": "sn42-uids-450-20261213",
+  "submission_id": "sha256:...",
+  "miner_hotkey": "5F3a...",
+  "probability_bp": 7200,
+  "reason": "...",
+  "nonce": "...",
+  "created_at": "2026-12-12T12:30:00Z",
+  "signature": {
+    "scheme": "sr25519",
+    "signer_hotkey": "5F3a...",
+    "signature_hex": "0x...",
+    "payload_sha256": "sha256:..."
+  }
+}
+```
+
+Validator checks:
+
+1. `commit == sha256(canonical_json(preimage))`
+2. signature valid for `miner_hotkey`
+3. `created_at < reveal_ends_at`
+4. `question_id` matches and the commit is the latest version before close
+
+If no valid reveal by `reveal_ends_at`, the submission is `invalid`, produces no score, and triggers the one-question cooldown defined in `docs/mechanism.md`.
+
+## 4. Record envelope
+
+Every artifact is stored in one append-only envelope:
+
+```json
+{
+  "type": "commit | reveal | resolution | score | attestation",
+  "schema": 2,
+  "id": "sha256:...",
+  "question_id": "...",
+  "actor": "hotkey or operator id",
+  "chain_id": "test",
+  "created_at": "...",
+  "payload": {},
+  "payload_sha256": "sha256:...",
+  "signature": {},
   "supersedes": null
 }
 ```
 
-Invariants:
+`id = sha256(canonical_json(envelope without id and signature))`. Corrections are new records with `supersedes`; nothing is mutated.
 
-- Append-only; corrections use a new record with `supersedes`.
-- `outcome` is 0 or 1; when `void=true`, `outcome=null`.
-- A snapshot must include `sha256` and `captured_at`.
-
-## 4. Score
+## 5. Resolution
 
 ```json
 {
-  "question_id": "sn42-miners-450-20261213",
-  "miner_hotkey": "5F3a...",
-  "probability": 0.72,
+  "type": "resolution",
+  "schema": 2,
+  "id": "sha256:...",
+  "question_id": "sn42-uids-450-20261213",
+  "anchor": {
+    "chain_id": "test",
+    "block_number": 9658945,
+    "block_hash": "0x..."
+  },
+  "source_snapshot": {
+    "path": "data/snapshots/test/9658945.json",
+    "sha256": "sha256:...",
+    "state_hash": "sha256:..."
+  },
+  "observed": { "raw": "414", "value": 414 },
   "outcome": 1,
-  "brier": 0.0784,
-  "score": 0.9216,
-  "stake": 12.5,
-  "weight": 0.031,
-  "computed_at": "2026-12-13T00:10:00Z"
+  "void": false,
+  "status": "proposed",
+  "proposed_at": "2026-12-13T00:05:00Z",
+  "dispute_window_ends_at": "2026-12-14T00:05:00Z",
+  "finalized_at": null,
+  "supersedes": null,
+  "attestations": [
+    { "validator_hotkey": "5G...", "signature_hex": "0x..." }
+  ]
 }
 ```
 
-Formulas:
+States: `proposed → finalized | disputed → finalized | void`.
 
-```text
-brier = (probability - outcome)^2
-score = 1 - brier
+- Scores are written only after `finalized`.
+- Weights are set only after `finalized`.
+- A correction after finalization creates a new resolution with `supersedes` and a new score set; already-set weights are corrected in the next tempo.
+- `void=true` requires `outcome=null` and a `void_reason` matching a `void_conditions` predicate.
+
+## 6. Score and weight
+
+```json
+{
+  "type": "score",
+  "schema": 2,
+  "id": "sha256:...",
+  "question_id": "...",
+  "miner_hotkey": "5F3a...",
+  "probability_bp": 7200,
+  "outcome": 1,
+  "brier_bp": 784,
+  "score_bp": 9216,
+  "stake_rao": "12500000000",
+  "weight_bp": 310,
+  "computed_at": "...",
+  "resolution_id": "sha256:..."
+}
 ```
 
-The `weight` aggregation formula (stake weighting, caps, time decay) is defined by mechanism design; the interface only requires reproducibility.
+Formulas (integer, round half up):
 
-Invariants:
+```text
+brier_bp  = ((probability_bp - outcome * 10000)^2 + 5000) / 10000
+score_bp  = 10000 - brier_bp
+```
 
-- Every `Score` can be recomputed from `Submission + Resolution`.
-- A `void=true` question produces no Score.
+Weight v1 (frozen before G2; `docs/mechanism.md` must match):
 
-## 5. CLI
+```text
+eligible      = (questions_finalized >= 5) and (decayed_score_bp >= 5000)
+decayed_score = sum(score_bp * 2^(-age_days/14)) / sum(2^(-age_days/14))
+effective_stake_rao = min(stake_rao, 10_000 * 1e9)
+raw_weight    = (decayed_score_bp - 5000) * isqrt(effective_stake_rao / 1e9)
+weight_bp     = normalize(raw_weight to sum 10000)
+```
+
+- `age_days` uses the finalized time, not the submission time.
+- Per-coldkey aggregate weight is capped at `2000 bp`; excess is redistributed proportionally.
+- If all eligible raw weights are zero, eligible miners get equal weight.
+- Miners with fewer than 5 finalized questions are `not_ranked`, not zero-scored.
+- On-chain weight: `u16 = round(weight_bp * 65535 / 10000)`.
+
+## 7. Trust model
+
+- Miner commit and reveal are signed by the miner hotkey over `canonical_json` of the payload.
+- Validator attestations are signed by the validator hotkey; a resolution needs at least one attestation in v1.
+- `chain_id` is inside every signed payload to prevent cross-network replay.
+- v1 is operator-validator authoritative: independent validators can reproduce scores from records, but the operator's attestation is the one used for weights. This limitation is stated in the mechanism page; it is not presented as a fully decentralized validator set.
+- `set_weights` is called after `resolution.finalized`; the tx hash is recorded in `docs/evidence/weights/<question_id>.json`.
+
+## 8. CLI
 
 ```text
 taotell question add --file questions/q1.json
@@ -137,67 +281,96 @@ taotell question list
 taotell question show <id>
 
 taotell miner run --wallet <name> --hotkey <name> --netuid <n>
-taotell miner submit --question <id> --probability 0.72 --reason "..." --nonce <hex>
+taotell miner commit --question <id> --probability-bp 7200 --reason "..." --nonce <hex>
+taotell miner reveal --question <id> --submission-id <id>
+taotell miner status --hotkey <hotkey>
 
 taotell validator run --wallet <name> --hotkey <name> --netuid <n>
+taotell validator attest --question <id> --resolution <id>
 
-taotell resolve --question <id> --snapshot <path>
+taotell resolve --question <id> --anchor <block|time>
 taotell score --question <id>
 taotell verify --question <id>
 
 taotell serve --port 8080
 ```
 
-## 6. API
+## 9. API
 
 Public read-only:
 
 ```text
-GET /questions
+GET /questions?status=open&limit=50&cursor=...
 GET /questions/:id
 GET /questions/:id/consensus
-GET /questions/:id/records
+GET /questions/:id/records?limit=50&cursor=...
 GET /miners/:hotkey
 GET /miners/:hotkey/calibration
 GET /health
 ```
 
+Response envelope:
+
+```json
+{ "ok": true, "data": {}, "updated_at": "2026-12-13T00:10:00Z", "next_cursor": null }
+```
+
+Error envelope:
+
+```json
+{
+  "ok": false,
+  "error": {
+    "code": "question_closed",
+    "message": "question is closed",
+    "details": { "question_id": "..." }
+  }
+}
+```
+
+Codes and HTTP status:
+
+| code | HTTP |
+|---|---|
+| `invalid_question` | 400 |
+| `question_closed` | 409 |
+| `already_committed` | 409 |
+| `not_revealed` | 409 |
+| `not_found` | 404 |
+| `rate_limited` | 429 |
+| `internal` | 500 |
+
+Pagination: `limit` max 100; `cursor` is opaque; `next_cursor` is null on the last page. `updated_at` is the newest record time.
+
 ### Deferred (v2, not in v1)
 
-v1 is CLI + read-only API. The web does not submit, connect a wallet, or sign. A hosted-miner entry point is post-v1 work.
+v1 is CLI + read-only API. The web does not submit, connect a wallet, or sign. A hosted-miner entry is post-v1.
 
 ```text
 POST /forecasts   Authorization: Bearer <hosted-miner-key>
 ```
 
-Response:
-
-```json
-{
-  "ok": true,
-  "question_id": "...",
-  "commit": "sha256:...",
-  "committed_at": "..."
-}
-```
-
-## 7. Storage
+## 10. Storage
 
 ```text
 data/
   questions/<id>.json
-  snapshots/<YYYY-MM-DD>.json
-  submissions/<question_id>/<hotkey>.json
-  resolutions/<question_id>.json
-  scores/<question_id>.json
+  records/<question_id>/<record_id>.json
+  resolutions/<question_id>/<resolution_id>.json
+  scores/<question_id>/<miner_hotkey>.json
+  snapshots/<chain_id>/<block_number>.json
   journal.jsonl
 ```
 
-## 8. Global invariants
+`journal.jsonl` is append-only; each line includes the previous line hash, forming a hash chain.
 
-1. Every artifact carries a `sha256`; anyone can recompute it.
-2. All storage timestamps are UTC; presentation may localize.
-3. A question is immutable after `open`; settlements are append-only.
-4. Every Score recomputes from Submission + Resolution.
-5. No `valid=true` reveal, no Score.
-6. Any VOID produces no score and does not count toward the minimum question count.
+## 11. Global invariants
+
+1. `closes_at < reveal_ends_at < resolves_at`; the outcome must be unobservable at reveal time.
+2. Chain resolutions pin `chain_id`, `block_number`, `block_hash`; price resolutions pin exchange, pair, candle open time, and `must_be_closed=true`.
+3. No floats in storage; all values are fixed point.
+4. Every record is signed and content-addressed.
+5. Scores are written only after a resolution is `finalized`.
+6. Corrections use `supersedes`; nothing is mutated.
+7. No valid reveal, no score; a committed-but-unrevealed submission triggers the one-question cooldown.
+8. `void_conditions` are structured predicates with a defined source.

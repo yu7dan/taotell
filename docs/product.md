@@ -1,10 +1,10 @@
 # TaoTell — A Prediction Subnet on Bittensor
 
-Status: name fixed as TaoTell · 2026-12-06
+Status: P0 not frozen; review blockers being fixed · 2026-12-06
 
 ## One line
 
-A public prediction arena: one probability per question, settled in public against on-chain data. Miners with good long-run calibration earn rewards, and readers get a probability with a track record.
+A public prediction arena: one probability per question, settled in public against named data sources: a pinned chain block or a named exchange candle. Miners with good long-run calibration earn rewards, and readers get a probability with a track record.
 
 ## Product layers (order matters)
 
@@ -59,7 +59,7 @@ The first screen states what the product is in one sentence. No marketing copy.
 
 - large consensus probability + dispersion
 - distribution of miner forecasts (histogram)
-- four settlement rules: `source / close time / edge cases / void rule`
+- five settlement rules: `source / anchor / close + reveal / edge cases / void`
 - timeline: open → close → resolve → score
 - after settlement: outcome, each miner's score, reason hashes
 - miner entry: in v1 the canonical path is the CLI/program; the web is read-only and does not submit
@@ -85,21 +85,40 @@ Every question is frozen before it opens:
 
 ```json
 {
-  "id": "sn42-miners-450-20261213",
-  "title": "Will CADmind reach 450 registered miners by 2026-12-13?",
+  "id": "sn42-uids-450-20261213",
+  "title": "Will CADmind reach 450 registered UIDs at 2026-12-13T00:00:00Z?",
   "category": "subnet-growth",
   "opens_at": "2026-12-07T00:00:00Z",
-  "closes_at": "2026-12-12T23:59:00Z",
+  "closes_at": "2026-12-12T12:00:00Z",
+  "reveal_ends_at": "2026-12-12T18:00:00Z",
   "resolves_at": "2026-12-13T00:00:00Z",
-  "resolution_source": "daily-scan:2026-12-13T00:00:00Z",
-  "resolution_rule": "netuid=42 registered_miners >= 450",
-  "edge_cases": "450 counts as YES; subnet deregistration is VOID",
-  "void_rule": "exclude from scoring and from the minimum question count"
+  "resolution_source": {
+    "kind": "chain",
+    "chain_id": "test",
+    "pallet": "SubtensorModule",
+    "item": "SubnetworkN",
+    "netuid": 42
+  },
+  "resolution_anchor": {
+    "kind": "block_time",
+    "chain_id": "test",
+    "at": "2026-12-13T00:00:00Z",
+    "selection": "first_block_at_or_after"
+  },
+  "resolution_rule": {
+    "kind": "threshold",
+    "unit": "uids",
+    "op": ">=",
+    "threshold": 450
+  },
+  "void_conditions": [
+    { "kind": "netuid_missing", "netuid": 42, "at": "anchor" }
+  ]
 }
 ```
 
 Lifecycle: `draft → open → locked → resolving → resolved → archived`
-Exception: `resolving` longer than 2 hours → `void`, handled by `void_rule`.
+Exception: `resolving` longer than 2 hours → `void`, handled by `void_conditions`.
 
 ## Mechanism
 
@@ -137,11 +156,11 @@ Exception: `resolving` longer than 2 hours → `void`, handled by `void_rule`.
 
 ## Settlement
 
-- Chain questions: daily snapshot at 00:00 UTC; read a specific field for a specific subnet; publish the snapshot file and sha256.
-- Price questions: Gate.io daily candle; use the close of the candle whose open time is 00:00 UTC on the specified date.
+- Chain questions: pin `chain_id`, `block_number`, and `block_hash`; the anchor is the first block at or after the stated UTC time. Read the exact pallet/item for the netuid; publish the snapshot file, state hash, and sha256. Wall-clock windows are not an anchor.
+- Price questions: Gate.io daily candle whose open time is exactly the stated UTC date; `must_be_closed=true`; use the `close` field.
 - Missing data: retry for 2 hours; still missing → VOID.
-- Dispute: 24-hour window; anyone can submit evidence; the operator reviews and publishes a ruling; scores are frozen during the dispute.
-- Edges: equality counts as YES; subnet deregistration → VOID; exchange outage → fallback source or VOID.
+- Dispute: 24-hour window; anyone can submit evidence; the operator reviews and publishes a ruling; scores are written only after the resolution is finalized.
+- Edges: equality counts as YES; subnet deregistration at the anchor → VOID; exchange outage → VOID unless a pre-declared fallback is in the question.
 
 ## MVP scope (5 weeks)
 

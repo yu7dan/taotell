@@ -1,5 +1,7 @@
 # First 10 Questions
 
+> DRAFT — not frozen. The P0 review found blockers: Q2 is above the 256 UID cap, the chain field names are not storage items, and the close/reveal/settle order is unsafe. See `reviews/P0-review.md`. A corrected `docs/questions-v2.md` is being produced by the mechanism owner; do not implement this file.
+
 Status: awaiting owner approval · baselines from the 2026-12-04 scan (132 subnets) and Gate.io quotes on 2026-12-06
 
 ## Shared rules (all ten questions)
