@@ -23,6 +23,13 @@ One line: **subnet first, web second; the web cannot replace the subnet.**
 - No generic chat, image generation, or agent wrapper.
 - No TUI. The user surface is web + API; the miner entry is a CLI.
 
+## Language
+
+- Repository docs, code comments, and commit messages: English.
+- Product default copy: English. This is an international competition; the default UI must not contain Chinese.
+- v1: no language switcher.
+- If i18n is added later, Chinese is one locale behind the switcher, stored in locale files, never hardcoded in components or in the default UI.
+
 ## Three user types
 
 | User | Entry | What they do |
