@@ -1,15 +1,15 @@
-# 接口契约 v1
+# Interface Contract v1
 
-状态：P0 冻结草案 · 2026-12-06
+Status: P0 freeze draft · 2026-12-06
 
-所有时间都是 UTC，RFC3339，带 `Z`。所有金额单位是 TAO，保留 9 位小数。所有哈希是 `sha256:<hex>`。
+All times are UTC, RFC3339 with `Z`. All amounts are TAO with 9 decimals. All hashes are `sha256:<hex>`.
 
 ## 1. Question
 
 ```json
 {
   "id": "sn42-miners-450-20261213",
-  "title": "CADmind 的注册矿工数会在 12/13 达到 450 吗？",
+  "title": "Will CADmind reach 450 registered miners by 2026-12-13?",
   "category": "subnet-growth",
   "opens_at": "2026-12-07T00:00:00Z",
   "closes_at": "2026-12-12T23:59:00Z",
@@ -22,23 +22,23 @@
     "op": ">=",
     "threshold": 450
   },
-  "edge_cases": "等于 450 算 YES；子网注销算 VOID",
+  "edge_cases": "450 counts as YES; subnet deregistration is VOID",
   "void_rule": "exclude",
   "status": "open"
 }
 ```
 
-规则类型：
+Rule kinds:
 
-- `chain_field`：`{netuid, field, op, threshold}`；`op ∈ {">=", "<=", ">", "<", "=="}`
-- `price_close`：`{exchange, pair, date, op, threshold}`；`date` 是日线 open time 的 UTC 日期
+- `chain_field`: `{netuid, field, op, threshold}`; `op ∈ {">=", "<=", ">", "<", "=="}`
+- `price_close`: `{exchange, pair, date, op, threshold}`; `date` is the UTC date of the daily candle open time
 
-状态机：`draft → open → locked → resolving → resolved | void → archived`
+State machine: `draft → open → locked → resolving → resolved | void → archived`
 
-不变量：
+Invariants:
 
-- `open` 之后，除 `status` 外任何字段不可改。
-- `id` 全局唯一，格式 `{topic}-{slug}-{resolve_date}`。
+- After `open`, no field except `status` may change.
+- `id` is globally unique; format `{topic}-{slug}-{resolve_date}`.
 
 ## 2. Submission
 
@@ -60,18 +60,18 @@
 }
 ```
 
-commit 计算：
+Commit calculation:
 
 ```text
 sha256(question_id + "|" + miner_hotkey + "|" + probability + "|" + reason + "|" + nonce)
 ```
 
-不变量：
+Invariants:
 
-- commit 后 `commit`、`committed_at`、`commit_block` 不可改。
-- reveal 只填 `probability`、`reason`、`reason_hash`、`nonce`、`revealed_at`。
-- 截止后 30 分钟未 reveal → `valid=false`。
-- 概率是 0.00–1.00 的两位小数。
+- After commit, `commit`, `committed_at`, and `commit_block` cannot change.
+- Reveal only fills `probability`, `reason`, `reason_hash`, `nonce`, and `revealed_at`.
+- No reveal within 30 minutes after close → `valid=false`.
+- Probability is 0.00–1.00 with two decimals.
 
 ## 3. Resolution
 
@@ -93,11 +93,11 @@ sha256(question_id + "|" + miner_hotkey + "|" + probability + "|" + reason + "|"
 }
 ```
 
-不变量：
+Invariants:
 
-- 只增不改；更正用新记录 + `supersedes`。
-- `outcome` 只能是 0、1；`void=true` 时 `outcome=null`。
-- 快照必须带 `sha256` 和 `captured_at`。
+- Append-only; corrections use a new record with `supersedes`.
+- `outcome` is 0 or 1; when `void=true`, `outcome=null`.
+- A snapshot must include `sha256` and `captured_at`.
 
 ## 4. Score
 
@@ -115,19 +115,19 @@ sha256(question_id + "|" + miner_hotkey + "|" + probability + "|" + reason + "|"
 }
 ```
 
-公式：
+Formulas:
 
 ```text
 brier = (probability - outcome)^2
 score = 1 - brier
 ```
 
-`weight` 的聚合公式由机制设计决定（stake 加权、上限、时间衰减）；接口只要求可复算。
+The `weight` aggregation formula (stake weighting, caps, time decay) is defined by mechanism design; the interface only requires reproducibility.
 
-不变量：
+Invariants:
 
-- 任意 `Score` 都能从 `Submission + Resolution` 重算。
-- `void=true` 的题不产生 Score。
+- Every `Score` can be recomputed from `Submission + Resolution`.
+- A `void=true` question produces no Score.
 
 ## 5. CLI
 
@@ -150,7 +150,7 @@ taotell serve --port 8080
 
 ## 6. API
 
-公开只读：
+Public read-only:
 
 ```text
 GET /questions
@@ -162,15 +162,15 @@ GET /miners/:hotkey/calibration
 GET /health
 ```
 
-### Deferred（v2，不在 v1）
+### Deferred (v2, not in v1)
 
-v1 只做 CLI + 只读 API；网页不提交、不连钱包、不签名。托管矿工入口等 v1 交付后再做。
+v1 is CLI + read-only API. The web does not submit, connect a wallet, or sign. A hosted-miner entry point is post-v1 work.
 
 ```text
 POST /forecasts   Authorization: Bearer <hosted-miner-key>
 ```
 
-返回：
+Response:
 
 ```json
 {
@@ -181,7 +181,7 @@ POST /forecasts   Authorization: Bearer <hosted-miner-key>
 }
 ```
 
-## 7. 存储
+## 7. Storage
 
 ```text
 data/
@@ -193,11 +193,11 @@ data/
   journal.jsonl
 ```
 
-## 8. 全局不变量
+## 8. Global invariants
 
-1. 所有产物带 `sha256`，任何人可复算。
-2. 所有时间 UTC；展示层可本地化，存储层必须 UTC。
-3. 题目 `open` 后不可改；结算只增不改。
-4. 每个 Score 都能从 Submission + Resolution 重算。
-5. 没有 `valid=true` 的 reveal，就没有 Score。
-6. 任何 VOID 都不计分、不占最少题数。
+1. Every artifact carries a `sha256`; anyone can recompute it.
+2. All storage timestamps are UTC; presentation may localize.
+3. A question is immutable after `open`; settlements are append-only.
+4. Every Score recomputes from Submission + Resolution.
+5. No `valid=true` reveal, no Score.
+6. Any VOID produces no score and does not count toward the minimum question count.

@@ -1,101 +1,101 @@
-# 首批 10 道题
+# First 10 Questions
 
-状态：待老板拍板 · 基线数据来自 2026-12-04 的每日扫描（132 个子网）和 2026-12-06 的 Gate.io 行情
+Status: awaiting owner approval · baselines from the 2026-12-04 scan (132 subnets) and Gate.io quotes on 2026-12-06
 
-## 通用规则（十道题共用）
+## Shared rules (all ten questions)
 
-- 所有时间都是 UTC。
-- 发布：2026-12-07 00:00；截止：2026-12-12 23:59；结算：2026-12-13 00:00（±30 分钟内的快照）。
-- 链上题的结算源：当天 00:00 UTC 的每日扫描快照，字段和 netuid 写死；快照文件与 sha256 一起公开。
-- 价格题的结算源：Gate.io 现货日线，取 `open time = 2026-12-12 00:00 UTC` 那根 K 线的 `close`（数组第 3 项）。
-- 等于阈值算 YES。
-- 子网在结算前注销 → 该题 VOID，不计分、不占最少题数。
-- 快照缺失/交易所缺 K 线：2 小时内重试；仍缺 → VOID。
-- 争议窗口 24 小时；争议期间分数冻结；运营方复核并公开裁决记录。
-- 每题只提交一次；截止前可重新 commit；截止后 30 分钟内必须 reveal。
+- All times are UTC.
+- Open: 2026-12-07 00:00; close: 2026-12-12 23:59; settle: 2026-12-13 00:00 (snapshot within ±30 minutes).
+- Chain questions settle from the daily scan snapshot at 00:00 UTC; the field and netuid are fixed; the snapshot file and sha256 are published.
+- Price questions settle from the Gate.io spot daily candle whose open time is 2026-12-12 00:00 UTC; use the `close` value.
+- Equality counts as YES.
+- If the subnet is deregistered before settlement, the question is VOID: no score, no minimum-question count.
+- Missing snapshot or missing candle: retry for 2 hours; still missing → VOID.
+- Dispute window: 24 hours; scores freeze during a dispute; the operator reviews and publishes a ruling.
+- One submission per question; re-commit before close; reveal within 30 minutes after close.
 
-## 十道题
+## The ten questions
 
-| # | 问题 | 字段 | 阈值 | 12/04 基线 | 类别 | 内部基线估计 |
+| # | Question | Field | Threshold | 12/04 baseline | Category | Internal prior |
 |---|---|---|---|---|---|---|
-| Q1 | CADmind 的注册矿工数会在 12/13 达到 450 吗？ | `registered_miners` netuid 42 | ≥ 450 | 409 | 子网增长 | ~55% |
-| Q2 | sha 的注册矿工数会在 12/13 达到 300 吗？ | `registered_miners` netuid 130 | ≥ 300 | 252 | 子网增长 | ~40% |
-| Q3 | Microtensor 的注册矿工数会在 12/13 达到 250 吗？ | `registered_miners` netuid 129 | ≥ 250 | 187 | 子网增长 | ~45% |
-| Q4 | Yugos 的第一名收益占比会保持在 0.80 以上吗？ | `top1_of_earning` netuid 34 | ≥ 0.80 | 0.85 | 集中度 | ~65% |
-| Q5 | TrajectoryRL 的第一名收益占比会降到 0.50 以下吗？ | `top1_of_earning` netuid 11 | ≤ 0.50 | 0.42 | 集中度 | ~55% |
-| Q6 | Zeus 的第一名收益占比会保持在 0.50 以上吗？ | `top1_of_earning` netuid 18 | ≥ 0.50 | 0.565 | 集中度 | ~50% |
-| Q7 | Chutes 的验证者数会在 12/13 达到 21 个吗？ | `validators` netuid 64 | ≥ 21 | 20 | 验证者 | ~65% |
-| Q8 | Desearch 的 emission 总量会保持在 295.0 以上吗？ | `emission_total` netuid 22 | ≥ 295.0 | 294.5 | emission | ~35% |
-| Q9 | TAO/USDT 会在 12/12 收盘时达到 150.00 吗？ | Gate.io `TAO_USDT` 日线 close | ≥ 150.00 | 143.42（12/06） | 价格 | ~30% |
-| Q10 | BTC/USDT 会在 12/12 收盘时达到 45,000 吗？ | Gate.io `BTC_USDT` 日线 close | ≥ 45,000 | 43,583.6（12/06） | 价格 | ~45% |
+| Q1 | Will CADmind reach 450 registered miners by 12/13? | `registered_miners` netuid 42 | ≥ 450 | 409 | subnet growth | ~55% |
+| Q2 | Will sha reach 300 registered miners by 12/13? | `registered_miners` netuid 130 | ≥ 300 | 252 | subnet growth | ~40% |
+| Q3 | Will Microtensor reach 250 registered miners by 12/13? | `registered_miners` netuid 129 | ≥ 250 | 187 | subnet growth | ~45% |
+| Q4 | Will Yugos keep its top-miner earnings share at or above 0.80? | `top1_of_earning` netuid 34 | ≥ 0.80 | 0.85 | concentration | ~65% |
+| Q5 | Will TrajectoryRL's top-miner earnings share fall to 0.50 or below? | `top1_of_earning` netuid 11 | ≤ 0.50 | 0.42 | concentration | ~55% |
+| Q6 | Will Zeus keep its top-miner earnings share at or above 0.50? | `top1_of_earning` netuid 18 | ≥ 0.50 | 0.565 | concentration | ~50% |
+| Q7 | Will Chutes reach 21 validators by 12/13? | `validators` netuid 64 | ≥ 21 | 20 | validators | ~65% |
+| Q8 | Will Desearch keep emission_total at or above 295.0? | `emission_total` netuid 22 | ≥ 295.0 | 294.5 | emission | ~35% |
+| Q9 | Will TAO/USDT close at or above 150.00 on 12/12? | Gate.io `TAO_USDT` daily close | ≥ 150.00 | 143.42 (12/06) | price | ~30% |
+| Q10 | Will BTC/USDT close at or above 45,000 on 12/12? | Gate.io `BTC_USDT` daily close | ≥ 45,000 | 43,583.6 (12/06) | price | ~45% |
 
-内部基线估计只用于上线前检查题目是否有区分度，不展示给矿工，不写进产品。
+Internal priors are only for pre-launch discrimination checks. They are not shown to miners and not part of the product.
 
-## 逐题规则
+## Per-question rules
 
-### Q1 — CADmind 矿工数 ≥ 450
+### Q1 — CADmind miners ≥ 450
 
-- 为什么问：CADmind 有 2,129 个空位，12/01→12/03 从 365 涨到 409，是「新子网填充」的典型样本。
-- 结算：`netuid=42` 的 `registered_miners`，≥450 为 YES。
-- 边界：等于 450 为 YES；子网注销为 VOID；扫描里没有 42 为 VOID（先重试 2 小时）。
+- Why: CADmind has 2,129 free slots; it grew from 365 to 409 between 12/01 and 12/03. A clean "new subnet filling up" sample.
+- Settle: `netuid=42` `registered_miners` ≥ 450 → YES.
+- Edges: exactly 450 = YES; deregistered = VOID; missing 42 = VOID after a 2-hour retry.
 
-### Q2 — sha 矿工数 ≥ 300
+### Q2 — sha miners ≥ 300
 
-- 为什么问：sha 是 12/01 才出现在扫描里的新子网，151→193→252，增长很快但可能放缓。
-- 结算：`netuid=130` 的 `registered_miners`，≥300 为 YES。
-- 边界：同上。
+- Why: sha appeared in the scan on 12/01 and grew 151 → 193 → 252; growth may slow.
+- Settle: `netuid=130` `registered_miners` ≥ 300 → YES.
+- Edges: same as Q1.
 
-### Q3 — Microtensor 矿工数 ≥ 250
+### Q3 — Microtensor miners ≥ 250
 
-- 为什么问：Microtensor 从 45→88→143→187，是增长最快的新子网之一。
-- 结算：`netuid=129` 的 `registered_miners`，≥250 为 YES。
-- 边界：同上。
+- Why: Microtensor grew 45 → 88 → 143 → 187; one of the fastest new subnets.
+- Settle: `netuid=129` `registered_miners` ≥ 250 → YES.
+- Edges: same as Q1.
 
-### Q4 — Yugos 第一名占比 ≥ 0.80
+### Q4 — Yugos top-miner share ≥ 0.80
 
-- 为什么问：Yugos 的 `top1_of_earning` 在 0.85 / 0.893 / 1.0 之间跳，集中度不稳定。
-- 结算：`netuid=34` 的 `top1_of_earning`，≥0.80 为 YES。
-- 边界：等于 0.80 为 YES；字段缺失为 VOID。
+- Why: Yugos `top1_of_earning` jumped between 0.85 / 0.893 / 1.0; concentration is unstable.
+- Settle: `netuid=34` `top1_of_earning` ≥ 0.80 → YES.
+- Edges: exactly 0.80 = YES; missing field = VOID.
 
-### Q5 — TrajectoryRL 第一名占比 ≤ 0.50
+### Q5 — TrajectoryRL top-miner share ≤ 0.50
 
-- 为什么问：TrajectoryRL 从 0.667 掉到 0.42，中间反弹到 0.6，方向不确定。
-- 结算：`netuid=11` 的 `top1_of_earning`，≤0.50 为 YES。
-- 边界：等于 0.50 为 YES；字段缺失为 VOID。
+- Why: TrajectoryRL fell from 0.667 to 0.42, then bounced to 0.6; direction is open.
+- Settle: `netuid=11` `top1_of_earning` ≤ 0.50 → YES.
+- Edges: exactly 0.50 = YES; missing field = VOID.
 
-### Q6 — Zeus 第一名占比 ≥ 0.50
+### Q6 — Zeus top-miner share ≥ 0.50
 
-- 为什么问：Zeus 从 0.396 / 0.325 / 0.413 跳到 0.565，是否站稳 0.50 是开放问题。
-- 结算：`netuid=18` 的 `top1_of_earning`，≥0.50 为 YES。
-- 边界：等于 0.50 为 YES；字段缺失为 VOID。
+- Why: Zeus moved 0.396 / 0.325 / 0.413 → 0.565; whether it holds 0.50 is open.
+- Settle: `netuid=18` `top1_of_earning` ≥ 0.50 → YES.
+- Edges: exactly 0.50 = YES; missing field = VOID.
 
-### Q7 — Chutes 验证者数 ≥ 21
+### Q7 — Chutes validators ≥ 21
 
-- 为什么问：Chutes 的验证者从 16→17→18→20，是少数验证者持续增加的大子网。
-- 结算：`netuid=64` 的 `validators`，≥21 为 YES。
-- 边界：等于 21 为 YES；子网注销为 VOID。
+- Why: Chutes validators grew 16 → 17 → 18 → 20; one of the few large subnets adding validators.
+- Settle: `netuid=64` `validators` ≥ 21 → YES.
+- Edges: exactly 21 = YES; deregistered = VOID.
 
-### Q8 — Desearch emission 总量 ≥ 295.0
+### Q8 — Desearch emission_total ≥ 295.0
 
-- 为什么问：Desearch 的 `emission_total` 从 294.9 缓慢降到 294.5，是否会跌破 295 是趋势题。
-- 结算：`netuid=22` 的 `emission_total`，≥295.0 为 YES。
-- 边界：等于 295.0 为 YES；字段缺失为 VOID。
+- Why: Desearch `emission_total` drifted from 294.9 to 294.5; a trend question.
+- Settle: `netuid=22` `emission_total` ≥ 295.0 → YES.
+- Edges: exactly 295.0 = YES; missing field = VOID.
 
-### Q9 — TAO/USDT 收盘 ≥ 150.00
+### Q9 — TAO/USDT close ≥ 150.00
 
-- 为什么问：TAO 当前 143.42，24 小时高点 148.71，距离 150 只差一步；是最直观的泛化题。
-- 结算：Gate.io `TAO_USDT` 日线，`open time=2026-12-12T00:00:00Z` 的 `close`，≥150.00 为 YES。
-- 边界：等于 150.00 为 YES；K 线缺失 2 小时后仍缺为 VOID；交易所改规则/停盘为 VOID。
+- Why: TAO is 143.42, 24h high 148.71 — one step from 150; the most intuitive general question.
+- Settle: Gate.io `TAO_USDT`, candle open time 2026-12-12T00:00:00Z, `close` ≥ 150.00 → YES.
+- Edges: exactly 150.00 = YES; missing candle after 2 hours = VOID; exchange halt = VOID.
 
-### Q10 — BTC/USDT 收盘 ≥ 45,000
+### Q10 — BTC/USDT close ≥ 45,000
 
-- 为什么问：BTC 当前 43,583.6，24 小时高点 48,339.3，波动大；给读者一个熟悉的参照题。
-- 结算：Gate.io `BTC_USDT` 日线，`open time=2026-12-12T00:00:00Z` 的 `close`，≥45,000 为 YES。
-- 边界：等于 45,000 为 YES；K 线缺失/停盘为 VOID。
+- Why: BTC is 43,583.6, 24h high 48,339.3 — volatile; a familiar reference question.
+- Settle: Gate.io `BTC_USDT`, candle open time 2026-12-12T00:00:00Z, `close` ≥ 45,000 → YES.
+- Edges: exactly 45,000 = YES; missing candle / halt = VOID.
 
-## 题目质量检查
+## Question quality check
 
-- 十道题都能用机器结算，不需要人来判。
-- 十道题在发布时都不是 0% 或 100%。
-- Q1–Q3 都是「增长是否持续」，相关性偏高；Q4–Q6 都是「集中度」，相关性偏高。第一版接受这一点，不把它包装成独立样本。
-- 价格题只用 Gate.io 一个源，是为了结算简单；如果老板要求多源交叉，改成「两家交易所都达到才算 YES」会显著提高争议成本，不建议第一版做。
+- All ten are machine-settleable; no human judgment.
+- None is 0% or 100% at open.
+- Q1–Q3 are all "does growth continue"; Q4–Q6 are all "concentration". They are correlated. The first version accepts this and does not present them as independent samples.
+- Price questions use one source (Gate.io) for simple settlement. Multi-source cross-checks would add dispute cost; not recommended for v1.
