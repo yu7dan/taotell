@@ -126,7 +126,7 @@ Exception: `resolving` longer than 2 hours → `void`, handled by `void_conditio
 
 - probability `p ∈ [0,1]`, two decimals
 - one-sentence reason + reason hash
-- commit-reveal: commit before close, reveal within 30 minutes after close; no reveal = invalid
+- commit-reveal: commit before `closes_at`, reveal before `reveal_ends_at`; no reveal = invalid; a committed-but-unrevealed submission triggers a one-question cooldown
 
 ### Scoring
 
