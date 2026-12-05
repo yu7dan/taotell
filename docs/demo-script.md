@@ -1,92 +1,94 @@
-# 2 分钟演示脚本
+# 2-Minute Demo Script
 
-原则：先写死镜头，再写代码。每个镜头都标了「必须为真」，做不到就不拍。
+Principle: write the shots first, then the code. Every shot has a "must be true" check; if it cannot be true, do not shoot it.
 
-## 0:00–0:08 · 开场
+Narration: English for the submission. A Chinese-subtitled cut for the owner is a separate file and is not stored in this repo.
 
-**画面**：Board 首屏。顶部一句话，下面 10 道题。
+## 0:00–0:08 · Opening
 
-**中文旁白**：
-「这是 Bittensor 子网的预测擂台。每个问题一个概率，到期用链上数据公开对答案。」
+**Screen**: Board, first screen. One line at the top, twenty questions below.
 
-**必须为真**：首屏不滚动就能看到产品定位、至少 6 道题、每道题的截止时间和共识概率。
+**Voiceover**:
+"This is a prediction subnet on Bittensor. Every question gets a probability, and every result is settled in public against a named data source: a pinned chain block or a named exchange candle."
 
-## 0:08–0:20 · 问题板
+**Must be true**: the first screen shows the positioning, at least six questions, the close time, and the consensus probability without scrolling.
 
-**画面**：鼠标缓慢下滚，停在 Q1。
+## 0:08–0:20 · Board
 
-**中文旁白**：
-「今天有 10 个问题：子网矿工数、收益集中度、验证者数、emission，还有两道价格题。每个问题都有明确的截止时间和结算源。」
+**Screen**: slow scroll, stop at Q1.
 
-**必须为真**：10 道题都是真实题，不是占位；类别和截止时间正确。
+**Voiceover**:
+"Twenty questions today: registered UIDs, earnings concentration, validator permits, emissions, and two price questions. Every question has a fixed close time and a fixed settlement source."
 
-## 0:20–0:35 · 问题详情
+**Must be true**: all ten are real questions, not placeholders; categories and close times are correct.
 
-**画面**：点开 Q1。标题、大号概率、规则四行。
+## 0:20–0:35 · Question detail
 
-**中文旁白**：
-「点开一个问题。规则在发布时就写死：结算源、截止时间、边界情况、无效怎么算。标题只是标题，规则才是判据。」
+**Screen**: open Q1. Title, large probability, five rules.
 
-**必须为真**：四行规则真实存在，且与结算器读的是同一份字段。
+**Voiceover**:
+"Open a question. The rules are frozen at creation: source, close time, edge cases, and what counts as void. The title is just a title; the rules are the contract."
 
-## 0:35–0:50 · 共识与分布
+**Must be true**: the five rules exist and read the same fields as the settler.
 
-**画面**：预测分布直方图；鼠标悬停在 0.72 那根柱子上；参与矿工列表。
+## 0:35–0:50 · Consensus and distribution
 
-**中文旁白**：
-「现在有 41 个矿工给了预测。共识不是平均值，是 stake 加权中位数；旁边同时公布分歧度，防止一个大户把共识拉走。」
+**Screen**: forecast histogram; hover over 0.72; participant list.
 
-**必须为真**：分布来自真实提交；加权中位数和分歧度是算出来的，不是写死的。
+**Voiceover**:
+"Three bootstrap miners have submitted. The consensus is not the mean; it is the stake-weighted median. Dispersion is published next to it so one large holder cannot drag the consensus. The label says bootstrap, not external users."
 
-## 0:50–1:05 · 矿工提交
+**Must be true**: the distribution comes from real submissions; the weighted median and dispersion are computed, not hardcoded.
 
-**画面**：矿工终端运行提交命令（概率 0.72 + 理由哈希），随后网页上出现这条 commit；如果演示托管入口，必须口播说明「这是托管入口，主路径是矿工自己的程序」。
+## 0:50–1:05 · Miner submission
 
-**中文旁白**：
-「矿工不是点网页表单，是跑矿工程序，通过 protocol 提交概率和理由的哈希。截止前只公开哈希，截止后才 reveal，所以抄不了别人的答案。」
+**Screen**: the miner terminal runs the submit command (probability 0.72 + reason hash), then the commit appears on the web. v1 does not demo web submission and does not mention a hosted entry.
 
-**必须为真**：提交走 miner → validator 协议；网页表单只是托管入口；commit hash 可在链上/数据库复查；未 reveal 会被标无效。
+**Voiceover**:
+"Miners do not click a web form. They run the miner program, which submits the probability and the reason hash through the protocol. Before close only the hash is public; after close it is revealed, so copying does not work."
 
-## 1:05–1:20 · 结算与得分
+**Must be true**: submission goes through the miner → validator protocol; the web is read-only; the commit hash is auditable in the validator log and, when anchored, by a chain tx; no reveal means invalid.
 
-**画面**：切到一道已结算的题。结果 YES，Brier 0.0784，单题分 0.9216，排行榜变化。
+## 1:05–1:20 · Settlement and score
 
-**中文旁白**：
-「到期后，链上快照公布结果，按 Brier 分数给每个人打分。猜对不是满分，给 0.72 比给 0.99 更值钱——因为校准比口号重要。」
+**Screen**: switch to a settled question. Outcome YES, Brier 0.0784, score 0.9216, leaderboard change.
 
-**必须为真**：至少一道题真的走完发布→截止→结算→计分；分数可复算。
+**Voiceover**:
+"When the question closes, the pinned snapshot is published and every miner is scored by Brier. 0.72 scores well because it was calibrated. A confident 0.99 scores better only when it is right, and much worse when it is wrong."
 
-## 1:20–1:35 · 战绩
+**Must be true**: at least one question actually went open → close → reveal → settle → score; the score can be recomputed. Show both a right and a wrong 0.99 if the board has one.
 
-**画面**：Track record 页。校准曲线、Brier 趋势、分类命中率、矿工榜。
+## 1:20–1:35 · Track record
 
-**中文旁白**：
-「这是这个子网的战绩：校准曲线、Brier 随时间、分类命中率。读者不用信任何一个模型，直接看历史。」
+**Screen**: Track record page. Calibration curve, Brier trend, hit rate by category, miner leaderboard.
 
-**必须为真**：曲线来自真实历史，不是手画的；至少 5 道已结算题。
+**Voiceover**:
+"This is the subnet's track record: calibration, Brier over time, hit rate by category. Readers do not have to trust a model; they can read the history."
 
-## 1:35–1:50 · 机制与攻击证据
+**Must be true**: the curve comes from real history; at least twenty questions have settled by the 01/09 shoot.
 
-**画面**：How it works 页。四步机制图 + 七类攻击的验证表。
+## 1:35–1:50 · Mechanism and attack evidence
 
-**中文旁白**：
-「机制不是嘴上说抗攻击。上线前我们跑了七类攻击：偷懒、抄袭、串通、女巫、旧答案、噪声、诚实基线。这是结果表。」
+**Screen**: How it works page. Four-step diagram + seven attack results.
 
-**必须为真**：七类攻击都有可复现的测试和结果；失败的项目要如实写。
+**Voiceover**:
+"The mechanism is not just a claim. Before launch we ran seven attack checks: lazy, copy, collusion, sybil, stale, noise, and an honest baseline. Each one is labeled live or simulated; with three bootstrap miners, sybil, collusion, and copy are simulated with synthetic keys and published raw results."
 
-## 1:50–2:00 · 收尾
+**Must be true**: all seven checks have a harness and raw results; simulated checks say simulated; failures are disclosed.
 
-**画面**：NetUID 与运行状态；最后一帧是 Board。
+## 1:50–2:00 · Close
 
-**中文旁白**：
-「子网在 Bittensor 测试网上跑着，NetUID 在这里。不是一个模型说自己准，是一群矿工在公开计分下竞争出来的。」
+**Screen**: NetUID and runtime status; last frame is the Board.
 
-**必须为真**：NetUID 真实存在；validator 和至少一个 miner 在跑。
+**Voiceover**:
+"The subnet is live on Bittensor testnet; the NetUID is here. This is not one model claiming accuracy. It is a group of miners competing under public scoring."
 
-## 如果时间不够，先砍
+**Must be true**: the NetUID exists; the validator and at least one miner are running.
 
-1. Q10 价格题（留 Q9 一道就够）
-2. 分类命中率（保留校准曲线和 Brier）
-3. 矿工榜（保留共识和分布）
+## If time is short, cut
 
-不能砍：规则四行、commit-reveal、真实结算、校准曲线、七类攻击、NetUID。
+1. Q10 price question (keep Q9)
+2. Category hit rates (keep calibration and Brier)
+3. Miner leaderboard (keep consensus and distribution)
+
+Never cut: the settlement rules, commit-reveal, real settlement, calibration curve, seven attack checks (live or simulated), NetUID.
