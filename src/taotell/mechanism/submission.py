@@ -209,14 +209,25 @@ def reveal(
     """Build, sign and append a Reveal for ``submission_id``."""
     protocol_q = protocol_question(question)
     miner_hotkey = safe_hotkey(keypair.ss58_address)
-    commit_record = store.records.commit_for_submission(question["id"], submission_id)
-    if commit_record is None:
+    candidates = [
+        record
+        for record in commits(store, question["id"])
+        if record.get("submission_id") == submission_id
+        and record.get("miner_hotkey") == miner_hotkey
+    ]
+    if not candidates:
         raise NoSubmission(f"no commit {submission_id} for {question['id']}")
+    commit_record = max(candidates, key=lambda record: (int(record["version"]), record["created_at"]))
+    if commit_record.get("schema") != 2:
+        raise SubmissionError("only schema-2 commits can be revealed")
+    closes = parse_utc(question["closes_at"])
+    latest = store.records.latest_commit(question["id"], miner_hotkey, closes)
+    if latest is None or latest["id"] != commit_record["id"]:
+        raise SubmissionError("reveal must target the latest commit version before closes_at")
     existing = store.records.reveal_for_submission(question["id"], submission_id)
     if existing is not None:
         return existing
     moment = _moment(now)
-    closes = parse_utc(question["closes_at"])
     if moment < closes:
         raise SubmissionError(f"reveal is not open until closes_at {question['closes_at']}")
     record = build_reveal(
@@ -247,27 +258,62 @@ def reveals(store: Store, question_id: str) -> list[dict[str, Any]]:
     return store.records.records(question_id, {"reveal"})
 
 
+def pair_problem(
+    question: dict[str, Any], commit_record: dict[str, Any], reveal_record: dict[str, Any]
+) -> str | None:
+    """Why a reveal does not pair with a commit, or ``None`` when it does.
+
+    The pair must agree on ``submission_id``, ``version`` (when the reveal
+    carries it) and ``schema``, and the reveal must recompute the commit
+    preimage. A schema-1 reveal therefore cannot score a schema-2 commit.
+    """
+    if commit_record.get("schema") != 2 or reveal_record.get("schema") != 2:
+        return "commit/reveal schema mismatch"
+    for field in ("question_id", "submission_id", "miner_hotkey"):
+        if reveal_record.get(field) != commit_record.get(field):
+            return f"reveal {field} does not match the commit"
+    if reveal_record.get("version") not in (None, commit_record.get("version")):
+        return "reveal version does not match the commit"
+    if reveal_record.get("commit_id") not in (None, commit_record.get("id")):
+        return "reveal commit_id does not match the commit"
+    expected = commit_hash(
+        chain_id=commit_record["chain_id"],
+        question_id=commit_record["question_id"],
+        miner_hotkey=commit_record["miner_hotkey"],
+        probability_bp=int(reveal_record["probability_bp"]),
+        reason=reveal_record["reason"],
+        nonce=reveal_record["nonce"],
+    )
+    if expected != commit_record.get("commit"):
+        return "reveal preimage does not match the commit"
+    return None
+
+
 def revealed_submissions(store: Store, question: dict[str, Any]) -> list[dict[str, Any]]:
-    """Latest commit per hotkey that has a matching reveal before the window ends."""
+    """Latest commit per hotkey with a valid, same-version reveal in the window."""
     closes = parse_utc(question["closes_at"])
     reveal_ends = parse_utc(question["reveal_ends_at"])
     by_submission = {record["submission_id"]: record for record in reveals(store, question["id"])}
-    latest: dict[str, dict[str, Any]] = {}
+    latest_commits: dict[str, dict[str, Any]] = {}
     for commit_record in commits(store, question["id"]):
-        created = parse_utc(commit_record["created_at"])
-        if created >= closes:
+        if parse_utc(commit_record["created_at"]) >= closes:
             continue
+        hotkey = commit_record["miner_hotkey"]
+        current = latest_commits.get(hotkey)
+        if current is None or int(commit_record["version"]) > int(current["version"]):
+            latest_commits[hotkey] = commit_record
+    found: list[dict[str, Any]] = []
+    for commit_record in latest_commits.values():
         reveal_record = by_submission.get(commit_record["submission_id"])
         if reveal_record is None:
             continue
         revealed_at = parse_utc(reveal_record["created_at"])
         if revealed_at < closes or revealed_at >= reveal_ends:
             continue
-        hotkey = commit_record["miner_hotkey"]
-        current = latest.get(hotkey)
-        if current is None or int(commit_record["version"]) > int(current["commit"]["version"]):
-            latest[hotkey] = {"commit": commit_record, "reveal": reveal_record}
-    return list(latest.values())
+        if pair_problem(question, commit_record, reveal_record) is not None:
+            continue
+        found.append({"commit": commit_record, "reveal": reveal_record})
+    return sorted(found, key=lambda item: item["commit"]["miner_hotkey"])
 
 
 def unrevealed_submissions(store: Store, question: dict[str, Any]) -> list[dict[str, Any]]:
@@ -309,6 +355,9 @@ def check_commit_consistency(
         )
         if parse_utc(reveal_record["created_at"]) < parse_utc(question["closes_at"]):
             errors.append("reveal created before closes_at")
+        problem = pair_problem(question, commit_record, reveal_record)
+        if problem:
+            errors.append(problem)
     except ProtocolError as exc:
         errors.append(f"reveal: {exc}")
     return errors

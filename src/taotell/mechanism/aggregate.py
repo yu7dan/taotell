@@ -3,7 +3,7 @@
 Weights are the frozen contract v2 formula in :mod:`taotell.subnet.scoring`.
 This module keeps the board's consensus rule, which is frozen as:
 
-* fewer than five submissions, or zero total stake -> unweighted statistics;
+* fewer than five submissions with a non-zero stake -> unweighted statistics;
 * otherwise stake-weighted, with one miner's weight capped at
   ``max(1 TAO, 3 * median(non-zero stakes))``.
 
@@ -129,9 +129,9 @@ def consensus(
 
     probabilities = [int(row["probability_bp"]) for row in rows]
     stakes = [int(row.get("stake_rao", 0)) for row in rows]
-    total_stake = sum(stakes)
+    nonzero_stake_n = sum(1 for stake in stakes if stake > 0)
     explicit_cap = None if stake_cap_tao is None else int(Decimal(str(stake_cap_tao)) * RAO_PER_TAO)
-    unweighted = len(rows) < MIN_CONSENSUS_N or total_stake == 0
+    unweighted = nonzero_stake_n < MIN_CONSENSUS_N
 
     if unweighted:
         return {

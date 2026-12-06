@@ -279,8 +279,10 @@ def cmd_questions_v2(store: Store, args: argparse.Namespace) -> int:
 def cmd_loop(store: Store, args: argparse.Namespace) -> int:
     from .live_loop import run_live_loop
 
+    # Demo/live-smoke artifacts never enter the official registry directory.
+    demo_store = store if store.root.name == "demo" else Store.open(store.root / "demo")
     result = run_live_loop(
-        store,
+        demo_store,
         netuid=args.netuid,
         field=args.field,
         op=args.op,

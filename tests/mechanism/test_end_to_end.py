@@ -2,9 +2,13 @@ from __future__ import annotations
 
 import json
 
-from taotell.mechanism.verify import verify_question
+import pytest
+
+from taotell.mechanism.store import Store
+from taotell.mechanism.verify import verify_all, verify_question
 
 from helpers import (
+    REPO_ROOT,
     FINALIZE_NOW,
     HOTKEY_A,
     HOTKEY_B,
@@ -86,6 +90,74 @@ def test_verify_detects_a_tampered_snapshot(tmp_path):
     report = verify_question(store, question["id"], now=FINALIZE_NOW)
     assert report["ok"] is False
     assert any("snapshot" in error for error in report["errors"])
+
+
+@pytest.mark.xfail(
+    reason="needs core RecordStore.verify record_id binding; re-test after rebase",
+    strict=False,
+)
+def test_resigned_commit_reveal_and_score_must_not_verify(tmp_path):
+    from taotell.subnet.protocol import commit_hash, seal
+
+    store = new_store(tmp_path)
+    question, _, _, _ = settled_question(store)
+    commits = [record for record in store.records.records(question["id"], {"commit"}) if record["miner_hotkey"] == HOTKEY_A]
+    commit = commits[0]
+    reveal = store.records.reveal_for_submission(question["id"], commit["submission_id"])
+    assert reveal is not None
+
+    new_probability = 9900
+    new_commit = seal(
+        {
+            **{key: value for key, value in commit.items() if key not in ("id", "signature")},
+            "commit": commit_hash(
+                chain_id=commit["chain_id"],
+                question_id=commit["question_id"],
+                miner_hotkey=commit["miner_hotkey"],
+                probability_bp=new_probability,
+                reason=reveal["reason"],
+                nonce=reveal["nonce"],
+            ),
+        },
+        MINER_A,
+    )
+    new_reveal = seal(
+        {
+            **{key: value for key, value in reveal.items() if key not in ("id", "signature")},
+            "probability_bp": new_probability,
+        },
+        MINER_A,
+    )
+    records_dir = store.root / "records" / question["id"]
+    (records_dir / f"{commit['id']}.json").write_text(json.dumps(new_commit))
+    (records_dir / f"{reveal['id']}.json").write_text(json.dumps(new_reveal))
+
+    for score in store.records.records(question["id"], {"score"}):
+        if score["miner_hotkey"] != HOTKEY_A:
+            continue
+        rebuilt = seal(
+            {
+                **{key: value for key, value in score.items() if key not in ("id", "signature")},
+                "probability_bp": new_probability,
+                "brier_bp": 1,
+                "score_bp": 9999,
+            },
+            OPERATOR,
+        )
+        (records_dir / f"{score['id']}.json").write_text(json.dumps(rebuilt))
+
+    report = verify_question(store, question["id"], now=FINALIZE_NOW)
+    assert report["ok"] is False
+
+
+def test_demo_artifacts_are_separate_from_the_official_registry():
+    demo = Store.open(REPO_ROOT / "data" / "demo")
+    official = REPO_ROOT / "data" / "questions"
+    assert len(list(official.glob("*.json"))) == 10
+    assert not any(path.name.startswith("sn58-live-") for path in official.glob("*.json"))
+    report = verify_all(demo)
+    assert report["ok"], report["errors"]
+    assert report["n_questions"] == 1
 
 
 def test_unrevealed_commit_scores_nothing(tmp_path):
