@@ -59,7 +59,8 @@ The first screen states what the product is in one sentence. No marketing copy.
 
 - large consensus probability + dispersion
 - distribution of miner forecasts (histogram)
-- five settlement rules: `source / anchor / close + reveal / edge cases / void`
+- five settlement rules: `source / anchor / rule / window / void conditions`
+  (the first four are a table; void conditions are a separate block)
 - timeline: open → close → resolve → score
 - after settlement: outcome, each miner's score, reason hashes
 - miner entry: in v1 the canonical path is the CLI/program; the web is read-only and does not submit
