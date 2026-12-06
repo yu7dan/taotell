@@ -11,6 +11,7 @@ data call, no fake numbers. With an empty ``data/`` the site says so.
 from __future__ import annotations
 
 import argparse
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -25,13 +26,44 @@ from taotell.api import (
     site_pages,
     views,
 )
+from taotell.api.static_api import API_DIRECTORY, API_README, static_api_files
+
+
+def _write_static_api(dataset: Dataset, out_dir: Path) -> int:
+    """Write the frozen JSON API and drop snapshots that no longer exist."""
+    files = static_api_files(dataset)
+    api_dir = out_dir / API_DIRECTORY
+    api_dir.mkdir(parents=True, exist_ok=True)
+    for relative, payload in files.items():
+        target = api_dir / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(
+            json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+    written = set(files)
+    for path in sorted(api_dir.rglob("*.json")):
+        relative = path.relative_to(api_dir).as_posix()
+        if relative not in written:
+            path.unlink()
+    # leave no empty directories behind after deleting stale question/miner files
+    for directory in sorted(api_dir.rglob("*"), reverse=True):
+        if directory.is_dir() and not any(directory.iterdir()):
+            directory.rmdir()
+    (api_dir / "README.md").write_text(API_README, encoding="utf-8")
+    return len(files)
 
 
 def build(
-    data_dir: Path, out_dir: Path, *, now: str | None = None, label: str | None = None
+    data_dir: Path,
+    out_dir: Path,
+    *,
+    now: str | None = None,
+    label: str | None = None,
+    static_api: bool = False,
 ) -> dict[str, object]:
     dataset = Dataset.load(data_dir, now=now)
-    pages = site_pages(dataset, now=now, label=label)
+    pages = site_pages(dataset, now=now, label=label, static_api=static_api)
     out_dir.mkdir(parents=True, exist_ok=True)
 
     stylesheet = Path(__file__).resolve().parents[1] / "src" / "taotell" / "api" / "assets" / "style.css"
@@ -54,9 +86,12 @@ def build(
                 path.unlink()
                 removed += 1
 
+    api_files = _write_static_api(dataset, out_dir) if static_api else 0
+
     return {
         "pages": sorted(pages),
         "label": label,
+        "static_api_files": api_files,
         "questions": len(dataset.questions),
         "settled": len(dataset.settled()),
         "records": sum(len(rows) for rows in dataset.records.values()),
@@ -76,9 +111,16 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="visible banner on every page, for builds from synthetic fixtures",
     )
+    parser.add_argument(
+        "--static-api",
+        action="store_true",
+        help="also write the JSON API snapshot under <out>/api/",
+    )
     args = parser.parse_args(argv)
 
-    summary = build(Path(args.data), Path(args.out), now=args.now, label=args.label)
+    summary = build(
+        Path(args.data), Path(args.out), now=args.now, label=args.label, static_api=args.static_api
+    )
     print(f"built {args.out}")
     for page in summary["pages"]:
         print(f"  {page}")
@@ -86,7 +128,7 @@ def main(argv: list[str] | None = None) -> int:
         f"questions={summary['questions']} settled={summary['settled']} "
         f"records={summary['records']} skipped_files={summary['skipped_files']} "
         f"removed_pages={summary['removed_pages']} generated_at={summary['generated_at']} "
-        f"label={summary['label'] or '-'}"
+        f"label={summary['label'] or '-'} static_api_files={summary['static_api_files']}"
     )
     return 0
 

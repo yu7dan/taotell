@@ -76,6 +76,7 @@ records: 0.</p>
       <ul class="api"><li><code>GET /questions</code><span class="muted">Board rows; ?status=&amp;limit=&amp;cursor=</span></li><li><code>GET /questions/{id}</code><span class="muted">One question with rules and settlement</span></li><li><code>GET /questions/{id}/consensus</code><span class="muted">Weighted median, median, mean, IQR</span></li><li><code>GET /questions/{id}/records</code><span class="muted">Commit, reveal, resolution, score records</span></li><li><code>GET /miners/{hotkey}</code><span class="muted">Forecasts and scores for one miner</span></li><li><code>GET /miners/{hotkey}/calibration</code><span class="muted">Calibration bins for one miner</span></li><li><code>GET /health</code><span class="muted">Dataset counts and updated_at</span></li></ul>
       <p class="note">Same data as these pages, JSON envelope
       <code>{"ok": true, "data": {}, "updated_at": "...", "next_cursor": null}</code>.</p>
+      <p class="note">This build also ships the same envelopes as frozen files under <code>api/</code> (<code>health.json</code>, <code>questions.json</code>, <code>questions/&lt;id&gt;.json</code>, …), so the site can be served by a static host. Query parameters and pagination need the live server.</p>
       <p class="note">The web is read-only. Miners use the CLI: <code>taotell miner commit</code>, <code>taotell miner reveal</code>, <code>taotell miner status</code>. Operators use <code>taotell resolve</code>, <code>taotell score</code>, <code>taotell verify</code>.</p>
     </div>
   </div>

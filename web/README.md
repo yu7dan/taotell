@@ -22,6 +22,46 @@ that port: a generated page is served from `web/` first, the API only answers
 paths without `.html`. The static pages also open directly from `file://`; there
 is no CDN, no web font, and no client-side data fetch.
 
+## Static API
+
+```sh
+.venv/bin/python scripts/build_site.py --data data --out web --static-api
+```
+
+`--static-api` additionally writes the read-only API as frozen JSON under
+`web/api/`, using the same dataset and the same router as `taotell serve`
+(`taotell.api.server.route`), so the envelopes and `data` match a live response
+for the same observation instant:
+
+| file | live equivalent |
+|---|---|
+| `api/health.json` | `GET /health` |
+| `api/questions.json` | `GET /questions` (complete list) |
+| `api/questions/<id>.json` | `GET /questions/<id>` |
+| `api/questions/<id>/consensus.json` | `GET /questions/<id>/consensus` |
+| `api/questions/<id>/records.json` | `GET /questions/<id>/records` (complete list) |
+| `api/miners/<hotkey>.json` | `GET /miners/<hotkey>` |
+| `api/miners/<hotkey>/calibration.json` | `GET /miners/<hotkey>/calibration` |
+
+A static host cannot evaluate query strings, so these files are complete and
+`next_cursor` is always `null`; `?status=`, `?limit=` and `?cursor=` need the live
+server. Stale snapshots (a question or miner that disappeared) are deleted on the
+next `--static-api` build. `api/README.md` repeats this next to the files.
+
+## Deploying (Vercel)
+
+`web/` is pure static: HTML, one local stylesheet, inline SVG and the frozen JSON
+above. No CDN script, no external font, no analytics, no environment variable, no
+secret. It can be published as is:
+
+```sh
+npx vercel          # preview, from the repository root (vercel.json sets outputDirectory: web)
+npx vercel --prod   # production — owner's account, not run by CI or agents
+```
+
+Full notes, including what is *not* deployed (the live Python API) and the
+pre-deploy checks, are in [`deploy/vercel.md`](../deploy/vercel.md).
+
 ## Pages
 
 | file | content |

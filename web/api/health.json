@@ -1,0 +1,14 @@
+{
+  "data": {
+    "miners": 0,
+    "questions": 0,
+    "records": 0,
+    "settled": 0,
+    "skipped_files": 0,
+    "status": "ok",
+    "updated_at": null
+  },
+  "next_cursor": null,
+  "ok": true,
+  "updated_at": null
+}
