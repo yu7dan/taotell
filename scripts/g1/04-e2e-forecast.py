@@ -20,7 +20,7 @@ import argparse
 import asyncio
 import threading
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -46,6 +46,7 @@ from taotell.subnet.scoring import (
     score_bp,
     to_u16,
 )
+from taotell.subnet.snapshot import capture_chain_snapshot, write_snapshot
 from taotell.subnet.store import RecordStore
 from taotell.subnet.validator import ValidatorHTTPServer, ValidatorService
 
@@ -102,7 +103,12 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
     operator = getattr(validator_signer, "hotkey", validator_signer)
 
     store = RecordStore(Path(args.data_dir) / "data")
-    service = ValidatorService(question=question, store=store, operator=operator)
+    service = ValidatorService(
+        question=question,
+        store=store,
+        operator=operator,
+        dispute_window=timedelta(seconds=args.dispute_seconds),
+    )
     server = ValidatorHTTPServer(service, host="127.0.0.1", port=args.port)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -158,22 +164,25 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
             report["outcome"] = outcome
             report["miner_uid"] = miner_uid
 
-            snapshot = {
-                "path": f"data/snapshots/{chain_id}/{anchor['block_number']}.json",
-                "sha256": "sha256:" + _snapshot_digest(args.netuid, anchor, observed),
-                "state_hash": "sha256:" + _snapshot_digest(args.netuid, anchor, observed, salt="state"),
-            }
-            finalized = service.finalize(
+            document = await capture_chain_snapshot(chain, args.netuid, anchor["block_number"])
+            snapshot = write_snapshot(
+                Path(args.data_dir) / "data" / "snapshots" / chain_id / f"{anchor['block_number']}.json",
+                document,
+            )
+            report["snapshot"] = {"path": str(snapshot.path), **snapshot.reference()}
+            proposed = service.propose_resolution(
                 observed={"raw": str(observed), "value": observed},
                 outcome=outcome,
-                anchor=anchor,
-                source_snapshot=snapshot,
-                stakes_rao=stakes,
-                coldkeys=coldkeys,
+                snapshot=snapshot,
                 now=parse_utc(question["resolves_at"]) + _epsilon() * 2,
             )
-            report["resolution"] = finalized["resolution"]
-            report["scores"] = finalized["scores"]
+            finalized = service.confirm_resolution(
+                proposed["id"],
+                now=parse_utc(question["resolves_at"]) + _epsilon() * 2 + timedelta(seconds=args.dispute_seconds + 1),
+            )
+            report["proposed_resolution_id"] = proposed["id"]
+            report["resolution"] = finalized
+            report["scores"] = service.store.records(question["id"], {"score"})
             report["stake_rao"] = stakes.get(miner_signer.ss58_address, 0)
 
             contract_weights = service.weights(coldkeys)
@@ -240,18 +249,6 @@ def _epsilon():
     return timedelta(seconds=1)
 
 
-def _snapshot_digest(netuid: int, anchor: dict[str, Any], observed: int, salt: str = "snapshot") -> str:
-    import hashlib
-    import json
-
-    payload = json.dumps(
-        {"salt": salt, "netuid": netuid, "anchor": anchor, "observed": observed},
-        sort_keys=True,
-        separators=(",", ":"),
-    )
-    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     add_identity_args(parser)
@@ -263,6 +260,12 @@ def main() -> None:
     parser.add_argument("--probability-bp", type=int, default=8000)
     parser.add_argument("--reason", default="UID count grows with every registration")
     parser.add_argument("--data-dir", default="data/local/g1")
+    parser.add_argument(
+        "--dispute-seconds",
+        type=int,
+        default=60,
+        help="demo dispute window (the contract default is 24h)",
+    )
     parser.add_argument("--port", type=int, default=0)
     parser.add_argument("--miner-wallet-name", default=None)
     parser.add_argument("--miner-hotkey", default=None)

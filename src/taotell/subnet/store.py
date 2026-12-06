@@ -123,10 +123,15 @@ class RecordStore:
     def commit_for_submission(
         self, question_id: str, submission_id: str
     ) -> dict[str, Any] | None:
-        for record in self.records(question_id, {"commit"}):
-            if record.get("submission_id") == submission_id:
-                return record
-        return None
+        """Newest version of the commit with this submission id (v2, or v1 reveal)."""
+        candidates = [
+            record
+            for record in self.records(question_id, {"commit"})
+            if record.get("submission_id") == submission_id
+        ]
+        if not candidates:
+            return None
+        return max(candidates, key=lambda record: (int(record.get("version", 1)), record["created_at"]))
 
     def reveal_for_submission(
         self, question_id: str, submission_id: str
@@ -154,27 +159,61 @@ class RecordStore:
         lines = self._journal_lines()
         return lines[-1]["line_hash"] if lines else GENESIS_HASH
 
+    def journal_head(self) -> str:
+        return self._last_journal_hash()
+
     def verify(self) -> dict[str, Any]:
-        """Recompute every record id and the journal hash chain."""
+        """Bind every journal line to its record file, then look for orphans.
+
+        A consistent rewrite of a record (same key, new body, new signature) is
+        caught because the journal line still names the old ``record_id``,
+        ``type``, ``question_id`` and ``created_at``. A record file nobody
+        journaled is an orphan and also an error.
+        """
         problems: list[str] = []
         previous = GENESIS_HASH
-        for index, line in enumerate(self._journal_lines()):
+        referenced: set[str] = set()
+        lines = self._journal_lines()
+        for index, line in enumerate(lines):
             body = {key: value for key, value in line.items() if key != "line_hash"}
             if line.get("prev_hash") != previous:
                 problems.append(f"journal line {index}: prev_hash mismatch")
             if line.get("line_hash") != digest(body):
                 problems.append(f"journal line {index}: line_hash mismatch")
             previous = line.get("line_hash", previous)
-            record_path = self._record_path(line["question_id"], line["record_id"])
+            record_id = line.get("record_id")
+            referenced.add(record_id)
+            record_path = self._record_path(line["question_id"], record_id)
             if not record_path.exists():
-                problems.append(f"journal line {index}: missing record {line['record_id']}")
+                problems.append(f"journal line {index}: missing record file {record_id}")
                 continue
             try:
-                verify_record(json.loads(record_path.read_text(encoding="utf-8")))
-            except Exception as error:  # noqa: BLE001 - any verification failure is a problem
-
-                problems.append(f"journal line {index}: {error}")
-        return {"ok": not problems, "problems": problems}
+                record = json.loads(record_path.read_text(encoding="utf-8"))
+                verify_record(record)
+            except Exception as error:  # noqa: BLE001 - any failure is a problem
+                problems.append(f"journal line {index}: record does not verify: {error}")
+                continue
+            if record.get("id") != record_id:
+                problems.append(
+                    f"journal line {index}: file id {record.get('id')} != journal record_id {record_id}"
+                )
+            if record.get("type") != line.get("type"):
+                problems.append(f"journal line {index}: type {record.get('type')} != {line.get('type')}")
+            if record.get("question_id") != line.get("question_id"):
+                problems.append(f"journal line {index}: question_id mismatch")
+            if record_time(record) != line.get("created_at"):
+                problems.append(f"journal line {index}: created_at mismatch")
+        records_root = self.root / "records"
+        if records_root.exists():
+            for path in sorted(records_root.rglob("*.json")):
+                if path.stem not in referenced:
+                    problems.append(f"orphan record file not in journal: {path.relative_to(self.root)}")
+        return {
+            "ok": not problems,
+            "problems": problems,
+            "journal_lines": len(lines),
+            "journal_head": previous,
+        }
 
 
 def _write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
