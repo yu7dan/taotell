@@ -12,8 +12,13 @@ def test_empty_board_has_no_rows_and_no_numbers(empty_dataset: Dataset) -> None:
     assert board["rows"] == []
     assert board["counts"] == {
         "questions": 0,
+        "scheduled": 0,
         "open": 0,
         "locked": 0,
+        "resolving": 0,
+        "resolved": 0,
+        "void": 0,
+        "awaiting": 0,
         "settled": 0,
         "forecasts": 0,
         "miners": 0,

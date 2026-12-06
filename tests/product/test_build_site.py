@@ -278,3 +278,16 @@ def test_advertised_miner_commands_are_real(tmp_path: Path, settled_data: Path) 
     # the routes the page advertises exist in the CLI dispatcher
     assert ("miner", "commit") in cli.MECHANISM_ROUTES
     assert ("miner", "reveal") in cli.MECHANISM_ROUTES
+
+
+def test_hero_heading_is_a_headline(tmp_path: Path, settled_data: Path) -> None:
+    out = tmp_path / "web"
+    build_site.build(settled_data, out, now="2026-12-19T13:00:00Z")
+    css = (out / "assets" / "style.css").read_text(encoding="utf-8")
+    hero = css.split(".lead h1 {", 1)[1].split("}", 1)[0]
+    assert "font-size: clamp(28px, 3.2vw, 34px)" in hero
+    assert "font-weight: 600" in hero
+    assert "line-height: 1.25" in hero
+    assert "max-width: 900px" in hero
+    # no smaller override may shrink the hero on narrow screens
+    assert ".lead h1 { font-size" not in css

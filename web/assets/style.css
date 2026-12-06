@@ -134,15 +134,27 @@ nav.tabs a[aria-current="page"] { background: var(--accent-soft); color: var(--a
 
 /* lead + stats */
 .lead { margin: 22px 0 4px; }
-/* The lead line is the page's <h1>; it keeps the paragraph look on purpose. */
+/* The lead line is the page's <h1>: the hero, not body text. */
 .lead h1 {
   margin: 0;
-  font-size: 17px;
-  font-weight: 400;
-  line-height: 1.5;
-  letter-spacing: 0;
-  max-width: 68ch;
-  color: #262622;
+  font-size: clamp(28px, 3.2vw, 34px);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  max-width: 900px;
+  color: var(--fg);
+}
+
+/* wave banner: when this question wave opens, how big it is, when it settles */
+.wave {
+  margin: 14px 0 0;
+  padding: 9px 14px;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 8px 8px 0;
+  background: var(--accent-soft);
+  color: #1c3f74;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
 }
 
 .stats {
@@ -221,11 +233,13 @@ nav.tabs a[aria-current="page"] { background: var(--accent-soft); color: var(--a
   white-space: nowrap;
 }
 
+.status-scheduled { color: var(--accent); border-color: #cfdcf3; background: var(--accent-soft); }
 .status-open { color: var(--good); border-color: #bfe0d0; background: #f2f9f5; }
 .status-locked { color: var(--warn); border-color: #ecd9b0; background: #fdf8ec; }
 .status-resolving { color: var(--warn); border-color: #ecd9b0; background: #fdf8ec; }
 .status-resolved { color: var(--accent); border-color: #cfdcf3; background: var(--accent-soft); }
 .status-void { color: var(--bad); border-color: #f0c8c2; background: #fdf3f2; }
+.status-awaiting { color: var(--warn); border-color: #ecd9b0; background: #fdf8ec; }
 
 /* cards and layout */
 .grid2 {
@@ -401,7 +415,6 @@ footer.site {
   .qrow-prob { grid-area: prob; align-self: center; }
   .qrow-status { grid-area: status; text-align: left; }
   .qrow-meta { font-size: 12px; }
-  .lead p { font-size: 16px; }
   .status { white-space: normal; }
 }
 

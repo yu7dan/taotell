@@ -30,7 +30,7 @@ from taotell.api import (
 def build(
     data_dir: Path, out_dir: Path, *, now: str | None = None, label: str | None = None
 ) -> dict[str, object]:
-    dataset = Dataset.load(data_dir)
+    dataset = Dataset.load(data_dir, now=now)
     pages = site_pages(dataset, now=now, label=label)
     out_dir.mkdir(parents=True, exist_ok=True)
 

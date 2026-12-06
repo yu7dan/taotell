@@ -15,7 +15,14 @@ from typing import Any
 
 from . import facts as facts_module
 from .consensus import consensus as compute_consensus
-from .dataset import Dataset, format_utc, parse_utc, record_sort_time
+from .dataset import (
+    DISPLAY_STATUSES,
+    Dataset,
+    format_utc,
+    parse_utc,
+    record_sort_time,
+    short_utc,
+)
 
 POSITIONING = (
     "TaoTell is a prediction subnet on Bittensor: miners submit one probability per question, "
@@ -33,15 +40,13 @@ CATEGORY_LABELS = {
     "price": "Price",
 }
 
-STATUS_LABELS = {
-    "draft": "draft",
-    "open": "open",
-    "locked": "locked",
-    "resolving": "resolving",
-    "resolved": "resolved",
-    "void": "void",
-    "archived": "archived",
-}
+def status_label(question: dict[str, Any]) -> str:
+    """What a reader sees: a scheduled question says when it opens, not "draft"."""
+    status = str(question.get("display_status") or "awaiting")
+    if status == "scheduled":
+        opens = short_utc(question.get("opens_at"))
+        return f"Opens {opens}" if opens else "scheduled"
+    return status
 
 def category_label(category: str) -> str:
     return CATEGORY_LABELS.get(category, category or "uncategorized")
@@ -204,11 +209,12 @@ def histogram(submissions: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def timeline(question: dict[str, Any], resolution: dict[str, Any] | None, has_scores: bool) -> list[dict[str, str]]:
-    status = question.get("status", "draft")
-    reached_close = status in ("locked", "resolving", "resolved", "void", "archived")
-    reached_resolve = status in ("resolving", "resolved", "void", "archived")
+    status = str(question.get("display_status") or "awaiting")
+    reached_open = status in ("open", "locked", "resolving", "resolved", "void")
+    reached_close = status in ("locked", "resolving", "resolved", "void")
+    reached_resolve = status in ("resolving", "resolved", "void")
     steps = [
-        {"label": "Open", "at": question.get("opens_at"), "state": "done" if status != "draft" else "pending"},
+        {"label": "Open", "at": question.get("opens_at"), "state": "done" if reached_open else "pending"},
         {"label": "Close", "at": question.get("closes_at"), "state": "done" if reached_close else "pending"},
         {
             "label": "Reveal ends",
@@ -355,7 +361,9 @@ def question_view(dataset: Dataset, question_id: str) -> dict[str, Any] | None:
     aggregate = compute_consensus(question_id, revealed)
     return {
         "question": _question_payload(question),
-        "status": question.get("status"),
+        "status": question["display_status"],
+        "status_label": status_label(question),
+        "raw_status": question["raw_status"],
         "category_label": category_label(question.get("category", "")),
         "consensus": aggregate,
         "forecasts_total": len(forecasts),
@@ -386,6 +394,40 @@ def question_view(dataset: Dataset, question_id: str) -> dict[str, Any] | None:
     }
 
 
+def wave(dataset: Dataset) -> dict[str, Any] | None:
+    """First-screen line: when the wave opens, how many questions, when it settles.
+
+    Derived from the loaded question files, never hardcoded: with no questions
+    there is no wave line, which is what an empty store should show.
+    """
+    if not dataset.questions:
+        return None
+    opens = [parse_utc(q.get("opens_at")) for q in dataset.questions.values()]
+    resolves = [format_utc(parse_utc(q.get("resolves_at")))[:10] for q in dataset.questions.values() if parse_utc(q.get("resolves_at"))]
+    opens = [value for value in opens if value is not None]
+    if not resolves:
+        return {
+            "label": "Wave 1",
+            "opens_at": short_utc(format_utc(min(opens))) if opens else None,
+            "questions": len(dataset.questions),
+            "settles": None,
+            "later": [],
+        }
+    # Most questions settle on the first date; a few price questions settle a day
+    # later. Publish both instead of rounding the wave up to a single date.
+    counts: dict[str, int] = {}
+    for date in resolves:
+        counts[date] = counts.get(date, 0) + 1
+    settle_dates = sorted(counts)
+    return {
+        "label": "Wave 1",
+        "opens_at": short_utc(format_utc(min(opens))) if opens else None,
+        "questions": len(dataset.questions),
+        "settles": settle_dates[0],
+        "later": [{"date": date, "questions": counts[date]} for date in settle_dates[1:]],
+    }
+
+
 def board(dataset: Dataset, *, now: str | None = None) -> dict[str, Any]:
     rows = []
     for question_id in dataset.question_ids():
@@ -399,8 +441,10 @@ def board(dataset: Dataset, *, now: str | None = None) -> dict[str, Any]:
                 "category": question["category"],
                 "category_label": category_label(question["category"]),
                 "closes_at": question.get("closes_at"),
-                "status": question.get("status"),
-                "status_label": STATUS_LABELS.get(question.get("status", ""), question.get("status", "")),
+                "opens_at": question.get("opens_at"),
+                "status": question["display_status"],
+                "status_label": status_label(question),
+                "raw_status": question["raw_status"],
                 "consensus": aggregate["weighted_median"],
                 "consensus_pct": percent(aggregate["weighted_median"]),
                 "participants": aggregate["n"],
@@ -408,15 +452,23 @@ def board(dataset: Dataset, *, now: str | None = None) -> dict[str, Any]:
                 "has_resolution": question_id in dataset.resolutions,
             }
         )
-    counts = {
-        "questions": len(rows),
-        "open": sum(1 for row in rows if row["status"] == "open"),
-        "locked": sum(1 for row in rows if row["status"] == "locked"),
-        "settled": len(dataset.settled()),
-        "forecasts": sum(row["participants"] for row in rows),
-        "miners": len(dataset.miners()),
+    counts = {"questions": len(rows)}
+    for status in DISPLAY_STATUSES:
+        counts[status] = sum(1 for row in rows if row["status"] == status)
+    # `settled` is the finalized-resolution count (resolved + void), which is
+    # what the track record can actually show; `resolved`/`void` above are the
+    # per-question display states.
+    counts["settled"] = len(dataset.settled())
+    counts["forecasts"] = sum(row["participants"] for row in rows)
+    counts["miners"] = len(dataset.miners())
+    return {
+        "rows": rows,
+        "counts": counts,
+        "positioning": POSITIONING,
+        "wave": wave(dataset),
+        "updated_at": dataset.updated_at(),
+        "now": now,
     }
-    return {"rows": rows, "counts": counts, "positioning": POSITIONING, "updated_at": dataset.updated_at(), "now": now}
 
 
 def _calibration_bins(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -536,7 +588,7 @@ def miner_view(dataset: Dataset, hotkey: str) -> dict[str, Any] | None:
                 {
                     "question_id": question_id,
                     "title": question["title"],
-                    "status": question.get("status"),
+                    "status": question["display_status"],
                     "probability": submission["probability"],
                     "revealed": submission["valid"],
                     "stake_tao": submission["stake_tao"],

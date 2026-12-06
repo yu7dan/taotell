@@ -120,11 +120,18 @@ def render_board(view: dict[str, Any], *, generated: str, banner: str | None = N
                 return "1 miner"
             return f"{row['participants']} miners"
 
+        def when_label(row: dict[str, Any]) -> str:
+            # A scheduled question has no activity yet; its open time is the
+            # useful fact, not the word "scheduled".
+            if row["status"] == "scheduled":
+                return row["status_label"]
+            return f"Closes {row['closes_at']}"
+
         body_rows = "".join(
             f"""<a class="qrow" href="{prefix}questions/{esc(row['id'])}.html">
   <div class="qrow-main">
     <div class="qrow-title">{esc(row['title'])}</div>
-    <div class="qrow-meta"><span class="chip">{esc(row['category_label'])}</span><span>Closes {esc(row['closes_at'])}</span><span>{participants_label(row)}</span></div>
+    <div class="qrow-meta"><span class="chip">{esc(row['category_label'])}</span><span>{esc(when_label(row))}</span><span>{participants_label(row)}</span></div>
   </div>
   <div class="qrow-prob"><span class="prob">{esc(row['consensus_pct'])}</span><span class="prob-cap">{'consensus' if row['participants'] else 'no consensus'}</span></div>
   <div class="qrow-status"><span class="status status-{esc(row['status'])}">{esc(row['status_label'])}</span></div>
@@ -142,16 +149,29 @@ no question, no consensus and no track record to show. When the mechanism workst
 question file, run <code>python scripts/build_site.py</code> and it appears here.</div>"""
 
     stats = f"""<dl class="stats">
-  <div><dt>Questions</dt><dd>{counts['questions']}</dd></div>
+  <div><dt>Scheduled</dt><dd>{counts['scheduled']}</dd></div>
   <div><dt>Open</dt><dd>{counts['open']}</dd></div>
+  <div><dt>Locked</dt><dd>{counts['locked']}</dd></div>
   <div><dt>Settled</dt><dd>{counts['settled']}</dd></div>
   <div><dt>Miners</dt><dd>{counts['miners']}</dd></div>
   <div><dt>Forecasts</dt><dd>{counts['forecasts']}</dd></div>
 </dl>"""
 
+    wave_line = ""
+    wave = view.get("wave")
+    if wave:
+        parts = [f"{wave['label']} opens {wave['opens_at']}" if wave.get("opens_at") else wave["label"]]
+        parts.append(f"{wave['questions']} question{'s' if wave['questions'] != 1 else ''}")
+        if wave.get("settles"):
+            parts.append(f"settles {wave['settles']}")
+            for later in wave.get("later", []):
+                parts.append(f"{later['questions']} later on {later['date']}")
+        wave_line = f'<p class="wave">{esc(" · ".join(parts))}</p>'
+
     body = f"""<section class="lead">
   <h1>{esc(view['positioning'])}</h1>
 </section>
+{wave_line}
 {stats}
 <section aria-label="Questions">
 {board}
@@ -387,7 +407,7 @@ def render_question(view: dict[str, Any], *, generated: str, banner: str | None 
     body = f"""<p class="breadcrumb"><a href="{prefix}index.html">← Board</a></p>
 <div class="qhead">
   <span class="chip">{esc(view['category_label'])}</span>
-  <span class="status status-{esc(view['status'])}">{esc(view['status'])}</span>
+  <span class="status status-{esc(view['status'])}">{esc(view['status_label'])}</span>
 </div>
 <h1>{esc(question.get("title", ""))}</h1>
 <p class="mono small muted">{esc(question.get("id", ""))}</p>
