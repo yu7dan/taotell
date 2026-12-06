@@ -154,8 +154,14 @@ nav.tabs a[aria-current="page"] { background: var(--accent-soft); color: var(--a
   background: var(--accent-soft);
   color: #1c3f74;
   font-size: 13.5px;
+  line-height: 1.5;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
+
+/* one line per wave: the text wraps inside the block, never widens the page */
+.wave-line { display: block; }
+.wave-line + .wave-line { margin-top: 2px; }
 
 .stats {
   display: flex;

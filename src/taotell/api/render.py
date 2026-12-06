@@ -151,21 +151,26 @@ question file, run <code>python scripts/build_site.py</code> and it appears here
   <div><dt>Forecasts</dt><dd>{counts['forecasts']}</dd></div>
 </dl>"""
 
-    wave_line = ""
-    wave = view.get("wave")
-    if wave:
-        parts = [f"{wave['label']} opens {wave['opens_at']}" if wave.get("opens_at") else wave["label"]]
-        parts.append(f"{wave['questions']} question{'s' if wave['questions'] != 1 else ''}")
-        if wave.get("settles"):
-            parts.append(f"settles {wave['settles']}")
-            for later in wave.get("later", []):
-                parts.append(f"{later['questions']} later on {later['date']}")
-        wave_line = f'<p class="wave">{esc(" · ".join(parts))}</p>'
+    wave_lines = ""
+    waves = view.get("waves") or []
+    if waves:
+        lines = []
+        for wave in waves:
+            parts = [
+                f"{wave['label']} opens {wave['opens_at']}" if wave.get("opens_at") else wave["label"]
+            ]
+            parts.append(f"{wave['questions']} question{'s' if wave['questions'] != 1 else ''}")
+            if wave.get("settles"):
+                parts.append(f"settles {wave['settles']}")
+                for later in wave.get("later", []):
+                    parts.append(f"{later['questions']} later on {later['date']}")
+            lines.append(f'<span class="wave-line">{esc(" · ".join(parts))}</span>')
+        wave_lines = f'<div class="wave">{"".join(lines)}</div>'
 
     body = f"""<section class="lead">
   <h1>{esc(view['positioning'])}</h1>
 </section>
-{wave_line}
+{wave_lines}
 {stats}
 <section aria-label="Questions">
 {board}

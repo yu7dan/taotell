@@ -394,38 +394,46 @@ def question_view(dataset: Dataset, question_id: str) -> dict[str, Any] | None:
     }
 
 
-def wave(dataset: Dataset) -> dict[str, Any] | None:
-    """First-screen line: when the wave opens, how many questions, when it settles.
+def waves(dataset: Dataset) -> list[dict[str, Any]]:
+    """First-screen lines: one entry per wave, grouped by ``opens_at``.
 
-    Derived from the loaded question files, never hardcoded: with no questions
-    there is no wave line, which is what an empty store should show.
+    Derived from the loaded question files, never hardcoded. Wave N is the Nth
+    distinct opening instant in ascending order, so a second wave is reported as
+    a second wave instead of being folded into the first. Within a wave the
+    settle date is the earliest resolve date; questions that settle later (the
+    price questions) are named with their own date, not rounded away.
     """
     if not dataset.questions:
-        return None
-    opens = [parse_utc(q.get("opens_at")) for q in dataset.questions.values()]
-    resolves = [format_utc(parse_utc(q.get("resolves_at")))[:10] for q in dataset.questions.values() if parse_utc(q.get("resolves_at"))]
-    opens = [value for value in opens if value is not None]
-    if not resolves:
-        return {
-            "label": "Wave 1",
-            "opens_at": short_utc(format_utc(min(opens))) if opens else None,
-            "questions": len(dataset.questions),
-            "settles": None,
-            "later": [],
-        }
-    # Most questions settle on the first date; a few price questions settle a day
-    # later. Publish both instead of rounding the wave up to a single date.
-    counts: dict[str, int] = {}
-    for date in resolves:
-        counts[date] = counts.get(date, 0) + 1
-    settle_dates = sorted(counts)
-    return {
-        "label": "Wave 1",
-        "opens_at": short_utc(format_utc(min(opens))) if opens else None,
-        "questions": len(dataset.questions),
-        "settles": settle_dates[0],
-        "later": [{"date": date, "questions": counts[date]} for date in settle_dates[1:]],
-    }
+        return []
+
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for question in dataset.questions.values():
+        opening = parse_utc(question.get("opens_at"))
+        key = format_utc(opening) if opening is not None else ""
+        groups.setdefault(key, []).append(question)
+
+    result: list[dict[str, Any]] = []
+    for index, opening in enumerate(sorted(groups)):
+        questions = groups[opening]
+        settle_dates = sorted(
+            format_utc(parse_utc(question.get("resolves_at")))[:10]
+            for question in questions
+            if parse_utc(question.get("resolves_at")) is not None
+        )
+        counts: dict[str, int] = {}
+        for date in settle_dates:
+            counts[date] = counts.get(date, 0) + 1
+        dates = sorted(counts)
+        result.append(
+            {
+                "label": f"Wave {index + 1}",
+                "opens_at": short_utc(opening) if opening else None,
+                "questions": len(questions),
+                "settles": dates[0] if dates else None,
+                "later": [{"date": date, "questions": counts[date]} for date in dates[1:]],
+            }
+        )
+    return result
 
 
 def board(dataset: Dataset, *, now: str | None = None) -> dict[str, Any]:
@@ -465,7 +473,7 @@ def board(dataset: Dataset, *, now: str | None = None) -> dict[str, Any]:
         "rows": rows,
         "counts": counts,
         "positioning": POSITIONING,
-        "wave": wave(dataset),
+        "waves": waves(dataset),
         "updated_at": dataset.updated_at(),
         "now": now,
     }

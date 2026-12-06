@@ -181,26 +181,107 @@ def test_timeline_follows_display_status(status_dataset: Dataset) -> None:
     assert resolving["Reveal ends"] == "done" and resolving["Resolve"] == "active"
 
 
-def test_wave_line_is_derived_from_the_questions(status_dataset: Dataset) -> None:
-    wave = views.board(status_dataset)["wave"]
-    assert wave["label"] == "Wave 1"
-    assert wave["opens_at"] == "2026-12-10T00:00Z"  # earliest open in this store
-    assert wave["questions"] == 7
-    assert wave["settles"] == "2026-12-13"
-    assert wave["later"] == [
-        {"date": "2026-12-20", "questions": 4},
-        {"date": "2026-12-22", "questions": 1},
-        {"date": "2026-12-23", "questions": 1},
-    ]
+def write_wave_question(root: Path, question_id: str, *, opens_at: str, resolves_at: str) -> None:
+    payload = question_payload(
+        question_id,
+        opens_at=opens_at,
+        closes_at=opens_at,
+        reveal_ends_at=opens_at,
+        resolves_at=resolves_at,
+    )
+    write_json(root / "questions" / f"{payload['id']}.json", payload)
 
-    html = render.render_board(views.board(status_dataset), generated=NOW)
-    assert 'class="wave"' in html
-    assert "Wave 1 opens 2026-12-10T00:00Z" in html
-    assert "7 questions" in html
+
+def test_waves_are_grouped_by_opening_instant(tmp_path: Path) -> None:
+    root = tmp_path / "data"
+    # Wave 1 opens 2026-12-10; one of its questions settles a day after the rest.
+    write_wave_question(root, "w1-a-20261213", opens_at="2026-12-10T00:00:00Z", resolves_at="2026-12-13T00:00:00Z")
+    write_wave_question(root, "w1-b-20261213", opens_at="2026-12-10T00:00:00Z", resolves_at="2026-12-13T00:00:00Z")
+    write_wave_question(root, "w1-c-20261214", opens_at="2026-12-10T00:00:00Z", resolves_at="2026-12-14T00:00:00Z")
+    # Wave 2 opens a week later.
+    write_wave_question(root, "w2-a-20261220", opens_at="2026-12-17T00:00:00Z", resolves_at="2026-12-20T00:00:00Z")
+    write_wave_question(root, "w2-b-20261220", opens_at="2026-12-17T00:00:00Z", resolves_at="2026-12-20T00:00:00Z")
+
+    board = views.board(Dataset.load(root, now=NOW))
+    assert board["waves"] == [
+        {
+            "label": "Wave 1",
+            "opens_at": "2026-12-10T00:00Z",
+            "questions": 3,
+            "settles": "2026-12-13",
+            "later": [{"date": "2026-12-14", "questions": 1}],
+        },
+        {
+            "label": "Wave 2",
+            "opens_at": "2026-12-17T00:00Z",
+            "questions": 2,
+            "settles": "2026-12-20",
+            "later": [],
+        },
+    ]
+    html = render.render_board(board, generated=NOW)
+    assert '<div class="wave">' in html
+    assert "Wave 1 opens 2026-12-10T00:00Z · 3 questions · settles 2026-12-13 · 1 later on 2026-12-14" in html
+    assert "Wave 2 opens 2026-12-17T00:00Z · 2 questions · settles 2026-12-20" in html
+    assert html.count('class="wave-line"') == 2
+
+
+def test_twenty_questions_are_two_waves(tmp_path: Path) -> None:
+    """The shipped wave starts 2026-12-17, wave 2 starts 2026-12-24; never one wave."""
+    root = tmp_path / "data"
+    for index in range(8):
+        write_wave_question(root, f"w1-chain-{index}-20261224", opens_at="2026-12-17T00:00:00Z", resolves_at="2026-12-24T00:00:00Z")
+    for index in range(2):
+        write_wave_question(root, f"w1-price-{index}-20261225", opens_at="2026-12-17T00:00:00Z", resolves_at="2026-12-25T00:05:00Z")
+    for index in range(8):
+        write_wave_question(root, f"w2-chain-{index}-20261231", opens_at="2026-12-24T00:00:00Z", resolves_at="2026-12-31T00:00:00Z")
+    for index in range(2):
+        write_wave_question(root, f"w2-price-{index}-20270101", opens_at="2026-12-24T00:00:00Z", resolves_at="2027-01-01T00:05:00Z")
+
+    dataset = Dataset.load(root, now="2026-12-06T00:00:00Z")  # before wave 1 opens
+    board = views.board(dataset)
+    assert board["counts"]["questions"] == 20
+    assert board["counts"]["scheduled"] == 20
+    assert board["waves"] == [
+        {
+            "label": "Wave 1",
+            "opens_at": "2026-12-17T00:00Z",
+            "questions": 10,
+            "settles": "2026-12-24",
+            "later": [{"date": "2026-12-25", "questions": 2}],
+        },
+        {
+            "label": "Wave 2",
+            "opens_at": "2026-12-24T00:00Z",
+            "questions": 10,
+            "settles": "2026-12-31",
+            "later": [{"date": "2027-01-01", "questions": 2}],
+        },
+    ]
+    html = render.render_board(board, generated=NOW)
+    assert "Wave 1 opens 2026-12-17T00:00Z · 10 questions · settles 2026-12-24 · 2 later on 2026-12-25" in html
+    assert "Wave 2 opens 2026-12-24T00:00Z · 10 questions · settles 2026-12-31 · 2 later on 2027-01-01" in html
+    assert html.count('class="wave-line"') == 2
+    assert "<dt>Scheduled</dt><dd>20</dd>" in html
+
+
+def test_official_data_is_twenty_questions_in_two_waves() -> None:
+    from .conftest import REPO_ROOT
+
+    dataset = Dataset.load(REPO_ROOT / "data", now="2026-12-06T00:00:00Z")  # before wave 1 opens
+    assert len(dataset.questions) == 20
+    board = views.board(dataset)
+    assert board["counts"]["questions"] == 20
+    assert board["counts"]["scheduled"] == 20
+    assert [(wave["label"], wave["questions"], wave["opens_at"], wave["settles"]) for wave in board["waves"]] == [
+        ("Wave 1", 10, "2026-12-17T00:00Z", "2026-12-24"),
+        ("Wave 2", 10, "2026-12-24T00:00Z", "2026-12-31"),
+    ]
+    assert board["waves"][1]["later"] == [{"date": "2027-01-01", "questions": 2}]
 
 
 def test_wave_line_is_absent_without_questions(empty_dataset: Dataset) -> None:
-    assert views.board(empty_dataset)["wave"] is None
+    assert views.board(empty_dataset)["waves"] == []
     html = render.render_board(views.board(empty_dataset), generated=NOW)
     assert 'class="wave"' not in html
     assert "Wave 1" not in html
@@ -209,16 +290,10 @@ def test_wave_line_is_absent_without_questions(empty_dataset: Dataset) -> None:
 def test_wave_line_skips_a_later_settle_when_all_questions_match(tmp_path: Path) -> None:
     root = tmp_path / "data"
     for index in range(2):
-        payload = question_payload(
-            f"same-day-{index}-20261224",
-            opens_at="2026-12-17T00:00:00Z",
-            closes_at="2026-12-23T12:00:00Z",
-            reveal_ends_at="2026-12-23T18:00:00Z",
-            resolves_at="2026-12-24T00:00:00Z",
-        )
-        write_json(root / "questions" / f"{payload['id']}.json", payload)
-    wave = views.board(Dataset.load(root, now=NOW))["wave"]
-    assert wave["settles"] == "2026-12-24"
-    assert wave["later"] == []
+        write_wave_question(root, f"same-day-{index}-20261224", opens_at="2026-12-17T00:00:00Z", resolves_at="2026-12-24T00:00:00Z")
+    waves = views.board(Dataset.load(root, now=NOW))["waves"]
+    assert len(waves) == 1
+    assert waves[0]["settles"] == "2026-12-24"
+    assert waves[0]["later"] == []
     html = render.render_board(views.board(Dataset.load(root, now=NOW)), generated=NOW)
     assert "2 questions · settles 2026-12-24" in html

@@ -5,8 +5,9 @@ protocol on macOS (2026-12-06). Full page height, device scale factor 1.
 
 Two datasets are shown, and the difference matters:
 
-* the **official wave** — the ten v2 question files committed in `data/questions`,
-  with the published attack results in `data/attacks/results.json`;
+* the **official waves** — the twenty v2 question files committed in
+  `data/questions` (ten open 2026-12-17, ten open 2026-12-24), with the published
+  attack results in `data/attacks/results.json`;
 * the **demo dataset** — `data/demo`, one captured live run used to show a settled
   question end to end. Every page carries a `DEMO DATASET` banner;
 * the **synthetic fixture** — `tests/product` fixtures, used only to exercise the
@@ -14,9 +15,9 @@ Two datasets are shown, and the difference matters:
 
 | file | width | build source |
 |---|---|---|
-| `board-1280.png` | 1280 | `data` observed at 2026-12-06: 10 `scheduled` questions, wave line |
+| `board-1280.png` | 1280 | `data` observed at 2026-12-06: 20 `scheduled` questions, two wave lines |
 | `board-390.png` | 390 | same |
-| `question-1280.png` | 1280 | `sn58-uids-600-20261224` from `data`; scheduled, empty consensus, four rules, timeline |
+| `question-1280.png` | 1280 | wave-2 question `sn58-uids-800-20261231` from `data`; scheduled, empty consensus, four rules, timeline |
 | `question-390.png` | 390 | same |
 | `track-record-1280.png` | 1280 | `data`; honest empty state (no settled question yet) |
 | `how-it-works-1280.png` | 1280 | `data` + `data/attacks/results.json`: 6 Pass, 1 Not implemented (collusion), all simulated; weights block 8597956 and evidence run anchor 8599429 |
@@ -32,11 +33,13 @@ Two datasets are shown, and the difference matters:
 
 ## What each source is
 
-- `data/questions` holds ten real question files (`sn58-uids-600` included), all
-  still stored as `status: draft`; the board derives `scheduled` from the clock, so
-  every row says `Opens 2026-12-17T00:00Z` and every consensus cell is empty. That
-  is the honest state: no commit, reveal, resolution or score exists for the wave
-  yet. `data/demo` is the one place a full lifecycle exists.
+- `data/questions` holds twenty real question files in two waves, all still stored
+  as `status: draft`; the board derives `scheduled` from the clock and groups the
+  rows into `Wave 1 opens 2026-12-17T00:00Z · 10 questions · settles 2026-12-24 ·
+  2 later on 2026-12-25` and `Wave 2 opens 2026-12-24T00:00Z · 10 questions ·
+  settles 2026-12-31 · 2 later on 2027-01-01`. Every consensus cell is empty. That
+  is the honest state: no commit, reveal, resolution or score exists for either
+  wave yet. `data/demo` is the one place a full lifecycle exists.
 - The demo dataset is a captured live run (`data/demo/records`, `resolutions`,
   `scores`, snapshot and journal), not synthetic Brier numbers: three bootstrap
   miners submitted 20/40/60% with zero stake, so the mechanism publishes an

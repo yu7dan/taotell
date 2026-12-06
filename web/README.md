@@ -94,12 +94,13 @@ Built from the committed `data/` after the mechanism merge:
 .venv/bin/python scripts/build_site.py --data data --out web --now 2026-12-06T00:00:00Z --static-api
 ```
 
-`data/questions` holds the ten wave-1 questions (`sn58-uids-600` included) and
-`data/attacks/results.json` holds the seven published attack checks. There are no
-commit, reveal, resolution or score records for the wave yet, so every question
-shows as `scheduled` / `Opens 2026-12-17T00:00Z`, every consensus cell is empty,
-the track record says "No settled questions yet", and `web/api/` contains 32
-frozen JSON files (health, questions, ten question detail/consensus/records
+`data/questions` holds the twenty official questions in two waves (ten open
+2026-12-17, ten open 2026-12-24) and `data/attacks/results.json` holds the seven
+published attack checks. There are no commit, reveal, resolution or score records
+for either wave yet, so every question shows as `scheduled` / `Opens <its wave>`,
+every consensus cell is empty, the board shows `Scheduled 20` with one line per
+wave, the track record says "No settled questions yet", and `web/api/` contains
+62 frozen JSON files (health, questions, twenty question detail/consensus/records
 triples; no miners yet). That is the honest state, not a rendering failure.
 
 `data/demo` holds one captured settled run; screenshots of it (banner:
