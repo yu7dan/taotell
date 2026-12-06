@@ -36,8 +36,9 @@ metric, a fixed source and a fixed expiry:
   IQR published next to it. It is stake-weighted only when at least five
   miners hold at least 1 TAO; otherwise it is unweighted.
 - Weights are eligible after five finalized questions, aggregate every
-  finalized question, and cap one coldkey at 2000 bp. The cap can sum below
-  10000; it is never exceeded.
+  finalized question, and cap one coldkey at 2000 bp. The raw weight is
+  `max(0, (decayed score - 5000 bp) x sqrt(stake))`, so a zero-stake hotkey earns
+  no weight; the cap can sum below 10000 and is never exceeded.
 - The contract default dispute window is 24 hours. The tournament waves use an
   explicit 2-hour window so a 12/24 chain question finalizes by 02:00Z.
 - A committed-but-unrevealed submission scores nothing and cools the hotkey
