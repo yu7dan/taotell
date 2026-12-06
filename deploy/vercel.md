@@ -57,32 +57,61 @@ For a labelled, non-production build (fixtures, screenshots) add
 
 ## Deploy with Vercel
 
-From the repository root, with the owner's account:
+Production site: <https://taotell-site.vercel.app> — Vercel project
+`taotell-site`, the static build of `web/`. `/api/health.json` answers `200` with
+the frozen envelope. The deployment at the time of writing is the pre-open
+snapshot: 20 questions, zero records, every question `scheduled`.
+
+### Do not deploy from the repository root
+
+`npx vercel --prod` at the repository root does not work for this project:
+
+- `pyproject.toml` makes Vercel treat the repository as a **Python project** and
+  select a Python runtime/build instead of serving a static directory.
+- Vercel reserves a project-root `api/` directory for serverless **Functions**.
+  Pointing a project at `web/` itself (`cd web && npx vercel`) makes
+  `web/api/*.json` function candidates instead of static JSON.
+
+The site tree and the Vercel project root must therefore be separated: the
+project root holds only `vercel.json` and a `web/` directory, and nothing else.
+
+### The deployment that works
 
 ```sh
-npx vercel          # preview deployment
-npx vercel --prod   # production
+# 1. build the site you want to publish (from the repository root)
+uv run python scripts/build_site.py --data data --out web --static-api
+
+# 2. copy only web/ into a temporary project directory, next to vercel.json
+TMP="$(mktemp -d)"
+mkdir -p "$TMP/web"
+cp -R web/. "$TMP/web/"
+cp vercel.json "$TMP/vercel.json"
+
+# 3. deploy from that temporary directory
+( cd "$TMP" && npx vercel --prod --yes --name taotell-site )
 ```
 
-`vercel.json` at the repository root sets `"outputDirectory": "web"`, so Vercel
-publishes exactly that directory and nothing else. There is no build step on
-Vercel: the site must already be built locally (Vercel's build image is not used
-for Python here).
+`vercel.json` sets `"outputDirectory": "web"`, so Vercel serves the copied tree
+statically: `web/api/*.json` stays static JSON (no Functions), and there is no
+`pyproject.toml` in the temporary directory to trigger Python detection. Only
+`web/` is uploaded — `data/`, `docs/` and the rest of the repository are never
+sent.
 
-Zero-config alternative, if the config file gets in the way:
+The same steps are scripted:
 
 ```sh
-cd web && npx vercel --prod
+scripts/deploy-vercel.sh
 ```
 
-Static hosting cannot evaluate query strings: `api/questions.json` and the
-`records` files contain every row and `next_cursor` is always `null`. If you need
-`?status=`, `?limit=` or `?cursor=`, use the live API instead:
+The script refuses to run without the Vercel CLI and a logged-in session, copies
+only `web/` (never `data/` or `docs/`), deploys to `taotell-site`, and does not
+print any token. A `VERCEL_TOKEN` in the environment is used by the CLI as usual
+and is never echoed.
 
-```sh
-.venv/bin/taotell serve --data data --web web --port 8080
-# GET /questions?status=open is only available here
-```
+The first deploy of a given `--name` is a production deployment; later runs
+update it. To roll back, use `vercel rollback taotell-site` (or redeploy an older
+build from the Vercel dashboard). Deployment is the maintainer's action: nothing
+in this repository runs `vercel` from CI.
 
 ## Check before deploying
 

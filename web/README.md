@@ -50,17 +50,24 @@ next `--static-api` build. `api/README.md` repeats this next to the files.
 
 ## Deploying (Vercel)
 
+Production: <https://taotell-site.vercel.app> (Vercel project `taotell-site`);
+`/api/health.json` answers `200` with this frozen envelope.
+
 `web/` is pure static: HTML, one local stylesheet, inline SVG and the frozen JSON
 above. No CDN script, no external font, no analytics, no environment variable, no
-secret. It can be published as is:
+secret.
+
+Deploy from a temporary directory that contains `web/` plus `vercel.json`, not
+from the repository root: `pyproject.toml` makes Vercel detect a Python project,
+and a project-root `api/` directory is interpreted as serverless Functions
+instead of static JSON.
 
 ```sh
-npx vercel          # preview, from the repository root (vercel.json sets outputDirectory: web)
-npx vercel --prod   # production — owner's account, not run by CI or agents
+scripts/deploy-vercel.sh        # copies only web/, deploys to taotell-site
 ```
 
-Full notes, including what is *not* deployed (the live Python API) and the
-pre-deploy checks, are in [`deploy/vercel.md`](../deploy/vercel.md).
+The manual steps, the reasons, the pre-deploy checks and what is *not* deployed
+(the live Python API) are in [`deploy/vercel.md`](../deploy/vercel.md).
 
 ## Pages
 
