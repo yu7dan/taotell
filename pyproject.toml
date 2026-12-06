@@ -7,6 +7,8 @@ name = "taotell"
 version = "0.1.0"
 description = "TaoTell: a prediction subnet on Bittensor"
 requires-python = ">=3.11,<3.13"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 dependencies = [
     "bittensor==11.3.8",
     # bittensor talks to the chain through websockets; on this machine the
@@ -25,6 +27,18 @@ dev = [
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/taotell"]
+
+[tool.hatch.build.targets.sdist]
+# The package, not the repository: the data/evidence record stores use
+# content-addressed file names containing ":" (sha256:...json), which the sdist
+# extraction policy rejects. The evidence stays in the git repository.
+include = [
+  "/src/taotell",
+  "/README.md",
+  "/LICENSE",
+  "/NOTICE",
+  "/pyproject.toml",
+]
 
 [tool.uv]
 package = true

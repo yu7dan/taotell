@@ -1,0 +1,13 @@
+TaoTell
+Copyright 2026 TaoTell contributors
+
+This product includes software developed by the TaoTell contributors.
+
+Third-party components keep their own licenses and notices. The runtime
+dependencies of this project are Apache-2.0:
+
+  - bittensor 11.3.8 (Apache-2.0)
+  - python-socks 3.2.2 (Apache-2.0)
+
+Their source distributions and license metadata remain authoritative for their
+own notices.
