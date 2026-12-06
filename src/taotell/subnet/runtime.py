@@ -59,7 +59,7 @@ from .protocol import (
 )
 from .snapshot import capture_chain_snapshot, write_snapshot
 from .store import RecordStore
-from .validator import ERROR_STATUS, ValidatorService
+from .validator import ERROR_STATUS, ScoringIdentity, ValidatorService
 
 PINNED_BASELINE_BLOCK = 9_659_014
 MIN_PROBABILITY_BP = 200
@@ -328,9 +328,12 @@ def _weights_match(
     if not expected or total <= 0:
         return False
     normalized = {uid: value / total for uid, value in expected.items()}
-    if set(revealed_row) != set(normalized):
+    # The chain keeps zero-weight destinations in its row; they say nothing
+    # about the vector, so compare the non-zero part only.
+    observed = {uid: weight for uid, weight in revealed_row.items() if weight}
+    if set(observed) != set(normalized):
         return False
-    return all(abs(revealed_row[uid] - normalized[uid]) < 1e-3 for uid in normalized)
+    return all(abs(observed[uid] - normalized[uid]) < 1e-3 for uid in normalized)
 
 
 CHAIN_NETWORKS: dict[str, str] = {
@@ -366,7 +369,8 @@ class RuntimeValidator:
     question_errors: list[dict[str, Any]] = field(default_factory=list, init=False)
     price_pending: list[dict[str, Any]] = field(default_factory=list, init=False)
     evidence_errors: list[dict[str, Any]] = field(default_factory=list, init=False)
-    _scoring_cache: dict[str, dict[str, Any]] | None = field(default=None, init=False)
+    _scoring_cache: ScoringIdentity | None = field(default=None, init=False)
+    _scoring_unavailable: bool = field(default=False, init=False)
     chain_ports: dict[str, ChainPort] = field(default_factory=dict, init=False)
     _weights_pushed_at: str | None = field(default=None, init=False)
 
@@ -445,11 +449,11 @@ class RuntimeValidator:
 
     async def _tick_async(self, now: datetime) -> dict[str, Any]:
         head = await self.chain.head()
-        scoring_metagraph = await self._scoring_metagraph(now)
+        scoring_identity = await self._scoring_identity(now)
         proposed = 0
         finalized = 0
         for service in self.services.values():
-            service.scoring_metagraph = scoring_metagraph
+            service.scoring_identity = scoring_identity
         for question_id, service in list(self.services.items()):
             try:
                 changed = await self._advance_question(service, now)
@@ -495,6 +499,14 @@ class RuntimeValidator:
             changed["proposed"] = True
             pending = service.proposed_resolution()
         if pending is not None and now >= parse_utc(pending["dispute_window_ends_at"]):
+            if self._scoring_unavailable:
+                self.errors.append(
+                    {
+                        "question_id": question["id"],
+                        "error": "scoring identity unavailable; finalize deferred",
+                    }
+                )
+                return changed
             service.confirm_resolution(pending["id"], now=now)
             changed["finalized"] = True
         return changed
@@ -770,6 +782,14 @@ class RuntimeValidator:
                 "reason": f"weight push rejected, will retry: {type(error).__name__}: {error}",
                 "u16": weights.u16,
             }
+        if result.get("success") is not True:
+            # Do not persist the interval state: the next tick must retry.
+            return {
+                "pushed": False,
+                "reason": f"set_weights failed, will retry: {result.get('message')}",
+                "u16": weights.u16,
+                "result": result,
+            }
         record = {
             "schema": RUNTIME_SCHEMA,
             "netuid": self.netuid,
@@ -785,22 +805,32 @@ class RuntimeValidator:
         self._weights_pushed_at = record["pushed_at"]
         return {"pushed": bool(result.get("success")), **record}
 
-    async def _scoring_metagraph(self, now: datetime) -> dict[str, dict[str, Any]]:
+    async def _scoring_identity(self, now: datetime) -> ScoringIdentity | None:
         """Delivery-subnet identity (674 on testnet), never the question's chain.
 
-        The question snapshot decides observed/outcome; the delivery metagraph
-        decides coldkey, stake, UID and the per-coldkey weight cap.
+        The question snapshot decides observed/outcome; this identity decides
+        coldkey, stake, UID and the per-coldkey weight cap. When it cannot be
+        read the runtime keeps the last good identity; if it never had one it
+        returns None and refuses to finalize (never falls back to the question's
+        metagraph, which belongs to another subnet).
         """
         try:
             rows = await self.chain.metagraph(self.netuid)
-        except Exception as error:  # noqa: BLE001 - cache and report, do not swap chains
-            self.errors.append(
-                {"question_id": None, "error": f"scoring metagraph: {type(error).__name__}: {error}"}
+            identity = ScoringIdentity.from_chain_metagraph(
+                netuid=self.netuid, network=self.network, rows=rows
             )
-            return self._scoring_cache or {}
-        metagraph = {row["hotkey"]: row for row in rows}
-        self._scoring_cache = metagraph
-        return metagraph
+        except Exception as error:  # noqa: BLE001 - report and retry, do not swap chains
+            self.errors.append(
+                {
+                    "question_id": None,
+                    "error": f"scoring identity: {type(error).__name__}: {error}",
+                }
+            )
+            self._scoring_unavailable = self._scoring_cache is None
+            return self._scoring_cache
+        self._scoring_cache = identity
+        self._scoring_unavailable = False
+        return identity
 
     def _question_counts(self, now: datetime) -> dict[str, Any]:
         counts = {"total": len(self.services), "open": 0, "pending": 0, "finalized": 0, "scored": 0}

@@ -136,6 +136,17 @@ class FakeChain:
         return {uid: dict(row) for uid, row in self.revealed.items()}
 
     async def metagraph(self, netuid: int) -> list[dict[str, Any]]:
+        if not self.hotkeys:  # keep a usable delivery identity in unit tests
+            return [
+                {
+                    "uid": 0,
+                    "hotkey": "5ValidatorPlaceholderHotkey",
+                    "coldkey": "5ValidatorPlaceholderColdkey",
+                    "active": True,
+                    "validator_permit": True,
+                    "alpha_stake_rao": 0,
+                }
+            ]
         return [
             {
                 "uid": index,
@@ -1140,3 +1151,86 @@ def test_anchor_timestamp_with_offset_is_normalised(tmp_path: Path) -> None:
     report = validator.tick(T0 + timedelta(minutes=30))
     assert report["errors"] == [], report["errors"]
     assert report["finalized"] == 1
+
+
+def test_weights_match_ignores_zero_weight_destinations() -> None:
+    u16 = {"a": 13107, "b": 0, "c": 13107}
+    uids = {"a": 1, "b": 2, "c": 3}
+    # the chain keeps the zero destination in the row
+    row = {1: 0.5, 2: 0.0, 3: 0.5}
+    assert runtime._weights_match(row, u16, uids) is True
+    changed = {1: 0.6, 2: 0.0, 3: 0.4}
+    assert runtime._weights_match(changed, u16, uids) is False
+
+
+def test_failed_set_weights_is_retried_and_not_persisted(tmp_path: Path) -> None:
+    class RejectingChain(FakeChain):
+        async def set_weights(self, netuid: int, u16: dict[str, int], wallet: Any) -> dict[str, Any]:
+            self.pushes.append({"netuid": netuid, "u16": dict(u16), "block": self.block})
+            return {"success": False, "message": "SettingWeightsTooFast"}
+
+    chain = RejectingChain(hotkeys={})
+    operator = Keypair.create_from_seed(bytes([95]) * 32)
+    _ledger(chain, operator)
+    validator, server = _six_question_run(tmp_path, chain)
+    try:
+        report = validator.tick(T0 + timedelta(minutes=15))
+        assert report["weights"]["pushed"] is False
+        assert "will retry" in report["weights"]["reason"]
+        assert not (tmp_path / "runtime" / "weights.json").exists()
+        second = validator.tick(T0 + timedelta(minutes=16))
+        assert second["weights"]["pushed"] is False
+        assert len(chain.pushes) == 2  # retried, not skipped by the interval
+    finally:
+        server.shutdown()
+
+
+def test_finalize_is_deferred_when_the_scoring_identity_is_unavailable(tmp_path: Path) -> None:
+    class NoIdentityChain(FakeChain):
+        async def metagraph(self, netuid: int) -> list[dict[str, Any]]:
+            raise RuntimeError("metagraph read failed")
+
+    item = question(0)
+    write_questions(tmp_path, [item])
+    operator = Keypair.create_from_seed(bytes([96]) * 32)
+    chain = NoIdentityChain(hotkeys={})
+    validator = make_runtime(tmp_path, chain, operator)
+    server = runtime.RuntimeHTTPServer(validator, port=0).start()
+    try:
+        miner = make_miner(0, tmp_path, server.url, chain)
+        miner.tick(T0 + timedelta(seconds=10))
+        miner.tick(T0 + timedelta(seconds=70))
+        report = validator.tick(T0 + timedelta(minutes=30))
+        assert report["finalized"] == 0
+        assert any("scoring identity unavailable" in err["error"] for err in report["errors"])
+        service = validator.services[item["id"]]
+        assert service.finalized_resolution() is None
+        assert service.store.records(item["id"], {"score"}) == []
+    finally:
+        server.shutdown()
+
+
+def test_validator_service_rejects_a_raw_scoring_dict(tmp_path: Path) -> None:
+    from taotell.subnet.validator import ScoringIdentity, ValidatorService
+
+    item = question(0)
+    operator = Keypair.create_from_seed(bytes([97]) * 32)
+    with pytest.raises(TypeError):
+        ValidatorService(
+            question={**item, "chain_id": "test"},
+            store=runtime.RecordStore(tmp_path),
+            operator=operator,
+            scoring_identity={"5Hotkey": {"coldkey": "5Cold", "alpha_stake_rao": 1}},
+        )
+    identity = ScoringIdentity.from_chain_metagraph(
+        netuid=42,
+        network="test",
+        rows=[{"hotkey": "5Hotkey", "coldkey": "5Cold", "alpha_stake_rao": 1, "uid": 1}],
+    )
+    service = ValidatorService(
+        question={**item, "chain_id": "test"},
+        store=runtime.RecordStore(tmp_path),
+        operator=operator,
+        scoring_identity=identity,
+    )
+    assert service.scoring_identity.netuid == 42

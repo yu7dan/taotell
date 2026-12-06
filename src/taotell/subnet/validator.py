@@ -39,6 +39,47 @@ from .store import RecordStore
 DEFAULT_DISPUTE_WINDOW = timedelta(hours=24)
 
 
+@dataclass(frozen=True)
+class ScoringIdentity:
+    """Trusted miner identity for scoring and weights (delivery subnet).
+
+    Built by the runtime from ``ChainPort.metagraph(delivery_netuid)``; the
+    resolution snapshot decides observed/outcome/void but is *not* the identity
+    source. ValidatorService only accepts this type (or None for legacy runs
+    that score against the question's own metagraph), never a caller dict.
+    """
+
+    netuid: int
+    network: str
+    rows: dict[str, dict[str, Any]]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.rows, dict):
+            raise TypeError("ScoringIdentity rows must be a hotkey -> dict map")
+        if not self.rows:
+            raise ValueError("ScoringIdentity needs a non-empty hotkey map")
+        for hotkey, row in self.rows.items():
+            if not isinstance(hotkey, str) or not isinstance(row, dict):
+                raise TypeError("ScoringIdentity rows must map hotkey -> dict")
+            if not isinstance(row.get("coldkey"), str):
+                raise ValueError(f"ScoringIdentity row {hotkey} has no coldkey")
+            if "alpha_stake_rao" not in row:
+                raise ValueError(f"ScoringIdentity row {hotkey} has no alpha_stake_rao")
+
+    @classmethod
+    def from_chain_metagraph(
+        cls, *, netuid: int, network: str, rows: list[dict[str, Any]]
+    ) -> ScoringIdentity:
+        return cls(
+            netuid=int(netuid),
+            network=str(network),
+            rows={row["hotkey"]: dict(row) for row in rows},
+        )
+
+    def metagraph(self) -> dict[str, dict[str, Any]]:
+        return self.rows
+
+
 @dataclass
 class ValidatorService:
     """Pure service layer; the HTTP server and scripts call into this."""
@@ -47,10 +88,9 @@ class ValidatorService:
     store: RecordStore
     operator: Any  # sr25519 Keypair of the operator/validator hotkey
     dispute_window: timedelta = DEFAULT_DISPUTE_WINDOW
-    # Identity for scoring/weights: the delivery subnet's metagraph
-    # (hotkey -> {coldkey, alpha_stake_rao}). The resolution snapshot only
-    # decides observed/outcome/void; it is not the miner identity.
-    scoring_metagraph: dict[str, dict[str, Any]] | None = None
+    # Identity for scoring/weights: the delivery subnet, built by the runtime.
+    # None keeps the legacy behaviour (score against the question snapshot).
+    scoring_identity: ScoringIdentity | None = None
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
     def __post_init__(self) -> None:
@@ -59,6 +99,13 @@ class ValidatorService:
             raise ProtocolError("invalid_question", "question has no chain_id")
         if self.dispute_window < timedelta(0):
             raise ProtocolError("invalid_question", "dispute window cannot be negative")
+        if self.scoring_identity is not None and not isinstance(
+            self.scoring_identity, ScoringIdentity
+        ):
+            raise TypeError(
+                "scoring_identity must be a ScoringIdentity built from the delivery "
+                f"metagraph, not {type(self.scoring_identity).__name__}"
+            )
 
     # --- intake -----------------------------------------------------------
 
@@ -496,7 +543,7 @@ class ValidatorService:
         snapshot.check(resolution["source_snapshot"])
         # Identity for scoring: the delivery subnet (674) when the runtime
         # supplies it, otherwise the question's own anchored metagraph.
-        metagraph = self.scoring_metagraph or snapshot.metagraph()
+        metagraph = self.scoring_identity.metagraph() if self.scoring_identity else snapshot.metagraph()
         stakes = {hotkey: int(row.get("alpha_stake_rao", 0)) for hotkey, row in metagraph.items()}
         # Score rows are written with the weight that the frozen §6 rule assigns
         # once this question is included (aggregate over every finalized
@@ -589,7 +636,7 @@ class ValidatorService:
                 continue
             snapshot = Snapshot.load(resolution["source_snapshot"]["path"])
             snapshot.check(resolution["source_snapshot"])
-            metagraph = self.scoring_metagraph or snapshot.metagraph()
+            metagraph = self.scoring_identity.metagraph() if self.scoring_identity else snapshot.metagraph()
             latest_by_miner: dict[str, dict[str, Any]] = {}
             for record in self.store.records(question_id, {"score"}):
                 if record.get("resolution_id") != resolution["id"]:
@@ -821,6 +868,7 @@ def build_commit_for_question(
 
 __all__ = [
     "DEFAULT_DISPUTE_WINDOW",
+    "ScoringIdentity",
     "ValidatorHTTPServer",
     "ValidatorService",
     "build_commit_for_question",
