@@ -1,7 +1,11 @@
 #!/bin/bash
 # G2 live run: five chain questions on one testnet subnet, three bootstrap miners.
 #
-#   scripts/g2-run.sh [--data DIR] [--netuid N] [--reveal-wait SECONDS]
+#   scripts/g2-run.sh [--data DIR] [--reset|--reset-evidence] [--prepare-only]
+#
+# --data may live under data/local/ (cleared with --reset) or docs/evidence/
+# (cleared with --reset-evidence); anything else, including data/ and docs/, is
+# refused. Without the matching reset flag a non-empty directory is never touched.
 #
 # Generates five chain questions with staggered anchors, runs one validator and
 # three miner loops over an independent data directory, waits for five finalized
@@ -20,6 +24,9 @@ NETUID=674
 REVEAL_WAIT=2700
 PORT=8093
 MAINNET_FORMULA=0
+RESET_LOCAL=0
+RESET_EVIDENCE=0
+PREPARE_ONLY=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -27,13 +34,20 @@ while [ $# -gt 0 ]; do
     --netuid) NETUID="$2"; shift 2 ;;
     --reveal-wait) REVEAL_WAIT="$2"; shift 2 ;;
     --mainnet-formula) MAINNET_FORMULA=1; shift ;;
+    --reset) RESET_LOCAL=1; shift ;;
+    --reset-evidence) RESET_EVIDENCE=1; shift ;;
+    --prepare-only) PREPARE_ONLY=1; shift ;;
     *) echo "unknown flag $1" >&2; exit 2 ;;
   esac
 done
 
+# shellcheck source=scripts/paths.sh
+. "$ROOT/scripts/paths.sh"
 PY=".venv/bin/python"
-rm -rf "$DATA"
-mkdir -p "$DATA/questions"
+DATA="$(guard_data_path "$ROOT" "$DATA" "g2-run" any)" || exit 2
+KIND="$(guard_kind "$(path_realpath "$ROOT")" "$DATA")"
+if [ "$KIND" = "evidence" ]; then RESET="$RESET_EVIDENCE"; else RESET="$RESET_LOCAL"; fi
+prepare_data_dir "$DATA" "$KIND" "$RESET" "g2-run" || exit 2
 # the pinned mainnet baseline gives the bootstrap miners their prior; keep a
 # copy inside the run's data dir so the evidence is self-contained
 if [ -f data/baselines/mainnet/9659014.json ]; then
@@ -119,6 +133,10 @@ while IFS= read -r line; do
   [ -n "$line" ] && QUESTION_IDS+=("$line")
 done < /tmp/g2-question-ids.txt
 echo "questions: ${QUESTION_IDS[*]:-none}"
+if [ "$PREPARE_ONLY" = "1" ]; then
+  echo "prepare-only: questions ready in $DATA/questions"
+  exit 0
+fi
 
 run() { PYTHONPATH=src "$PY" -c "$@"; }
 

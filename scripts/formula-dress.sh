@@ -2,7 +2,10 @@
 # Formula dress rehearsal: five synthetic mainnet question kinds through the
 # real supervisor, scored with the testnet 674 identity.
 #
-#   scripts/formula-dress.sh [--data data/local/formula-dress] [--port 8096] [--wait 900]
+#   scripts/formula-dress.sh [--data DIR] [--port N] [--wait N] [--reset] [--prepare-only]
+#
+# --data must resolve under data/local/; a non-empty directory is reused only with
+# --reset, and --prepare-only writes the questions without starting the supervisor.
 #
 # Covers ValidatorPermit true-count, Emission sum, Emission top1 share,
 # Incentive top1 share and a SubnetworkN threshold, all chain_id=mainnet and
@@ -17,19 +20,25 @@ cd "$ROOT"
 DATA="data/local/formula-dress"
 PORT=8096
 WAIT=900
+RESET=0
+PREPARE_ONLY=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --data) DATA="$2"; shift 2 ;;
     --port) PORT="$2"; shift 2 ;;
     --wait) WAIT="$2"; shift 2 ;;
+    --reset) RESET=1; shift ;;
+    --prepare-only) PREPARE_ONLY=1; shift ;;
     *) echo "unknown flag $1" >&2; exit 2 ;;
   esac
 done
 
+# shellcheck source=scripts/paths.sh
+. "$ROOT/scripts/paths.sh"
 PY=".venv/bin/python"
 TAOTELL=".venv/bin/taotell"
-rm -rf "$DATA"
-mkdir -p "$DATA/questions"
+DATA="$(guard_data_path "$ROOT" "$DATA" "formula-dress" local)" || exit 2
+prepare_data_dir "$DATA" local "$RESET" "formula-dress" || exit 2
 
 "$PY" - "$DATA" <<'PYQ'
 import json
@@ -102,8 +111,17 @@ for slug, category, item, formula, unit, threshold, offset, title in SPECS:
 PYQ
 
 echo "questions written to $DATA/questions"
-bash scripts/wave-run.sh start --data "$DATA" --port "$PORT" --dispute-seconds 60 --poll 5 \
-  --no-caffeinate
+if [ "$PREPARE_ONLY" = "1" ]; then
+  echo "prepare-only: questions ready in $DATA/questions"
+  exit 0
+fi
+
+if ! bash scripts/wave-run.sh start --data "$DATA" --port "$PORT" --dispute-seconds 60 --poll 5 \
+  --no-caffeinate; then
+  echo "formula-dress: supervisor failed to start; stopping and aborting" >&2
+  bash scripts/wave-run.sh stop --data "$DATA" >/dev/null 2>&1 || true
+  exit 1
+fi
 
 deadline=$((SECONDS + WAIT))
 while [ $SECONDS -lt $deadline ]; do
