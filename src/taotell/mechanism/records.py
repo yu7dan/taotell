@@ -102,7 +102,11 @@ def record_question(store: Store, question_id: str, *, now: str | None = None) -
         "snapshot_sha256": resolution["source_snapshot"]["sha256"],
         "resolution_id": resolution["id"],
         "resolution_status": resolution["status"],
-        "scores_sha256": artifact_sha(store.scores_path(question_id)),
+        "scores_sha256": (
+            artifact_sha(store.scores_path(question_id))
+            if store.scores_path(question_id).exists()
+            else digest(scores)
+        ),
         "outcome": resolution["outcome"],
         "void": resolution["void"],
         "observed": resolution["observed"],
