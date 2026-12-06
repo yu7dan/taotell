@@ -41,11 +41,11 @@ def test_baseline_covers_every_netuid_and_selector():
         assert subnet["max_uids"] >= subnet["registered_uids"]
         assert 0 <= subnet["validators"] <= subnet["registered_uids"]
         assert subnet["emission_sum_rao"] > 0
-        assert subnet["incentive_sum"] > 0
-        assert 0 < subnet["incentive_top1"] <= subnet["incentive_sum"]
-        assert subnet["incentive_top1_share_bp"] == half_up_share_bp(
-            subnet["incentive_top1"], subnet["incentive_sum"]
+        assert subnet["emission_top1_rao"] > 0
+        assert subnet["emission_top1_share_bp"] == half_up_share_bp(
+            subnet["emission_top1_rao"], subnet["emission_sum_rao"]
         )
+        assert 0 <= subnet["emission_top1_share_bp"] <= 10000
         assert subnet["uid_counts"] == {
             "permits": subnet["registered_uids"],
             "emission": subnet["registered_uids"],
@@ -82,9 +82,8 @@ def test_live_node_still_serves_the_pinned_block():
             "max_uids",
             "validators",
             "emission_sum_rao",
-            "incentive_sum",
-            "incentive_top1",
-            "incentive_top1_share_bp",
+            "emission_top1_rao",
+            "emission_top1_share_bp",
         ):
             assert live[field] == recorded[field], f"{netuid}.{field}"
 

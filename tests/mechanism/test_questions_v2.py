@@ -27,11 +27,11 @@ BASELINE = unseal(read_json(BASELINE_PATH))
 
 EXPECTED_CHAIN_OUTCOMES = {
     "sn42-uids-450-20261224": 0,  # 414 < 450
-    "sn130-uids-256-20261224": 1,  # 256 >= 256 (at its cap)
+    "sn130-uids-250-20261224": 1,  # 256 >= 256 (at its cap)
     "sn129-uids-250-20261224": 0,  # 209 < 250
-    "sn34-top1-incentive-8000-20261224": 1,  # 8500 bp
-    "sn11-top1-incentive-5000-20261224": 1,  # 3795 bp
-    "sn18-top1-incentive-5000-20261224": 1,  # 5895 bp
+    "sn34-top1-emission-5000-20261224": 1,  # 4571 bp <= 5000
+    "sn11-top1-emission-4500-20261224": 0,  # 4296 bp < 4500
+    "sn18-top1-emission-4000-20261224": 1,  # 3375 bp <= 4000
     "sn64-validators-21-20261224": 0,  # 20 permits
     "sn22-emission-295-20261224": 0,  # 294.529544828 TAO
 }
@@ -47,11 +47,11 @@ def by_id(question_id: str) -> dict:
 def test_ten_questions_load_and_validate():
     expected_ids = {
         "sn42-uids-450-20261224",
-        "sn130-uids-256-20261224",
+        "sn130-uids-250-20261224",
         "sn129-uids-250-20261224",
-        "sn34-top1-incentive-8000-20261224",
-        "sn11-top1-incentive-5000-20261224",
-        "sn18-top1-incentive-5000-20261224",
+        "sn34-top1-emission-5000-20261224",
+        "sn11-top1-emission-4500-20261224",
+        "sn18-top1-emission-4000-20261224",
         "sn64-validators-21-20261224",
         "sn22-emission-295-20261224",
         "taousdt-close-150-20261225",
@@ -101,11 +101,12 @@ def test_time_order_and_unobservability():
 
 
 def test_q2_threshold_fits_the_uid_cap():
-    question = by_id("sn130-uids-256-20261224")
+    question = by_id("sn130-uids-250-20261224")
     subnet = BASELINE["netuids"]["130"]
     assert question["resolution_rule"]["threshold"] <= subnet["max_uids"]
     assert subnet["registered_uids"] == 256
     assert subnet["max_uids"] == 256
+    assert question["resolution_rule"]["threshold"] == 250
 
 
 def test_q7_is_a_validator_permit_true_count():
@@ -129,7 +130,7 @@ def test_chain_questions_settle_from_the_pinned_block():
 
 def test_chain_settlement_uses_the_documented_units():
     assert settle(by_id("sn42-uids-450-20261224"), BASELINE)["observed_value"] == 414
-    assert settle(by_id("sn34-top1-incentive-8000-20261224"), BASELINE)["observed_value"] == 8500
+    assert settle(by_id("sn34-top1-emission-5000-20261224"), BASELINE)["observed_value"] == 4571
     assert (
         settle(by_id("sn22-emission-295-20261224"), BASELINE)["observed_value"] == 294_529_544_828
     )
@@ -182,16 +183,16 @@ def test_void_paths_from_a_mutated_real_baseline():
     )
 
     no_incentive = copy.deepcopy(BASELINE)
-    no_incentive["netuids"]["34"]["incentive_sum"] = 0
-    no_incentive["netuids"]["34"]["incentive_top1_share_bp"] = None
+    no_incentive["netuids"]["34"]["emission_sum_rao"] = 0
+    no_incentive["netuids"]["34"]["emission_top1_share_bp"] = None
     assert (
-        settle(by_id("sn34-top1-incentive-8000-20261224"), no_incentive)["void_reason"]
+        settle(by_id("sn34-top1-emission-5000-20261224"), no_incentive)["void_reason"]
         == "undefined_share"
     )
 
 
 def test_baseline_cross_check_catches_an_impossible_threshold():
-    question = copy.deepcopy(by_id("sn130-uids-256-20261224"))
+    question = copy.deepcopy(by_id("sn130-uids-250-20261224"))
     question["resolution_rule"]["threshold"] = 300
     assert check_question(question) == []  # schema alone cannot know the cap
     problems = check_against_baseline(question, BASELINE)
@@ -224,7 +225,7 @@ def test_schema_rejects_bad_questions(mutate, message):
 
 
 def test_schema_rejects_a_chain_threshold_on_a_derived_unit():
-    question = copy.deepcopy(by_id("sn34-top1-incentive-8000-20261224"))
+    question = copy.deepcopy(by_id("sn34-top1-emission-5000-20261224"))
     question["resolution_rule"] = {
         "kind": "threshold",
         "unit": "bp",
@@ -245,5 +246,5 @@ def test_schema_rejects_a_price_candle_before_reveal_ends():
 
 def test_formula_registry_matches_the_question_files():
     used = {question["resolution_rule"]["name"] for question in QUESTIONS if question["resolution_rule"]["kind"] == "formula"}
-    assert used == {"incentive_top1_share_bp", "validator_permit_true_count", "emission_sum_rao"}
+    assert used == {"emission_top1_share_bp", "validator_permit_true_count", "emission_sum_rao"}
     assert used <= set(FORMULAS)

@@ -10,7 +10,7 @@ from taotell.mechanism.store import read_json, unseal
 
 from helpers import SNAPSHOT_PATH
 
-FIELDS = ("registered_miners", "validators", "emission_total", "top1_of_earning")
+FIELDS = ("registered_miners", "validators", "emission_total_rao", "top1_emission_rao")
 
 
 @pytest.fixture(scope="module")
@@ -42,13 +42,9 @@ def test_every_question_netuid_has_the_four_settlement_fields(snapshot):
             assert subnet[field] is not None, f"{netuid}.{field} is missing"
         assert 0 <= subnet["validators"] <= subnet["registered_miners"]
         assert subnet["registered_miners"] > 0
-        assert 0 < subnet["top1_of_earning"] <= 1
-        assert 0 < subnet["emission_total"] < 1_000_000
-        # exact rao values let a reviewer recompute the two derived fields
-        assert subnet["emission_total"] == round(subnet["emission_total_rao"] / 1e9, 9)
-        assert subnet["top1_of_earning"] == round(
-            subnet["top1_emission_rao"] / subnet["emission_total_rao"], 6
-        )
+        assert 0 < subnet["top1_emission_rao"] <= subnet["emission_total_rao"]
+        assert 0 < subnet["emission_total_rao"]
+        assert subnet["emission_total_rao"] > 0
         assert subnet["error"] is None
 
 
@@ -56,7 +52,7 @@ def test_known_mainnet_values_are_plausible(snapshot):
     payload, _ = snapshot
     assert payload["subnets"]["42"]["registered_miners"] >= 400
     assert payload["subnets"]["64"]["validators"] == 20  # ValidatorPermit count on finney
-    assert payload["subnets"]["22"]["emission_total"] == pytest.approx(295.2, abs=1.0)
+    assert payload["subnets"]["22"]["emission_total_rao"] == 294_865_592_982
 
 
 def test_prices_are_closed_gateio_daily_candles(snapshot):
@@ -67,8 +63,7 @@ def test_prices_are_closed_gateio_daily_candles(snapshot):
         assert entry["pair"] == pair
         assert entry["date"] == "2026-12-04"
         assert entry["window_closed"] is True
-        assert entry["close"] > 0
-        assert entry["close"] == float(entry["close_raw"])
+        assert float(entry["close_raw"]) > 0
         opened = datetime.fromtimestamp(entry["open_time"], tz=timezone.utc)
         assert opened.date().isoformat() == entry["date"]
         assert opened.hour == opened.minute == opened.second == 0

@@ -1,7 +1,7 @@
 {
-  "category": "subnet-growth",
+  "category": "concentration",
   "closes_at": "2026-12-23T12:00:00Z",
-  "id": "sn130-uids-256-20261224",
+  "id": "sn11-top1-emission-4500-20261224",
   "opens_at": "2026-12-17T00:00:00Z",
   "resolution_anchor": {
     "at": "2026-12-24T00:00:00Z",
@@ -10,34 +10,42 @@
     "selection": "first_block_at_or_after"
   },
   "resolution_rule": {
-    "kind": "threshold",
+    "args": {},
+    "kind": "formula",
+    "name": "emission_top1_share_bp",
     "op": ">=",
-    "threshold": 256,
-    "unit": "uids"
+    "threshold": 4500,
+    "unit": "bp"
   },
   "resolution_source": {
     "chain_id": "mainnet",
-    "item": "SubnetworkN",
+    "item": "Emission",
     "kind": "chain",
-    "netuid": 130,
+    "netuid": 11,
     "pallet": "SubtensorModule"
   },
   "resolves_at": "2026-12-24T00:00:00Z",
   "reveal_ends_at": "2026-12-23T18:00:00Z",
   "schema": 2,
   "status": "draft",
-  "title": "Will sha (netuid 130) still have 256 registered UIDs, its UID cap, at 2026-12-24T00:00:00Z?",
+  "title": "Will TrajectoryRL (netuid 11) raise its top-1 emission share to at least 45.00% at 2026-12-24T00:00:00Z?",
   "void_conditions": [
     {
       "at": "anchor",
       "kind": "netuid_missing",
-      "netuid": 130
+      "netuid": 11
     },
     {
       "at": "anchor",
-      "item": "SubnetworkN",
+      "item": "Emission",
       "kind": "storage_item_missing",
-      "netuid": 130
+      "netuid": 11
+    },
+    {
+      "at": "anchor",
+      "item": "Emission",
+      "kind": "undefined_share",
+      "netuid": 11
     }
   ]
 }

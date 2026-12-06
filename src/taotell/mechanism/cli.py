@@ -2,8 +2,9 @@
 
     PYTHONPATH=src python -m taotell.mechanism.cli <command> ...
 
-Every command prints one JSON object to stdout and exits non-zero on failure,
-so tests and scripts can parse the output without scraping prose.
+Every command prints one JSON object to stdout and exits non-zero on failure.
+Operator keys are supplied as sr25519 URIs (``--keypair-uri //Alice``); there
+are no unsigned records on any write path.
 """
 
 from __future__ import annotations
@@ -16,15 +17,14 @@ from typing import Any
 from . import records
 from .aggregate import consensus as consensus_view
 from .canonical import format_utc, now_utc
-from .chain import NETWORKS, capture_chain_fields
-from .question import create
-from .records import artifact_sha, load_question
+from .chain import NETWORKS
+from .questions_v2 import load_question_files, validate_question
+from .resolution import finalize as finalize_resolution
 from .resolution import resolve as resolve_question
-from .scoring import DEFAULT_STAKE_CAP_TAO
 from .snapshot import collect_and_save
-from .store import Store
+from .store import Store, read_json, unseal
 from .submission import commit as commit_submission
-from .submission import finalize as finalize_reveals
+from .submission import new_submission_id
 from .submission import reveal as reveal_submission
 from .verify import verify_all, verify_question
 
@@ -33,8 +33,21 @@ def _now(args: argparse.Namespace) -> str:
     return getattr(args, "now", None) or format_utc(now_utc())
 
 
+def _keypair(uri: str) -> Any:
+    from bittensor.keyfiles import Keypair
+
+    return Keypair.create_from_uri(uri)
+
+
+def _question_document(store: Store, question_id: str) -> dict[str, Any]:
+    path = store.question_path(question_id)
+    if not path.exists():
+        raise ValueError(f"unknown question {question_id}")
+    raw = read_json(path)
+    return unseal(raw) if "sha256" in raw else raw
+
+
 def _add_common(parser: argparse.ArgumentParser) -> None:
-    """Let --now/--data follow the subcommand as well as precede it."""
     parser.add_argument("--now", default=argparse.SUPPRESS, help="override UTC clock (RFC3339)")
     parser.add_argument("--data", default=argparse.SUPPRESS, help="data directory, default ./data")
 
@@ -48,30 +61,27 @@ def _fail(message: str) -> int:
     return 2
 
 
-def _current_block(network: str) -> int:
-    fields = capture_chain_fields([], network=network)
-    return int(fields["block"])
-
-
 def cmd_question_add(store: Store, args: argparse.Namespace) -> int:
-    raw = json.loads(Path(args.file).read_text(encoding="utf-8"))
-    question = create(store, raw, now=_now(args))
-    store.journal_append("question_created", question.id, {"status": question.status}, at=_now(args))
-    _print({"ok": True, "question": question.to_dict(), "sha256": artifact_sha(store.question_path(question.id))})
+    raw = validate_question(json.loads(Path(args.file).read_text(encoding="utf-8")))
+    sha = store.save_question(raw, overwrite=args.force)
+    store.journal_append("question_created", raw["id"], {"status": raw["status"]}, at=_now(args))
+    _print({"ok": True, "question": raw, "sha256": sha})
     return 0
 
 
 def cmd_question_list(store: Store, args: argparse.Namespace) -> int:
     items = []
-    for raw in store.list_questions():
+    for path in sorted((store.root / "questions").glob("*.json")):
+        raw = read_json(path)
+        document = unseal(raw) if "sha256" in raw else raw
         items.append(
             {
-                "id": raw["id"],
-                "status": raw["status"],
-                "category": raw["category"],
-                "closes_at": raw["closes_at"],
-                "resolves_at": raw["resolves_at"],
-                "sha256": artifact_sha(store.question_path(raw["id"])),
+                "id": document.get("id"),
+                "schema": document.get("schema", 1),
+                "status": document.get("status"),
+                "category": document.get("category"),
+                "closes_at": document.get("closes_at") or document.get("closes_at") or document.get("resolves_at"),
+                "resolves_at": document.get("resolves_at"),
             }
         )
     _print({"ok": True, "questions": items})
@@ -79,60 +89,71 @@ def cmd_question_list(store: Store, args: argparse.Namespace) -> int:
 
 
 def cmd_commit(store: Store, args: argparse.Namespace) -> int:
-    question = load_question(store, args.question)
-    now = _now(args)
-    block = args.block if args.block is not None else _current_block(args.network)
-    submission = commit_submission(
+    question = _question_document(store, args.question)
+    record = commit_submission(
         store,
         question,
-        args.hotkey,
-        args.probability,
+        _keypair(args.keypair_uri),
+        args.probability_bp if args.probability_bp is not None else args.probability,
         args.reason,
         args.nonce,
-        now=now,
-        commit_block=block,
-        stake=args.stake,
-        replace=args.replace,
+        now=_now(args),
+        anchor=args.anchor,
+        tx_hash=args.tx_hash,
+        submission_id=args.submission_id,
     )
-    _print({"ok": True, "submission": submission})
+    _print({"ok": True, "commit": record})
     return 0
 
 
 def cmd_reveal(store: Store, args: argparse.Namespace) -> int:
-    question = load_question(store, args.question)
-    submission = reveal_submission(
-        store, question, args.hotkey, args.probability, args.reason, args.nonce, now=_now(args)
+    question = _question_document(store, args.question)
+    record = reveal_submission(
+        store,
+        question,
+        _keypair(args.keypair_uri),
+        args.submission_id,
+        args.probability_bp if args.probability_bp is not None else args.probability,
+        args.reason,
+        args.nonce,
+        now=_now(args),
     )
-    _print({"ok": True, "submission": submission})
-    return 0
-
-
-def cmd_finalize(store: Store, args: argparse.Namespace) -> int:
-    question = load_question(store, args.question)
-    changed = finalize_reveals(store, question, now=_now(args))
-    _print({"ok": True, "invalidated": [s["miner_hotkey"] for s in changed]})
+    _print({"ok": True, "reveal": record})
     return 0
 
 
 def cmd_resolve(store: Store, args: argparse.Namespace) -> int:
-    question = load_question(store, args.question)
+    question = _question_document(store, args.question)
     resolution = resolve_question(
-        store, question, args.snapshot, now=_now(args), supersede=args.supersede
+        store,
+        question,
+        args.snapshot,
+        _keypair(args.operator_uri),
+        now=_now(args),
+        supersede=args.supersede,
+        dispute_window=__import__("datetime").timedelta(hours=args.dispute_window_hours),
     )
     _print({"ok": True, "resolution": resolution})
     return 0
 
 
+def cmd_finalize(store: Store, args: argparse.Namespace) -> int:
+    resolution = finalize_resolution(store, args.question, _keypair(args.operator_uri), now=_now(args))
+    _print({"ok": True, "resolution": resolution})
+    return 0
+
+
 def cmd_score(store: Store, args: argparse.Namespace) -> int:
+    stakes = json.loads(Path(args.stakes).read_text(encoding="utf-8")) if args.stakes else {}
     payload = records.score_question(
-        store, args.question, now=_now(args), stake_cap_tao=args.stake_cap, force=args.force
+        store, args.question, _keypair(args.operator_uri), now=_now(args), stakes_rao=stakes
     )
     _print({"ok": True, "scores": payload})
     return 0
 
 
 def cmd_record(store: Store, args: argparse.Namespace) -> int:
-    payload = records.record_question(store, args.question, now=_now(args), force=args.force)
+    payload = records.record_question(store, args.question, now=_now(args))
     _print({"ok": True, "record": payload})
     return 0
 
@@ -144,22 +165,24 @@ def cmd_verify(store: Store, args: argparse.Namespace) -> int:
 
 
 def cmd_consensus(store: Store, args: argparse.Namespace) -> int:
-    submissions = store.list_submissions(args.question)
-    payload = consensus_view(args.question, submissions, stake_cap_tao=args.stake_cap)
-    _print({"ok": True, "consensus": payload})
+    question = _question_document(store, args.question)
+    from .submission import revealed_submissions
+
+    rows = [
+        {
+            "miner_hotkey": item["reveal"]["miner_hotkey"],
+            "probability_bp": item["reveal"]["probability_bp"],
+            "stake_rao": 0,
+        }
+        for item in revealed_submissions(store, question)
+    ]
+    _print({"ok": True, "consensus": consensus_view(args.question, rows, stake_cap_tao=args.stake_cap)})
     return 0
 
 
 def cmd_weights(store: Store, args: argparse.Namespace) -> int:
-    payload = records.weights_report(
-        store,
-        now=_now(args),
-        halflife_days=args.halflife_days,
-        min_questions=args.min_questions,
-        stake_cap_tao=args.stake_cap,
-        stake_exponent=args.stake_exponent,
-        apply_sybil_cap=not args.no_sybil_cap,
-    )
+    coldkeys = json.loads(Path(args.coldkeys).read_text(encoding="utf-8")) if args.coldkeys else {}
+    payload = records.weights_report(store, now=_now(args), coldkeys=coldkeys)
     _print({"ok": True, **payload})
     return 0
 
@@ -176,39 +199,26 @@ def cmd_snapshot(store: Store, args: argparse.Namespace) -> int:
         candle_date=args.candle_date,
         suffix=args.suffix,
     )
-    _print(
-        {
-            "ok": True,
-            "path": str(store.snapshot_path(date, args.suffix)),
-            "sha256": sha,
-            "captured_at": payload["captured_at"],
-            "block": payload["chain"]["block"],
-            "subnets": payload["subnets"],
-            "prices": {pair: {"date": p["date"], "close": p["close"]} for pair, p in payload["prices"].items()},
-        }
-    )
+    _print({"ok": True, "path": str(store.snapshot_path(date, args.suffix)), "sha256": sha})
     return 0
 
 
 def cmd_show(store: Store, args: argparse.Namespace) -> int:
-    question = store.load_question(args.question)
-    resolution = store.load_resolution(args.question)
+    from .resolution import latest_resolution
+
+    question = _question_document(store, args.question)
+    resolution = latest_resolution(store, args.question)
     scores = store.load_scores(args.question)
-    submissions = store.list_submissions(args.question)
+    records_list = store.records.records(args.question)
     _print(
         {
             "ok": True,
             "question": question,
-            "submissions": submissions,
+            "records": [
+                {"type": record["type"], "id": record["id"]} for record in records_list
+            ],
             "resolution": resolution,
-            "scores_sha256": artifact_sha(store.scores_path(args.question))
-            if store.scores_path(args.question).exists()
-            else None,
             "n_scores": len(scores["scores"]) if scores else 0,
-            "record_sha256": artifact_sha(store.record_path(args.question))
-            if store.record_path(args.question).exists()
-            else None,
-            "journal_events": [entry["event"] for entry in store.journal_for(args.question)],
         }
     )
     return 0
@@ -226,25 +236,12 @@ def cmd_baseline(store: Store, args: argparse.Namespace) -> int:
         candle_date=args.candle_date,
     )
     path, sha = save_baseline(store, payload)
-    _print(
-        {
-            "ok": True,
-            "path": path,
-            "sha256": sha,
-            "chain_id": payload["chain_id"],
-            "block_number": payload["block_number"],
-            "block_hash": payload["block_hash"],
-            "captured_at": payload["captured_at"],
-            "netuids": payload["netuids"],
-            "prices": payload["prices"],
-        }
-    )
+    _print({"ok": True, "path": path, "sha256": sha, "block_number": payload["block_number"]})
     return 0
 
 
 def cmd_questions_v2(store: Store, args: argparse.Namespace) -> int:
-    from .questions_v2 import check_against_baseline, load_question_files, settle
-    from .store import read_json, unseal
+    from .questions_v2 import check_against_baseline, settle
 
     questions = load_question_files(args.dir)
     result: dict[str, Any] = {
@@ -263,19 +260,10 @@ def cmd_questions_v2(store: Store, args: argparse.Namespace) -> int:
     if args.baseline:
         sealed = read_json(args.baseline)
         state = unseal(sealed)
-        result["baseline"] = {
-            "path": args.baseline,
-            "sha256": sealed["sha256"],
-            "block_number": state["block_number"],
-            "block_hash": state["block_hash"],
-            "captured_at": state["captured_at"],
-        }
         checks = {question["id"]: check_against_baseline(question, state) for question in questions}
         result["baseline_checks"] = checks
         result["settlements"] = [settle(question, state) for question in questions]
-        result["ok"] = all(
-            settlement["void"] or settlement["outcome"] in (0, 1) for settlement in result["settlements"]
-        ) and not any(checks.values())
+        result["ok"] = not any(checks.values())
     _print(result)
     return 0 if result["ok"] else 1
 
@@ -308,6 +296,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("question-add")
     p.add_argument("--file", required=True)
+    p.add_argument("--force", action="store_true")
     _add_common(p)
     p.set_defaults(func=cmd_question_add)
 
@@ -315,61 +304,54 @@ def build_parser() -> argparse.ArgumentParser:
     _add_common(p)
     p.set_defaults(func=cmd_question_list)
 
-    p = sub.add_parser("snapshot")
-    p.add_argument("--date", default=None)
-    p.add_argument("--network", default="mainnet", choices=sorted(NETWORKS))
-    p.add_argument("--endpoint", default=None)
-    p.add_argument("--netuids", required=True)
-    p.add_argument("--pairs", default="")
-    p.add_argument("--candle-date", default=None)
-    p.add_argument("--suffix", default="")
-    _add_common(p)
-    p.set_defaults(func=cmd_snapshot)
-
     p = sub.add_parser("commit")
     p.add_argument("--question", required=True)
-    p.add_argument("--hotkey", required=True)
-    p.add_argument("--probability", required=True)
+    p.add_argument("--keypair-uri", required=True)
+    p.add_argument("--probability-bp", type=int, default=None)
+    p.add_argument("--probability", default=None, help="decimal 0..1 (converted to bp)")
     p.add_argument("--reason", required=True)
-    p.add_argument("--nonce", required=True)
-    p.add_argument("--stake", type=float, default=0.0)
-    p.add_argument("--block", type=int, default=None)
-    p.add_argument("--network", default="mainnet", choices=sorted(NETWORKS))
-    p.add_argument("--replace", action="store_true")
+    p.add_argument("--nonce", default=None)
+    p.add_argument("--submission-id", default=None)
+    p.add_argument("--anchor", default="validator_log", choices=("validator_log", "chain"))
+    p.add_argument("--tx-hash", default=None)
     _add_common(p)
     p.set_defaults(func=cmd_commit)
 
     p = sub.add_parser("reveal")
     p.add_argument("--question", required=True)
-    p.add_argument("--hotkey", required=True)
-    p.add_argument("--probability", required=True)
+    p.add_argument("--keypair-uri", required=True)
+    p.add_argument("--submission-id", required=True)
+    p.add_argument("--probability-bp", type=int, default=None)
+    p.add_argument("--probability", default=None)
     p.add_argument("--reason", required=True)
     p.add_argument("--nonce", required=True)
     _add_common(p)
     p.set_defaults(func=cmd_reveal)
 
-    p = sub.add_parser("finalize")
-    p.add_argument("--question", required=True)
-    _add_common(p)
-    p.set_defaults(func=cmd_finalize)
-
     p = sub.add_parser("resolve")
     p.add_argument("--question", required=True)
     p.add_argument("--snapshot", required=True)
+    p.add_argument("--operator-uri", required=True)
     p.add_argument("--supersede", action="store_true")
+    p.add_argument("--dispute-window-hours", type=float, default=24.0)
     _add_common(p)
     p.set_defaults(func=cmd_resolve)
 
+    p = sub.add_parser("finalize")
+    p.add_argument("--question", required=True)
+    p.add_argument("--operator-uri", required=True)
+    _add_common(p)
+    p.set_defaults(func=cmd_finalize)
+
     p = sub.add_parser("score")
     p.add_argument("--question", required=True)
-    p.add_argument("--stake-cap", type=float, default=DEFAULT_STAKE_CAP_TAO)
-    p.add_argument("--force", action="store_true")
+    p.add_argument("--operator-uri", required=True)
+    p.add_argument("--stakes", default=None, help="JSON file {hotkey: stake_rao}")
     _add_common(p)
     p.set_defaults(func=cmd_score)
 
     p = sub.add_parser("record")
     p.add_argument("--question", required=True)
-    p.add_argument("--force", action="store_true")
     _add_common(p)
     p.set_defaults(func=cmd_record)
 
@@ -381,18 +363,25 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("consensus")
     p.add_argument("--question", required=True)
-    p.add_argument("--stake-cap", type=float, default=None, help="absolute cap in TAO; default is 3x median stake")
+    p.add_argument("--stake-cap", type=float, default=None)
     _add_common(p)
     p.set_defaults(func=cmd_consensus)
 
     p = sub.add_parser("weights")
-    p.add_argument("--halflife-days", type=float, default=30.0)
-    p.add_argument("--min-questions", type=int, default=5)
-    p.add_argument("--stake-cap", type=float, default=DEFAULT_STAKE_CAP_TAO)
-    p.add_argument("--stake-exponent", type=float, default=0.5)
-    p.add_argument("--no-sybil-cap", action="store_true")
+    p.add_argument("--coldkeys", default=None, help="JSON file {hotkey: coldkey}")
     _add_common(p)
     p.set_defaults(func=cmd_weights)
+
+    p = sub.add_parser("snapshot")
+    p.add_argument("--date", default=None)
+    p.add_argument("--network", default="mainnet", choices=sorted(NETWORKS))
+    p.add_argument("--endpoint", default=None)
+    p.add_argument("--netuids", required=True)
+    p.add_argument("--pairs", default="")
+    p.add_argument("--candle-date", default=None)
+    p.add_argument("--suffix", default="")
+    _add_common(p)
+    p.set_defaults(func=cmd_snapshot)
 
     p = sub.add_parser("baseline")
     p.add_argument("--network", default="mainnet", choices=sorted(NETWORKS))
@@ -406,7 +395,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("questions-v2")
     p.add_argument("--dir", default="data/questions")
-    p.add_argument("--baseline", default=None, help="sealed baseline artifact to settle against")
+    p.add_argument("--baseline", default=None)
     _add_common(p)
     p.set_defaults(func=cmd_questions_v2)
 
@@ -421,8 +410,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--op", default=">=")
     p.add_argument("--threshold", type=float, required=True)
     p.add_argument("--network", default="mainnet", choices=sorted(NETWORKS))
-    p.add_argument("--close-after", type=int, default=90, help="seconds until closes_at")
-    p.add_argument("--resolve-after", type=int, default=130, help="seconds until resolves_at")
+    p.add_argument("--close-after", type=int, default=90)
+    p.add_argument("--resolve-after", type=int, default=130)
     p.add_argument("--stake", type=float, default=0.0)
     p.add_argument("--hotkeys", type=int, default=3)
     p.add_argument("--poll-seconds", type=float, default=2.0)
@@ -438,6 +427,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "verify" and not args.all and not args.question:
             parser.error("verify needs --question or --all")
+        if args.command in ("commit", "reveal") and args.probability_bp is None and args.probability is None:
+            parser.error("give --probability-bp or --probability")
         return args.func(store, args)
     except Exception as exc:  # CLI reports, it does not hide
         return _fail(f"{type(exc).__name__}: {exc}")

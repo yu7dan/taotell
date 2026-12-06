@@ -1,7 +1,7 @@
 {
   "category": "concentration",
   "closes_at": "2026-12-23T12:00:00Z",
-  "id": "sn34-top1-incentive-8000-20261224",
+  "id": "sn18-top1-emission-4000-20261224",
   "opens_at": "2026-12-17T00:00:00Z",
   "resolution_anchor": {
     "at": "2026-12-24T00:00:00Z",
@@ -12,40 +12,40 @@
   "resolution_rule": {
     "args": {},
     "kind": "formula",
-    "name": "incentive_top1_share_bp",
-    "op": ">=",
-    "threshold": 8000,
+    "name": "emission_top1_share_bp",
+    "op": "<=",
+    "threshold": 4000,
     "unit": "bp"
   },
   "resolution_source": {
     "chain_id": "mainnet",
-    "item": "Incentive",
+    "item": "Emission",
     "kind": "chain",
-    "netuid": 34,
+    "netuid": 18,
     "pallet": "SubtensorModule"
   },
   "resolves_at": "2026-12-24T00:00:00Z",
   "reveal_ends_at": "2026-12-23T18:00:00Z",
   "schema": 2,
   "status": "draft",
-  "title": "Will Yugos (netuid 34) keep a top-1 incentive share of at least 80.00% at 2026-12-24T00:00:00Z?",
+  "title": "Will Zeus (netuid 18) keep a top-1 emission share at or below 40.00% at 2026-12-24T00:00:00Z?",
   "void_conditions": [
     {
       "at": "anchor",
       "kind": "netuid_missing",
-      "netuid": 34
+      "netuid": 18
     },
     {
       "at": "anchor",
-      "item": "Incentive",
+      "item": "Emission",
       "kind": "storage_item_missing",
-      "netuid": 34
+      "netuid": 18
     },
     {
       "at": "anchor",
-      "item": "Incentive",
+      "item": "Emission",
       "kind": "undefined_share",
-      "netuid": 34
+      "netuid": 18
     }
   ]
 }

@@ -1,7 +1,7 @@
 {
-  "category": "concentration",
+  "category": "subnet-growth",
   "closes_at": "2026-12-23T12:00:00Z",
-  "id": "sn11-top1-incentive-5000-20261224",
+  "id": "sn130-uids-250-20261224",
   "opens_at": "2026-12-17T00:00:00Z",
   "resolution_anchor": {
     "at": "2026-12-24T00:00:00Z",
@@ -10,42 +10,34 @@
     "selection": "first_block_at_or_after"
   },
   "resolution_rule": {
-    "args": {},
-    "kind": "formula",
-    "name": "incentive_top1_share_bp",
-    "op": "<=",
-    "threshold": 5000,
-    "unit": "bp"
+    "kind": "threshold",
+    "op": ">=",
+    "threshold": 250,
+    "unit": "uids"
   },
   "resolution_source": {
     "chain_id": "mainnet",
-    "item": "Incentive",
+    "item": "SubnetworkN",
     "kind": "chain",
-    "netuid": 11,
+    "netuid": 130,
     "pallet": "SubtensorModule"
   },
   "resolves_at": "2026-12-24T00:00:00Z",
   "reveal_ends_at": "2026-12-23T18:00:00Z",
   "schema": 2,
   "status": "draft",
-  "title": "Will TrajectoryRL (netuid 11) have a top-1 incentive share of at most 50.00% at 2026-12-24T00:00:00Z?",
+  "title": "Will sha (netuid 130) still have at least 250 registered UIDs, below its 256 UID cap, at 2026-12-24T00:00:00Z?",
   "void_conditions": [
     {
       "at": "anchor",
       "kind": "netuid_missing",
-      "netuid": 11
+      "netuid": 130
     },
     {
       "at": "anchor",
-      "item": "Incentive",
+      "item": "SubnetworkN",
       "kind": "storage_item_missing",
-      "netuid": 11
-    },
-    {
-      "at": "anchor",
-      "item": "Incentive",
-      "kind": "undefined_share",
-      "netuid": 11
+      "netuid": 130
     }
   ]
 }
