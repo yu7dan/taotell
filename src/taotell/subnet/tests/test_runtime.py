@@ -41,7 +41,12 @@ class FakeChain:
     block: int = 900_000
     value: int = 10
     pushes: list[dict[str, Any]] = field(default_factory=list)
+    captures: list[int] = field(default_factory=list)
     anchors: dict[int, datetime] = field(default_factory=dict)
+    permits: list[bool] = field(default_factory=lambda: [True, False, True, False])
+    emission: list[int] = field(default_factory=lambda: [300, 100, 0, 0])
+    incentive: list[int] = field(default_factory=lambda: [50, 50, 0, 0])
+    query_overrides: dict[str, Any] | None = None
 
     async def head(self) -> dict[str, Any]:
         return {
@@ -64,7 +69,20 @@ class FakeChain:
         }
 
     async def capture(self, netuid: int, block: int) -> dict[str, Any]:
+        self.captures.append(block)
         anchor_time = self.anchors.get(block, T0 + timedelta(minutes=5))
+        queries: dict[str, Any] = {
+            "SubnetworkN": [netuid, self.value],
+            "MaxAllowedUids": [netuid, 256],
+            "ValidatorPermit": [netuid, list(self.permits)],
+            "Emission": [netuid, list(self.emission)],
+            "Incentive": [netuid, list(self.incentive)],
+        }
+        if self.query_overrides is not None:
+            queries.update(self.query_overrides)
+            for key, value in self.query_overrides.items():
+                if value is None:
+                    queries.pop(key, None)
         return {
             "schema": 2,
             "chain_id": "test",
@@ -79,7 +97,7 @@ class FakeChain:
                 "timestamp": format_utc(anchor_time - timedelta(seconds=10)),
             },
             "captured_at": format_utc(T0 + timedelta(minutes=6)),
-            "queries": {"SubnetworkN": [netuid, self.value]},
+            "queries": queries,
             "metagraph": [
                 {
                     "uid": index,
@@ -114,7 +132,8 @@ def question(index: int, *, open_at: datetime = T0, close_after: int = 60) -> di
     return {
         "id": f"rt-uids-{index}-20261214",
         "schema": 2,
-        "chain_id": "test",
+        "category": "subnet-growth",
+        "status": "open",
         "title": f"Will netuid 42 reach {5 + index} UIDs?",
         "opens_at": format_utc(open_at - timedelta(minutes=5)),
         "closes_at": format_utc(closes),
@@ -139,8 +158,10 @@ def question(index: int, *, open_at: datetime = T0, close_after: int = 60) -> di
             "op": ">=",
             "threshold": 5 + index,
         },
-        "void_conditions": [],
-        "status": "open",
+        "void_conditions": [
+            {"kind": "netuid_missing", "netuid": 42, "at": "anchor"},
+            {"kind": "storage_item_missing", "item": "SubnetworkN", "netuid": 42, "at": "anchor"},
+        ],
     }
 
 
@@ -271,7 +292,7 @@ def test_http_routes_commit_by_question_id(tmp_path: Path) -> None:
     server = runtime.RuntimeHTTPServer(validator, port=0).start()
     try:
         miner = Keypair.create_from_seed(bytes([30]) * 32)
-        first = questions[0]
+        first = validator.services[questions[0]["id"]].question
         record = build_commit(
             question=first,
             miner_hotkey=miner.ss58_address,
@@ -556,3 +577,253 @@ def test_cli_help_and_missing_kind(capsys: pytest.CaptureFixture[str], monkeypat
     args = parser.parse_args(["--netuid", "674", "--once"])
     assert args.netuid == 674 and args.once is True
     assert args.dispute_seconds == 86400 and args.port == 8091
+
+
+def test_mainnet_and_test_questions_use_their_own_chain_ports(tmp_path: Path) -> None:
+    mainnet = question(0)
+    mainnet["resolution_source"]["chain_id"] = "mainnet"
+    mainnet["resolution_anchor"]["chain_id"] = "mainnet"
+    test = question(1)
+    test["resolution_source"]["chain_id"] = "test"
+    write_questions(tmp_path, [mainnet, test])
+    operator = Keypair.create_from_seed(bytes([90]) * 32)
+    ports = {"finney": FakeChain(hotkeys={}), "test": FakeChain(hotkeys={})}
+    validator = runtime.RuntimeValidator(
+        data_dir=tmp_path,
+        network="test",
+        netuid=42,
+        wallet=object(),
+        operator=operator,
+        dispute_window=timedelta(0),
+        chain=ports["test"],
+        chain_factory=lambda network: ports[network],
+    )
+    report = validator.tick(T0 + timedelta(minutes=30))
+    assert report["errors"] == [], report["errors"]
+    assert report["finalized"] == 2
+    assert len(ports["finney"].captures) == 1
+    assert len(ports["test"].captures) == 1
+    assert (tmp_path / "snapshots" / "mainnet").is_dir()
+    assert list((tmp_path / "snapshots" / "mainnet").glob("*.json"))
+    assert list((tmp_path / "snapshots" / "test").glob("*.json"))
+    assert validator.services[mainnet["id"]].finalized_resolution()["chain_id"] == "mainnet"
+
+
+def test_miner_prior_prefers_the_pinned_baseline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    item = question(0)
+    write_questions(tmp_path, [item])
+    miner = make_miner(1, tmp_path, "http://127.0.0.1:1", FakeChain(hotkeys={}))
+
+    # no data/baselines/mainnet/9659014.json in this temp dir -> fallback
+    assert miner.baseline_value(item) is None
+    fallback = miner.prior(item)
+    assert fallback["source"] == "fallback:threshold*1.1"
+    assert fallback["value"] == float(item["resolution_rule"]["threshold"]) * 1.1
+
+    monkeypatch.setattr(runtime.RuntimeMiner, "baseline_value", lambda self, question: 9.0)
+    pinned = miner.prior(item)
+    assert pinned == {"value": 9.0, "source": "baseline:9659014"}
+    # the commit uses it rather than the fallback
+    expected = runtime.probability_from_baseline(
+        item, {"value": 9.0}, seed=miner.seed, noise=miner.noise
+    )
+    assert expected == runtime.probability_from_baseline(
+        item, pinned, seed=miner.seed, noise=miner.noise
+    )
+    assert expected != runtime.probability_from_baseline(
+        item, fallback, seed=miner.seed, noise=miner.noise
+    )
+
+
+def test_miner_prior_reads_the_real_pinned_baseline() -> None:
+    repo = Path(__file__).resolve().parents[4]
+    baseline = repo / "data" / "baselines" / "mainnet" / "9659014.json"
+    question_file = repo / "data" / "questions" / "sn11-top1-emission-4500-20261224.json"
+    if not baseline.exists() or not question_file.exists():
+        pytest.skip("pinned baseline or registry question is not in this checkout")
+    official = json.loads(question_file.read_text(encoding="utf-8"))
+    miner = runtime.RuntimeMiner(
+        data_dir=repo / "data",
+        validator_url="http://127.0.0.1:1",
+        keypair=Keypair.create_from_seed(bytes([99]) * 32),
+    )
+    value = miner.baseline_value(official)
+    assert value is not None
+    assert value >= 0
+    assert miner.prior(official)["source"] == "baseline:9659014"
+
+
+FORMULA_CASES = [
+    (None, "subnet-growth", "SubnetworkN", "uids", 5, 10),
+    ("validator_permit_true_count", "validators", "ValidatorPermit", "uids", 1, 2),
+    ("emission_sum_rao", "concentration", "Emission", "rao", 250, 400),
+    ("emission_top1_share_bp", "concentration", "Emission", "bp", 5000, 7500),
+]
+
+
+def formula_question(
+    name: str | None,
+    category: str | None,
+    item: str,
+    unit: str,
+    threshold: int,
+) -> dict[str, Any]:
+    """A mechanism-valid chain question for one settlement kind."""
+    base = question(0)
+    slug = (name or "threshold").replace("_", "-")
+    base["id"] = f"rt-{slug}-20261214"
+    base["title"] = f"{slug} settlement"
+    base["category"] = category or "subnet-growth"
+    base["resolution_source"] = {
+        "kind": "chain",
+        "chain_id": "test",
+        "pallet": "SubtensorModule",
+        "item": item,
+        "netuid": 42,
+    }
+    conditions = [
+        {"kind": "netuid_missing", "netuid": 42, "at": "anchor"},
+        {"kind": "storage_item_missing", "item": item, "netuid": 42, "at": "anchor"},
+    ]
+    if name == "emission_top1_share_bp":
+        conditions.append({"kind": "undefined_share", "item": item, "netuid": 42, "at": "anchor"})
+    base["void_conditions"] = conditions
+    if name is None:
+        base["resolution_rule"] = {"kind": "threshold", "unit": unit, "op": ">=", "threshold": threshold}
+    else:
+        base["resolution_rule"] = {
+            "kind": "formula",
+            "name": name,
+            "args": {},
+            "unit": unit,
+            "op": ">=",
+            "threshold": threshold,
+        }
+    return base
+
+
+@pytest.mark.parametrize(
+    "name,category,item,unit,threshold,expected",
+    FORMULA_CASES,
+    ids=["threshold", "validator-permit-count", "emission-sum", "emission-top1-share"],
+)
+def test_chain_settlement_uses_mechanism_formulas(
+    tmp_path: Path,
+    name: str | None,
+    category: str | None,
+    item: str,
+    unit: str,
+    threshold: int,
+    expected: int,
+) -> None:
+    item_question = formula_question(name, category, item, unit, threshold)
+    write_questions(tmp_path, [item_question])
+    operator = Keypair.create_from_seed(bytes([70]) * 32)
+    validator = make_runtime(tmp_path, FakeChain(hotkeys={}), operator)
+    report = validator.tick(T0 + timedelta(minutes=30))
+    assert report["errors"] == [], report["errors"]
+    assert report["finalized"] == 1
+    resolution = validator.services[item_question["id"]].finalized_resolution()
+    assert resolution["void"] is False
+    assert resolution["outcome"] == 1
+    assert resolution["observed"]["value"] == expected
+
+
+def test_chain_voids_when_the_netuid_is_missing(tmp_path: Path) -> None:
+    item_question = formula_question(
+        "emission_top1_share_bp", "concentration", "Emission", "bp", 5000
+    )
+    write_questions(tmp_path, [item_question])
+    operator = Keypair.create_from_seed(bytes([71]) * 32)
+    chain = FakeChain(hotkeys={}, query_overrides={"NetworksAdded": [42, False]})
+    validator = make_runtime(tmp_path, chain, operator)
+    report = validator.tick(T0 + timedelta(minutes=30))
+    assert report["errors"] == [], report["errors"]
+    resolution = validator.services[item_question["id"]].finalized_resolution()
+    assert resolution["void"] is True
+    assert resolution["void_reason"] == "netuid_missing"
+    assert validator.services[item_question["id"]].store.records(
+        item_question["id"], {"score"}
+    ) == []
+
+
+def test_chain_voids_when_the_storage_item_is_missing(tmp_path: Path) -> None:
+    item_question = formula_question(None, "subnet-growth", "SubnetworkN", "uids", 5)
+    write_questions(tmp_path, [item_question])
+    operator = Keypair.create_from_seed(bytes([72]) * 32)
+    chain = FakeChain(hotkeys={}, query_overrides={"SubnetworkN": None})
+    validator = make_runtime(tmp_path, chain, operator)
+    report = validator.tick(T0 + timedelta(minutes=30))
+    assert report["errors"] == [], report["errors"]
+    resolution = validator.services[item_question["id"]].finalized_resolution()
+    assert resolution["void"] is True
+    assert resolution["void_reason"] == "storage_item_missing"
+    assert validator.services[item_question["id"]].store.records(
+        item_question["id"], {"score"}
+    ) == []
+
+
+def test_chain_voids_when_a_share_denominator_is_zero(tmp_path: Path) -> None:
+    item_question = formula_question(
+        "emission_top1_share_bp", "concentration", "Emission", "bp", 5000
+    )
+    write_questions(tmp_path, [item_question])
+    operator = Keypair.create_from_seed(bytes([73]) * 32)
+    chain = FakeChain(hotkeys={}, query_overrides={"Emission": [42, [0, 0, 0, 0]]})
+    validator = make_runtime(tmp_path, chain, operator)
+    report = validator.tick(T0 + timedelta(minutes=30))
+    assert report["errors"] == [], report["errors"]
+    resolution = validator.services[item_question["id"]].finalized_resolution()
+    assert resolution["void"] is True
+    assert resolution["void_reason"] == "undefined_share"
+    assert validator.services[item_question["id"]].store.records(
+        item_question["id"], {"score"}
+    ) == []
+
+
+def test_formula_prior_varies_with_baseline_value() -> None:
+    item_question = formula_question("emission_sum_rao", "concentration", "Emission", "rao", 200)
+    high = runtime.probability_from_baseline(item_question, {"value": 400.0}, seed=1, noise=0.0)
+    low = runtime.probability_from_baseline(item_question, {"value": 50.0}, seed=1, noise=0.0)
+    assert high > 9000
+    assert low < 1000
+    assert high != 5000 and low != 5000
+    threshold_question = question(0)
+    assert runtime.probability_from_baseline(
+        threshold_question, {"value": 999.0}, seed=1, noise=0.0
+    ) > runtime.probability_from_baseline(threshold_question, {"value": 0.0}, seed=1, noise=0.0)
+
+
+def test_miner_prior_uses_baseline_close_for_price_questions() -> None:
+    repo = Path(__file__).resolve().parents[4]
+    question_file = repo / "data" / "questions" / "btcusdt-close-45000-20261225.json"
+    baseline = repo / "data" / "baselines" / "mainnet" / "9659014.json"
+    if not question_file.exists() or not baseline.exists():
+        pytest.skip("registry question or pinned baseline is not in this checkout")
+    official = json.loads(question_file.read_text(encoding="utf-8"))
+    miner = runtime.RuntimeMiner(
+        data_dir=repo / "data",
+        validator_url="http://127.0.0.1:1",
+        keypair=Keypair.create_from_seed(bytes([98]) * 32),
+    )
+    expected = json.loads(baseline.read_text(encoding="utf-8"))["prices"]["BTC_USDT"]["close_e8"]
+    prior = miner.prior(official)
+    assert prior["source"] == "baseline:9659014"
+    assert prior["value"] == float(expected)
+    assert miner.baseline_value({**official, "resolution_source": {**official["resolution_source"], "pair": "NOPE_USDT"}}) is None
+
+
+def test_miner_action_records_which_prior_was_used(tmp_path: Path) -> None:
+    item = question(0)
+    write_questions(tmp_path, [item])
+    chain = FakeChain(hotkeys={})
+    miner = make_miner(1, tmp_path, "http://127.0.0.1:8765", chain)
+    baseline = miner.prior(item)
+    assert "source" in baseline
+    from taotell.subnet.runtime import probability_from_baseline
+
+    probability = probability_from_baseline(item, baseline, seed=miner.seed, noise=miner.noise)
+    action = {"prior_source": baseline["source"], "prior_value": baseline["value"]}
+    assert action["prior_source"] in ("baseline:9659014", "fallback:threshold*1.1")
+    assert action["prior_value"] is not None
+    assert 200 <= probability <= 9800

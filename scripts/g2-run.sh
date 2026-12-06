@@ -1,0 +1,168 @@
+#!/bin/bash
+# G2 live run: five chain questions on one testnet subnet, three bootstrap miners.
+#
+#   scripts/g2-run.sh [--data DIR] [--netuid N] [--reveal-wait SECONDS]
+#
+# Generates five chain questions with staggered anchors, runs one validator and
+# three miner loops over an independent data directory, waits for five finalized
+# and scored questions plus one on-chain weight push, then waits for the
+# commit-reveal round and prints the chain weights row.
+#
+# Uses testnet only. Writes data/<run>/runtime, records, snapshots and logs under
+# the given data directory (default data/local/g2) and /tmp/g2-*.log.
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+DATA="data/local/g2"
+NETUID=674
+REVEAL_WAIT=2700
+PORT=8092
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --data) DATA="$2"; shift 2 ;;
+    --netuid) NETUID="$2"; shift 2 ;;
+    --reveal-wait) REVEAL_WAIT="$2"; shift 2 ;;
+    *) echo "unknown flag $1" >&2; exit 2 ;;
+  esac
+done
+
+PY=".venv/bin/python"
+rm -rf "$DATA"
+mkdir -p "$DATA/questions"
+
+"$PY" - "$DATA" "$NETUID" >/tmp/g2-question-ids.txt <<'PY'
+import json, sys
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+sys.path.insert(0, "src")
+from taotell.subnet.canonical import format_utc
+
+data = Path(sys.argv[1])
+netuid = int(sys.argv[2])
+now = datetime.now(UTC).replace(microsecond=0)
+for index, threshold in enumerate([3, 4, 5, 6, 7]):
+    resolves = now + timedelta(seconds=200 + index * 12)
+    question_id = f"g2-netuid{netuid}-uids-{threshold}-{resolves.strftime('%Y%m%dT%H%M%S')}"
+    question = {
+        "id": question_id,
+        "schema": 2,
+        "title": f"Will netuid {netuid} have at least {threshold} registered UIDs at {format_utc(resolves)}?",
+        "category": "subnet-growth",
+        "status": "open",
+        "opens_at": format_utc(now - timedelta(seconds=10)),
+        "closes_at": format_utc(now + timedelta(seconds=80)),
+        "reveal_ends_at": format_utc(now + timedelta(seconds=140)),
+        "resolves_at": format_utc(resolves),
+        "resolution_source": {
+            "kind": "chain", "chain_id": "test", "pallet": "SubtensorModule",
+            "item": "SubnetworkN", "netuid": netuid,
+        },
+        "resolution_anchor": {
+            "kind": "block_time", "chain_id": "test", "at": format_utc(resolves),
+            "selection": "first_block_at_or_after",
+        },
+        "resolution_rule": {"kind": "threshold", "unit": "uids", "op": ">=", "threshold": threshold},
+        "void_conditions": [{"kind": "netuid_missing", "netuid": netuid, "at": "anchor"}],
+    }
+    (data / "questions" / f"{question_id}.json").write_text(json.dumps(question, indent=2) + "\n")
+    print(question_id)
+PY
+QUESTION_IDS=()
+while IFS= read -r line; do
+  [ -n "$line" ] && QUESTION_IDS+=("$line")
+done < /tmp/g2-question-ids.txt
+echo "questions: ${QUESTION_IDS[*]:-none}"
+
+run() { PYTHONPATH=src "$PY" -c "$@"; }
+
+run "
+import sys
+from taotell.subnet.runtime import main
+sys.exit(main(['validator','run','--data','$DATA','--network','test','--netuid','$NETUID',
+  '--wallet-name','taotell','--hotkey','validator','--port','$PORT','--poll','5',
+  '--dispute-seconds','60']))" >/tmp/g2-validator.log 2>&1 &
+VALIDATOR=$!
+sleep 4
+
+run "
+import sys
+from taotell.subnet.runtime import main
+sys.exit(main(['miner','run','--data','$DATA','--validator-url','http://127.0.0.1:$PORT',
+  '--wallet-name','taotell','--hotkey','miner','--seed','1','--poll','3']))" >/tmp/g2-miner1.log 2>&1 &
+MINER1=$!
+run "
+import sys
+from taotell.subnet.runtime import main
+sys.exit(main(['miner','run','--data','$DATA','--validator-url','http://127.0.0.1:$PORT',
+  '--wallet-name','miner2','--hotkey','default','--seed','2','--poll','3']))" >/tmp/g2-miner2.log 2>&1 &
+MINER2=$!
+run "
+import sys
+from taotell.subnet.runtime import main
+sys.exit(main(['miner','run','--data','$DATA','--validator-url','http://127.0.0.1:$PORT',
+  '--wallet-name','miner3','--hotkey','default','--seed','3','--poll','3']))" >/tmp/g2-miner3.log 2>&1 &
+MINER3=$!
+
+cleanup() {
+  kill -TERM "$VALIDATOR" "$MINER1" "$MINER2" "$MINER3" 2>/dev/null
+  wait 2>/dev/null
+}
+trap cleanup EXIT
+
+echo "waiting for five finalized questions and one weight push"
+for _ in $(seq 1 900); do
+  sleep 2
+  if "$PY" - "$DATA" <<'PY'
+import json, sys
+from pathlib import Path
+data = Path(sys.argv[1])
+heartbeat = data / "runtime" / "validator.json"
+weights = data / "runtime" / "weights.json"
+if not heartbeat.exists() or not weights.exists():
+    raise SystemExit(1)
+payload = json.loads(heartbeat.read_text())
+pushed = json.loads(weights.read_text())
+raise SystemExit(0 if payload["questions"]["finalized"] >= 5 and pushed.get("result") else 1)
+PY
+  then
+    break
+  fi
+done
+
+cleanup
+trap - EXIT
+
+echo "waiting up to ${REVEAL_WAIT}s for the weights commit to reveal"
+"$PY" - "$DATA" "$NETUID" "$REVEAL_WAIT" <<'PY'
+import json, subprocess, sys, time
+from pathlib import Path
+sys.path.insert(0, "src")
+from taotell.subnet.canonical import format_utc, parse_utc
+from taotell.subnet.chain import SubnetChain
+
+data = Path(sys.argv[1])
+netuid = int(sys.argv[2])
+wait = float(sys.argv[3])
+record = json.loads((data / "runtime" / "weights.json").read_text())
+
+deadline = time.time() + wait
+row = {}
+while time.time() < deadline:
+    async def read():
+        async with SubnetChain("test") as chain:
+            weights = await chain.client.weights.weights(netuid=netuid)
+            commits = await chain.client.weights.timelocked_weight_commits(netuid=netuid)
+            head = await chain.head()
+            return weights, commits, head
+    import asyncio
+    weights, commits, head = asyncio.run(read())
+    if weights:
+        row = {"weights": weights, "head": head, "pending_commits": bool(commits)}
+        if not commits:
+            break
+    time.sleep(20)
+print(json.dumps({"pushed": record, "chain_weights": row}, indent=2, sort_keys=True))
+PY

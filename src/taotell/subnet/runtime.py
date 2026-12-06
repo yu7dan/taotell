@@ -18,10 +18,11 @@ The product CLI (``taotell validator run`` / ``taotell miner run``) forwards its
 flags to :func:`main`; the same function also accepts an explicit
 ``validator``/``miner`` first token, which is what the tests use.
 
-Price questions: the interface (:class:`PriceSource`) is in place and the
-Gate.io daily candle source is wired, but resolution of ``exchange`` questions is
-kept behind the port so it can be swapped for ``taotell.mechanism.resolution``
-once that module is merged (see ``TODO(mechanism)`` below).
+Price questions resolve through ``taotell.mechanism`` (lazy, function-local
+imports to keep ``subnet`` <-> ``mechanism`` acyclic): ``gate.daily_close``
+captures the closed daily candle and ``questions_v2.settle`` is the settlement
+authority. Chain questions resolve on the chain named by the question
+(``mainnet`` -> ``finney``, ``test`` -> ``test``), not on ``--network``.
 """
 
 from __future__ import annotations
@@ -60,6 +61,7 @@ from .snapshot import capture_chain_snapshot, write_snapshot
 from .store import RecordStore
 from .validator import ERROR_STATUS, ValidatorService
 
+PINNED_BASELINE_BLOCK = 9_659_014
 MIN_PROBABILITY_BP = 200
 MAX_PROBABILITY_BP = 9800
 DEFAULT_WEIGHT_INTERVAL_BLOCKS = 100
@@ -254,6 +256,16 @@ class PriceResolutionPending(RuntimeError):
     """Price question reached resolves_at but the mechanism resolver is not merged."""
 
 
+CHAIN_NETWORKS: dict[str, str] = {
+    "mainnet": "finney",
+    "finney": "finney",
+    "test": "test",
+    "testnet": "test",
+    "local": "local",
+    "devnet": "devnet",
+}
+
+
 @dataclass
 class RuntimeValidator:
     """Multi-question validator loop; see the module docstring."""
@@ -267,6 +279,7 @@ class RuntimeValidator:
     poll_seconds: float = 30.0
     weight_interval_blocks: int = DEFAULT_WEIGHT_INTERVAL_BLOCKS
     chain: ChainPort | None = None
+    chain_factory: Callable[[str], ChainPort] | None = None
     candle_fetcher: Callable[[dict[str, Any]], dict[str, Any]] | None = None
     clock: Callable[[], datetime] = _now
     store: RecordStore = field(init=False)
@@ -275,6 +288,7 @@ class RuntimeValidator:
     errors: list[dict[str, Any]] = field(default_factory=list, init=False)
     question_errors: list[dict[str, Any]] = field(default_factory=list, init=False)
     price_pending: list[dict[str, Any]] = field(default_factory=list, init=False)
+    chain_ports: dict[str, ChainPort] = field(default_factory=dict, init=False)
     _weights_pushed_at: str | None = field(default=None, init=False)
 
     def __post_init__(self) -> None:
@@ -283,6 +297,24 @@ class RuntimeValidator:
         if self.chain is None:
             self.chain = SubnetChainPort(self.network)
         self.reload_questions()
+
+    def port_for(self, chain_id: str | None) -> ChainPort:
+        """The chain a question resolves on, keyed by its ``chain_id``.
+
+        Official registry questions are ``chain_id=mainnet``; the weight push
+        still happens on ``--network``. Faking this with one port would read
+        mainnet storage from testnet and sign it as mainnet.
+        """
+        key = chain_id or self.network
+        if key not in self.chain_ports:
+            network = CHAIN_NETWORKS.get(key, key)
+            if self.chain_factory is not None:
+                self.chain_ports[key] = self.chain_factory(network)
+            elif key == self.network and self.chain is not None:
+                self.chain_ports[key] = self.chain
+            else:
+                self.chain_ports[key] = SubnetChainPort(network)
+        return self.chain_ports[key]
 
     def reload_questions(self) -> None:
         questions, errors = load_questions(self.data_dir)
@@ -386,17 +418,40 @@ class RuntimeValidator:
         source = question.get("resolution_source") or {}
         kind = source.get("kind")
         if kind == "chain":
+            chain_id = source.get("chain_id") or question["chain_id"]
             netuid = int(source.get("netuid", self.netuid))
-            anchor = await self.chain.block_at_or_after(question["resolves_at"])
-            document = await self.chain.capture(netuid, int(anchor["block_number"]))
+            port = self.port_for(chain_id)
+            anchor = await port.block_at_or_after(question["resolves_at"])
+            document = await port.capture(netuid, int(anchor["block_number"]))
+            document["chain_id"] = chain_id
+            document["network"] = CHAIN_NETWORKS.get(chain_id, chain_id)
             snapshot = write_snapshot(
-                self.store.root / "snapshots" / self.network / f"{anchor['block_number']}.json",
+                self.store.root / "snapshots" / chain_id / f"{anchor['block_number']}.json",
                 document,
             )
-            item = source["item"]
-            entry = document["queries"][item]
-            value = int(entry[1])
-            observed = {"raw": str(value), "value": value}
+            # mechanism owns the settlement formulas (threshold on registered
+            # UIDs, ValidatorPermit count, Emission/Incentive sums and top-1
+            # shares); the runtime only supplies the pinned snapshot.
+            from taotell.mechanism.questions_v2 import settle_from_snapshot
+
+            # settle() validates the registry question, so hand it the file as
+            # written (the service copy has an injected top-level chain_id).
+            registry_question = self.questions.get(question["id"], question)
+            settlement = settle_from_snapshot(registry_question, document)
+            value = settlement["observed_value"]
+            observed = {
+                "raw": "missing" if value is None else str(value),
+                "value": value,
+            }
+            service.propose_resolution(
+                observed=observed,
+                outcome=None if settlement["void"] else int(settlement["outcome"]),
+                snapshot=snapshot,
+                now=now,
+                void=bool(settlement["void"]),
+                void_reason=settlement["void_reason"],
+            )
+            return
         elif kind == "exchange":
             if not await self._propose_price(service, now):
                 raise PriceResolutionPending(question["id"])
@@ -775,7 +830,7 @@ def probability_from_baseline(
     """
     rule = question.get("resolution_rule") or {}
     kind = rule.get("kind")
-    if kind == "threshold":
+    if kind in ("threshold", "formula"):
         value = float(baseline["value"])
     elif kind == "ratio":
         value = float(baseline["numerator"]) / float(baseline["denominator"])
@@ -821,7 +876,14 @@ class RuntimeMiner:
 
     def reload_questions(self) -> None:
         questions, errors = load_questions(self.data_dir)
-        self.questions = {question["id"]: question for question in questions}
+        self.questions = {}
+        for question in questions:
+            effective = dict(question)
+            effective.setdefault(
+                "chain_id",
+                (question.get("resolution_source") or {}).get("chain_id") or "mainnet",
+            )
+            self.questions[question["id"]] = effective
         self.questions_errors = errors
 
     def run_forever(self, once: bool = False) -> int:
@@ -832,6 +894,64 @@ class RuntimeMiner:
             if once:
                 return 0 if not report["errors"] else 1
             time.sleep(self.poll_seconds)
+
+    def _baseline_payload(self) -> dict[str, Any] | None:
+        """The pinned mainnet baseline state, loaded once per process."""
+        try:
+            from taotell.mechanism.baseline import load_baseline
+            from taotell.mechanism.store import Store
+        except ImportError:  # mechanism not installed in this checkout
+            return None
+        try:
+            payload, _sha = load_baseline(Store.open(self.data_dir), "mainnet", PINNED_BASELINE_BLOCK)
+            return payload
+        except Exception:  # noqa: BLE001 - a missing baseline is a normal state
+            return None
+
+    def baseline_value(self, question: dict[str, Any]) -> float | None:
+        """Prior value for the question from the pinned baseline.
+
+        Chain questions go through mechanism's ``observed_value`` (payload is
+        already the settlement state); price questions read the baseline candle
+        close for their pair, because the question's own ``candle_open`` is a
+        future date that cannot match a past baseline candle.
+        """
+        payload = self._baseline_payload()
+        if payload is None:
+            return None
+        source = question.get("resolution_source") or {}
+        kind = source.get("kind")
+        if kind == "chain":
+            if source.get("chain_id", question.get("chain_id")) != "mainnet":
+                return None
+            try:
+                from taotell.mechanism.questions_v2 import observed_value
+
+                value, _void_reason = observed_value(question, payload)
+            except Exception:  # noqa: BLE001 - unsupported selector means no prior
+                return None
+            return None if value is None else float(value)
+        if kind == "exchange":
+            entry = (payload.get("prices") or {}).get(source.get("pair"))
+            close = None if entry is None else entry.get("close_e8")
+            return None if close is None else float(close)
+        return None
+
+    def prior(self, question: dict[str, Any]) -> dict[str, Any]:
+        """Baseline artifact for the logistic prior, falling back to the threshold.
+
+        ``data/baselines/<question_id>.json`` keeps working as an explicit
+        override; otherwise the pinned mainnet baseline is the source and only a
+        missing netuid/pair falls back to ``threshold * 1.1``.
+        """
+        stored = _read_json(self.data_dir / "baselines" / f"{question['id']}.json")
+        if stored is not None:
+            return {**stored, "source": stored.get("source", "file:baselines")}
+        value = self.baseline_value(question)
+        if value is not None:
+            return {"value": value, "source": f"baseline:{PINNED_BASELINE_BLOCK}"}
+        threshold = float(question["resolution_rule"]["threshold"])
+        return {"value": threshold * 1.1, "source": "fallback:threshold*1.1"}
 
     def tick(self, now: datetime | None = None) -> dict[str, Any]:
         moment = now or self.clock()
@@ -877,12 +997,9 @@ class RuntimeMiner:
         closes = parse_utc(question["closes_at"])
         reveal_ends = parse_utc(question["reveal_ends_at"])
         if not entry.get("commit_id") and opens <= now < closes:
-            baseline = _read_json(self.data_dir / "baselines" / f"{question_id}.json")
+            baseline = self.prior(question)
             probability_bp = probability_from_baseline(
-                question,
-                baseline or {"value": float(question["resolution_rule"]["threshold"]) * 1.1},
-                seed=self.seed,
-                noise=self.noise,
+                question, baseline, seed=self.seed, noise=self.noise
             )
             nonce = entry.get("nonce") or new_nonce()
             submission_id = entry.get("submission_id") or new_submission_id()
@@ -892,6 +1009,8 @@ class RuntimeMiner:
                     "nonce": nonce,
                     "submission_id": submission_id,
                     "committed_at": format_utc(now),
+                    "prior_source": baseline.get("source"),
+                    "prior_value": baseline.get("value"),
                 }
             )
             _write_json(self.state_path, {"schema": RUNTIME_SCHEMA, "hotkey": self.hotkey,
@@ -908,8 +1027,15 @@ class RuntimeMiner:
             )
             stored = http_request(self.validator_url + "/commit", record, self.timeout_seconds)
             entry["commit_id"] = stored["id"]
-            return {"question_id": question_id, "action": "commit", "commit_id": stored["id"],
-                    "probability_bp": probability_bp, "http_status": 200}
+            return {
+                "question_id": question_id,
+                "action": "commit",
+                "commit_id": stored["id"],
+                "probability_bp": probability_bp,
+                "prior_source": baseline.get("source"),
+                "prior_value": baseline.get("value"),
+                "http_status": 200,
+            }
         if entry.get("commit_id") and not entry.get("reveal_id") and closes <= now < reveal_ends:
             record = build_reveal(
                 commit_record={
