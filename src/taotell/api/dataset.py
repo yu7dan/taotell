@@ -30,6 +30,16 @@ from typing import Any
 BP = 10000.0
 RAO = 1_000_000_000.0
 
+DISPLAY_STATUSES = (
+    "scheduled",
+    "open",
+    "locked",
+    "resolving",
+    "resolved",
+    "void",
+    "awaiting",
+)
+
 
 # --- time -------------------------------------------------------------------
 
@@ -135,12 +145,18 @@ def _int(value: Any) -> int | None:
 
 
 def normalize_question(raw: dict[str, Any]) -> dict[str, Any]:
-    """Keep the contract fields, add display helpers, keep the raw artifact."""
+    """Keep the contract fields, add display helpers, keep the raw artifact.
+
+    ``raw_status`` is what the file says (usually ``draft``, which is a registry
+    state, not a lifecycle position). ``display_status`` is derived from the
+    clock and a resolution by :func:`compute_display_status` after load.
+    """
     return {
         "id": raw["id"],
         "title": str(raw.get("title", "")),
         "category": str(raw.get("category", "")),
-        "status": str(raw.get("status", "draft")),
+        "raw_status": str(raw.get("status", "draft")),
+        "display_status": "awaiting",
         "opens_at": raw.get("opens_at"),
         "closes_at": raw.get("closes_at"),
         "reveal_ends_at": raw.get("reveal_ends_at"),
@@ -152,6 +168,46 @@ def normalize_question(raw: dict[str, Any]) -> dict[str, Any]:
         "schema": raw.get("schema"),
         "raw": raw,
     }
+
+
+def compute_display_status(
+    question: dict[str, Any],
+    *,
+    now: datetime,
+    has_resolution: bool = False,
+    void: bool = False,
+) -> str:
+    """Lifecycle position from the clock, not from the file's ``status`` field.
+
+    A question file is stored as ``draft`` until an operator opens it, so the
+    file value says nothing about what a reader sees. The order below is the
+    lifecycle: scheduled -> open -> locked -> resolving -> resolved/void, with
+    ``awaiting`` for a question past its resolve time whose resolution has not
+    been published yet.
+    """
+    if has_resolution:
+        return "void" if void else "resolved"
+    opens = parse_utc(question.get("opens_at"))
+    closes = parse_utc(question.get("closes_at"))
+    reveal = parse_utc(question.get("reveal_ends_at"))
+    resolves = parse_utc(question.get("resolves_at"))
+    if opens is not None and now < opens:
+        return "scheduled"
+    if closes is not None and now < closes:
+        return "open"
+    if reveal is not None and now < reveal:
+        return "locked"
+    if resolves is not None and now < resolves:
+        return "resolving"
+    return "awaiting"
+
+
+def short_utc(value: Any) -> str:
+    """RFC3339 with the seconds dropped when they are zero: 2026-12-17T00:00Z."""
+    text = str(value or "")
+    if text.endswith(":00Z"):
+        return text[:-4] + "Z"
+    return text
 
 
 def normalize_submission(record: dict[str, Any], source: str) -> dict[str, Any]:
@@ -219,18 +275,28 @@ class Dataset:
     scores: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     submissions: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     problems: list[str] = field(default_factory=list)
+    now: str | None = None
+    observed_at: datetime | None = None
 
     # -- loading ------------------------------------------------------------
 
     @classmethod
-    def load(cls, root: str | Path) -> Dataset:
-        dataset = cls(root=Path(root))
+    def load(cls, root: str | Path, *, now: str | None = None) -> Dataset:
+        """Load the store as observed at ``now`` (RFC3339); default: wall clock.
+
+        ``now`` decides every ``display_status``, so a static build is stamped
+        with the same instant it renders and an API request uses the request
+        time.
+        """
+        observed = parse_utc(now) if now else datetime.now(tz=UTC)
+        dataset = cls(root=Path(root), now=format_utc(observed), observed_at=observed)
         dataset._load_questions()
         dataset._load_records()
         dataset._load_resolutions()
         dataset._load_scores()
         dataset._load_submissions()
         dataset._build_submissions()
+        dataset._apply_display_status()
         return dataset
 
     def _read(self, path: Path) -> dict[str, Any] | None:
@@ -388,6 +454,17 @@ class Dataset:
                     merged["valid"] = False
                 rows.append(normalize_submission(merged, "reveal" if reveal else "commit"))
             self.submissions[question_id] = rows
+
+    def _apply_display_status(self) -> None:
+        now = self.observed_at or datetime.now(tz=UTC)
+        for question_id, question in self.questions.items():
+            resolution = self.resolutions.get(question_id)
+            question["display_status"] = compute_display_status(
+                question["raw"],
+                now=now,
+                has_resolution=resolution is not None,
+                void=bool(resolution and resolution["void"]),
+            )
 
     # -- reads --------------------------------------------------------------
 

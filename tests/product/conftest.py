@@ -87,6 +87,12 @@ PRICE_QUESTION: dict[str, Any] = {
     "status": "open",
 }
 
+# The instant the fixtures are observed at. Lifecycle states are derived from the
+# clock, so every fixture dataset must be loaded with a fixed "now" or tests
+# would change meaning with the wall clock. At this instant the chain question
+# has a finalized resolution (resolved) and the price question is open.
+OBSERVED_AT = "2026-12-19T13:00:00Z"
+
 HOTKEY_A = "5CXVTXATcbUEkD7qaAc7E5JhBPHDVftd8uYsDm3HzeUcWdfN"
 HOTKEY_B = "5GYZJnTTe9FikD9xnpARDhdJFGNeap3KaU5U4pjJvCTEjohn"
 HOTKEY_C = "5Gmz73uKijcMgdzpnGcxrFDUgNdnCdndKsCC5vzHne6FYbps"
@@ -287,9 +293,9 @@ def settled_data(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def empty_dataset(empty_data: Path) -> Dataset:
-    return Dataset.load(empty_data)
+    return Dataset.load(empty_data, now=OBSERVED_AT)
 
 
 @pytest.fixture
 def settled_dataset(settled_data: Path) -> Dataset:
-    return Dataset.load(settled_data)
+    return Dataset.load(settled_data, now=OBSERVED_AT)
