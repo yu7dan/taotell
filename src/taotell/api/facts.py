@@ -24,7 +24,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-# Read from docs/evidence/g1.md and docs/status/core.md (2026-12-06).
+# Read from docs/evidence/g1.md (2026-12-06).
 NETWORK: dict[str, Any] = {
     "network": "Bittensor testnet",
     "netuid": 674,
