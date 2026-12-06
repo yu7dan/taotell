@@ -8,6 +8,7 @@ from .consensus import consensus
 from .dataset import Dataset
 from .render import site_pages
 from .server import ApiError, handle, make_handler, serve
+from .static_api import static_api_files
 
 __all__ = [
     "ApiError",
@@ -17,4 +18,5 @@ __all__ = [
     "make_handler",
     "serve",
     "site_pages",
+    "static_api_files",
 ]

@@ -579,7 +579,9 @@ questions. Below that the row says "not ranked" instead of inventing a rank.</p>
 # --- how it works -----------------------------------------------------------
 
 
-def render_how(view: dict[str, Any], *, generated: str, banner: str | None = None, prefix: str = "") -> str:
+def render_how(
+    view: dict[str, Any], *, generated: str, banner: str | None = None, prefix: str = ""
+) -> str:
     network = view["network"]
     steps = "".join(
         f"""<li class="step"><span class="stepnum">{step['number']}</span>
@@ -654,6 +656,15 @@ def render_how(view: dict[str, Any], *, generated: str, banner: str | None = Non
 {view['counts']['settled']} · miners seen in records: {view['counts']['miners']} ·
 records: {view['counts']['records']}.</p>"""
 
+    static_api_note = ""
+    if view.get("static_api"):
+        static_api_note = (
+            '<p class="note">This build also ships the same envelopes as frozen files under '
+            '<code>api/</code> (<code>health.json</code>, <code>questions.json</code>, '
+            '<code>questions/&lt;id&gt;.json</code>, …), so the site can be served by a static host. '
+            "Query parameters and pagination need the live server.</p>"
+        )
+
     override = ""
     if view.get("facts_override"):
         override = f'<p class="note">Runtime facts overridden by <code>{esc(view["facts_override"])}</code>.</p>'
@@ -697,6 +708,7 @@ records: {view['counts']['records']}.</p>"""
       <ul class="api">{api_rows}</ul>
       <p class="note">Same data as these pages, JSON envelope
       <code>{{"ok": true, "data": {{}}, "updated_at": "...", "next_cursor": null}}</code>.</p>
+      {static_api_note}
       <p class="note">{code(view['miner_entry'])}</p>
     </div>
   </div>
@@ -715,7 +727,11 @@ records: {view['counts']['records']}.</p>"""
 
 
 def site_pages(
-    dataset: Dataset, *, now: str | None = None, label: str | None = None
+    dataset: Dataset,
+    *,
+    now: str | None = None,
+    label: str | None = None,
+    static_api: bool = False,
 ) -> dict[str, str]:
     """Every page of the static site, keyed by its path under the output directory.
 
@@ -730,7 +746,9 @@ def site_pages(
             views.track_record(dataset, now=now), generated=generated, banner=label
         ),
         "how-it-works.html": render_how(
-            views.mechanism_view(dataset, now=now), generated=generated, banner=label
+            views.mechanism_view(dataset, now=now, static_api=static_api),
+            generated=generated,
+            banner=label,
         ),
     }
     for question_id in dataset.question_ids():

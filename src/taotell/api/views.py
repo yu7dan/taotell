@@ -636,7 +636,9 @@ def miner_view(dataset: Dataset, hotkey: str) -> dict[str, Any] | None:
     }
 
 
-def mechanism_view(dataset: Dataset, *, now: str | None = None) -> dict[str, Any]:
+def mechanism_view(
+    dataset: Dataset, *, now: str | None = None, static_api: bool = False
+) -> dict[str, Any]:
     published = facts_module.load_facts(dataset.root)
     steps = [
         {
@@ -691,6 +693,7 @@ def mechanism_view(dataset: Dataset, *, now: str | None = None) -> dict[str, Any
             "The web is read-only. Miners use the CLI: `taotell miner commit`, `taotell miner reveal`, "
             "`taotell miner status`. Operators use `taotell resolve`, `taotell score`, `taotell verify`."
         ),
+        "static_api": static_api,
         "now": now,
     }
 
