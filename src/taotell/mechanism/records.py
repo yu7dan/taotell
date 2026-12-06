@@ -13,7 +13,7 @@ from taotell.subnet.scoring import ScoreRow, aggregate_weights
 from .eligibility import annotate
 from .resolution import finalized_resolution, latest_resolution
 from .scoring import compute_question_scores
-from .store import AlreadyExists, Store, read_json, unseal
+from .store import Store, read_json, unseal
 from .submission import revealed_submissions
 
 

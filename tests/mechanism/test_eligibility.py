@@ -2,12 +2,6 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from taotell.mechanism.aggregate import consensus
-from taotell.mechanism.eligibility import annotate, eligibility
-from taotell.mechanism.records import score_question
-from taotell.mechanism.resolution import finalize, resolve
-from taotell.mechanism.submission import commit, reveal
-
 from helpers import (
     HOTKEY_A,
     HOTKEY_B,
@@ -20,6 +14,12 @@ from helpers import (
     new_store,
     snapshot_copy,
 )
+
+from taotell.mechanism.aggregate import consensus
+from taotell.mechanism.eligibility import annotate, eligibility
+from taotell.mechanism.records import score_question
+from taotell.mechanism.resolution import finalize, resolve
+from taotell.mechanism.submission import commit, reveal
 
 
 def _round_question(suffix: str, closes: str, reveal_ends: str, resolves: str):

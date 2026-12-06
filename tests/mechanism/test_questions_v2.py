@@ -72,7 +72,7 @@ def test_ten_questions_load_and_validate():
 def test_no_floats_in_questions_or_baseline():
     def walk(value):
         if isinstance(value, float):
-            raise AssertionError(f"float in artifact: {value!r}")
+            raise TypeError(f"float in artifact: {value!r}")
         if isinstance(value, dict):
             for item in value.values():
                 walk(item)

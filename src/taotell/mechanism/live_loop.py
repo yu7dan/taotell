@@ -15,7 +15,7 @@ import hashlib
 import secrets
 import sys
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from bittensor.keyfiles import Keypair
@@ -32,7 +32,6 @@ from .submission import commit as commit_submission
 from .submission import reveal as reveal_submission
 from .verify import verify_question
 
-UTC = timezone.utc
 _ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 
 CATEGORY_BY_FIELD = {
@@ -129,7 +128,7 @@ def build_live_question(
             "args": {},
             "unit": "rao",
             "op": op,
-            "threshold": int(round(threshold * 10**9)),
+            "threshold": round(threshold * 10**9),
         }
     elif field == "top1_of_earning":
         item, rule = "Emission", {
@@ -138,7 +137,7 @@ def build_live_question(
             "args": {},
             "unit": "bp",
             "op": op,
-            "threshold": int(round(threshold * 10000)),
+            "threshold": round(threshold * 10000),
         }
     else:
         raise ValueError(f"unknown field {field!r}")
@@ -228,7 +227,7 @@ def run_live_loop(
         keypair = bootstrap_keypair(index)
         reason = f"bootstrap miner {index}/{hotkeys}, seed {seed}, horizon {field}"
         nonce = secrets.token_hex(32)
-        probability_bp = int(round(probability * 10000))
+        probability_bp = round(probability * 10000)
         record = commit_submission(
             store,
             question,
@@ -281,7 +280,7 @@ def run_live_loop(
 
     operator = operator_keypair()
     moment = format_utc(now_utc())
-    resolution = resolve_question(
+    resolve_question(
         store,
         question,
         snapshot_path,

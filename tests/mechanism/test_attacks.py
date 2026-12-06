@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import json
 
-from taotell.subnet.canonical import digest
+from helpers import REPO_ROOT
+
 from taotell.mechanism.attacks import CHECKS, run_check
 from taotell.mechanism.canonical import sha256_file
-
-from helpers import REPO_ROOT
+from taotell.subnet.canonical import digest
 
 RESULTS = REPO_ROOT / "data" / "attacks" / "results.json"
 STATUSES = {"pass", "fail", "not_implemented", "pending_core_fix"}

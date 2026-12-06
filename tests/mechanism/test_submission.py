@@ -1,23 +1,6 @@
 from __future__ import annotations
 
 import pytest
-
-from taotell.subnet.protocol import (
-    ProtocolError,
-    commit_hash,
-    verify_record,
-    verify_reveal,
-)
-
-from taotell.mechanism.submission import (
-    check_commit_consistency,
-    commit,
-    normalize_probability,
-    revealed_submissions,
-    reveal,
-    unrevealed_submissions,
-)
-
 from helpers import (
     CLOSE_NOW,
     HOTKEY_A,
@@ -30,6 +13,21 @@ from helpers import (
     commit_forecast,
     new_store,
     reveal_forecast,
+)
+
+from taotell.mechanism.submission import (
+    check_commit_consistency,
+    commit,
+    normalize_probability,
+    reveal,
+    revealed_submissions,
+    unrevealed_submissions,
+)
+from taotell.subnet.protocol import (
+    ProtocolError,
+    commit_hash,
+    verify_record,
+    verify_reveal,
 )
 
 

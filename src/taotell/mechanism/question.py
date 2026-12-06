@@ -9,11 +9,12 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from .canonical import parse_utc
 
@@ -197,7 +198,7 @@ class Question:
 
     # -- serialization ------------------------------------------------------
     @classmethod
-    def from_dict(cls, raw: dict[str, Any]) -> "Question":
+    def from_dict(cls, raw: dict[str, Any]) -> Question:
         required = {
             "id",
             "title",
@@ -299,13 +300,13 @@ class Question:
         payload.pop("status")
         return payload
 
-    def assert_unchanged(self, previous: "Question") -> None:
+    def assert_unchanged(self, previous: Question) -> None:
         if self.frozen_payload() != previous.frozen_payload():
             raise FrozenQuestionError(f"{self.id}: fields other than status cannot change after creation")
 
     # -- file IO ------------------------------------------------------------
     @classmethod
-    def load(cls, path: str | Path) -> "Question":
+    def load(cls, path: str | Path) -> Question:
         raw = json.loads(Path(path).read_text(encoding="utf-8"))
         return cls.from_dict(raw)
 

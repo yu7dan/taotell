@@ -14,11 +14,11 @@ The default window is 24 hours; tests and replays pass a shorter window.
 from __future__ import annotations
 
 from datetime import datetime, timedelta
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
 
-from taotell.subnet.canonical import canonical_json, digest, format_utc, parse_utc
+from taotell.subnet.canonical import digest, format_utc, parse_utc
 from taotell.subnet.protocol import seal, sign_body, verify_record
 
 from .questions_v2 import settle

@@ -2,10 +2,15 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from taotell.subnet.scoring import aggregate_weights, ScoreRow, to_u16
+from taotell.mechanism.scoring import (
+    brier,
+    brier_bp,
+    compute_question_scores,
+    score,
+    score_bp,
+)
 from taotell.subnet.canonical import parse_utc
-
-from taotell.mechanism.scoring import brier, brier_bp, compute_question_scores, score, score_bp
+from taotell.subnet.scoring import ScoreRow, aggregate_weights, to_u16
 
 
 def test_brier_bp_is_integer_round_half_up():

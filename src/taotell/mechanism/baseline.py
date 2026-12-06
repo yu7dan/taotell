@@ -11,15 +11,13 @@ immutable; a later block is a new file.
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from .canonical import format_utc, now_utc, parse_utc
 from .chain import NETWORKS, capture_block_state
 from .gate import daily_close, price_e8
 from .store import Store, write_sealed
-
-UTC = timezone.utc
 
 
 class BaselineError(RuntimeError):
