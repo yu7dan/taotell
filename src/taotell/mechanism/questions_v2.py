@@ -378,8 +378,10 @@ def observed_value(question: dict[str, Any], state: dict[str, Any]) -> tuple[int
         else:
             spec = FORMULAS[rule["name"]]
             value = subnet.get(spec["field"])
-            if spec.get("nonzero_sum") and not subnet.get(spec["nonzero_sum"]):
-                return None, "undefined_share"
+            if spec.get("nonzero_sum"):
+                total = subnet.get(spec["nonzero_sum"])
+                if total is not None and not total:
+                    return None, "undefined_share"
         if value is None:
             return None, "storage_item_missing"
         return int(value), None
@@ -393,6 +395,216 @@ def observed_value(question: dict[str, Any], state: dict[str, Any]) -> tuple[int
     if value is None:
         return None, "exchange_candle_missing"
     return int(value), None
+
+
+def _share_bp(part: int | None, total: int | None) -> int | None:
+    if part is None or total is None or total <= 0 or part < 0:
+        return None
+    from .chain import half_up_share_bp
+
+    return half_up_share_bp(part, total)
+
+
+def _query_value(queries: Any, item: str, netuid: int | None) -> Any:
+    """Read one query in the shapes runtime snapshots use.
+
+    Supported shapes: ``{item: [netuid, value]}``, ``{item: value}``,
+    ``{item: {netuid: value}}`` and a list of
+    ``{"item", "netuid", "value"}`` rows.
+    """
+    if isinstance(queries, list):
+        for row in queries:
+            if not isinstance(row, dict) or row.get("item") != item:
+                continue
+            if netuid is not None and row.get("netuid") is not None and int(row["netuid"]) != netuid:
+                continue
+            return row.get("value")
+        return None
+    if not isinstance(queries, dict) or item not in queries:
+        return None
+    raw = queries[item]
+    if isinstance(raw, dict):
+        if "value" in raw:
+            return raw["value"]
+        if netuid is not None and str(netuid) in raw:
+            return raw[str(netuid)]
+        if len(raw) == 1:
+            return next(iter(raw.values()))
+        return None
+    if isinstance(raw, list) and len(raw) == 2 and isinstance(raw[0], int) and not isinstance(raw[0], bool):
+        vector_items = {"ValidatorPermit", "Emission", "Incentive"}
+        if item in vector_items:
+            # A runtime query is [netuid, vector]; a bare two-UID vector stays a vector.
+            if isinstance(raw[1], list):
+                return raw[1]
+            return raw
+        if netuid is None or int(raw[0]) == netuid:
+            return raw[1]
+    if isinstance(raw, list) and len(raw) == 1:
+        return raw[0]
+    return raw
+
+
+def _query_netuid(document: dict[str, Any]) -> int | None:
+    explicit = document.get("netuid")
+    if isinstance(explicit, int) and not isinstance(explicit, bool):
+        return explicit
+    queries = document.get("queries")
+    if isinstance(queries, list):
+        for row in queries:
+            if isinstance(row, dict) and isinstance(row.get("netuid"), int):
+                return int(row["netuid"])
+    if isinstance(queries, dict):
+        for item in ("SubnetworkN", "MaxAllowedUids", "ValidatorPermit", "Emission", "Incentive"):
+            raw = queries.get(item)
+            if isinstance(raw, list) and len(raw) == 2 and isinstance(raw[0], int) and not isinstance(raw[0], bool):
+                return int(raw[0])
+            if isinstance(raw, dict) and isinstance(raw.get("netuid"), int):
+                return int(raw["netuid"])
+    for row in document.get("metagraph") or []:
+        if isinstance(row, dict) and isinstance(row.get("netuid"), int):
+            return int(row["netuid"])
+    return None
+
+
+def _rows_for_netuid(document: dict[str, Any], netuid: int | None) -> list[dict[str, Any]]:
+    rows = [row for row in document.get("metagraph") or [] if isinstance(row, dict)]
+    if netuid is None:
+        return rows
+    filtered = [row for row in rows if row.get("netuid") is None or int(row["netuid"]) == netuid]
+    return filtered
+
+
+def _permit_vector(value: Any) -> tuple[list[bool] | None, int | None]:
+    if value is None:
+        return None, None
+    if isinstance(value, bool):
+        return [value], int(value)
+    if isinstance(value, list):
+        permits = [bool(item) for item in value]
+        return permits, sum(1 for item in permits if item)
+    if isinstance(value, int):
+        return None, value
+    return None, None
+
+
+def _emission_vector(value: Any) -> tuple[list[int] | None, int | None]:
+    if value is None:
+        return None, None
+    if isinstance(value, list):
+        return [int(item) for item in value], None
+    if isinstance(value, int):
+        return None, int(value)
+    return None, None
+
+
+def _top1(values: list[int] | None, total: int | None) -> tuple[int | None, int | None, int | None, int | None]:
+    if not values:
+        return total, None, None, None
+    if total is None:
+        total = sum(values)
+    top_uid = max(range(len(values)), key=lambda index: values[index])
+    top_value = values[top_uid]
+    return total, top_value, top_uid, _share_bp(top_value, total)
+
+
+def state_from_snapshot(document: dict[str, Any]) -> dict[str, Any]:
+    """Map a runtime subnet snapshot to the state consumed by ``observed_value``.
+
+    Snapshot shape (schema 2): ``chain_id``, ``anchor``, ``queries`` and
+    ``metagraph`` rows. SubnetworkN and MaxAllowedUids come from queries;
+    ValidatorPermit and Emission may come from queries or metagraph rows;
+    Incentive requires its own query and is never inferred from Emission.
+    Values stay fixed point: rao for emission, bp for shares.
+    """
+    queries = document.get("queries") or {}
+    netuid = _query_netuid(document)
+    state: dict[str, Any] = {
+        "chain_id": document.get("chain_id"),
+        "anchor": document.get("anchor"),
+        "netuids": {},
+        "prices": {},
+    }
+    if netuid is None:
+        return state
+
+    rows = _rows_for_netuid(document, netuid)
+    errors: list[str] = []
+    exists = bool(rows) or any(
+        _query_value(queries, item, netuid) is not None
+        for item in ("SubnetworkN", "MaxAllowedUids", "ValidatorPermit", "Emission", "Incentive")
+    )
+    added = _query_value(queries, "NetworksAdded", netuid)
+    if added is False:
+        exists = False
+        errors.append("netuid_missing")
+
+    registered = _query_value(queries, "SubnetworkN", netuid)
+    registered_uids = int(registered) if isinstance(registered, int) else None
+    if registered_uids is None:
+        errors.append("SubnetworkN_missing")
+    max_allowed = _query_value(queries, "MaxAllowedUids", netuid)
+    max_uids = int(max_allowed) if isinstance(max_allowed, int) else None
+
+    permit_value = _query_value(queries, "ValidatorPermit", netuid)
+    if permit_value is None and rows:
+        permit_value = [row.get("validator_permit") for row in rows]
+    validator_permits, validators = _permit_vector(permit_value)
+    if validator_permits is not None and registered_uids is not None and len(validator_permits) != registered_uids:
+        errors.append("ValidatorPermit_length_mismatch")
+    if validators is None:
+        errors.append("ValidatorPermit_missing")
+
+    emission_value = _query_value(queries, "Emission", netuid)
+    if emission_value is None and rows:
+        emission_value = [row.get("emission_rao") for row in rows]
+    emission_values, emission_total_scalar = _emission_vector(emission_value)
+    if emission_values is not None and registered_uids is not None and len(emission_values) != registered_uids:
+        errors.append("Emission_length_mismatch")
+    emission_sum, emission_top1, emission_top1_uid, emission_share = _top1(
+        emission_values, emission_total_scalar
+    )
+    if emission_sum is None:
+        errors.append("Emission_missing")
+
+    incentive_value = _query_value(queries, "Incentive", netuid)
+    incentive_values, incentive_total_scalar = _emission_vector(incentive_value)
+    if incentive_values is not None and registered_uids is not None and len(incentive_values) != registered_uids:
+        errors.append("Incentive_length_mismatch")
+    incentive_sum, incentive_top1, incentive_top1_uid, incentive_share = _top1(
+        incentive_values, incentive_total_scalar
+    )
+    if incentive_value is None:
+        errors.append("Incentive_missing")
+
+    state["netuids"][str(netuid)] = {
+        "netuid": netuid,
+        "exists": exists,
+        "errors": errors,
+        "registered_uids": registered_uids,
+        "max_uids": max_uids,
+        "validator_permits": validator_permits,
+        "validators": validators,
+        "emission_sum_rao": emission_sum,
+        "emission_top1_rao": emission_top1,
+        "emission_top1_uid": emission_top1_uid,
+        "emission_top1_share_bp": emission_share,
+        "incentive_sum": incentive_sum,
+        "incentive_top1_rao": incentive_top1,
+        "incentive_top1_uid": incentive_top1_uid,
+        "incentive_top1_share_bp": incentive_share,
+    }
+    return state
+
+
+def observed_from_snapshot(question: dict[str, Any], document: dict[str, Any]) -> tuple[int | None, str | None]:
+    """Return ``(value, void_reason)`` for a question against a runtime snapshot."""
+    return observed_value(question, state_from_snapshot(document))
+
+
+def settle_from_snapshot(question: dict[str, Any], document: dict[str, Any]) -> dict[str, Any]:
+    """Settle a question against a runtime snapshot using the shared formula path."""
+    return settle(question, state_from_snapshot(document))
 
 
 def settle(question: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
