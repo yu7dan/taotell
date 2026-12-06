@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from taotell.mechanism._xxhash import storage_prefix, twox128, twox64, xxh64
+from taotell.mechanism._xxhash import storage_prefix, twox64, twox128, xxh64
 from taotell.mechanism.chain import (
     ChainDataError,
     decode_bool,

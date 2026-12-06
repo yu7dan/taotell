@@ -24,7 +24,6 @@ from .resolution import resolve as resolve_question
 from .snapshot import collect_and_save
 from .store import Store, read_json, unseal
 from .submission import commit as commit_submission
-from .submission import new_submission_id
 from .submission import reveal as reveal_submission
 from .verify import verify_all, verify_question
 
@@ -197,7 +196,7 @@ def cmd_weights(store: Store, args: argparse.Namespace) -> int:
 
 def cmd_snapshot(store: Store, args: argparse.Namespace) -> int:
     date = args.date or now_utc().date().isoformat()
-    payload, sha = collect_and_save(
+    _payload, sha = collect_and_save(
         store,
         date=date,
         netuids=[int(value) for value in args.netuids.split(",") if value.strip()],
@@ -453,7 +452,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command in ("commit", "reveal") and args.probability_bp is None and args.probability is None:
             parser.error("give --probability-bp or --probability")
         return args.func(store, args)
-    except Exception as exc:  # CLI reports, it does not hide
+    except Exception as exc:  # noqa: BLE001 - CLI reports every failure as JSON
         return _fail(f"{type(exc).__name__}: {exc}")
 
 

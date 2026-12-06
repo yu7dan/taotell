@@ -2,23 +2,21 @@ from __future__ import annotations
 
 import json
 
-import pytest
-
-from taotell.mechanism.store import Store
-from taotell.mechanism.verify import verify_all, verify_question
-
 from helpers import (
-    REPO_ROOT,
     FINALIZE_NOW,
     HOTKEY_A,
     HOTKEY_B,
     MINER_A,
     OPERATOR,
+    REPO_ROOT,
     RESOLVE_NOW,
     chain_question,
     new_store,
     settled_question,
 )
+
+from taotell.mechanism.store import Store
+from taotell.mechanism.verify import verify_all, verify_question
 
 
 def test_closed_loop_proposes_finalizes_scores_and_verifies(tmp_path):
@@ -79,7 +77,7 @@ def test_verify_detects_a_tampered_score_record(tmp_path):
 
 def test_verify_detects_a_tampered_snapshot(tmp_path):
     store = new_store(tmp_path)
-    from helpers import SNAPSHOT_PATH, RESOLVE_NOW
+    from helpers import SNAPSHOT_PATH
 
     published = tmp_path / "snapshot.json"
     published.write_bytes(SNAPSHOT_PATH.read_bytes())
@@ -158,10 +156,11 @@ def test_demo_artifacts_are_separate_from_the_official_registry():
 
 
 def test_unrevealed_commit_scores_nothing(tmp_path):
+    from helpers import DISPUTE_WINDOW, OPEN_NOW, OPERATOR, SNAPSHOT_PATH
+
     from taotell.mechanism.records import record_question, score_question
     from taotell.mechanism.resolution import finalize, resolve
-    from taotell.mechanism.submission import commit, reveal
-    from helpers import CLOSE_NOW, DISPUTE_WINDOW, OPEN_NOW, OPERATOR, SNAPSHOT_PATH
+    from taotell.mechanism.submission import commit
 
     store = new_store(tmp_path)
     question = chain_question()

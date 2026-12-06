@@ -25,7 +25,6 @@ from typing import Any
 
 from taotell.subnet.canonical import format_utc, parse_utc
 from taotell.subnet.protocol import (
-    COMMIT_DOMAIN,
     ProtocolError,
     build_commit,
     build_reveal,

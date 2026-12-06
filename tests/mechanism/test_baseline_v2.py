@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
-from taotell.mechanism.chain import NETWORKS, capture_block_state, half_up_share_bp
+from taotell.mechanism.chain import capture_block_state, half_up_share_bp
 from taotell.mechanism.gate import daily_close, price_e8
 from taotell.mechanism.store import read_json, unseal
 
@@ -60,8 +60,8 @@ def test_prices_are_closed_daily_candles_with_an_explicit_open_time():
         assert entry["interval"] == "1d"
         assert entry["candle_open"] == "2026-12-04T00:00:00Z"
         assert entry["window_closed"] is True
-        opened = datetime.fromisoformat(entry["candle_open"].replace("Z", "+00:00"))
-        assert opened.tzinfo == timezone.utc
+        opened = datetime.fromisoformat(entry["candle_open"])
+        assert opened.tzinfo == UTC
         assert opened.hour == opened.minute == opened.second == 0
         assert entry["close_raw"] == entry["raw"][2]
         assert entry["close_e8"] == price_e8(Decimal(entry["close_raw"]))
@@ -77,7 +77,7 @@ def test_live_node_still_serves_the_pinned_block():
             endpoint=BASELINE["endpoint"],
             block_number=BLOCK_NUMBER,
         )
-    except Exception as exc:  # non-archive nodes prune old state
+    except Exception as exc:  # noqa: BLE001 - non-archive nodes prune old state
         pytest.skip(f"pinned block is not served by this node: {exc}")
     assert state["block_hash"] == BASELINE["block_hash"]
     for netuid, recorded in BASELINE["netuids"].items():
