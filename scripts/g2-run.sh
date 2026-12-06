@@ -19,12 +19,14 @@ DATA="data/local/g2"
 NETUID=674
 REVEAL_WAIT=2700
 PORT=8092
+MAINNET_FORMULA=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --data) DATA="$2"; shift 2 ;;
     --netuid) NETUID="$2"; shift 2 ;;
     --reveal-wait) REVEAL_WAIT="$2"; shift 2 ;;
+    --mainnet-formula) MAINNET_FORMULA=1; shift ;;
     *) echo "unknown flag $1" >&2; exit 2 ;;
   esac
 done
@@ -33,8 +35,8 @@ PY=".venv/bin/python"
 rm -rf "$DATA"
 mkdir -p "$DATA/questions"
 
-"$PY" - "$DATA" "$NETUID" >/tmp/g2-question-ids.txt <<'PY'
-import json, sys
+G2_MAINNET_FORMULA="$MAINNET_FORMULA" "$PY" - "$DATA" "$NETUID" >/tmp/g2-question-ids.txt <<'PY'
+import json, os, sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 sys.path.insert(0, "src")
@@ -72,6 +74,39 @@ for index, threshold in enumerate([3, 4, 5, 6, 7]):
     }
     (data / "questions" / f"{question_id}.json").write_text(json.dumps(question, indent=2) + "\n")
     print(question_id)
+
+if os.environ.get("G2_MAINNET_FORMULA") == "1":
+    resolves = now + timedelta(seconds=210)
+    mainnet_id = f"g2-mainnet18-emission-{resolves.strftime('%Y%m%d')}"
+    mainnet = {
+        "id": mainnet_id,
+        "schema": 2,
+        "title": "Will netuid 18 emission sum stay at or above 1500 TAO on mainnet?",
+        "category": "concentration",
+        "status": "open",
+        "opens_at": format_utc(now - timedelta(seconds=10)),
+        "closes_at": format_utc(now + timedelta(seconds=80)),
+        "reveal_ends_at": format_utc(now + timedelta(seconds=140)),
+        "resolves_at": format_utc(resolves),
+        "resolution_source": {
+            "kind": "chain", "chain_id": "mainnet", "pallet": "SubtensorModule",
+            "item": "Emission", "netuid": 18,
+        },
+        "resolution_anchor": {
+            "kind": "block_time", "chain_id": "mainnet", "at": format_utc(resolves),
+            "selection": "first_block_at_or_after",
+        },
+        "resolution_rule": {
+            "kind": "formula", "name": "emission_sum_rao", "args": {},
+            "unit": "rao", "op": ">=", "threshold": 1500000000000,
+        },
+        "void_conditions": [
+            {"kind": "netuid_missing", "netuid": 18, "at": "anchor"},
+            {"kind": "storage_item_missing", "item": "Emission", "netuid": 18, "at": "anchor"},
+        ],
+    }
+    (data / "questions" / f"{mainnet_id}.json").write_text(json.dumps(mainnet, indent=2) + "\n")
+    print(mainnet_id)
 PY
 QUESTION_IDS=()
 while IFS= read -r line; do
