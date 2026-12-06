@@ -1,6 +1,6 @@
 # Questions v2 — 20 machine-settleable questions (wave 1 + wave 2)
 
-Status: proposal for root approval · 2026-12-06 · owner: mechanism (B)
+Status: proposal for maintainer approval · 2026-12-06 · maintainer: mechanism
 
 This file replaces `docs/questions.md` (which stays as a draft placeholder) for
 implementation purposes. It is written against `docs/interfaces.md` v2 and the
@@ -273,7 +273,7 @@ needed because every selector used by wave 2 already exists at block 9659014.
 - Rounding: exact count.
 - Baseline block 9659014: 546 and `MaxAllowedUids[58] = 1024`. The draft's
   netuid-130 question at 300 UIDs was structurally impossible; it is replaced.
-  Root chose netuid 58 at **600** UIDs, between the baseline and the cap, with
+  The maintainers chose netuid 58 at **600** UIDs, between the baseline and the cap, with
   headroom on both sides (9.9% above 546, 41.4% below 1,024).
 - Equality at 600 = YES. Anything below 600 = NO.
 - The baseline cross-check in `questions_v2.check_against_baseline` rejects any
@@ -424,7 +424,7 @@ The chain state at block 9659014 is served by
 The offline test recomputes every derived value from the committed artifact, so
 the settlement path is still covered without network.
 
-## 8. Contract deltas that need root approval
+## 8. Contract deltas that need maintainer approval
 
 These are deliberate, small extensions to `docs/interfaces.md` v2; none are
 implemented in `docs/interfaces.md` or the v1 pipeline yet.
@@ -440,7 +440,7 @@ implemented in `docs/interfaces.md` or the v1 pipeline yet.
    v2's example uses `"test"`. `chain_id` remains a string and is inside the
    signed payloads.
 4. **Price questions settle one day after the chain questions** so the candle
-   opens after reveals end. If root wants a single settle date, the price
+   opens after reveals end. If the maintainers want a single settle date, the price
    questions must move to a candle that opens after `reveal_ends_at` on the
    same day (impossible for a daily close) or accept partial observability.
 5. **VOID predicates beyond `netuid_missing`:** `storage_item_missing`,

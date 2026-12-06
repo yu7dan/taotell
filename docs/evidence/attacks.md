@@ -1,6 +1,6 @@
 # G4 attack harness
 
-Status: simulated, reproducible, 2026-12-06 · owner: mechanism
+Status: simulated, reproducible, 2026-12-06 · maintainer: mechanism workstream
 
 All seven checks are **simulated** (`simulated: true`). They use real signed
 sr25519 records, the real scoring/resolution code, and a fixed clock, but no

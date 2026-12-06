@@ -171,7 +171,7 @@ Exception: `resolving` longer than 2 hours → `void`, handled by `void_conditio
 - one scoring + aggregation + anti-gaming implementation
 - 3 bootstrap miners (labeled as bootstrap)
 - 3 pages + API + mechanism page
-- one host (the single host) running the validator + 3 miners
+- one host running the validator + 3 miners
 
 Explicitly out: trading, funds, mobile, multilingual UI, generic questions, complex frontend animation.
 
@@ -181,7 +181,7 @@ Explicitly out: trading, funds, mobile, multilingual UI, generic questions, comp
 |---|---|
 | 12/07 | Spec + 20 questions + wireframes + demo script approved (done 12/06) |
 | 12/07–12/10 | NetUID gate: wallet → test TAO → register → minimal miner/validator → set weights (passed 12/06, NetUID 674) |
-| 12/11–12/16 | Freeze MVP, start three workstreams; one question end-to-end (testnet run done 12/06; runtime G2 in progress) |
+| 12/11–12/16 | Freeze MVP, start the three build tracks; one question end-to-end (testnet run done 12/06; runtime G2 in progress) |
 | 12/17–12/24 | 20 questions + 3 miners + board |
 | 12/23–01/04 | 40-question stretch only if the pipeline is fully automated; anti-gaming + track record |
 | 01/05–01/09 | Hardening, docs, video, pitch |
@@ -201,5 +201,5 @@ See `demo-script.md`. Every feature must appear in the script before it is built
 ## Open items
 
 - Product name: TaoTell (fixed 2026-12-06)
-- Host: no VPS for v1; the single host runs the validator + 3 miners
+- Host: no VPS for v1; one host runs the validator + 3 miners
 - Price questions: two per wave (Gate.io daily candle); implemented in the 20-question set

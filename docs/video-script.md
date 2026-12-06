@@ -119,4 +119,5 @@ being shown.
 - [ ] Subtitles match the narration; "not implemented", "rehearsal" and
       "testnet" are not softened.
 - [ ] Export 1080p, H.264, ≤ 2:00, audio normalised; upload to the agreed host and
-      put the URL in the owner field of `docs/submission.md`.
+      hand the URL to the maintainer (the submission form is kept outside this
+      repository).

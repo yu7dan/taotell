@@ -8,7 +8,7 @@ checks have raw results in `data/attacks/` (six pass, `collusion` is
 `data/attacks/results.json`, and any check without a raw result must be shown
 as `not run`.
 
-Narration: English for the submission. A Chinese-subtitled cut for the owner is a separate file and is not stored in this repo.
+Narration: English for the submission. A Chinese-subtitled cut is a separate file and is not stored in this repo.
 
 ## 0:00–0:08 · Opening
 
