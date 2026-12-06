@@ -179,7 +179,7 @@ Explicitly out: trading, funds, mobile, multilingual UI, generic questions, comp
 | 12/07 | Spec + 10 questions + wireframes + demo script approved |
 | 12/07–12/10 | NetUID gate: wallet → test TAO → register → minimal miner/validator → set weights |
 | 12/11–12/16 | Freeze MVP, start three workstreams; one question end-to-end |
-| 12/17–12/22 | 20 questions + 3 miners + board |
+| 12/17–12/24 | 20 questions + 3 miners + board |
 | 12/23–01/04 | 40-question stretch only if the pipeline is fully automated; anti-gaming + track record |
 | 01/05–01/09 | Hardening, docs, video, pitch |
 | 01/10–01/12 | Submission buffer; submit by 01/10 |
