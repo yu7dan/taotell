@@ -1,0 +1,20 @@
+"""TaoTell read-only product surface: dataset reader, JSON API, static site.
+
+``docs/product.md`` calls the web "the window, not the subnet". This package is
+that window: it only reads ``data/`` and never writes a record.
+"""
+
+from .consensus import consensus
+from .dataset import Dataset
+from .render import site_pages
+from .server import ApiError, handle, make_handler, serve
+
+__all__ = [
+    "ApiError",
+    "Dataset",
+    "consensus",
+    "handle",
+    "make_handler",
+    "serve",
+    "site_pages",
+]

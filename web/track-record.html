@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TaoTell · Track record</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div class="wrap">
+<header class="site">
+  <a class="brand" href="index.html">TaoTell</a>
+  <nav class="tabs" aria-label="Sections"><a href="index.html">Board</a><a href="track-record.html" aria-current="page">Track record</a><a href="how-it-works.html">How it works</a></nav>
+  <span class="badge">testnet · NetUID 674</span>
+</header>
+<section class="lead">
+  <p>The track record is the reason to read the board: how often the subnet's probabilities were
+  right, per question and per category, from the same signed records anyone can recompute.</p>
+</section>
+
+<dl class="stats">
+  <div><dt>Settled questions</dt><dd>0</dd></div>
+  <div><dt>Scored forecasts</dt><dd>0</dd></div>
+</dl>
+
+<div class="grid2">
+  <div>
+    <div class="card">
+      <h2>Calibration</h2>
+      <div class="empty"><strong>No settled questions yet.</strong>
+The calibration curve appears when at least one question has a finalized resolution and scores.
+There is no curve to draw from zero settlements, and this page will not draw a sample one.</div>
+      <p class="chart-caption">y: observed frequency · x: predicted probability</p>
+      <p class="note">The dashed line is perfect calibration; a point above it means the subnet was
+      under-confident, below it over-confident.</p>
+    </div>
+    <div class="card">
+      <h2>Reproducible records</h2>
+      <div class="empty"><strong>No reproducible records yet.</strong>
+Every settled question will list its outcome, forecast count and mean Brier here.</div>
+    </div>
+  </div>
+  <div>
+    <div class="card">
+      <h2>Brier score over time</h2>
+      <div class="empty"><strong>No Brier history yet.</strong>
+One point per settled question, in settlement order.</div>
+      <p class="note">Mean Brier per settled question; lower is better.</p>
+    </div>
+    <div class="card">
+      <h2>Hit rate by category</h2>
+      <div class="empty"><strong>No category history yet.</strong>Hit rate needs settled questions.</div>
+    </div>
+    <div class="card">
+      <h2>Miner leaderboard</h2>
+      <div class="empty"><strong>No miner has a score yet.</strong>Nothing to rank.</div>
+    </div>
+  </div>
+</div>
+<footer class="site"><span>Read-only v1: no wallet, no funds, no order book.</span> <span>Page generated 2026-12-06T00:00:00Z.</span> <span>Built from the JSON record store with scripts/build_site.py.</span></footer>
+</div>
+</body>
+</html>

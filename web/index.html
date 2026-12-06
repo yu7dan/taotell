@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TaoTell · Board</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div class="wrap">
+<header class="site">
+  <a class="brand" href="index.html">TaoTell</a>
+  <nav class="tabs" aria-label="Sections"><a href="index.html" aria-current="page">Board</a><a href="track-record.html">Track record</a><a href="how-it-works.html">How it works</a></nav>
+  <span class="badge">testnet · NetUID 674</span>
+</header>
+<section class="lead">
+  <p>TaoTell is a prediction subnet on Bittensor: miners submit one probability per question, and each question is settled at expiry against on-chain data or a named exchange candle.</p>
+</section>
+<dl class="stats">
+  <div><dt>Questions</dt><dd>0</dd></div>
+  <div><dt>Open</dt><dd>0</dd></div>
+  <div><dt>Settled</dt><dd>0</dd></div>
+  <div><dt>Miners</dt><dd>0</dd></div>
+  <div><dt>Forecasts</dt><dd>0</dd></div>
+</dl>
+<section aria-label="Questions">
+<div class="empty"><strong>No questions yet.</strong>
+This board is built from <code>data/questions/</code>. Nothing is published there yet, so there is
+no question, no consensus and no track record to show. When the mechanism workstream writes a
+question file, run <code>python scripts/build_site.py</code> and it appears here.</div>
+</section>
+<p class="note">Sorted by close time, all times UTC. Consensus is the stake-weighted median of
+revealed forecasts; the question page shows the spread next to it.</p>
+<footer class="site"><span>Read-only v1: no wallet, no funds, no order book.</span> <span>Page generated 2026-12-06T00:00:00Z.</span> <span>Built from the JSON record store with scripts/build_site.py.</span></footer>
+</div>
+</body>
+</html>

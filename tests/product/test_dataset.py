@@ -1,0 +1,116 @@
+"""The dataset reader must reflect the files and nothing else."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from .conftest import CHAIN_QUESTION, HOTKEY_A, HOTKEY_D, PRICE_QUESTION, write_json
+
+from taotell.api import Dataset
+
+
+def test_empty_store_is_empty(empty_dataset: Dataset) -> None:
+    assert empty_dataset.questions == {}
+    assert empty_dataset.question_ids() == []
+    assert empty_dataset.settled() == []
+    assert empty_dataset.miners() == []
+    assert empty_dataset.updated_at() is None
+    assert empty_dataset.problems == []
+
+
+def test_missing_directory_is_not_an_error(tmp_path: Path) -> None:
+    dataset = Dataset.load(tmp_path / "does-not-exist")
+    assert dataset.questions == {}
+    assert dataset.problems == []
+
+
+def test_questions_sorted_by_close_time(settled_dataset: Dataset) -> None:
+    assert settled_dataset.question_ids() == [CHAIN_QUESTION["id"], PRICE_QUESTION["id"]]
+
+
+def test_commit_reveal_pairing(settled_dataset: Dataset) -> None:
+    chain_id = CHAIN_QUESTION["id"]
+    forecasts = settled_dataset.forecasts(chain_id)
+    assert len(forecasts) == 4
+    revealed = settled_dataset.revealed(chain_id)
+    assert len(revealed) == 3
+    probabilities = sorted(row["probability"] for row in revealed)
+    assert probabilities == [0.55, 0.72, 0.9]
+
+    unrevealed = [row for row in forecasts if not row["valid"]]
+    assert [row["miner_hotkey"] for row in unrevealed] == [HOTKEY_D]
+    assert unrevealed[0]["probability"] is None
+
+
+def test_stake_is_rao_converted_to_tao(settled_dataset: Dataset) -> None:
+    chain_id = CHAIN_QUESTION["id"]
+    revealed = settled_dataset.revealed(chain_id)
+    assert all(row["stake_tao"] == 12.5 for row in revealed)
+
+
+def test_resolution_and_scores(settled_dataset: Dataset) -> None:
+    chain_id = CHAIN_QUESTION["id"]
+    resolution = settled_dataset.resolutions[chain_id]
+    assert resolution["outcome"] == 1
+    assert resolution["void"] is False
+    assert resolution["observed"] == {"raw": "312", "value": 312}
+    assert resolution["finalized_at"] == "2026-12-21T00:06:00Z"
+
+    scores = {row["miner_hotkey"]: row for row in settled_dataset.scores[chain_id]}
+    assert len(scores) == 3
+    assert scores[HOTKEY_A]["probability"] == 0.72
+    assert scores[HOTKEY_A]["brier"] == 0.0784
+    assert scores[HOTKEY_A]["score"] == 0.9216
+    assert scores[HOTKEY_A]["stake_tao"] == 12.5
+
+
+def test_settled_requires_finalized_resolution(settled_dataset: Dataset) -> None:
+    assert settled_dataset.settled() == [CHAIN_QUESTION["id"]]
+
+
+def test_updated_at_is_newest_record(settled_dataset: Dataset) -> None:
+    assert settled_dataset.updated_at() == "2026-12-24T12:20:00Z"
+
+
+def test_corrupt_files_are_reported_not_raised(settled_data: Path) -> None:
+    (settled_data / "questions" / "broken.json").write_text("{not json", encoding="utf-8")
+    stray = {"type": "commit", "id": "sha256:" + "0" * 64, "question_id": "other", "created_at": "x"}
+    write_json(settled_data / "records" / CHAIN_QUESTION["id"] / "stray.json", stray)
+    dataset = Dataset.load(settled_data)
+    assert len(dataset.questions) == 2
+    assert any("broken.json" in problem for problem in dataset.problems)
+    assert any("question_id does not match" in problem for problem in dataset.problems)
+
+
+def test_submission_artifact_used_when_no_commit_records(tmp_path: Path) -> None:
+    root = tmp_path / "data"
+    write_json(root / "questions" / f"{CHAIN_QUESTION['id']}.json", CHAIN_QUESTION)
+    artifact = {
+        "question_id": CHAIN_QUESTION["id"],
+        "miner_hotkey": HOTKEY_A,
+        "probability": 0.02,
+        "stake": 3.0,
+        "valid": True,
+        "committed_at": "2026-12-15T00:00:00Z",
+        "commit": "sha256:" + "33" * 32,
+    }
+    write_json(root / "submissions" / CHAIN_QUESTION["id"] / f"{HOTKEY_A}.json", artifact)
+    dataset = Dataset.load(root)
+    revealed = dataset.revealed(CHAIN_QUESTION["id"])
+    assert len(revealed) == 1
+    assert revealed[0]["probability"] == 0.02
+    assert revealed[0]["stake_tao"] == 3.0
+
+
+def test_sealed_question_artifact_is_accepted(settled_data: Path, tmp_path: Path) -> None:
+    """Mechanism seals artifacts with an extra ``sha256`` key; the reader ignores it."""
+    raw = json.loads((settled_data / "questions" / f"{CHAIN_QUESTION['id']}.json").read_text())
+    raw["sha256"] = "sha256:" + "44" * 32
+    write_json(settled_data / "questions" / f"{CHAIN_QUESTION['id']}.json", raw)
+    dataset = Dataset.load(settled_data)
+    view = dataset.questions[CHAIN_QUESTION["id"]]
+    assert "sha256" not in view["raw"] or view["raw"]["sha256"]
+    from taotell.api import views
+
+    assert "sha256" not in views.question_view(dataset, CHAIN_QUESTION["id"])["question"]
