@@ -256,6 +256,43 @@ class ValidatorService:
                 resolves_at=self.question["resolves_at"],
             )
 
+    def _check_price(
+        self, observed: dict[str, Any], snapshot: Snapshot, *, void: bool = False
+    ) -> None:
+        """Price resolutions are anchored on a daily candle, not a block."""
+        source = self.question.get("resolution_source") or {}
+        pair = source.get("pair")
+        candle_open = source.get("candle_open")
+        close = snapshot.query("CandleClose")
+        if not isinstance(close, list) or len(close) != 2 or close[0] != pair:
+            raise ProtocolError(
+                "invalid_question",
+                "snapshot has no CandleClose for this pair",
+                pair=pair,
+            )
+        window = snapshot.query("CandleWindowClosed")
+        if not isinstance(window, list) or (window[1] is not True and not void):
+            raise ProtocolError(
+                "invalid_question",
+                "snapshot candle is not closed",
+                pair=pair,
+            )
+        opened = snapshot.query("CandleOpen")
+        if not isinstance(opened, list) or opened[0] != pair or opened[1] != candle_open:
+            raise ProtocolError(
+                "invalid_question",
+                "snapshot candle does not match the question's candle_open",
+                candle_open=candle_open,
+            )
+        value = observed.get("value")
+        if not void and (value is None or int(value) != int(close[1])):
+            raise ProtocolError(
+                "invalid_question",
+                "observed value does not match the candle close",
+                observed=value,
+                candle=close[1],
+            )
+
     def _check_observed(self, observed: dict[str, Any], snapshot: Snapshot) -> None:
         """Recompute the observed value from the snapshot's chain reads."""
         source = self.question.get("resolution_source") or {}
@@ -314,8 +351,12 @@ class ValidatorService:
                 "cannot propose a resolution before the anchor block time",
                 anchor_timestamp=anchor["timestamp"],
             )
-        self._check_anchor(anchor, snapshot.previous_block)
-        self._check_observed(observed, snapshot)
+        source = self.question.get("resolution_source") or {}
+        if source.get("kind") == "exchange":
+            self._check_price(observed, snapshot, void=void)
+        else:
+            self._check_anchor(anchor, snapshot.previous_block)
+            self._check_observed(observed, snapshot)
         if void and outcome is not None:
             raise ProtocolError("invalid_question", "void resolutions have outcome=null")
         if not void and outcome not in (0, 1):
