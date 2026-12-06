@@ -146,7 +146,9 @@ async def run(args: argparse.Namespace) -> dict[str, Any]:
             observed = await read_uids(chain, args.netuid, anchor["block_number"])
             threshold = int(question["resolution_rule"]["threshold"])
             outcome = 1 if observed >= threshold else 0
-            metagraph = await chain.metagraph(args.netuid)
+            metagraph = await chain.client.subnets.metagraph(
+                netuid=args.netuid, block=anchor["block_number"]
+            )
             stakes = {n.hotkey: int(n.alpha_stake.rao) for n in metagraph.neurons}
             coldkeys = {n.hotkey: n.coldkey for n in metagraph.neurons}
             miner_uid = await chain.uid_of(args.netuid, miner_signer.ss58_address)

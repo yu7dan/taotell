@@ -263,6 +263,7 @@ def _attest(operator: Any, body: dict[str, Any]) -> dict[str, Any]:
     """Validator attestation over the resolution without the attestation list."""
     payload = canonical_json({**body, "attestations": []}).encode("utf-8")
     return {
+        "scheme": "sr25519",
         "validator_hotkey": operator.ss58_address,
         "signature_hex": "0x" + bytes(operator.sign(payload)).hex(),
         "payload_sha256": digest({**body, "attestations": []}),
@@ -285,6 +286,8 @@ def verify_attestation(resolution: dict[str, Any]) -> bool:
     if not attestations:
         return False
     for attestation in attestations:
+        if attestation.get("scheme") != "sr25519":
+            return False
         if attestation.get("payload_sha256") != digest(signed):
             return False
         try:

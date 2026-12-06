@@ -128,8 +128,13 @@ def commit_hash(**kwargs: Any) -> str:
 
 
 def new_nonce() -> str:
-    """32 random bytes, lowercase hex."""
+    """Commit nonce: 32 random bytes, lowercase hex (contract §2 preimage)."""
     return secrets.token_hex(32)
+
+
+def new_submission_id() -> str:
+    """Opaque 32-hex submission handle (contract §2, stable across versions)."""
+    return secrets.token_hex(16)
 
 
 def _check_probability(probability_bp: int) -> None:
@@ -185,7 +190,7 @@ def build_commit(
         "type": "commit",
         "schema": SCHEMA,
         "question_id": question["id"],
-        "submission_id": submission_id or new_nonce(),
+        "submission_id": submission_id or new_submission_id(),
         "version": version,
         "replaces_id": replaces_id,
         "miner_hotkey": miner_hotkey,
