@@ -306,18 +306,20 @@ def _sybil(root: Path, repo_root: Path) -> dict[str, Any]:
     result = aggregate_weights(rows, now)
     held = sum(result.weights_bp.values())
     status = "pass" if held <= 2000 else "pending_core_fix"
+    outcome = {
+        "weights_bp": result.weights_bp,
+        "coldkey_weight_bp": held,
+        "cap_bp": 2000,
+    }
+    if status != "pass":
+        outcome["pending"] = "shared subnet.scoring coldkey cap cannot hold when one coldkey owns all eligible hotkeys"
     return _raw(
         "sybil",
         status,
         f"10 hotkeys share one coldkey; aggregate weight is {held} bp (cap 2000 bp).",
         inputs={"n_hotkeys": 10, "n_questions": 5, "coldkey": "sybil-coldkey", "stake_rao": 10**9},
         records=[],
-        result={
-            "weights_bp": result.weights_bp,
-            "coldkey_weight_bp": held,
-            "cap_bp": 2000,
-            "pending": "shared subnet.scoring coldkey cap cannot hold when one coldkey owns all eligible hotkeys",
-        },
+        result=outcome,
     )
 
 

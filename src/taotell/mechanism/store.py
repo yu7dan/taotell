@@ -113,7 +113,7 @@ class Store:
     @classmethod
     def open(cls, root: str | Path = "data") -> "Store":
         store = cls(Path(root))
-        for sub in ("questions", "snapshots", "resolutions", "scores", "records"):
+        for sub in ("questions", "snapshots", "resolutions", "scores", "records", "evidence"):
             (store.root / sub).mkdir(parents=True, exist_ok=True)
         RecordStore(store.root)
         return store
@@ -146,7 +146,9 @@ class Store:
         return self.root / "scores" / f"{safe_question_id(question_id)}.json"
 
     def record_path(self, question_id: str) -> Path:
-        return self.root / "records" / f"{safe_question_id(question_id)}.json"
+        # Derived evidence joins live outside ``records/``: RecordStore owns
+        # that directory and treats anything not journaled as an orphan.
+        return self.root / "evidence" / f"{safe_question_id(question_id)}.json"
 
     # -- questions ----------------------------------------------------------
     def save_question(self, payload: dict[str, Any], overwrite: bool = False) -> str:

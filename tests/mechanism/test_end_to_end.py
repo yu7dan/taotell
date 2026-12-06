@@ -93,10 +93,6 @@ def test_verify_detects_a_tampered_snapshot(tmp_path):
     assert any("snapshot" in error for error in report["errors"])
 
 
-@pytest.mark.xfail(
-    reason="needs core RecordStore.verify record_id binding; re-test after rebase",
-    strict=True,
-)
 def test_resigned_commit_reveal_and_score_must_not_verify(tmp_path):
     from taotell.subnet.protocol import commit_hash, seal
 

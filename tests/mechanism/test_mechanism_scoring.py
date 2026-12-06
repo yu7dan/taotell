@@ -67,5 +67,6 @@ def test_aggregate_weights_use_14_day_half_life_and_u16_cap():
     ]
     result = aggregate_weights(rows, now)
     assert result.eligible == ["A"]
-    assert result.weights_bp["A"] == 10000
-    assert result.u16["A"] == to_u16(10000) == 65535
+    # The hard per-coldkey cap wins over normalization: one coldkey holds 2000 bp.
+    assert result.weights_bp["A"] == 2000
+    assert result.u16["A"] == to_u16(2000) == 13107

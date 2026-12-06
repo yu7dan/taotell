@@ -55,10 +55,10 @@ def test_copy_check_passes_when_copying_is_rejected(tmp_path):
     assert set(raw["result"]["errors"]) == {"commit_after_close", "reveal_without_own_commit"}
 
 
-def test_sybil_check_is_pending_core_fix_with_raw_weights():
+def test_sybil_check_passes_with_the_hard_coldkey_cap():
     results = json.loads(RESULTS.read_text(encoding="utf-8"))
     sybil = next(check for check in results["checks"] if check["name"] == "sybil")
     raw = json.loads((REPO_ROOT / sybil["evidence"]).read_text(encoding="utf-8"))
-    assert sybil["status"] in {"pass", "pending_core_fix"}
-    if sybil["status"] == "pending_core_fix":
-        assert raw["result"]["coldkey_weight_bp"] > 2000
+    assert sybil["status"] == "pass"
+    assert raw["result"]["cap_bp"] == 2000
+    assert raw["result"]["coldkey_weight_bp"] <= 2000
