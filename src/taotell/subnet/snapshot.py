@@ -10,10 +10,16 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from .canonical import SCHEMA, canonical_json, digest, parse_utc, utc_now
+from .canonical import SCHEMA, canonical_json, digest, format_utc, parse_utc, utc_now
+
+
+def _utc_z(value: str) -> str:
+    """Chain timestamps come back as ``+00:00``; storage is always ``Z``."""
+    return format_utc(datetime.fromisoformat(value).astimezone(UTC))
 
 SNAPSHOT_SCHEMA = SCHEMA
 
@@ -162,12 +168,12 @@ async def capture_chain_snapshot(chain: Any, netuid: int, block: int) -> dict[st
         "anchor": {
             "block_number": int(info["number"]),
             "block_hash": info["hash"],
-            "timestamp": info["timestamp"],
+            "timestamp": _utc_z(info["timestamp"]),
         },
         "previous_block": {
             "block_number": int(previous["number"]),
             "block_hash": previous["hash"],
-            "timestamp": previous["timestamp"],
+            "timestamp": _utc_z(previous["timestamp"]),
         },
         "captured_at": utc_now(),
         "queries": queries,

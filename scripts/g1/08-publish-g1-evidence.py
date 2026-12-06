@@ -50,8 +50,14 @@ def load_question(report: dict[str, Any], target: RecordStore) -> dict[str, Any]
 
 
 def copy_records(source: RecordStore, target: RecordStore, question_id: str) -> list[str]:
+    """Copy the miner-signed intake records only.
+
+    Resolution and score records are rebuilt in the target store so their
+    ``source_snapshot.path`` points at the published snapshot, not at a
+    gitignored scratch directory.
+    """
     copied: list[str] = []
-    for record in source.records(question_id):
+    for record in source.records(question_id, {"commit", "reveal"}):
         if target._record_path(question_id, record["id"]).exists():
             continue
         target.append(record)
