@@ -116,10 +116,7 @@ def route(dataset: Dataset, path: str, query: dict[str, list[str]]) -> tuple[dic
             view = views.question_view(dataset, question_id)
             return ok_envelope(view["consensus"], updated_at), None
         if len(parts) == 3 and parts[2] == "records":
-            records = sorted(
-                dataset.records.get(question_id, []),
-                key=lambda record: (record.get("created_at") or record.get("computed_at") or "", record.get("id", "")),
-            )
+            records = views.question_records(dataset, question_id)
             window, next_cursor = _paginate(records, query)
             return (
                 ok_envelope({"question_id": question_id, "records": window}, updated_at, next_cursor),
@@ -179,20 +176,26 @@ def make_handler(data_dir: str | Path, web_dir: str | Path | None = None):
         server_version = "TaoTellAPI/1"
         protocol_version = "HTTP/1.1"
 
+        _head_only = False
+
         def do_GET(self) -> None:
             parsed = urlparse(self.path)
             path = parsed.path
-            first = (_segments(path) or [""])[0]
-            if first in ("questions", "miners", "health"):
-                dataset = Dataset.load(root)
-                status, payload = handle(dataset, "GET", path, parsed.query)
-                self._send_json(status, payload)
-                return
+            # A built page (`questions/<id>.html`) is a file, never an API route:
+            # check the static tree first so `/questions/<id>.html` and
+            # `/questions/<id>` can both work on one port.
             if web is not None and self._send_static(web, path):
                 return
             dataset = Dataset.load(root)
             status, payload = handle(dataset, "GET", path, parsed.query)
             self._send_json(status, payload)
+
+        def do_HEAD(self) -> None:
+            self._head_only = True
+            try:
+                self.do_GET()
+            finally:
+                self._head_only = False
 
         def do_POST(self) -> None:
             self._method_not_allowed()
@@ -214,6 +217,8 @@ def make_handler(data_dir: str | Path, web_dir: str | Path | None = None):
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
+            if self._head_only:
+                return
             self.wfile.write(body)
 
         def _send_static(self, directory: Path, path: str) -> bool:
@@ -233,6 +238,8 @@ def make_handler(data_dir: str | Path, web_dir: str | Path | None = None):
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
+            if self._head_only:
+                return True
             self.wfile.write(body)
             return True
 

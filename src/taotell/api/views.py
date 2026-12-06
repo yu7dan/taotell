@@ -15,7 +15,7 @@ from typing import Any
 
 from . import facts as facts_module
 from .consensus import consensus as compute_consensus
-from .dataset import Dataset, format_utc, parse_utc
+from .dataset import Dataset, format_utc, parse_utc, record_sort_time
 
 POSITIONING = (
     "TaoTell is a prediction subnet on Bittensor: miners submit one probability per question, "
@@ -264,6 +264,79 @@ def settlement(question_id: str, resolution: dict[str, Any] | None, scores: list
 # --- views ------------------------------------------------------------------
 
 
+def question_records(dataset: Dataset, question_id: str) -> list[dict[str, Any]]:
+    """Every record for one question: commit, reveal, resolution and score (§9).
+
+    Resolutions and scores are loaded from their own directories (§10) and may
+    also appear under ``records/``; each record id is returned once. The list is
+    ordered by the timestamp its type actually carries, so a commit sorts by
+    ``created_at``, a resolution by ``proposed_at`` and a score by
+    ``computed_at`` — the merged stream then reads in the order things happened.
+    """
+    merged: list[dict[str, Any]] = list(dataset.records.get(question_id, []))
+    seen = {record.get("id") for record in merged if record.get("id")}
+    resolution = dataset.resolutions.get(question_id)
+    if resolution is not None:
+        raw = resolution.get("raw") or {}
+        if raw.get("id") not in seen:
+            merged.append(raw)
+            seen.add(raw.get("id"))
+    for score in dataset.scores.get(question_id, []):
+        raw = score.get("raw") or {}
+        if raw.get("id") not in seen:
+            merged.append(raw)
+            seen.add(raw.get("id"))
+    return sorted(
+        merged,
+        key=lambda record: (
+            record_sort_time(record),
+            str(record.get("type") or ""),
+            str(record.get("id") or ""),
+        ),
+    )
+
+
+def weights_state(network: dict[str, Any]) -> dict[str, str]:
+    """What the chain shows for the first weight set, in the evidence file's words.
+
+    ``docs/evidence/g1.md`` records ``weights_storage: {}`` until the drand
+    reveal round; a commit is not a revealed row, so the page must not claim one.
+    """
+    state = str(network.get("weights_state") or "pending_reveal")
+    extrinsic = network.get("weights_extrinsic")
+    detail_parts: list[str] = []
+    if state == "revealed":
+        block = network.get("weights_reveal_block")
+        row = network.get("weights_revealed_row")
+        label = " · ".join(
+            part
+            for part in (
+                "First weights set",
+                f"block {block}" if block else "",
+                row or "",
+            )
+            if part
+        )
+        if extrinsic:
+            detail_parts.append(f"commit extrinsic {extrinsic}")
+        if network.get("weights_revealed_at"):
+            detail_parts.append(f"state read at {network['weights_revealed_at']}")
+    else:
+        label = "Weight commit submitted; reveal pending"
+        if extrinsic:
+            detail_parts.append(f"commit extrinsic {extrinsic}")
+        if network.get("weights_reveal_round"):
+            detail_parts.append(f"reveal round {network['weights_reveal_round']}")
+        if network.get("weights_reveals_at"):
+            detail_parts.append(f"expected reveal {network['weights_reveals_at']}")
+    return {
+        "state": state,
+        "label": label,
+        "detail": " · ".join(detail_parts),
+        "source": str(network.get("weights_source") or ""),
+    }
+
+
 def _question_payload(question: dict[str, Any]) -> dict[str, Any]:
     """Contract fields only, no display helpers."""
     raw = dict(question["raw"])
@@ -295,11 +368,20 @@ def question_view(dataset: Dataset, question_id: str) -> dict[str, Any] | None:
         "settlement": settlement(question_id, resolution, scores),
         "scores": scores,
         "miner_entry": {
-            "note": "The web is read-only in v1. Forecasts are submitted by a miner program over the protocol.",
-            "commit": (
-                f"taotell miner commit --question {question_id} --probability-bp 7200 --reason \"...\""
+            "note": (
+                "The web is read-only in v1. Forecasts are committed and revealed with the taotell CLI; "
+                "the web form does not exist by design."
             ),
-            "reveal": "taotell miner reveal --question " + question_id + " --submission-id <id>",
+            "commit": (
+                f"taotell miner commit --question {question_id} "
+                '--keypair-uri <sr25519-uri> --probability-bp 7200 --reason "<one sentence>" --nonce <nonce>'
+            ),
+            "reveal": (
+                f"taotell miner reveal --question {question_id} "
+                "--keypair-uri <sr25519-uri> --submission-id <id> --probability-bp 7200 "
+                '--reason "<one sentence>" --nonce <nonce>'
+            ),
+            "status": "taotell miner status --hotkey <hotkey>",
         },
     }
 
@@ -530,6 +612,7 @@ def mechanism_view(dataset: Dataset, *, now: str | None = None) -> dict[str, Any
         "positioning": POSITIONING,
         "steps": steps,
         "network": published["network"],
+        "weights": weights_state(published["network"]),
         "attack_checks": published["attack_checks"],
         "limits": published["limits"],
         "sources": published["sources"],
@@ -549,7 +632,10 @@ def mechanism_view(dataset: Dataset, *, now: str | None = None) -> dict[str, Any
             {"method": "GET", "path": "/miners/{hotkey}/calibration", "note": "Calibration bins for one miner"},
             {"method": "GET", "path": "/health", "note": "Dataset counts and updated_at"},
         ],
-        "miner_entry": "The web is read-only. Miners use the CLI: `taotell miner commit`, `taotell miner reveal`.",
+        "miner_entry": (
+            "The web is read-only. Miners use the CLI: `taotell miner commit`, `taotell miner reveal`, "
+            "`taotell miner status`. Operators use `taotell resolve`, `taotell score`, `taotell verify`."
+        ),
         "now": now,
     }
 

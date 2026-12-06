@@ -26,7 +26,16 @@ NETWORK: dict[str, Any] = {
     "subnet_started_extrinsic": "8597584-0006",
     "miner_uid": 1,
     "miner_extrinsic": "8597620-0008",
+    # The drand reveal round 34571430 landed: block 8597956 (2026-12-06T00:42:48Z)
+    # holds weights_storage {"0": {"1": 1.0}} and the timelocked commits are gone.
+    # The set_weights commit extrinsic is still recorded separately, because a
+    # commit is not the revealed row.
+    "weights_state": "revealed",
     "weights_extrinsic": "8597707-0005",
+    "weights_reveal_block": 8597956,
+    "weights_revealed_at": "2026-12-06T00:42:48Z",
+    "weights_revealed_row": "UID 0 -> UID 1 (1.0)",
+    "weights_source": "chain read at block 8597956",
     "evidence": "docs/evidence/g1.md",
 }
 

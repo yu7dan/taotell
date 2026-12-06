@@ -68,6 +68,29 @@ pre {
 .muted { color: var(--muted); }
 .note { color: var(--muted); font-size: 12.5px; margin: 10px 0 0; }
 
+/* build label banner (only emitted for labelled, synthetic builds) */
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border: 1px solid #e6c76a;
+  border-left-width: 5px;
+  border-radius: 8px;
+  background: #fdf6de;
+  color: #6b4d00;
+  font-size: 13px;
+}
+.banner strong {
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #5a3f00;
+}
+.banner span { color: #7a5a07; }
+
 /* header */
 header.site {
   display: flex;
@@ -111,7 +134,16 @@ nav.tabs a[aria-current="page"] { background: var(--accent-soft); color: var(--a
 
 /* lead + stats */
 .lead { margin: 22px 0 4px; }
-.lead p { margin: 0; font-size: 17px; line-height: 1.5; max-width: 68ch; color: #262622; }
+/* The lead line is the page's <h1>; it keeps the paragraph look on purpose. */
+.lead h1 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: 0;
+  max-width: 68ch;
+  color: #262622;
+}
 
 .stats {
   display: flex;

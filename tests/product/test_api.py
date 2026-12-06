@@ -11,8 +11,9 @@ from pathlib import Path
 import pytest
 
 from taotell.api import Dataset, handle, serve
+from taotell.api.dataset import record_sort_time
 
-from .conftest import CHAIN_QUESTION, HOTKEY_A, PRICE_QUESTION
+from .conftest import CHAIN_QUESTION, HOTKEY_A, PRICE_QUESTION, load_build_site
 
 
 def get(dataset: Dataset, path: str, query: str = "") -> tuple[int, dict]:
@@ -175,3 +176,76 @@ def test_bad_cursor_is_rejected(settled_dataset: Dataset) -> None:
     status, payload = get(settled_dataset, "/questions", "cursor=abc")
     assert status == 400
     assert payload["error"]["code"] == "invalid_question"
+
+
+def test_records_include_resolution_and_scores_in_order(settled_dataset: Dataset) -> None:
+    status, payload = get(settled_dataset, f"/questions/{CHAIN_QUESTION['id']}/records", "limit=100")
+    assert status == 200
+    records = payload["data"]["records"]
+    types = [record["type"] for record in records]
+    assert types.count("commit") == 4
+    assert types.count("reveal") == 3
+    assert types.count("resolution") == 1
+    assert types.count("score") == 3
+    # a settled question has its resolution and at least one score in the stream
+    assert "resolution" in types
+    assert types.count("score") >= 1
+    # each record type sorts on the timestamp it carries
+    stamps = [record_sort_time(record) for record in records]
+    assert stamps == sorted(stamps)
+    assert types.index("resolution") > max(index for index, kind in enumerate(types) if kind == "reveal")
+    assert types.index("resolution") < min(index for index, kind in enumerate(types) if kind == "score")
+    assert payload["next_cursor"] is None
+
+
+@pytest.fixture
+def live_site(settled_data: Path, tmp_path: Path):
+    out = tmp_path / "web"
+    load_build_site().build(settled_data, out, now="2026-12-06T00:00:00Z")
+    server = serve(settled_data, host="127.0.0.1", port=0, web_dir=out)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    host, port = server.server_address[:2]
+    try:
+        yield f"http://{host}:{port}"
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+def test_generated_question_pages_are_served_beside_the_api(live_site: str) -> None:
+    # the documented one-port deployment: pages are files, /questions/<id> is JSON
+    with urllib.request.urlopen(f"{live_site}/questions/{CHAIN_QUESTION['id']}.html", timeout=5) as response:
+        assert response.status == 200
+        assert response.headers["Content-Type"].startswith("text/html")
+        page = response.read().decode("utf-8")
+    assert "Settlement rules" in page
+    assert "Settlement record" in page
+    assert "<main" in page
+
+    with urllib.request.urlopen(f"{live_site}/questions/{CHAIN_QUESTION['id']}", timeout=5) as response:
+        assert response.headers["Content-Type"].startswith("application/json")
+        payload = json.loads(response.read())
+    assert payload["ok"] is True
+    assert payload["data"]["question"]["id"] == CHAIN_QUESTION["id"]
+
+    with urllib.request.urlopen(f"{live_site}/", timeout=5) as response:
+        assert response.headers["Content-Type"].startswith("text/html")
+        assert CHAIN_QUESTION["title"] in response.read().decode("utf-8")
+
+
+def test_missing_page_still_returns_json_404(live_site: str) -> None:
+    with pytest.raises(urllib.error.HTTPError) as caught:
+        urllib.request.urlopen(f"{live_site}/questions/no-such-question.html", timeout=5)
+    assert caught.value.code == 404
+    assert json.loads(caught.value.read())["error"]["code"] == "not_found"
+
+
+def test_head_is_supported_for_pages_and_api(live_site: str) -> None:
+    for path in ("/", f"/questions/{CHAIN_QUESTION['id']}.html", "/health"):
+        request = urllib.request.Request(f"{live_site}{path}", method="HEAD")
+        with urllib.request.urlopen(request, timeout=5) as response:
+            assert response.status == 200, path
+            assert int(response.headers["Content-Length"]) > 0, path
+            assert response.read() == b"", path

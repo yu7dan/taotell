@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -166,3 +167,114 @@ def test_summary_is_stable(tmp_path: Path, settled_data: Path) -> None:
     assert summary["records"] == 11
     assert summary["skipped_files"] == 0
     assert summary["generated_at"] == "2026-12-06T00:00:00Z"
+
+
+# --- structure, banners and honest runtime facts ----------------------------
+
+H1_RE = re.compile(r"<h1\b[^>]*>(.*?)</h1>", re.DOTALL)
+
+
+def test_every_page_has_one_h1_and_a_main_landmark(tmp_path: Path, settled_data: Path) -> None:
+    out = tmp_path / "web"
+    build_site.build(settled_data, out, now="2026-12-06T00:00:00Z")
+    pages = html_files(out)
+    assert len(pages) == 5  # board, track record, how it works, two questions
+    for path in pages:
+        html = path.read_text(encoding="utf-8")
+        assert len(H1_RE.findall(html)) == 1, f"{path}: expected exactly one <h1>"
+        assert html.count("<main") == 1, f"{path}: expected one <main>"
+        assert html.count("</main>") == 1, f"{path}: unclosed <main>"
+        assert html.index("<main") < html.index("</main>")
+        assert html.index("<main") > html.index("<header")
+        assert html.index("</main>") < html.index("<footer")
+
+
+def test_board_headings_state_the_page_purpose(tmp_path: Path, settled_data: Path) -> None:
+    out = tmp_path / "web"
+    build_site.build(settled_data, out, now="2026-12-06T00:00:00Z")
+    board_h1 = H1_RE.findall((out / "index.html").read_text(encoding="utf-8"))[0]
+    assert "prediction subnet on Bittensor" in board_h1
+    track_h1 = H1_RE.findall((out / "track-record.html").read_text(encoding="utf-8"))[0]
+    assert "track record" in track_h1
+    how_h1 = H1_RE.findall((out / "how-it-works.html").read_text(encoding="utf-8"))[0]
+    assert "prediction subnet on Bittensor" in how_h1
+
+
+def test_empty_build_has_the_same_structure(tmp_path: Path, empty_data: Path) -> None:
+    out = tmp_path / "web"
+    build_site.build(empty_data, out, now="2026-12-06T00:00:00Z")
+    for path in html_files(out):
+        html = path.read_text(encoding="utf-8")
+        assert len(H1_RE.findall(html)) == 1, path
+        assert html.count("<main") == 1, path
+
+
+def test_labelled_build_shows_a_visible_banner(tmp_path: Path, settled_data: Path) -> None:
+    out = tmp_path / "web"
+    summary = build_site.build(
+        settled_data, out, now="2026-12-06T00:00:00Z", label="SYNTHETIC FIXTURE"
+    )
+    assert summary["label"] == "SYNTHETIC FIXTURE"
+    for path in html_files(out):
+        html = path.read_text(encoding="utf-8")
+        assert 'class="banner"' in html, path
+        assert "SYNTHETIC FIXTURE" in html, path
+        assert "synthetic records" in html, path
+        # the banner sits above the site header, so it cannot be missed
+        assert html.index('class="banner"') < html.index("<header")
+
+
+def test_normal_build_has_no_banner(tmp_path: Path, settled_data: Path) -> None:
+    out = tmp_path / "web"
+    summary = build_site.build(settled_data, out)
+    assert summary["label"] is None
+    for path in html_files(out):
+        assert 'class="banner"' not in path.read_text(encoding="utf-8"), path
+
+
+def test_weights_state_is_the_revealed_row(tmp_path: Path, settled_data: Path) -> None:
+    # drand round 34571430: block 8597956 holds weights_storage {"0": {"1": 1.0}}.
+    out = tmp_path / "web"
+    build_site.build(settled_data, out, now="2026-12-06T00:00:00Z")
+    how = (out / "how-it-works.html").read_text(encoding="utf-8")
+    assert "First weights set · block 8597956 · UID 0 -&gt; UID 1 (1.0)" in how
+    assert "commit extrinsic 8597707-0005" in how
+    assert "reveal pending" not in how
+    assert "Weight commit submitted" not in how
+
+
+def test_pending_weight_state_is_still_supported(tmp_path: Path, settled_data: Path) -> None:
+    # Override for a network whose timelocked commit has not been revealed yet.
+    from .conftest import write_json
+
+    write_json(
+        settled_data / "mechanism" / "facts.json",
+        {"network": {"weights_state": "pending_reveal", "weights_reveal_round": 34571430}},
+    )
+    out = tmp_path / "web"
+    build_site.build(settled_data, out, now="2026-12-06T00:00:00Z")
+    how = (out / "how-it-works.html").read_text(encoding="utf-8")
+    assert "Weight commit submitted; reveal pending" in how
+    assert "reveal round 34571430" in how
+    assert "First weights set" not in how
+
+
+def test_advertised_miner_commands_are_real(tmp_path: Path, settled_data: Path) -> None:
+    from taotell import cli
+
+    out = tmp_path / "web"
+    build_site.build(settled_data, out, now="2026-12-06T00:00:00Z")
+    question = (out / "questions" / f"{CHAIN_QUESTION['id']}.html").read_text(encoding="utf-8")
+    assert f"taotell miner commit --question {CHAIN_QUESTION['id']}" in question
+    assert "--keypair-uri" in question
+    assert "--nonce" in question
+    assert f"taotell miner reveal --question {CHAIN_QUESTION['id']}" in question
+    assert "taotell miner status --hotkey" in question
+
+    how = (out / "how-it-works.html").read_text(encoding="utf-8")
+    assert "<code>taotell miner commit</code>" in how
+    assert "`taotell" not in how  # rendered as <code>, not as literal backticks
+
+    # the routes the page advertises exist in the CLI dispatcher
+    assert ("miner", "commit") in cli.MECHANISM_ROUTES
+    assert ("miner", "reveal") in cli.MECHANISM_ROUTES

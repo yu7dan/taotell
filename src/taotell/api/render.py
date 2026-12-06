@@ -50,7 +50,21 @@ def fmt(value: float | None, digits: int = 4) -> str:
 # --- shell ------------------------------------------------------------------
 
 
-def page(*, title: str, prefix: str, active: str, body: str, footer: str) -> str:
+def banner_html(label: str | None) -> str:
+    """A visible build label; normal builds emit nothing."""
+    if not label:
+        return ""
+    return (
+        f'<div class="banner" role="note">'
+        f"<strong>{esc(label)}</strong>"
+        f"<span>Labelled build: the numbers below come from synthetic records, not from subnet data.</span>"
+        f"</div>"
+    )
+
+
+def page(
+    *, title: str, prefix: str, active: str, body: str, footer: str, banner: str | None = None
+) -> str:
     nav = "".join(
         f'<a href="{prefix}{href}"'
         + (' aria-current="page"' if href == active else "")
@@ -67,12 +81,14 @@ def page(*, title: str, prefix: str, active: str, body: str, footer: str) -> str
 </head>
 <body>
 <div class="wrap">
-<header class="site">
+{banner_html(banner)}<header class="site">
   <a class="brand" href="{prefix}index.html">TaoTell</a>
   <nav class="tabs" aria-label="Sections">{nav}</nav>
   <span class="badge">testnet · NetUID 674</span>
 </header>
+<main id="main">
 {body}
+</main>
 <footer class="site">{footer}</footer>
 </div>
 </body>
@@ -93,7 +109,7 @@ def footer_text(generated: str | None, updated_at: str | None) -> str:
 # --- board ------------------------------------------------------------------
 
 
-def render_board(view: dict[str, Any], *, generated: str, prefix: str = "") -> str:
+def render_board(view: dict[str, Any], *, generated: str, banner: str | None = None, prefix: str = "") -> str:
     counts = view["counts"]
     rows = view["rows"]
     if rows:
@@ -134,7 +150,7 @@ question file, run <code>python scripts/build_site.py</code> and it appears here
 </dl>"""
 
     body = f"""<section class="lead">
-  <p>{esc(view['positioning'])}</p>
+  <h1>{esc(view['positioning'])}</h1>
 </section>
 {stats}
 <section aria-label="Questions">
@@ -148,6 +164,7 @@ revealed forecasts; the question page shows the spread next to it.</p>"""
         active="index.html",
         body=body,
         footer=footer_text(generated, view.get("updated_at")),
+        banner=banner,
     )
 
 
@@ -261,7 +278,7 @@ def brier_svg(rows: list[dict[str, Any]]) -> str:
     return "".join(parts)
 
 
-def render_question(view: dict[str, Any], *, generated: str, prefix: str = "../") -> str:
+def render_question(view: dict[str, Any], *, generated: str, banner: str | None = None, prefix: str = "../") -> str:
     question = view["question"]
     aggregate = view["consensus"]
     settlement = view["settlement"]
@@ -413,7 +430,8 @@ def render_question(view: dict[str, Any], *, generated: str, prefix: str = "../"
       <h2>Miner entry</h2>
       <p class="note">{esc(view['miner_entry']['note'])}</p>
       <pre>{esc(view['miner_entry']['commit'])}
-{esc(view['miner_entry']['reveal'])}</pre>
+{esc(view['miner_entry']['reveal'])}
+{esc(view['miner_entry']['status'])}</pre>
     </div>
   </div>
 </div>"""
@@ -423,13 +441,14 @@ def render_question(view: dict[str, Any], *, generated: str, prefix: str = "../"
         active="",
         body=body,
         footer=footer_text(generated, None),
+        banner=banner,
     )
 
 
 # --- track record -----------------------------------------------------------
 
 
-def render_track(view: dict[str, Any], *, generated: str, prefix: str = "") -> str:
+def render_track(view: dict[str, Any], *, generated: str, banner: str | None = None, prefix: str = "") -> str:
     if view["settled_questions"]:
         calibration = calibration_svg(view["calibration"])
         brier = brier_svg(view["per_question"])
@@ -495,8 +514,8 @@ questions. Below that the row says "not ranked" instead of inventing a rank.</p>
     )
 
     body = f"""<section class="lead">
-  <p>The track record is the reason to read the board: how often the subnet's probabilities were
-  right, per question and per category, from the same signed records anyone can recompute.</p>
+  <h1>The track record is the reason to read the board: how often the subnet's probabilities were
+  right, per question and per category, from the same signed records anyone can recompute.</h1>
 </section>
 
 <dl class="stats">
@@ -540,13 +559,14 @@ questions. Below that the row says "not ranked" instead of inventing a rank.</p>
         active="track-record.html",
         body=body,
         footer=footer_text(generated, None),
+        banner=banner,
     )
 
 
 # --- how it works -----------------------------------------------------------
 
 
-def render_how(view: dict[str, Any], *, generated: str, prefix: str = "") -> str:
+def render_how(view: dict[str, Any], *, generated: str, banner: str | None = None, prefix: str = "") -> str:
     network = view["network"]
     steps = "".join(
         f"""<li class="step"><span class="stepnum">{step['number']}</span>
@@ -587,8 +607,10 @@ Simulated checks will be labelled simulated, and failures are published as failu
   <dt>Subnet started</dt><dd><span class="muted">extrinsic {esc(network.get('subnet_started_extrinsic'))}</span></dd>
   <dt>First miner</dt><dd>UID {esc(network.get('miner_uid'))}
     <span class="muted">(extrinsic {esc(network.get('miner_extrinsic'))})</span></dd>
-  <dt>First weights set</dt><dd><span class="muted">extrinsic {esc(network.get('weights_extrinsic'))}</span></dd>
-  <dt>Source</dt><dd><code>{esc(network.get('evidence'))}</code></dd>
+  <dt>Weights</dt><dd>{esc(view['weights']['label'])}
+    <br><span class="muted">{esc(view['weights']['detail'])}</span></dd>
+  <dt>Source</dt><dd><code>{esc(network.get('evidence'))}</code>
+    {f"· weights row: {esc(view['weights']['source'])}" if view['weights']['source'] else ""}</dd>
 </dl>
 <p class="note">Questions on the board: {view['counts']['questions']} · settled:
 {view['counts']['settled']} · miners seen in records: {view['counts']['miners']} ·
@@ -599,7 +621,7 @@ records: {view['counts']['records']}.</p>"""
         override = f'<p class="note">Runtime facts overridden by <code>{esc(view["facts_override"])}</code>.</p>'
 
     body = f"""<section class="lead">
-  <p>{esc(view['positioning'])}</p>
+  <h1>{esc(view['positioning'])}</h1>
 </section>
 
 <div class="grid2">
@@ -637,7 +659,7 @@ records: {view['counts']['records']}.</p>"""
       <ul class="api">{api_rows}</ul>
       <p class="note">Same data as these pages, JSON envelope
       <code>{{"ok": true, "data": {{}}, "updated_at": "...", "next_cursor": null}}</code>.</p>
-      <p class="note">{esc(view['miner_entry'])}</p>
+      <p class="note">{code(view['miner_entry'])}</p>
     </div>
   </div>
 </div>"""
@@ -647,24 +669,37 @@ records: {view['counts']['records']}.</p>"""
         active="how-it-works.html",
         body=body,
         footer=footer_text(generated, None),
+        banner=banner,
     )
 
 
 # --- site -------------------------------------------------------------------
 
 
-def site_pages(dataset: Dataset, *, now: str | None = None) -> dict[str, str]:
-    """Every page of the static site, keyed by its path under the output directory."""
+def site_pages(
+    dataset: Dataset, *, now: str | None = None, label: str | None = None
+) -> dict[str, str]:
+    """Every page of the static site, keyed by its path under the output directory.
+
+    ``label`` puts a visible banner on every page. It is only used for builds
+    from synthetic data, so a screenshot can never be mistaken for subnet data.
+    """
     generated = views.generated_at(now)
     board_view = views.board(dataset, now=now)
     pages = {
-        "index.html": render_board(board_view, generated=generated),
-        "track-record.html": render_track(views.track_record(dataset, now=now), generated=generated),
-        "how-it-works.html": render_how(views.mechanism_view(dataset, now=now), generated=generated),
+        "index.html": render_board(board_view, generated=generated, banner=label),
+        "track-record.html": render_track(
+            views.track_record(dataset, now=now), generated=generated, banner=label
+        ),
+        "how-it-works.html": render_how(
+            views.mechanism_view(dataset, now=now), generated=generated, banner=label
+        ),
     }
     for question_id in dataset.question_ids():
         view = views.question_view(dataset, question_id)
         if view is None:
             continue
-        pages[f"questions/{question_id}.html"] = render_question(view, generated=generated)
+        pages[f"questions/{question_id}.html"] = render_question(
+            view, generated=generated, banner=label
+        )
     return pages
