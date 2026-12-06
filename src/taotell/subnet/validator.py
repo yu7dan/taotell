@@ -62,7 +62,7 @@ class ScoringIdentity:
             if not isinstance(hotkey, str) or not isinstance(row, dict):
                 raise TypeError("ScoringIdentity rows must map hotkey -> dict")
             if not isinstance(row.get("coldkey"), str):
-                raise ValueError(f"ScoringIdentity row {hotkey} has no coldkey")
+                raise TypeError(f"ScoringIdentity row {hotkey} has no coldkey string")
             if "alpha_stake_rao" not in row:
                 raise ValueError(f"ScoringIdentity row {hotkey} has no alpha_stake_rao")
 
