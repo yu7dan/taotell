@@ -145,6 +145,8 @@ class ChainPort(Protocol):
 
     async def uids_for(self, netuid: int, hotkeys: list[str]) -> dict[str, int]: ...
 
+    async def metagraph(self, netuid: int) -> list[dict[str, Any]]: ...
+
 
 class SubnetChainPort:
     """Default port: one short-lived :class:`SubnetChain` connection per call.
@@ -280,6 +282,23 @@ class SubnetChainPort:
 
         return await self._retry(lambda: self._with_chain(read))
 
+    async def metagraph(self, netuid: int) -> list[dict[str, Any]]:
+        async def read(chain: Any) -> list[dict[str, Any]]:
+            metagraph = await chain.metagraph(netuid)
+            return [
+                {
+                    "uid": int(neuron.uid),
+                    "hotkey": neuron.hotkey,
+                    "coldkey": neuron.coldkey,
+                    "active": bool(neuron.active),
+                    "validator_permit": bool(neuron.validator_permit),
+                    "alpha_stake_rao": int(neuron.alpha_stake.rao),
+                }
+                for neuron in metagraph.neurons
+            ]
+
+        return await self._retry(lambda: self._with_chain(read))
+
 
 # --- price source -----------------------------------------------------------
 
@@ -289,6 +308,13 @@ class SubnetChainPort:
 
 class PriceResolutionPending(RuntimeError):
     """Price question reached resolves_at but the mechanism resolver is not merged."""
+
+
+def utc_z(value: str) -> str:
+    """Normalise a chain timestamp (``Z`` or ``+00:00``) to RFC3339 ``Z``."""
+    if value.endswith("Z"):
+        return format_utc(parse_utc(value))
+    return format_utc(datetime.fromisoformat(value).astimezone(UTC))
 
 
 def _weights_match(
@@ -340,6 +366,7 @@ class RuntimeValidator:
     question_errors: list[dict[str, Any]] = field(default_factory=list, init=False)
     price_pending: list[dict[str, Any]] = field(default_factory=list, init=False)
     evidence_errors: list[dict[str, Any]] = field(default_factory=list, init=False)
+    _scoring_cache: dict[str, dict[str, Any]] | None = field(default=None, init=False)
     chain_ports: dict[str, ChainPort] = field(default_factory=dict, init=False)
     _weights_pushed_at: str | None = field(default=None, init=False)
 
@@ -418,8 +445,11 @@ class RuntimeValidator:
 
     async def _tick_async(self, now: datetime) -> dict[str, Any]:
         head = await self.chain.head()
+        scoring_metagraph = await self._scoring_metagraph(now)
         proposed = 0
         finalized = 0
+        for service in self.services.values():
+            service.scoring_metagraph = scoring_metagraph
         for question_id, service in list(self.services.items()):
             try:
                 changed = await self._advance_question(service, now)
@@ -501,6 +531,7 @@ class RuntimeValidator:
             netuid = int(source.get("netuid", self.netuid))
             port = self.port_for(chain_id)
             anchor = await port.block_at_or_after(question["resolves_at"])
+            anchor = {**anchor, "timestamp": utc_z(anchor["timestamp"])}
             if now < parse_utc(anchor["timestamp"]):
                 # the anchor block can be a few seconds younger than our clock;
                 # this is transient, retry on the next poll instead of erroring
@@ -753,6 +784,23 @@ class RuntimeValidator:
         _write_json(state_path, record)
         self._weights_pushed_at = record["pushed_at"]
         return {"pushed": bool(result.get("success")), **record}
+
+    async def _scoring_metagraph(self, now: datetime) -> dict[str, dict[str, Any]]:
+        """Delivery-subnet identity (674 on testnet), never the question's chain.
+
+        The question snapshot decides observed/outcome; the delivery metagraph
+        decides coldkey, stake, UID and the per-coldkey weight cap.
+        """
+        try:
+            rows = await self.chain.metagraph(self.netuid)
+        except Exception as error:  # noqa: BLE001 - cache and report, do not swap chains
+            self.errors.append(
+                {"question_id": None, "error": f"scoring metagraph: {type(error).__name__}: {error}"}
+            )
+            return self._scoring_cache or {}
+        metagraph = {row["hotkey"]: row for row in rows}
+        self._scoring_cache = metagraph
+        return metagraph
 
     def _question_counts(self, now: datetime) -> dict[str, Any]:
         counts = {"total": len(self.services), "open": 0, "pending": 0, "finalized": 0, "scored": 0}
