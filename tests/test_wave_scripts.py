@@ -319,3 +319,39 @@ def test_wave_run_stop_kills_the_whole_group_not_just_the_leader(tmp_path: Path)
         subprocess.run(["bash", str(WAVE_RUN), "stop", "--data", str(tmp_path / "data")], cwd=ROOT,
                        capture_output=True, check=False)
         _kill_matching(marker)
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="wave-run is the macOS supervisor")
+def test_wave_run_start_works_from_a_job_control_leader(tmp_path: Path) -> None:
+    """Job-control shells put the wrapper in its own group; setsid then EPERMs."""
+    marker = "sleep 152"
+    try:
+        # bash -m enables job control: background jobs become process-group
+        # leaders, which is where os.setsid() raises PermissionError
+        start = subprocess.run(
+            ["bash", "-m", str(WAVE_RUN), "start", "--data", str(tmp_path),
+             "--no-caffeinate", "--stub-command", marker],
+            capture_output=True, text=True, cwd=ROOT, timeout=90, check=False,
+        )
+        assert start.returncode == 0, (start.stdout, start.stderr)
+        assert _wait_for(lambda: len(_processes(marker)) == 4), _processes(marker)
+        assert not list((tmp_path / "runtime" / "pids").glob("*.signalled"))
+    finally:
+        subprocess.run(["bash", str(WAVE_RUN), "stop", "--data", str(tmp_path)], cwd=ROOT,
+                       capture_output=True, check=False)
+        _kill_matching(marker)
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="wave-run is the macOS supervisor")
+def test_wave_run_start_fails_when_a_component_dies_immediately(tmp_path: Path) -> None:
+    failing = tmp_path / "failing-stub.sh"
+    failing.write_text("#!/bin/bash\nexit 1\n", encoding="utf-8")
+    failing.chmod(0o755)
+    start = subprocess.run(
+        ["bash", str(WAVE_RUN), "start", "--data", str(tmp_path / "data"), "--no-caffeinate",
+         "--stub-command", str(failing)],
+        capture_output=True, text=True, cwd=ROOT, timeout=90, check=False,
+    )
+    assert start.returncode == 1, (start.stdout, start.stderr)
+    assert "failed to start" in start.stderr
+    assert list((tmp_path / "data" / "runtime" / "pids").glob("*.pid")) == []
