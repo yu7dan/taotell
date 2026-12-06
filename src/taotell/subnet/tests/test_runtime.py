@@ -83,6 +83,14 @@ class FakeChain:
             for key, value in self.query_overrides.items():
                 if value is None:
                     queries.pop(key, None)
+        # the adapter voids vectors whose length differs from SubnetworkN, so
+        # keep every vector exactly as long as the reported UID count
+        for key in ("ValidatorPermit", "Emission", "Incentive"):
+            entry = queries.get(key)
+            if isinstance(entry, list) and isinstance(entry[1], list):
+                values = entry[1]
+                padding = (values * (self.value // max(1, len(values)) + 1))[: self.value]
+                queries[key] = [entry[0], padding]
         return {
             "schema": 2,
             "chain_id": "test",
@@ -719,7 +727,8 @@ def test_chain_settlement_uses_mechanism_formulas(
     item_question = formula_question(name, category, item, unit, threshold)
     write_questions(tmp_path, [item_question])
     operator = Keypair.create_from_seed(bytes([70]) * 32)
-    validator = make_runtime(tmp_path, FakeChain(hotkeys={}), operator)
+    uid_count = 10 if name is None else 4
+    validator = make_runtime(tmp_path, FakeChain(hotkeys={}, value=uid_count), operator)
     report = validator.tick(T0 + timedelta(minutes=30))
     assert report["errors"] == [], report["errors"]
     assert report["finalized"] == 1
