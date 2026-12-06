@@ -626,7 +626,14 @@ class RuntimeValidator:
                 "reason": "same vector inside the weight interval",
                 "block_number": last_block,
             }
-        result = await self.chain.set_weights(self.netuid, weights.u16, self.wallet)
+        try:
+            result = await self.chain.set_weights(self.netuid, weights.u16, self.wallet)
+        except Exception as error:  # noqa: BLE001 - the chain rate limit is a state, not a crash
+            return {
+                "pushed": False,
+                "reason": f"weight push rejected, will retry: {type(error).__name__}: {error}",
+                "u16": weights.u16,
+            }
         record = {
             "schema": RUNTIME_SCHEMA,
             "netuid": self.netuid,

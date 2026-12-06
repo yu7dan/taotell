@@ -584,3 +584,43 @@ def test_observed_is_recomputed_from_snapshot(store: RecordStore, operator: Keyp
             observed={"raw": "999", "value": 999}, outcome=1, snapshot=snapshot, now=NOW
         )
     assert "does not match the snapshot" in str(error.value)
+
+
+def test_concurrent_appends_keep_the_journal_chain_intact(
+    store: RecordStore, operator: Keypair
+) -> None:
+    """HTTP intake and the resolution loop append from different threads."""
+    import threading
+
+    questions = []
+    for index in range(4):
+        item = {
+            **QUESTION,
+            "id": f"sn42-uids-45{index}-20261205",
+        }
+        questions.append(item)
+    records = []
+    for index, item in enumerate(questions):
+        miner = Keypair.create_from_seed(bytes([60 + index]) * 32)
+        records.append(
+            build_commit(
+                question=item,
+                miner_hotkey=miner.ss58_address,
+                probability_bp=5000,
+                reason="concurrent",
+                nonce=new_nonce(),
+                created_at=utc("2026-12-05T23:10:00Z"),
+                keypair=miner,
+            )
+        )
+
+    threads = [
+        threading.Thread(target=store.append, args=(record,)) for record in records
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    integrity = store.verify()
+    assert integrity["ok"], integrity["problems"]
+    assert integrity["journal_lines"] == len(records)
