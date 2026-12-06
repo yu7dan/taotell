@@ -18,7 +18,7 @@ cd "$ROOT"
 DATA="data/local/g2"
 NETUID=674
 REVEAL_WAIT=2700
-PORT=8092
+PORT=8093
 MAINNET_FORMULA=0
 
 while [ $# -gt 0 ]; do
