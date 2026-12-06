@@ -1,0 +1,31 @@
+{
+  "inputs": {
+    "coldkey": "sybil-coldkey",
+    "n_hotkeys": 10,
+    "n_questions": 5,
+    "stake_rao": 1000000000
+  },
+  "name": "sybil",
+  "raw_sha256": "sha256:39a9abe106aff9ba917a610e5e2e52bc0b2a49f3b24f43217fc299139bd0732f",
+  "records": [],
+  "result": {
+    "cap_bp": 2000,
+    "coldkey_weight_bp": 10000,
+    "pending": "shared subnet.scoring coldkey cap cannot hold when one coldkey owns all eligible hotkeys",
+    "weights_bp": {
+      "sybil-hotkey-0": 1000,
+      "sybil-hotkey-1": 1000,
+      "sybil-hotkey-2": 1000,
+      "sybil-hotkey-3": 1000,
+      "sybil-hotkey-4": 1000,
+      "sybil-hotkey-5": 1000,
+      "sybil-hotkey-6": 1000,
+      "sybil-hotkey-7": 1000,
+      "sybil-hotkey-8": 1000,
+      "sybil-hotkey-9": 1000
+    }
+  },
+  "simulated": true,
+  "status": "pending_core_fix",
+  "summary": "10 hotkeys share one coldkey; aggregate weight is 10000 bp (cap 2000 bp)."
+}
