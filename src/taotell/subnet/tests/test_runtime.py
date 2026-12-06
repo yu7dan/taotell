@@ -933,3 +933,51 @@ def test_weight_push_resumes_when_the_vector_changes(tmp_path: Path) -> None:
         assert len(chain.pushes) == 2
     finally:
         server.shutdown()
+
+
+def test_evidence_join_runs_once_after_finalize(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    item = question(0)
+    write_questions(tmp_path, [item])
+    operator = Keypair.create_from_seed(bytes([89]) * 32)
+    validator = make_runtime(tmp_path, FakeChain(hotkeys={}), operator)
+    calls: list[str] = []
+
+    def fake_record_question(store: Any, question_id: str, **_kwargs: Any) -> dict[str, Any]:
+        calls.append(question_id)
+        directory = tmp_path / "evidence"
+        directory.mkdir(parents=True, exist_ok=True)
+        payload = {"question_id": question_id, "question_sha256": "sha256:" + "a" * 64}
+        (directory / f"{question_id}.json").write_text(json.dumps(payload), encoding="utf-8")
+        return payload
+
+    monkeypatch.setattr("taotell.mechanism.records.record_question", fake_record_question)
+    report = validator.tick(T0 + timedelta(minutes=30))
+    assert report["finalized"] == 1
+    assert calls == [item["id"]]
+    evidence = json.loads((tmp_path / "evidence" / f"{item['id']}.json").read_text())
+    assert evidence["question_sha256"].startswith("sha256:")
+
+    # a restart and another tick must not append a second join
+    restarted = make_runtime(tmp_path, FakeChain(hotkeys={}), operator)
+    restarted.tick(T0 + timedelta(minutes=31))
+    assert calls == [item["id"]]
+
+
+def test_evidence_join_failure_is_reported_not_fatal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    item = question(0)
+    write_questions(tmp_path, [item])
+    operator = Keypair.create_from_seed(bytes([90]) * 32)
+    validator = make_runtime(tmp_path, FakeChain(hotkeys={}), operator)
+
+    def broken(store: Any, question_id: str, **_kwargs: Any) -> dict[str, Any]:
+        raise RuntimeError("no scores artifact yet")
+
+    monkeypatch.setattr("taotell.mechanism.records.record_question", broken)
+    report = validator.tick(T0 + timedelta(minutes=30))
+    assert report["finalized"] == 1  # scores/resolution are unaffected
+    heartbeat = json.loads((tmp_path / "runtime" / "validator.json").read_text())
+    assert heartbeat["evidence_errors"] == [
+        {"question_id": item["id"], "error": "RuntimeError: no scores artifact yet"}
+    ]

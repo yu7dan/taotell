@@ -339,6 +339,7 @@ class RuntimeValidator:
     errors: list[dict[str, Any]] = field(default_factory=list, init=False)
     question_errors: list[dict[str, Any]] = field(default_factory=list, init=False)
     price_pending: list[dict[str, Any]] = field(default_factory=list, init=False)
+    evidence_errors: list[dict[str, Any]] = field(default_factory=list, init=False)
     chain_ports: dict[str, ChainPort] = field(default_factory=dict, init=False)
     _weights_pushed_at: str | None = field(default=None, init=False)
 
@@ -434,6 +435,9 @@ class RuntimeValidator:
                 self.errors.append(
                     {"question_id": question_id, "error": f"{type(error).__name__}: {error}"}
                 )
+        for question_id, service in self.services.items():
+            if service.finalized_resolution() is not None:
+                self._join_evidence(question_id)
         weights = await self._push_weights(now, head)
         return {
             "head": head,
@@ -463,6 +467,29 @@ class RuntimeValidator:
             service.confirm_resolution(pending["id"], now=now)
             changed["finalized"] = True
         return changed
+
+    def evidence_path(self, question_id: str) -> Path:
+        return self.data_dir / "evidence" / f"{question_id}.json"
+
+    def _join_evidence(self, question_id: str) -> None:
+        """Idempotent mechanism evidence join once a question is finalized."""
+        if self.evidence_path(question_id).exists():
+            return
+        try:
+            from taotell.mechanism.records import record_question
+            from taotell.mechanism.store import Store
+
+            record_question(Store.open(self.data_dir), question_id)
+        except Exception as error:  # noqa: BLE001 - a join failure must not block the loop
+            self.evidence_errors = [
+                item for item in self.evidence_errors if item.get("question_id") != question_id
+            ]
+            self.evidence_errors.append(
+                {
+                    "question_id": question_id,
+                    "error": f"{type(error).__name__}: {error}",
+                }
+            )
 
     async def _propose(self, service: ValidatorService, now: datetime) -> None:
         question = service.question
@@ -768,6 +795,7 @@ class RuntimeValidator:
             ],
             "price_resolution_pending": [item["question_id"] for item in self.price_pending],
             "price_waiting": list(self.price_pending),
+            "evidence_errors": self.evidence_errors,
             "weights": report.get("weights"),
             "errors": self.errors,
         }
