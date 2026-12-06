@@ -1,0 +1,16 @@
+{
+  "note": null,
+  "observed": 256,
+  "outcome": 0,
+  "question_id": "netu64-registered-miners-300p0-20261205",
+  "resolved_at": "2026-12-05T22:53:31Z",
+  "sha256": "sha256:bb6d80928290a35800ac76626e0beb3e66944c4a066583ec05b8b8bebc5273b0",
+  "source": {
+    "captured_at": "2026-12-05T22:53:27Z",
+    "kind": "snapshot",
+    "path": "data/snapshots/2026-12-05-r1.json",
+    "sha256": "sha256:d9e598f352969ddc6ee5d1e1b008a2f32d25b286c5f656994f6fee60017c3395"
+  },
+  "supersedes": null,
+  "void": false
+}

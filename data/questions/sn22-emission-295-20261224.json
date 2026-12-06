@@ -1,0 +1,45 @@
+{
+  "category": "emission",
+  "closes_at": "2026-12-23T12:00:00Z",
+  "id": "sn22-emission-295-20261224",
+  "opens_at": "2026-12-17T00:00:00Z",
+  "resolution_anchor": {
+    "at": "2026-12-24T00:00:00Z",
+    "chain_id": "mainnet",
+    "kind": "block_time",
+    "selection": "first_block_at_or_after"
+  },
+  "resolution_rule": {
+    "args": {},
+    "kind": "formula",
+    "name": "emission_sum_rao",
+    "op": ">=",
+    "threshold": 295000000000,
+    "unit": "rao"
+  },
+  "resolution_source": {
+    "chain_id": "mainnet",
+    "item": "Emission",
+    "kind": "chain",
+    "netuid": 22,
+    "pallet": "SubtensorModule"
+  },
+  "resolves_at": "2026-12-24T00:00:00Z",
+  "reveal_ends_at": "2026-12-23T18:00:00Z",
+  "schema": 2,
+  "status": "draft",
+  "title": "Will Desearch (netuid 22) keep its emission sum at or above 295.0 TAO at 2026-12-24T00:00:00Z?",
+  "void_conditions": [
+    {
+      "at": "anchor",
+      "kind": "netuid_missing",
+      "netuid": 22
+    },
+    {
+      "at": "anchor",
+      "item": "Emission",
+      "kind": "storage_item_missing",
+      "netuid": 22
+    }
+  ]
+}

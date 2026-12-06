@@ -1,0 +1,16 @@
+{
+  "commit": "sha256:6da0c48c05bfed86969bbe80f2cc6bba813898fb784dbca5c762dfd1e0035c76",
+  "commit_block": 9658916,
+  "committed_at": "2026-12-05T22:53:37Z",
+  "miner_hotkey": "5D6faqxFtxeVzgPhvPGtnXHCNnYSkmBUivN8WZGudxotdSee",
+  "nonce": "c8ea2f63ea571f5658243df28425a2c4",
+  "probability": 0.2,
+  "question_id": "netu64-registered-miners-290p0-20261205",
+  "reason": "bootstrap miner 1 of 3, seed 0c20da1a767e5be0, horizon registered_miners",
+  "reason_hash": "sha256:5ae3a2d1e3545a47426e5afb27a765a6f04c95486227034dcd89606f49128005",
+  "revealed_at": "2026-12-05T22:55:09Z",
+  "sha256": "sha256:8f3196317db475da59edb86767897ce684911684175cb8855d87aa2221e0ddc3",
+  "stake": 0.0,
+  "stake_snapshot_block": 9658916,
+  "valid": true
+}

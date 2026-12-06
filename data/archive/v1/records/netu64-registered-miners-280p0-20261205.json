@@ -1,0 +1,91 @@
+{
+  "n_scores": 3,
+  "observed": 256,
+  "outcome": 0,
+  "question": {
+    "category": "subnet-growth",
+    "closes_at": "2026-12-05T22:57:29Z",
+    "edge_cases": "equal to the threshold counts as YES; unregistered subnet or missing field is VOID",
+    "id": "netu64-registered-miners-280p0-20261205",
+    "opens_at": "2026-12-05T22:55:58Z",
+    "resolution_rule": {
+      "field": "registered_miners",
+      "kind": "chain_field",
+      "netuid": 64,
+      "op": ">=",
+      "threshold": 280
+    },
+    "resolution_source": "chain-snapshot",
+    "resolves_at": "2026-12-05T22:58:09Z",
+    "status": "resolved",
+    "title": "netuid 64 registered_miners at 2026-12-05T22:58:09Z: >= 280.0?",
+    "void_rule": "exclude"
+  },
+  "question_id": "netu64-registered-miners-280p0-20261205",
+  "question_sha256": "sha256:5fa8ef44a45640f7f0fbb06bfee91744cad0b8946a599166fa75c555dd2a9934",
+  "recorded_at": "2026-12-05T22:58:15Z",
+  "resolution": {
+    "note": null,
+    "observed": 256,
+    "outcome": 0,
+    "question_id": "netu64-registered-miners-280p0-20261205",
+    "resolved_at": "2026-12-05T22:58:15Z",
+    "source": {
+      "captured_at": "2026-12-05T22:58:11Z",
+      "kind": "snapshot",
+      "path": "data/snapshots/2026-12-05-live-225559.json",
+      "sha256": "sha256:f5e99bbe230537f6fe364b7c525fcc6a33127bf14b29ccbf6558b777e836d1c9"
+    },
+    "supersedes": null,
+    "void": false
+  },
+  "resolution_sha256": "sha256:9749ac73f8de5d120ab5d2de807a1a2ab791b95584e86114d65cf1d4d750cfa9",
+  "schema": 1,
+  "scores": [
+    {
+      "brier": 0.04,
+      "computed_at": "2026-12-05T22:58:15Z",
+      "miner_hotkey": "5D6faqxFtxeVzgPhvPGtnXHCNnYSkmBUivN8WZGudxotdSee",
+      "outcome": 0,
+      "probability": 0.2,
+      "question_id": "netu64-registered-miners-280p0-20261205",
+      "score": 0.96,
+      "stake": 0.0,
+      "weight": 0.333333333
+    },
+    {
+      "brier": 0.36,
+      "computed_at": "2026-12-05T22:58:15Z",
+      "miner_hotkey": "5DXNMT6Vm88C1RWtU99qcmGY1K928BV8hVyD3TBxXiSctpDo",
+      "outcome": 0,
+      "probability": 0.6,
+      "question_id": "netu64-registered-miners-280p0-20261205",
+      "score": 0.64,
+      "stake": 0.0,
+      "weight": 0.333333333
+    },
+    {
+      "brier": 0.16,
+      "computed_at": "2026-12-05T22:58:15Z",
+      "miner_hotkey": "5HPgJqkfHxLFL2HxXMrAmw6jVCaBx1hhVbtvzfTDfEvJ2Av8",
+      "outcome": 0,
+      "probability": 0.4,
+      "question_id": "netu64-registered-miners-280p0-20261205",
+      "score": 0.84,
+      "stake": 0.0,
+      "weight": 0.333333333
+    }
+  ],
+  "scores_sha256": "sha256:f416881a3675ce5e4f65cfd7d9b395d643257c5ccf1d51f8f067508cd8fe45f2",
+  "sha256": "sha256:0b27c6a4898d5fdfc6da43cb9893de662c74729e1ee3d6bfd8b80bd4e4f3b990",
+  "snapshot_sha256": "sha256:f5e99bbe230537f6fe364b7c525fcc6a33127bf14b29ccbf6558b777e836d1c9",
+  "summary": {
+    "mean_brier": 0.18666667,
+    "mean_score": 0.81333333,
+    "n_invalid_or_unrevealed": 0,
+    "n_scores": 3,
+    "stake_mode": "unweighted",
+    "total_stake_tao": 0.0
+  },
+  "void": false
+}

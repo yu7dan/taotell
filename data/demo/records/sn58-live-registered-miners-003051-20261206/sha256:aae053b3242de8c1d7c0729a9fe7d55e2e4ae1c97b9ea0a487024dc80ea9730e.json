@@ -1,0 +1,18 @@
+{
+  "created_at": "2026-12-06T00:31:13.200381Z",
+  "id": "sha256:aae053b3242de8c1d7c0729a9fe7d55e2e4ae1c97b9ea0a487024dc80ea9730e",
+  "miner_hotkey": "5GpiehQ8oZrLYwtfUgKnMY2TTxzjvW5ogqTGtRazsyFbgXg5",
+  "nonce": "86eee0d0ebb12d60066b9bdda6d45c22791aeb2a158669e0be5451a53ac18b0d",
+  "probability_bp": 6000,
+  "question_id": "sn58-live-registered-miners-003051-20261206",
+  "reason": "bootstrap miner 3/3, seed 44cb836427cf2022, horizon registered_miners",
+  "schema": 2,
+  "signature": {
+    "payload_sha256": "sha256:7ccc1c0649f8414d1c80d5f3a9c716e9f3cb3686b762f1b366b910a5129566bd",
+    "scheme": "sr25519",
+    "signature_hex": "0x48012678d9cd5b96b5ee130332a25e09a787081111dff25911c9be9b69bd7f5e44edd09503a8568a3bf504434491d5e67866e5da0103072bdb71ed62927c6f8c",
+    "signer_hotkey": "5GpiehQ8oZrLYwtfUgKnMY2TTxzjvW5ogqTGtRazsyFbgXg5"
+  },
+  "submission_id": "b7c0903d43caf5540c4b7ef0bc264982",
+  "type": "reveal"
+}

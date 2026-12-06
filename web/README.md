@@ -88,12 +88,20 @@ Normal builds emit no banner.
 
 ## State of the committed copy
 
-These pages were built from this branch's `data/`, which contains no question
-files yet, so the board shows the empty state ("No questions yet") instead of
-invented questions or probabilities. Rebuild after the mechanism workstream
-lands question, commit/reveal, resolution and score records; nothing in this
-directory is data, and nothing here needs to be preserved.
+Built from the committed `data/` after the mechanism merge:
 
-Screenshots of the same build script run against real question files (and
-against labelled test fixtures for the settled state) are in
-`wireframes/screenshots/`.
+```sh
+.venv/bin/python scripts/build_site.py --data data --out web --now 2026-12-06T00:00:00Z --static-api
+```
+
+`data/questions` holds the ten wave-1 questions (`sn58-uids-600` included) and
+`data/attacks/results.json` holds the seven published attack checks. There are no
+commit, reveal, resolution or score records for the wave yet, so every question
+shows as `scheduled` / `Opens 2026-12-17T00:00Z`, every consensus cell is empty,
+the track record says "No settled questions yet", and `web/api/` contains 32
+frozen JSON files (health, questions, ten question detail/consensus/records
+triples; no miners yet). That is the honest state, not a rendering failure.
+
+`data/demo` holds one captured settled run; screenshots of it (banner:
+`DEMO DATASET`) and of labelled test fixtures are in `wireframes/screenshots/`.
+Nothing in this directory is data, and nothing here needs to be preserved.

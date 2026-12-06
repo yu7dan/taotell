@@ -59,7 +59,8 @@ The first screen states what the product is in one sentence. No marketing copy.
 
 - large consensus probability + dispersion
 - distribution of miner forecasts (histogram)
-- five settlement rules: `source / anchor / close + reveal / edge cases / void`
+- five settlement rules: `source / anchor / rule / window / void conditions`
+  (the first four are a table; void conditions are a separate block)
 - timeline: open → close → resolve → score
 - after settlement: outcome, each miner's score, reason hashes
 - miner entry: in v1 the canonical path is the CLI/program; the web is read-only and does not submit
@@ -124,9 +125,9 @@ Exception: `resolving` longer than 2 hours → `void`, handled by `void_conditio
 
 ### Submission
 
-- probability `p ∈ [0,1]`, two decimals
+- probability `probability_bp ∈ [0,10000]`, integer basis points (contract v2 stores no floats)
 - one-sentence reason + reason hash
-- commit-reveal: commit before `closes_at`, reveal before `reveal_ends_at`; no reveal = invalid; a committed-but-unrevealed submission triggers a one-question cooldown
+- commit-reveal: commit before `closes_at`, reveal before `reveal_ends_at`; no reveal = invalid; a committed-but-unrevealed submission triggers a one-round cooldown (the next wave of questions)
 
 ### Scoring
 
@@ -134,13 +135,13 @@ Exception: `resolving` longer than 2 hours → `void`, handled by `void_conditio
 - per-question score: `1 - Brier` (0 to 1)
 - total: time-decayed weighted average
 - leaderboard threshold: at least N questions (v1: 5)
-- one submission per question; re-commit before close to change
+- versioned commits: each re-commit before `closes_at` is a new version; only the latest version is revealed and scored
 
 ### Aggregation
 
-- "subnet consensus" = stake-weighted median (robust to outliers)
+- "subnet consensus" = stake-weighted median (robust to outliers); when fewer than five miners or total stake is zero, use the unweighted median
 - also publish: simple median, mean, dispersion (IQR)
-- no single large stake decides consensus; weight caps are set by mechanism review
+- no single large stake decides consensus: each stake is capped at `max(1 TAO, 3 × median non-zero stake)`
 
 ### Anti-gaming
 
@@ -148,7 +149,7 @@ Exception: `resolving` longer than 2 hours → `void`, handled by `void_conditio
 |---|---|
 | lazy (empty submission) | no valid submission, no score |
 | copy (copy a peer) | commit-reveal + submission similarity check |
-| collusion (ring) | homogeneous clusters are discounted |
+| collusion (ring) | not implemented in v1; disclosed as a gap (a homogeneous-cluster discount is planned) |
 | sybil (many keys) | per-UID cap + registration cost + stake weight cap |
 | stale (old answer) | close time + question version + timestamp |
 | noise (random) | calibration floor + minimum question count |

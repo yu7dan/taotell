@@ -99,39 +99,54 @@ def cap_per_coldkey(
     cap_bp: int = PER_COLDKEY_CAP_BP,
     total_bp: int = BP_DENOMINATOR,
 ) -> dict[str, int]:
-    """Cap each coldkey's aggregate weight and redistribute the excess.
+    """Hard per-coldkey cap: no group ever exceeds ``cap_bp``.
 
-    Excess is spread over miners whose coldkey is *below* the cap. If every
-    coldkey is capped (fewer than five miner coldkeys competing for 10000 bp)
-    the cap cannot hold; the result is then re-normalized to ``total_bp`` and
-    the caller sees the per-coldkey limit as best effort.
+    Excess from over-cap groups is spread over miners whose coldkey still has
+    room. When every coldkey is at the cap (fewer than five coldkeys competing
+    for 10000 bp) the result sums to *less* than ``total_bp`` — the cap wins over
+    normalization. A hotkey without a coldkey mapping is an error, never a
+    silent fallback to the hotkey itself.
     """
-    weights = dict(weights)
-    for _ in range(len(weights) + 1):
-        groups: dict[str, list[str]] = {}
-        for hotkey in weights:
-            groups.setdefault(coldkey_of.get(hotkey, hotkey), []).append(hotkey)
-        excess = 0
-        for members in groups.values():
-            held = sum(weights[h] for h in members)
-            if held > cap_bp:
-                excess += held - cap_bp
-        if not excess:
-            return weights
-        receivers: list[str] = []
-        for members in groups.values():
-            held = sum(weights[h] for h in members)
-            if held <= cap_bp:
-                receivers.extend(members)
-                continue
-            weights.update(normalize_bp({h: weights[h] for h in members}, cap_bp))
-        receivers = [h for h in receivers if weights[h] > 0]
-        if not receivers:
-            return normalize_bp(weights, total_bp)
-        bonus = normalize_bp({h: weights[h] for h in receivers}, excess)
-        for hotkey, extra in bonus.items():
-            weights[hotkey] += extra
-    return normalize_bp(weights, total_bp)
+    missing = sorted(hotkey for hotkey in weights if hotkey not in coldkey_of)
+    if missing:
+        raise ValueError(f"coldkey missing for {len(missing)} hotkey(s): {', '.join(missing)}")
+    weights = {hotkey: max(0, int(value)) for hotkey, value in weights.items()}
+    groups: dict[str, list[str]] = {}
+    for hotkey in weights:
+        groups.setdefault(coldkey_of[hotkey], []).append(hotkey)
+
+    held = {coldkey: sum(weights[h] for h in members) for coldkey, members in groups.items()}
+    excess = 0
+    for coldkey, members in groups.items():
+        if held[coldkey] > cap_bp:
+            scaled = normalize_bp({h: weights[h] for h in members}, cap_bp)
+            excess += held[coldkey] - sum(scaled.values())
+            weights.update(scaled)
+            held[coldkey] = sum(scaled.values())
+
+    guard = 0
+    while excess > 0 and guard < 8:
+        guard += 1
+        room = {
+            h: cap_bp - held[coldkey_of[h]]
+            for h in weights
+            if weights[h] > 0 and held[coldkey_of[h]] < cap_bp
+        }
+        if not room:
+            break
+        available = sum(room.values())
+        give = min(excess, available)
+        shares = normalize_bp({h: weights[h] for h in room}, give)
+        placed = 0
+        for hotkey, share in shares.items():
+            grant = min(share, room[hotkey])
+            weights[hotkey] += grant
+            held[coldkey_of[hotkey]] += grant
+            placed += grant
+        if placed == 0:
+            break
+        excess -= placed
+    return weights
 
 
 def to_u16(weight_bp: int) -> int:
@@ -190,12 +205,12 @@ def aggregate_weights(
     if not result.eligible:
         return result
 
+    coldkey_of = {row.miner_hotkey: row.coldkey for row in rows}
     if sum(raw.values()) <= 0:
         equal = normalize_bp({hotkey: 1 for hotkey in result.eligible}, total_bp)
-        result.weights_bp = equal
+        result.weights_bp = cap_per_coldkey(equal, coldkey_of, total_bp=total_bp)
     else:
         normalized = normalize_bp(raw, total_bp)
-        coldkey_of = {row.miner_hotkey: row.coldkey for row in rows}
         result.weights_bp = cap_per_coldkey(normalized, coldkey_of, total_bp=total_bp)
 
     result.u16 = {hotkey: to_u16(weight) for hotkey, weight in result.weights_bp.items()}

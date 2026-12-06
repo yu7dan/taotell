@@ -1,0 +1,20 @@
+{
+  "category": "subnet-growth",
+  "closes_at": "2026-12-05T22:52:35Z",
+  "edge_cases": "equal to the threshold counts as YES; unregistered subnet or missing field is VOID",
+  "id": "netu64-registered-miners-300p0-20261205",
+  "opens_at": "2026-12-05T22:51:04Z",
+  "resolution_rule": {
+    "field": "registered_miners",
+    "kind": "chain_field",
+    "netuid": 64,
+    "op": ">=",
+    "threshold": 300
+  },
+  "resolution_source": "chain-snapshot",
+  "resolves_at": "2026-12-05T22:53:15Z",
+  "sha256": "sha256:5819d0078851db9e4c27c1053ea2006a4717859c02a3254f1aec2d1c8217ed01",
+  "status": "resolved",
+  "title": "netuid 64 registered_miners at 2026-12-05T22:53:15Z: >= 300.0?",
+  "void_rule": "exclude"
+}

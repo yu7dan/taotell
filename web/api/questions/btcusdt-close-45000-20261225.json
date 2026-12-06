@@ -1,0 +1,200 @@
+{
+  "data": {
+    "category_label": "Price",
+    "consensus": {
+      "cap_tao": null,
+      "iqr": null,
+      "mean": null,
+      "median": null,
+      "n": 0,
+      "p25": null,
+      "p75": null,
+      "question_id": "btcusdt-close-45000-20261225",
+      "stake_mode": "unweighted",
+      "total_stake_tao": 0.0
+    },
+    "forecasts_total": 0,
+    "histogram": [
+      {
+        "count": 0,
+        "from": 0.0,
+        "index": 0,
+        "label": "0-10",
+        "to": 0.1
+      },
+      {
+        "count": 0,
+        "from": 0.1,
+        "index": 1,
+        "label": "10-20",
+        "to": 0.2
+      },
+      {
+        "count": 0,
+        "from": 0.2,
+        "index": 2,
+        "label": "20-30",
+        "to": 0.3
+      },
+      {
+        "count": 0,
+        "from": 0.3,
+        "index": 3,
+        "label": "30-40",
+        "to": 0.4
+      },
+      {
+        "count": 0,
+        "from": 0.4,
+        "index": 4,
+        "label": "40-50",
+        "to": 0.5
+      },
+      {
+        "count": 0,
+        "from": 0.5,
+        "index": 5,
+        "label": "50-60",
+        "to": 0.6
+      },
+      {
+        "count": 0,
+        "from": 0.6,
+        "index": 6,
+        "label": "60-70",
+        "to": 0.7
+      },
+      {
+        "count": 0,
+        "from": 0.7,
+        "index": 7,
+        "label": "70-80",
+        "to": 0.8
+      },
+      {
+        "count": 0,
+        "from": 0.8,
+        "index": 8,
+        "label": "80-90",
+        "to": 0.9
+      },
+      {
+        "count": 0,
+        "from": 0.9,
+        "index": 9,
+        "label": "90-100",
+        "to": 1.0
+      }
+    ],
+    "miner_entry": {
+      "commit": "taotell miner commit --question btcusdt-close-45000-20261225 --keypair-uri <sr25519-uri> --probability-bp 7200 --reason \"<one sentence>\" --nonce <nonce>",
+      "note": "The web is read-only in v1. Forecasts are committed and revealed with the taotell CLI; the web form does not exist by design.",
+      "reveal": "taotell miner reveal --question btcusdt-close-45000-20261225 --keypair-uri <sr25519-uri> --submission-id <id> --probability-bp 7200 --reason \"<one sentence>\" --nonce <nonce>",
+      "status": "taotell miner status --hotkey <hotkey>"
+    },
+    "question": {
+      "category": "price",
+      "closes_at": "2026-12-23T12:00:00Z",
+      "id": "btcusdt-close-45000-20261225",
+      "opens_at": "2026-12-17T00:00:00Z",
+      "resolution_anchor": {
+        "candle_open": "2026-12-24T00:00:00Z",
+        "kind": "candle",
+        "must_be_closed": true
+      },
+      "resolution_rule": {
+        "kind": "threshold",
+        "op": ">=",
+        "threshold": 4500000000000,
+        "unit": "price_e8"
+      },
+      "resolution_source": {
+        "candle_open": "2026-12-24T00:00:00Z",
+        "exchange": "gateio",
+        "field": "close",
+        "interval": "1d",
+        "kind": "exchange",
+        "must_be_closed": true,
+        "pair": "BTC_USDT"
+      },
+      "resolves_at": "2026-12-25T00:05:00Z",
+      "reveal_ends_at": "2026-12-23T18:00:00Z",
+      "schema": 2,
+      "status": "draft",
+      "title": "Will BTC/USDT close at or above 45,000.00 on the Gate.io daily candle that opens 2026-12-24T00:00:00Z?",
+      "void_conditions": [
+        {
+          "candle_open": "2026-12-24T00:00:00Z",
+          "exchange": "gateio",
+          "kind": "exchange_candle_missing",
+          "pair": "BTC_USDT"
+        },
+        {
+          "candle_open": "2026-12-24T00:00:00Z",
+          "exchange": "gateio",
+          "kind": "exchange_candle_not_closed",
+          "pair": "BTC_USDT"
+        }
+      ]
+    },
+    "raw_status": "draft",
+    "revealed_total": 0,
+    "rules": [
+      {
+        "label": "Source",
+        "value": "gateio `BTC_USDT` daily candle, `close` field, candle opening 2026-12-24T00:00:00Z."
+      },
+      {
+        "label": "Anchor",
+        "value": "{\"candle_open\": \"2026-12-24T00:00:00Z\", \"kind\": \"candle\", \"must_be_closed\": true}"
+      },
+      {
+        "label": "Rule",
+        "value": "`>= 45000.00` — a value exactly equal to the threshold counts as YES."
+      },
+      {
+        "label": "Window",
+        "value": "Opens 2026-12-17T00:00:00Z · closes 2026-12-23T12:00:00Z · reveal until 2026-12-23T18:00:00Z · resolves 2026-12-25T00:05:00Z (UTC)."
+      }
+    ],
+    "scores": [],
+    "settlement": null,
+    "status": "scheduled",
+    "status_label": "Opens 2026-12-17T00:00Z",
+    "timeline": [
+      {
+        "at": "2026-12-17T00:00:00Z",
+        "label": "Open",
+        "state": "pending"
+      },
+      {
+        "at": "2026-12-23T12:00:00Z",
+        "label": "Close",
+        "state": "pending"
+      },
+      {
+        "at": "2026-12-23T18:00:00Z",
+        "label": "Reveal ends",
+        "state": "pending"
+      },
+      {
+        "at": "2026-12-25T00:05:00Z",
+        "label": "Resolve",
+        "state": "pending"
+      },
+      {
+        "at": null,
+        "label": "Scored",
+        "state": "pending"
+      }
+    ],
+    "unrevealed_total": 0,
+    "void_conditions": [
+      "VOID if the gateio BTC_USDT candle at 2026-12-24T00:00:00Z is still missing after the 2-hour retry.",
+      "VOID if the gateio BTC_USDT candle at 2026-12-24T00:00:00Z is not closed at the anchor."
+    ]
+  },
+  "next_cursor": null,
+  "ok": true,
+  "updated_at": null
+}

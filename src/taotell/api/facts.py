@@ -40,9 +40,26 @@ NETWORK: dict[str, Any] = {
     "weights_state": "revealed",
     "weights_extrinsic": "8597707-0005",
     "weights_reveal_block": 8597956,
+    "weights_reveal_block_hash": "0x77a5505003dd79e8c5b9c3f242560da27de0a4d5d7c94c6847b6dec546f6ac82",
     "weights_revealed_at": "2026-12-06T00:42:48Z",
+    "weights_checked_at": "2026-12-06T00:41:42Z",
     "weights_revealed_row": "UID 0 -> UID 1 (1.0)",
-    "weights_source": "chain read at block 8597956",
+    "weights_source": "docs/evidence/g1.md section 10 (revealed at block 8597956)",
+    # A full lifecycle published in git (docs/evidence/g1.md section 12): question
+    # g1-netuid674-uids-20261206T053722Z resolved at anchor block 8599429.
+    "evidence_run": {
+        "question_id": "g1-netuid674-uids-20261206T053722Z",
+        "anchor_block": 8599429,
+        "anchor_hash": "0x89aba1dcdaa8684b2568d1b3d5fcd1eaa7a8d020d7b9fc929a7e605c8cb90314",
+        "anchor_at": "2026-12-06T05:37:24Z",
+        "observed": "4 UIDs (netuid 674)",
+        "outcome": 1,
+        "brier_bp": 400,
+        "score_bp": 9600,
+        "finalized_at": "2026-12-06T05:56:01Z",
+        "snapshot_sha256": "sha256:ecc113aa05414f585f7fe0f1fdfbd79f084ebc23d34611b159de353d1c91f10b",
+        "store": "docs/evidence/g1/data",
+    },
     "evidence": "docs/evidence/g1.md",
 }
 

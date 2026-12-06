@@ -17,6 +17,7 @@ Display layers may format; storage and hashing use the fixed-point values.
 - Hotkey: SS58 string
 - `canonical_json(x)`: UTF-8, NFC-normalized strings, keys sorted, no insignificant whitespace, no floats. This is the only encoding used for hashing and signing.
 - `Signature`: `{ "scheme": "sr25519", "signer_hotkey": "...", "signature_hex": "...", "payload_sha256": "sha256:..." }`
+- `payload_sha256 = sha256(canonical_json(body without signature))`; `signature_hex` is the sr25519 signature over those 32 bytes.
 - `BlockRef`: `{ "chain_id": "test", "block_number": 9658945, "block_hash": "0x..." }`
 
 ## 1. Question
@@ -169,7 +170,7 @@ Validator checks:
 3. `created_at < reveal_ends_at`
 4. `question_id` matches and the commit is the latest version before close
 
-If no valid reveal by `reveal_ends_at`, the submission is `invalid`, produces no score, and triggers the one-question cooldown defined in `docs/mechanism.md`.
+If no valid reveal by `reveal_ends_at`, the submission is `invalid`, produces no score, and triggers the one-round cooldown defined in `docs/mechanism.md`: the hotkey is ineligible for every question in the next round, where a round is the set of questions sharing the next strictly later `closes_at`.
 
 ## 4. Record shape
 
@@ -282,9 +283,11 @@ weight_bp     = normalize(raw_weight to sum 10000)
 ```
 
 - `age_days` uses the finalized time, not the submission time.
-- Per-coldkey aggregate weight is capped at `2000 bp`; excess is redistributed proportionally. The coldkey for each hotkey is resolved from the metagraph at the anchor block; it is not carried in the record.
+- Per-coldkey aggregate weight is capped at `2000 bp`; the cap is hard. Excess is redistributed only to coldkeys below the cap. If every coldkey is at the cap, the vector sums to less than 10000 and is not renormalized above the cap. The coldkey for each hotkey is resolved from the metagraph at the anchor block; it is not carried in the record.
+- A missing coldkey mapping is an error: the validator refuses to score. It never falls back to the hotkey as a synthetic coldkey.
 - If all eligible raw weights are zero, eligible miners get equal weight.
 - Miners with fewer than 5 finalized questions are `not_ranked`, not zero-scored.
+- Weights aggregate every finalized question in the store. A validator that reads only the current question cannot produce a five-question aggregate and must not set weights.
 - On-chain weight: `u16 = round(weight_bp * 65535 / 10000)`.
 
 ## 7. Trust model
@@ -394,5 +397,5 @@ data/
 4. Every record is signed and content-addressed.
 5. Scores are written only after a resolution is `finalized`.
 6. Corrections use `supersedes`; nothing is mutated.
-7. No valid reveal, no score; a committed-but-unrevealed submission triggers the one-question cooldown.
+7. No valid reveal, no score; a committed-but-unrevealed submission triggers the one-round cooldown (all questions in the next round).
 8. `void_conditions` are structured predicates with a defined source.

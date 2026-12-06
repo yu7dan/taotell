@@ -210,13 +210,38 @@ def short_utc(value: Any) -> str:
     return text
 
 
+def probability_bp(record: dict[str, Any]) -> int | None:
+    """Probability in basis points, exactly as stored when the record has it."""
+    stored = _int(record.get("probability_bp"))
+    if stored is not None:
+        return min(max(stored, 0), 10_000)
+    value = probability(record)
+    return None if value is None else round(value * 10_000)
+
+
+def stake_rao(record: dict[str, Any]) -> int | None:
+    """Stake in RAO, exactly as stored when the record has it."""
+    stored = _int(record.get("stake_rao"))
+    if stored is not None:
+        return stored
+    value = stake_tao(record)
+    return None if value is None else round(value * RAO)
+
+
 def normalize_submission(record: dict[str, Any], source: str) -> dict[str, Any]:
-    """One miner's forecast for one question, revealed or not."""
+    """One miner's forecast for one question, revealed or not.
+
+    ``probability`` / ``stake_tao`` are for display; ``probability_bp`` /
+    ``stake_rao`` are the fixed-point values handed to the mechanism's consensus,
+    so the board does not re-round them on the way in.
+    """
     revealed_at = record.get("revealed_at") or (record.get("created_at") if source == "reveal" else None)
     return {
         "miner_hotkey": str(record.get("miner_hotkey", "")),
         "probability": probability(record),
+        "probability_bp": probability_bp(record),
         "stake_tao": stake_tao(record),
+        "stake_rao": stake_rao(record),
         "commit": record.get("commit"),
         "committed_at": record.get("committed_at") or record.get("created_at"),
         "revealed_at": revealed_at,

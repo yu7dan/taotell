@@ -57,7 +57,8 @@ def banner_html(label: str | None) -> str:
     return (
         f'<div class="banner" role="note">'
         f"<strong>{esc(label)}</strong>"
-        f"<span>Labelled build: the numbers below come from synthetic records, not from subnet data.</span>"
+        f"<span>Labelled build: these numbers are not production subnet data. "
+        f"Check the label and the data source before citing them.</span>"
         f"</div>"
     )
 
@@ -169,8 +170,9 @@ question file, run <code>python scripts/build_site.py</code> and it appears here
 <section aria-label="Questions">
 {board}
 </section>
-<p class="note">Sorted by close time, all times UTC. Consensus is the stake-weighted median of
-revealed forecasts; the question page shows the spread next to it.</p>"""
+<p class="note">Sorted by close time, all times UTC. Consensus is the mechanism's median of
+revealed forecasts (stake-weighted once five miners hold at least 1 TAO), and the question page
+shows the spread next to it.</p>"""
     return page(
         title="TaoTell · Board",
         prefix=prefix,
@@ -297,15 +299,21 @@ def render_question(view: dict[str, Any], *, generated: str, banner: str | None 
     settlement = view["settlement"]
 
     if aggregate["n"]:
-        big = pct(aggregate["weighted_median"])
+        big = pct(aggregate["median"])
+        weighted = aggregate["stake_mode"] == "stake"
         spread = (
-            f"Median {pct(aggregate['median'])} · mean {pct(aggregate['mean'])} · "
+            f"Mean {pct(aggregate['mean'])} · "
             f"IQR {fmt(aggregate['iqr'], 2)} (p25 {pct(aggregate['p25'])} – p75 {pct(aggregate['p75'])})"
         )
         method = (
-            f"Stake-weighted median of {aggregate['n']} revealed forecast"
-            f"{'s' if aggregate['n'] != 1 else ''} "
-            f"({aggregate['stake_mode']} weighting)."
+            f"{'Stake-weighted median' if weighted else 'Median'} of {aggregate['n']} revealed "
+            f"forecast{'s' if aggregate['n'] != 1 else ''}. "
+            + (
+                "Weighted once five miners hold at least 1 TAO of stake; "
+                "below that the median is unweighted."
+                if not weighted
+                else "Each miner's weight is capped at max(1 TAO, 3 x median stake)."
+            )
         )
     else:
         big = "—"
@@ -417,8 +425,9 @@ def render_question(view: dict[str, Any], *, generated: str, banner: str | None 
     <div class="card">
       <h2>Distribution of miner forecasts</h2>
       {histogram_block}
-      <p class="note">Ten bins, 0–100%. Consensus is the stake-weighted median; the simple median,
-      mean and IQR are published next to it so one large holder cannot pass for the crowd.</p>
+      <p class="note">Ten bins, 0–100%. Consensus is the mechanism's median (stake-weighted once
+      five miners hold at least 1 TAO of stake, otherwise unweighted); the mean, p25/p75 and IQR
+      are published next to it so one number cannot pass for the crowd.</p>
     </div>
 
     {settlement_block}
@@ -607,11 +616,27 @@ def render_how(
         for check in view["attack_checks"]
     )
     if view.get("attacks_source"):
+        other_labels = sorted(
+            {
+                str(check.get("status_label"))
+                for check in view["attack_checks"]
+                if check.get("status") != "pass"
+            }
+        )
         results_note = (
             f'<p class="note">Results read from <code>{esc(view["attacks_source"])}</code>'
             + (f' (generated {esc(view["attacks_generated_at"])})' if view.get("attacks_generated_at") else "")
-            + ". A Pass is a recorded harness result; Fail, Not implemented and Pending core fix are "
-            "published as they are. Checks marked simulated used synthetic keys.</p>"
+            + ". A Pass is a recorded harness result"
+            + (
+                f"; {esc(other_labels[0])} is published as it is"
+                if len(other_labels) == 1
+                else (
+                    f"; {esc(', '.join(other_labels))} are published as they are"
+                    if other_labels
+                    else ""
+                )
+            )
+            + ". Checks marked simulated used synthetic keys.</p>"
         )
     else:
         results_note = (
@@ -639,6 +664,19 @@ def render_how(
     )
 
     netuid = network.get("netuid")
+    evidence = view.get("evidence_run") or {}
+    evidence_row = ""
+    if evidence:
+        outcome = "YES" if evidence.get("outcome") == 1 else ("NO" if evidence.get("outcome") == 0 else "VOID")
+        score = evidence.get("score_bp")
+        evidence_row = (
+            f"  <dt>Evidence run</dt><dd><code>{esc(evidence.get('question_id'))}</code>"
+            f"<br><span class=\"muted\">anchor block {esc(evidence.get('anchor_block'))} "
+            f"at {esc(evidence.get('anchor_at'))} · observed {esc(evidence.get('observed'))} · "
+            f"outcome {outcome} · score "
+            f"{'' if score is None else f'{score / 10000:.4f}'} · finalized "
+            f"{esc(evidence.get('finalized_at'))}</span></dd>"
+        )
     runtime = f"""<dl class="kv">
   <dt>Network</dt><dd>{esc(network.get('network'))}</dd>
   <dt>NetUID</dt><dd><code>{esc(netuid)}</code></dd>
@@ -649,6 +687,7 @@ def render_how(
     <span class="muted">(extrinsic {esc(network.get('miner_extrinsic'))})</span></dd>
   <dt>Weights</dt><dd>{esc(view['weights']['label'])}
     <br><span class="muted">{esc(view['weights']['detail'])}</span></dd>
+{evidence_row}
   <dt>Source</dt><dd><code>{esc(network.get('evidence'))}</code>
     {f"· weights row: {esc(view['weights']['source'])}" if view['weights']['source'] else ""}</dd>
 </dl>

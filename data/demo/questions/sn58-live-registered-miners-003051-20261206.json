@@ -1,0 +1,44 @@
+{
+  "category": "subnet-growth",
+  "closes_at": "2026-12-06T00:31:11.182605Z",
+  "id": "sn58-live-registered-miners-003051-20261206",
+  "opens_at": "2026-12-06T00:21:11.182605Z",
+  "resolution_anchor": {
+    "at": "2026-12-06T00:31:31.182605Z",
+    "chain_id": "mainnet",
+    "kind": "block_time",
+    "selection": "first_block_at_or_after"
+  },
+  "resolution_rule": {
+    "kind": "threshold",
+    "op": ">=",
+    "threshold": 500,
+    "unit": "uids"
+  },
+  "resolution_source": {
+    "chain_id": "mainnet",
+    "item": "SubnetworkN",
+    "kind": "chain",
+    "netuid": 58,
+    "pallet": "SubtensorModule"
+  },
+  "resolves_at": "2026-12-06T00:31:31.182605Z",
+  "reveal_ends_at": "2026-12-06T00:31:26.182605Z",
+  "schema": 2,
+  "sha256": "sha256:6b88d04397472371a908b5d49222ea36c34e2c66f8b5c4af402fdf70ecc4e366",
+  "status": "draft",
+  "title": "Live netuid 58 registered_miners at 2026-12-06T00:31:31.182605Z: >= 500.0?",
+  "void_conditions": [
+    {
+      "at": "anchor",
+      "kind": "netuid_missing",
+      "netuid": 58
+    },
+    {
+      "at": "anchor",
+      "item": "SubnetworkN",
+      "kind": "storage_item_missing",
+      "netuid": 58
+    }
+  ]
+}

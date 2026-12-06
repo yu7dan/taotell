@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TaoTell · Will Yugos (netuid 34) keep a top-1 emission share at or below 50.00% at 2026-12-24T00:00:00Z?</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<div class="wrap">
+<header class="site">
+  <a class="brand" href="../index.html">TaoTell</a>
+  <nav class="tabs" aria-label="Sections"><a href="../index.html">Board</a><a href="../track-record.html">Track record</a><a href="../how-it-works.html">How it works</a></nav>
+  <span class="badge">testnet · NetUID 674</span>
+</header>
+<main id="main">
+<p class="breadcrumb"><a href="../index.html">← Board</a></p>
+<div class="qhead">
+  <span class="chip">Concentration</span>
+  <span class="status status-scheduled">Opens 2026-12-17T00:00Z</span>
+</div>
+<h1>Will Yugos (netuid 34) keep a top-1 emission share at or below 50.00% at 2026-12-24T00:00:00Z?</h1>
+<p class="mono small muted">sn34-top1-emission-5000-20261224</p>
+
+<div class="grid2">
+  <div>
+    <div class="card">
+      <div class="bigprob">—</div>
+      <p class="prob-caption">subnet consensus<div class="muted small">Consensus appears after the reveal window opens; before that only commit hashes are public.</div></p>
+      <p class="spread">No revealed forecast yet.</p>
+      
+    </div>
+
+    <div class="card">
+      <h2>Distribution of miner forecasts</h2>
+      <div class="empty"><strong>No revealed forecasts yet.</strong>The histogram is drawn from revealed probabilities only. Before the reveal window a commit is a hash, not a probability.</div>
+      <p class="note">Ten bins, 0–100%. Consensus is the mechanism's median (stake-weighted once
+      five miners hold at least 1 TAO of stake, otherwise unweighted); the mean, p25/p75 and IQR
+      are published next to it so one number cannot pass for the crowd.</p>
+    </div>
+
+    <div class="card">
+  <h2>Settlement record</h2>
+  <div class="empty"><strong>Not settled yet.</strong>
+  When the anchor passes, the pinned snapshot and the sha256 appear here, followed by a
+  24-hour dispute window and one score per miner.</div>
+</div>
+  </div>
+
+  <div>
+    <div class="card">
+      <h2>Settlement rules</h2>
+      <dl class="rules"><dt>Source</dt><dd>Subtensor storage <code>SubtensorModule.Emission</code> for netuid 34 on chain <code>mainnet</code>.</dd><dt>Anchor</dt><dd>First block at or after 2026-12-24T00:00:00Z on chain <code>mainnet</code>; the resolution record pins <code>block_number</code> and <code>block_hash</code>.</dd><dt>Rule</dt><dd>Formula <code>emission_top1_share_bp</code> (); defined in the mechanism docs with a worked example.</dd><dt>Window</dt><dd>Opens 2026-12-17T00:00:00Z · closes 2026-12-23T12:00:00Z · reveal until 2026-12-23T18:00:00Z · resolves 2026-12-24T00:00:00Z (UTC).</dd></dl>
+      <h2 class="sub">Void conditions</h2>
+      <ul class="plain"><li>VOID if netuid 34 is missing from the pinned snapshot.</li><li>VOID if storage item <code>Emission</code> is missing for netuid 34.</li><li>VOID if the share derived from <code>Emission</code> for netuid 34 is undefined (zero denominator).</li></ul>
+    </div>
+
+    <div class="card">
+      <h2>Timeline</h2>
+      <ul class="timeline"><li class="pending">Open · 2026-12-17T00:00:00Z</li><li class="pending">Close · 2026-12-23T12:00:00Z</li><li class="pending">Reveal ends · 2026-12-23T18:00:00Z</li><li class="pending">Resolve · 2026-12-24T00:00:00Z</li><li class="pending">Scored</li></ul>
+      <p class="note">All times UTC. A commit is valid only before close; a reveal only until the
+      reveal deadline. A committed-but-unrevealed submission scores nothing.</p>
+    </div>
+
+    <div class="card">
+      <h2>Miner entry</h2>
+      <p class="note">The web is read-only in v1. Forecasts are committed and revealed with the taotell CLI; the web form does not exist by design.</p>
+      <pre>taotell miner commit --question sn34-top1-emission-5000-20261224 --keypair-uri &lt;sr25519-uri&gt; --probability-bp 7200 --reason &quot;&lt;one sentence&gt;&quot; --nonce &lt;nonce&gt;
+taotell miner reveal --question sn34-top1-emission-5000-20261224 --keypair-uri &lt;sr25519-uri&gt; --submission-id &lt;id&gt; --probability-bp 7200 --reason &quot;&lt;one sentence&gt;&quot; --nonce &lt;nonce&gt;
+taotell miner status --hotkey &lt;hotkey&gt;</pre>
+    </div>
+  </div>
+</div>
+</main>
+<footer class="site"><span>Read-only v1: no wallet, no funds, no order book.</span> <span>Page generated 2026-12-06T00:00:00Z.</span> <span>Built from the JSON record store with scripts/build_site.py.</span></footer>
+</div>
+</body>
+</html>

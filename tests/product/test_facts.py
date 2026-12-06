@@ -157,3 +157,45 @@ def test_results_file_is_valid_json_in_this_repo() -> None:
         return
     payload = json.loads(path.read_text(encoding="utf-8"))
     assert isinstance(payload.get("checks"), list)
+
+
+def test_runtime_facts_match_the_published_evidence() -> None:
+    loaded = facts.load_facts(REPO_ROOT / "data")
+    network = loaded["network"]
+    assert network["netuid"] == 674
+    # section 10 of docs/evidence/g1.md: the revealed weights row
+    assert network["weights_state"] == "revealed"
+    assert network["weights_reveal_block"] == 8597956
+    assert network["weights_revealed_row"] == "UID 0 -> UID 1 (1.0)"
+    assert network["weights_extrinsic"] == "8597707-0005"
+    # section 12: the published record set and its anchor
+    run = network["evidence_run"]
+    assert run["question_id"] == "g1-netuid674-uids-20261206T053722Z"
+    assert run["anchor_block"] == 8599429
+    assert run["outcome"] == 1
+    assert run["score_bp"] == 9600
+
+
+def test_mechanism_page_states_the_evidence_run_without_pending() -> None:
+    from taotell.api import render
+
+    view = views.mechanism_view(Dataset.load(REPO_ROOT / "data", now="2026-12-06T00:00:00Z"))
+    html = render.render_how(view, generated="2026-12-06T00:00:00Z")
+    assert "g1-netuid674-uids-20261206T053722Z" in html
+    assert "8599429" in html
+    assert "0.9600" in html
+    assert "8597956" in html
+    assert "pending" not in html.lower()
+    assert "reveal pending" not in html
+
+
+def test_committed_attack_results_are_published_and_honest() -> None:
+    path = REPO_ROOT / "data" / "attacks" / "results.json"
+    loaded = facts.load_facts(REPO_ROOT / "data")
+    assert loaded["attacks_error"] is None
+    statuses = {check["name"]: check["status"] for check in loaded["attack_checks"]}
+    assert len(statuses) == 7
+    assert statuses["collusion"] == "not_implemented"
+    assert statuses["sybil"] == "pass"
+    assert sum(1 for status in statuses.values() if status == "pass") == 6
+    assert path.is_file()

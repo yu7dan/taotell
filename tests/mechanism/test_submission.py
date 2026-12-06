@@ -1,0 +1,211 @@
+from __future__ import annotations
+
+import pytest
+
+from taotell.subnet.protocol import (
+    ProtocolError,
+    commit_hash,
+    verify_record,
+    verify_reveal,
+)
+
+from taotell.mechanism.submission import (
+    check_commit_consistency,
+    commit,
+    normalize_probability,
+    revealed_submissions,
+    reveal,
+    unrevealed_submissions,
+)
+
+from helpers import (
+    CLOSE_NOW,
+    HOTKEY_A,
+    MINER_A,
+    MINER_B,
+    NONCE,
+    OPEN_NOW,
+    REASON_A,
+    chain_question,
+    commit_forecast,
+    new_store,
+    reveal_forecast,
+)
+
+
+def test_commit_is_the_contract_preimage_and_is_signed(tmp_path):
+    store = new_store(tmp_path)
+    question = chain_question()
+    record = commit_forecast(store, question, MINER_A, 7200)
+    assert record["type"] == "commit"
+    assert record["commit"] == commit_hash(
+        chain_id="mainnet",
+        question_id=question["id"],
+        miner_hotkey=HOTKEY_A,
+        probability_bp=7200,
+        reason=REASON_A,
+        nonce=NONCE,
+    )
+    assert record["signature"]["scheme"] == "sr25519"
+    assert record["signature"]["signer_hotkey"] == HOTKEY_A
+    verify_record(record)
+
+
+def test_reason_may_contain_pipe_and_non_ascii(tmp_path):
+    store = new_store(tmp_path)
+    reason = "héllo | pipe is legal | café"
+    record = commit_forecast(store, chain_question(), MINER_A, 5000, reason=reason)
+    reveal_record = reveal(store, chain_question(), MINER_A, record["submission_id"], 5000, reason, NONCE, now=CLOSE_NOW)
+    verify_reveal(commit_record=record, reveal_record=reveal_record, question={**chain_question(), "chain_id": "mainnet"})
+
+
+def test_versions_share_the_submission_id_and_replace_the_previous_record(tmp_path):
+    store = new_store(tmp_path)
+    question = chain_question()
+    first = commit_forecast(store, question, MINER_A, 3000)
+    second = commit(store, question, MINER_A, 4000, "second", "b" * 64, now=OPEN_NOW)
+    assert first["submission_id"] == second["submission_id"]
+    assert second["version"] == 2
+    assert second["replaces_id"] == first["id"]
+
+
+def test_duplicate_request_is_idempotent(tmp_path):
+    store = new_store(tmp_path)
+    question = chain_question()
+    first = commit_forecast(store, question, MINER_A, 3000)
+    second = commit_forecast(store, question, MINER_A, 3000)
+    assert first["id"] == second["id"]
+    assert len(store.records.records(question["id"], {"commit"})) == 1
+
+
+def test_reveal_before_close_is_rejected(tmp_path):
+    store = new_store(tmp_path)
+    question = chain_question()
+    record = commit_forecast(store, question, MINER_A, 3000)
+    with pytest.raises(Exception) as error:
+        reveal(store, question, MINER_A, record["submission_id"], 3000, REASON_A, NONCE, now="2026-12-05T22:10:00Z")
+    assert "not open until closes_at" in str(error.value)
+
+
+def test_early_reveal_is_excluded_even_if_a_record_exists(tmp_path):
+    from datetime import datetime
+
+    from taotell.subnet.protocol import build_reveal
+
+    store = new_store(tmp_path)
+    question = chain_question()
+    record = commit_forecast(store, question, MINER_A, 3000)
+    early = build_reveal(
+        commit_record=record,
+        probability_bp=3000,
+        reason=REASON_A,
+        nonce=NONCE,
+        created_at=datetime(2026, 12, 5, 22, 10, tzinfo=__import__("datetime").timezone.utc),
+        miner_hotkey=HOTKEY_A,
+        keypair=MINER_A,
+    )
+    store.records.append(early)
+    assert revealed_submissions(store, question) == []
+
+
+def test_reveal_after_reveal_ends_is_rejected(tmp_path):
+    store = new_store(tmp_path)
+    question = chain_question()
+    record = commit_forecast(store, question, MINER_A, 3000)
+    with pytest.raises(ProtocolError) as error:
+        reveal(store, question, MINER_A, record["submission_id"], 3000, REASON_A, NONCE, now="2026-12-05T22:44:00Z")
+    assert error.value.code == "not_revealed"
+
+
+def test_wrong_reveal_value_is_rejected(tmp_path):
+    store = new_store(tmp_path)
+    question = chain_question()
+    record = commit_forecast(store, question, MINER_A, 3000)
+    with pytest.raises(ProtocolError):
+        reveal(store, question, MINER_A, record["submission_id"], 3100, REASON_A, NONCE, now=CLOSE_NOW)
+
+
+def test_reveal_must_be_signed_by_the_committer(tmp_path):
+    from taotell.mechanism.submission import NoSubmission
+
+    store = new_store(tmp_path)
+    question = chain_question()
+    record = commit_forecast(store, question, MINER_A, 3000)
+    with pytest.raises(NoSubmission):
+        reveal(store, question, MINER_B, record["submission_id"], 3000, REASON_A, NONCE, now=CLOSE_NOW)
+
+
+def test_v2_commit_cannot_pair_with_a_v1_reveal(tmp_path):
+    from taotell.subnet.protocol import seal
+
+    store = new_store(tmp_path)
+    question = chain_question()
+    commit_record = commit_forecast(store, question, MINER_A, 3000)
+    v1_reveal = seal(
+        {
+            "type": "reveal",
+            "schema": 1,
+            "question_id": question["id"],
+            "submission_id": commit_record["submission_id"],
+            "miner_hotkey": HOTKEY_A,
+            "probability_bp": 3000,
+            "reason": REASON_A,
+            "nonce": NONCE,
+            "created_at": CLOSE_NOW,
+        },
+        MINER_A,
+    )
+    store.records.append(v1_reveal)
+    assert revealed_submissions(store, question) == []
+    problems = check_commit_consistency(question, commit_record, v1_reveal)
+    assert any("schema mismatch" in problem for problem in problems)
+
+
+def test_a_reveal_for_an_old_commit_version_does_not_pair_with_the_latest(tmp_path):
+    from taotell.subnet.protocol import seal
+
+    store = new_store(tmp_path)
+    question = chain_question()
+    first = commit_forecast(store, question, MINER_A, 3000)
+    second = commit(store, question, MINER_A, 9000, REASON_A, "b" * 64, now=OPEN_NOW)
+    assert first["submission_id"] == second["submission_id"]
+    old_reveal = seal(
+        {
+            "type": "reveal",
+            "schema": 2,
+            "question_id": question["id"],
+            "submission_id": first["submission_id"],
+            "miner_hotkey": HOTKEY_A,
+            "probability_bp": 3000,
+            "reason": REASON_A,
+            "nonce": NONCE,
+            "created_at": CLOSE_NOW,
+        },
+        MINER_A,
+    )
+    store.records.append(old_reveal)
+    assert revealed_submissions(store, question) == []
+
+
+def test_unrevealed_and_revealed_views(tmp_path):
+    store = new_store(tmp_path)
+    question = chain_question()
+    record = commit_forecast(store, question, MINER_A, 3000)
+    assert [item["id"] for item in unrevealed_submissions(store, question)] == [record["id"]]
+    reveal_forecast(store, question, record, MINER_A, 3000)
+    assert unrevealed_submissions(store, question) == []
+    leftovers = revealed_submissions(store, question)
+    assert leftovers[0]["reveal"]["probability_bp"] == 3000
+
+
+def test_consistency_reports_signed_pair_as_clean(tmp_path):
+    store = new_store(tmp_path)
+    question = chain_question()
+    record = commit_forecast(store, question, MINER_A, 3000)
+    reveal_record = reveal_forecast(store, question, record, MINER_A, 3000)
+    assert check_commit_consistency(question, record, reveal_record) == []
+
+
+def test_probability_helpers_are_fixed_point():
+    assert normalize_probability("0.72") == (7200, "72.00")
+    assert normalize_probability(7200) == (7200, "72.00")

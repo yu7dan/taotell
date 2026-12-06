@@ -1,0 +1,235 @@
+"""Recompute a question from its signed records (contract v2 §11).
+
+The verifier trusts neither the derived resolution/scores JSON nor the operator
+log. It re-verifies every sr25519 signature, rebuilds the score table from the
+Commit/Reveal/Resolution records, and checks that scores exist only after a
+finalized resolution.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from taotell.subnet.canonical import digest, format_utc, parse_utc
+from taotell.subnet.protocol import verify_record
+
+from .records import load_question_document
+from .resolution import (
+    latest_resolution,
+    load_snapshot_artifact,
+    snapshot_path_for,
+    state_from_snapshot,
+    verify_attestations,
+)
+from .eligibility import annotate
+from .scoring import compute_question_scores
+from .store import Store
+from .submission import check_commit_consistency, revealed_submissions, unrevealed_submissions
+
+
+class _Checks:
+    def __init__(self) -> None:
+        self.items: list[dict[str, Any]] = []
+
+    def add(self, name: str, ok: bool, detail: str = "") -> bool:
+        self.items.append({"name": name, "ok": ok, "detail": detail})
+        return ok
+
+
+def verify_question(store: Store, question_id: str, *, now: str | None = None) -> dict[str, Any]:
+    checked_at = now or format_utc(__import__("datetime").datetime.now().astimezone())
+    try:
+        return _verify_question(store, question_id, checked_at=checked_at)
+    except Exception as exc:  # noqa: BLE001 - a broken artifact is a result, not a crash
+        return {
+            "schema": 2,
+            "question_id": question_id,
+            "checked_at": checked_at,
+            "ok": False,
+            "checks": [{"name": "artifact_integrity", "ok": False, "detail": f"{type(exc).__name__}: {exc}"}],
+            "errors": [f"{type(exc).__name__}: {exc}"],
+        }
+
+
+def _verify_question(store: Store, question_id: str, *, checked_at: str) -> dict[str, Any]:
+    checks = _Checks()
+    errors: list[str] = []
+
+    journal = store.records.verify()
+    checks.add("record_store_and_journal", journal["ok"], "; ".join(journal["problems"][:3]))
+    errors.extend(journal["problems"])
+
+    question = load_question_document(store, question_id)
+    checks.add("question_document", question.get("schema") == 2, f"chain_id={question.get('resolution_source', {}).get('chain_id')}")
+
+    commits = store.records.records(question_id, {"commit"})
+    reveals = {record["submission_id"]: record for record in store.records.records(question_id, {"reveal"})}
+    record_errors: list[str] = []
+    for commit in commits:
+        problems = check_commit_consistency(question, commit, reveals.get(commit["submission_id"]))
+        record_errors.extend(f"{commit['miner_hotkey']}: {problem}" for problem in problems)
+    checks.add("commit_and_reveal_signatures", not record_errors, "; ".join(record_errors[:3]))
+    errors.extend(record_errors)
+
+    unrevealed = [
+        {
+            "miner_hotkey": record["miner_hotkey"],
+            "commit_id": record["id"],
+            "status": "unrevealed",
+        }
+        for record in unrevealed_submissions(store, question)
+    ]
+    checks.add(
+        "unrevealed_commits",
+        True,
+        f"{len(unrevealed)} invalid/unrevealed commit(s); no score, next-round cooldown",
+    )
+
+    resolution = latest_resolution(store, question_id)
+    snapshot = None
+    if resolution is None:
+        checks.add("resolution_present", False, "no resolution record")
+        errors.append("no resolution")
+    else:
+        checks.add("resolution_present", True, f"status={resolution.get('status')}")
+        try:
+            verify_record(resolution)
+            checks.add("resolution_signature", True, resolution["id"])
+        except Exception as exc:  # noqa: BLE001
+            checks.add("resolution_signature", False, str(exc))
+            errors.append(f"resolution signature: {exc}")
+        if not verify_attestations(resolution):
+            checks.add("resolution_attestation", False, "no valid attestation")
+            errors.append("resolution has no valid validator attestation")
+        else:
+            checks.add("resolution_attestation", True)
+        checks.add(
+            "resolution_only_after_resolves_at",
+            parse_utc(resolution["proposed_at"]) >= parse_utc(question["resolves_at"]),
+            resolution["proposed_at"],
+        )
+        try:
+            snapshot_path = snapshot_path_for(store, resolution["source_snapshot"]["path"])
+            snapshot, snapshot_sha = load_snapshot_artifact(snapshot_path)
+            state = state_from_snapshot(snapshot)
+            source_ok = snapshot_sha == resolution["source_snapshot"]["sha256"]
+            checks.add("snapshot_integrity", source_ok, snapshot_sha if source_ok else "sha256 mismatch")
+            if not source_ok:
+                errors.append("snapshot sha256 differs from the resolution")
+            state_ok = digest(state) == resolution["source_snapshot"]["state_hash"]
+            checks.add("snapshot_state_hash", state_ok)
+            if not state_ok:
+                errors.append("snapshot state hash differs from the resolution")
+            from .questions_v2 import settle
+
+            recomputed = settle(question, state)
+            observed_ok = (
+                recomputed["observed_value"] == resolution["observed"]["value"]
+                and recomputed["outcome"] == resolution["outcome"]
+                and recomputed["void"] == resolution["void"]
+            )
+            checks.add("resolution_recomputes", observed_ok)
+            if not observed_ok:
+                errors.append("resolution does not recompute from the source snapshot")
+        except Exception as exc:  # noqa: BLE001
+            checks.add("snapshot_integrity", False, str(exc))
+            errors.append(f"snapshot: {exc}")
+
+        if resolution.get("status") == "finalized":
+            checks.add("resolution_has_finalized_at", bool(resolution.get("finalized_at")))
+            if not resolution.get("finalized_at"):
+                errors.append("finalized resolution has no finalized_at")
+
+    scores_view = store.load_scores(question_id)
+    score_records = store.records.records(question_id, {"score"})
+    if scores_view is None and not score_records:
+        checks.add("scores_present", False, "no scores")
+        errors.append("no scores")
+    else:
+        checks.add("scores_present", True, f"{len(score_records)} signed scores")
+        if resolution is None or resolution.get("status") != "finalized":
+            checks.add("scores_after_finalization", False, "scores exist without a finalized resolution")
+            errors.append("scores exist before the resolution is finalized")
+        else:
+            checks.add("scores_after_finalization", True)
+            revealed = revealed_submissions(store, question)
+            stakes = {record["miner_hotkey"]: int(record["stake_rao"]) for record in score_records}
+            submissions = [
+                {
+                    "miner_hotkey": item["reveal"]["miner_hotkey"],
+                    "probability_bp": int(item["reveal"]["probability_bp"]),
+                    "stake_rao": stakes.get(item["reveal"]["miner_hotkey"], 0),
+                }
+                for item in revealed
+            ]
+            submissions = [row for row in annotate(store, question, submissions) if row["eligible"]]
+            recomputed = compute_question_scores(
+                question, resolution, submissions, computed_at=scores_view["computed_at"]
+            )
+            stored = [
+                {
+                    "type": "score",
+                    "schema": 2,
+                    **{
+                        key: value
+                        for key, value in row.items()
+                        if key not in ("id", "signature")
+                    },
+                }
+                for row in score_records
+            ]
+            fields = ("question_id", "miner_hotkey", "probability_bp", "outcome", "brier_bp", "score_bp", "stake_rao", "resolution_id")
+            same = sorted(
+                ({key: row[key] for key in fields} for row in stored),
+                key=lambda row: row["miner_hotkey"],
+            ) == sorted(
+                ({key: row[key] for key in fields} for row in recomputed["scores"]),
+                key=lambda row: row["miner_hotkey"],
+            )
+            checks.add(
+                "scores_recompute_from_records",
+                same,
+                "" if same else f"stored={stored} recomputed={recomputed['scores']}",
+            )
+            if not same:
+                errors.append("score records do not recompute from commits, reveals and the resolution")
+            for record in score_records:
+                try:
+                    verify_record(record)
+                except Exception as exc:  # noqa: BLE001
+                    errors.append(f"score signature {record.get('id')}: {exc}")
+
+    record = store.load_record(question_id)
+    if record is None:
+        checks.add("evidence_record_present", False, "no evidence record")
+        errors.append("no evidence record")
+    elif resolution is not None:
+        matches = (
+            record.get("resolution_id") == resolution.get("id")
+            and record.get("question_sha256") == digest(question)
+        )
+        checks.add("evidence_record_matches", matches)
+        if not matches:
+            errors.append("evidence record does not point at the current resolution/question")
+
+    return {
+        "schema": 2,
+        "question_id": question_id,
+        "checked_at": checked_at,
+        "ok": not errors,
+        "checks": checks.items,
+        "errors": errors,
+        "unrevealed": unrevealed,
+    }
+
+
+def verify_all(store: Store, *, now: str | None = None) -> dict[str, Any]:
+    questions = store.list_questions()
+    reports = [verify_question(store, question["id"], now=now) for question in questions]
+    return {
+        "schema": 2,
+        "checked_at": now or format_utc(__import__("datetime").datetime.now().astimezone()),
+        "ok": all(report["ok"] for report in reports),
+        "n_questions": len(reports),
+        "reports": reports,
+    }

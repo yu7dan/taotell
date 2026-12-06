@@ -219,7 +219,7 @@ def test_labelled_build_shows_a_visible_banner(tmp_path: Path, settled_data: Pat
         html = path.read_text(encoding="utf-8")
         assert 'class="banner"' in html, path
         assert "SYNTHETIC FIXTURE" in html, path
-        assert "synthetic records" in html, path
+        assert "not production subnet data" in html, path
         # the banner sits above the site header, so it cannot be missed
         assert html.index('class="banner"') < html.index("<header")
 

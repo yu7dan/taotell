@@ -1,0 +1,217 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from taotell.mechanism.cli import main
+from taotell.mechanism.live_loop import bootstrap_hotkey, ss58_address
+from taotell.mechanism.store import safe_hotkey
+
+from helpers import (
+    CLOSE_NOW,
+    FINALIZE_NOW,
+    MINER_A,
+    NONCE,
+    OPEN_NOW,
+    REASON_A,
+    RESOLVE_NOW,
+    SNAPSHOT_PATH,
+    chain_question,
+)
+
+
+def run(capsys, argv):
+    code = main(argv)
+    captured = capsys.readouterr()
+    return code, json.loads(captured.out)
+
+
+def _add_question(tmp_path, capsys, data):
+    question_file = tmp_path / "question.json"
+    question_file.write_text(json.dumps(chain_question()), encoding="utf-8")
+    code, out = run(capsys, ["--data", data, "question-add", "--file", str(question_file), "--now", OPEN_NOW])
+    assert code == 0 and out["ok"] is True
+    return out["question"]["id"]
+
+
+def test_cli_closed_loop(tmp_path, capsys):
+    data = str(tmp_path / "data")
+    question_id = _add_question(tmp_path, capsys, data)
+
+    code, out = run(
+        capsys,
+        [
+            "--data", data, "commit",
+            "--question", question_id,
+            "--keypair-uri", "//Alice",
+            "--probability-bp", "7000",
+            "--reason", REASON_A,
+            "--nonce", NONCE,
+            "--now", OPEN_NOW,
+        ],
+    )
+    assert code == 0 and out["commit"]["commit"].startswith("sha256:")
+    submission_id = out["commit"]["submission_id"]
+
+    code, out = run(
+        capsys,
+        [
+            "--data", data, "reveal",
+            "--question", question_id,
+            "--keypair-uri", "//Alice",
+            "--submission-id", submission_id,
+            "--probability-bp", "7000",
+            "--reason", REASON_A,
+            "--nonce", NONCE,
+            "--now", CLOSE_NOW,
+        ],
+    )
+    assert code == 0 and out["reveal"]["probability_bp"] == 7000
+
+    code, out = run(capsys, ["--data", data, "consensus", "--question", question_id])
+    assert code == 0 and out["consensus"]["n"] == 1
+
+    code, out = run(
+        capsys,
+        [
+            "--data", data, "resolve",
+            "--question", question_id,
+            "--snapshot", str(SNAPSHOT_PATH),
+            "--operator-uri", "//Dave",
+            "--dispute-window-hours", "1",
+            "--now", RESOLVE_NOW,
+        ],
+    )
+    assert code == 0 and out["resolution"]["observed"]["value"] == 256
+    assert out["resolution"]["status"] == "proposed"
+
+    code, out = run(
+        capsys,
+        ["--data", data, "finalize", "--question", question_id, "--operator-uri", "//Dave", "--now", FINALIZE_NOW],
+    )
+    assert code == 0 and out["resolution"]["status"] == "finalized"
+
+    stakes = tmp_path / "stakes.json"
+    stakes.write_text(json.dumps({MINER_A.ss58_address: 10 * 10**9}))
+    code, out = run(
+        capsys,
+        [
+            "--data", data, "score", "--question", question_id,
+            "--operator-uri", "//Dave", "--stakes", str(stakes), "--now", FINALIZE_NOW,
+        ],
+    )
+    assert code == 0 and out["scores"]["scores"][0]["score_bp"] == 9100
+
+    code, out = run(capsys, ["--data", data, "record", "--question", question_id, "--now", FINALIZE_NOW])
+    assert code == 0 and out["record"]["n_scores"] == 1
+
+    code, out = run(capsys, ["--data", data, "verify", "--question", question_id, "--now", FINALIZE_NOW])
+    assert code == 0 and out["ok"] is True
+
+    code, out = run(capsys, ["--data", data, "weights", "--now", FINALIZE_NOW])
+    assert code == 0 and out["rows"] == 1
+
+    code, out = run(capsys, ["--data", data, "show", "--question", question_id])
+    assert code == 0 and out["n_scores"] == 1 and out["records"]
+
+
+def test_cli_reports_rejections_as_json(tmp_path, capsys):
+    data = str(tmp_path / "data")
+    question_id = _add_question(tmp_path, capsys, data)
+    code, out = run(
+        capsys,
+        [
+            "--data", data, "commit",
+            "--question", question_id,
+            "--keypair-uri", "//Alice",
+            "--probability-bp", "10001",
+            "--reason", REASON_A,
+            "--nonce", NONCE,
+            "--now", OPEN_NOW,
+        ],
+    )
+    assert code == 2 and out["ok"] is False and "InvalidProbability" in out["error"]
+
+
+def test_cli_verify_returns_nonzero_on_tampering(tmp_path, capsys):
+    data = str(tmp_path / "data")
+    question_id = _add_question(tmp_path, capsys, data)
+    _, out = run(
+        capsys,
+        [
+            "--data", data, "commit", "--question", question_id, "--keypair-uri", "//Alice",
+            "--probability-bp", "7000", "--reason", REASON_A, "--nonce", NONCE, "--now", OPEN_NOW,
+        ],
+    )
+    submission_id = out["commit"]["submission_id"]
+    run(
+        capsys,
+        [
+            "--data", data, "reveal", "--question", question_id, "--keypair-uri", "//Alice",
+            "--submission-id", submission_id, "--probability-bp", "7000", "--reason", REASON_A,
+            "--nonce", NONCE, "--now", CLOSE_NOW,
+        ],
+    )
+    run(
+        capsys,
+        [
+            "--data", data, "resolve", "--question", question_id, "--snapshot", str(SNAPSHOT_PATH),
+            "--operator-uri", "//Dave", "--dispute-window-hours", "1", "--now", RESOLVE_NOW,
+        ],
+    )
+    run(
+        capsys,
+        ["--data", data, "finalize", "--question", question_id, "--operator-uri", "//Dave", "--now", FINALIZE_NOW],
+    )
+    run(capsys, ["--data", data, "score", "--question", question_id, "--operator-uri", "//Dave", "--now", FINALIZE_NOW])
+    run(capsys, ["--data", data, "record", "--question", question_id, "--now", FINALIZE_NOW])
+
+    records_dir = Path(data) / "records" / question_id
+    score_path = sorted(records_dir.glob("*.json"))[0]
+    for path in records_dir.glob("*.json"):
+        if json.loads(path.read_text()).get("type") == "score":
+            score_path = path
+            break
+    raw = json.loads(score_path.read_text())
+    raw["score_bp"] = 1
+    score_path.write_text(json.dumps(raw))
+
+    code, out = run(capsys, ["--data", data, "verify", "--question", question_id, "--now", FINALIZE_NOW])
+    assert code == 1 and out["ok"] is False
+
+
+def test_cli_validates_and_settles_the_v2_question_registry(capsys):
+    repo = Path(__file__).resolve().parents[2]
+    code, out = run(
+        capsys,
+        [
+            "questions-v2",
+            "--dir", str(repo / "data" / "questions"),
+            "--baseline", str(repo / "data" / "baselines" / "mainnet" / "9659014.json"),
+        ],
+    )
+    assert code == 0 and out["ok"] is True
+    assert out["count"] == 10 and len(out["settlements"]) == 10
+    assert not any(out["baseline_checks"].values())
+    by_id = {item["question_id"]: item for item in out["settlements"]}
+    assert by_id["sn42-uids-450-20261224"]["outcome"] == 0
+    assert by_id["sn58-uids-600-20261224"]["outcome"] == 0
+    assert by_id["taousdt-close-150-20261225"]["void"] is True
+
+
+def test_bootstrap_hotkeys_are_valid_and_deterministic():
+    addresses = [bootstrap_hotkey(index) for index in (1, 2, 3)]
+    assert len(set(addresses)) == 3
+    for address in addresses:
+        assert len(address) == 48 and address.startswith("5")
+        safe_hotkey(address)
+    assert bootstrap_hotkey(1) == addresses[0]
+
+
+def test_ss58_checksum_rejects_a_wrong_length_key():
+    with pytest.raises(ValueError):
+        ss58_address(b"\x01" * 31)
+    with pytest.raises(ValueError):
+        ss58_address(b"\x01" * 32, prefix=128)

@@ -1,7 +1,7 @@
 {
   "data": {
     "miners": 0,
-    "questions": 0,
+    "questions": 10,
     "records": 0,
     "settled": 0,
     "skipped_files": 0,
