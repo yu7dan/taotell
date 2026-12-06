@@ -1,15 +1,19 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
 
-from taotell.mechanism.gate import PriceSourceError, PriceUnavailable, daily_close, fetch_daily_candles
+from taotell.mechanism.gate import (
+    PriceSourceError,
+    PriceUnavailable,
+    daily_close,
+    fetch_daily_candles,
+)
 
 pytestmark = pytest.mark.live
 
-UTC = timezone.utc
 
 
 def yesterday() -> str:

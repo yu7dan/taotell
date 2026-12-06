@@ -4,11 +4,6 @@ import json
 from pathlib import Path
 
 import pytest
-
-from taotell.mechanism.cli import main
-from taotell.mechanism.live_loop import bootstrap_hotkey, ss58_address
-from taotell.mechanism.store import safe_hotkey
-
 from helpers import (
     CLOSE_NOW,
     FINALIZE_NOW,
@@ -20,6 +15,10 @@ from helpers import (
     SNAPSHOT_PATH,
     chain_question,
 )
+
+from taotell.mechanism.cli import main
+from taotell.mechanism.live_loop import bootstrap_hotkey, ss58_address
+from taotell.mechanism.store import safe_hotkey
 
 
 def run(capsys, argv):
@@ -169,7 +168,7 @@ def test_cli_verify_returns_nonzero_on_tampering(tmp_path, capsys):
     run(capsys, ["--data", data, "record", "--question", question_id, "--now", FINALIZE_NOW])
 
     records_dir = Path(data) / "records" / question_id
-    score_path = sorted(records_dir.glob("*.json"))[0]
+    score_path = min(records_dir.glob("*.json"))
     for path in records_dir.glob("*.json"):
         if json.loads(path.read_text()).get("type") == "score":
             score_path = path

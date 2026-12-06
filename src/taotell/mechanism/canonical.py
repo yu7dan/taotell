@@ -9,9 +9,9 @@ no floats.
 from __future__ import annotations
 
 import hashlib
+from datetime import UTC
 from pathlib import Path
 from typing import Any
-from datetime import timezone
 
 from taotell.subnet.canonical import (  # noqa: F401 - re-exported on purpose
     HASH_PREFIX,
@@ -24,8 +24,6 @@ from taotell.subnet.canonical import (  # noqa: F401 - re-exported on purpose
     sha256_hex,
     utc_now,
 )
-
-UTC = timezone.utc
 
 
 def canonical_bytes(value: Any) -> bytes:
@@ -58,5 +56,5 @@ def now_utc():
 
 def require_utc_string(field: str, value: Any):
     if not isinstance(value, str):
-        raise ValueError(f"{field} must be an RFC3339 UTC string")
+        raise TypeError(f"{field} must be an RFC3339 UTC string")
     return parse_utc(value)

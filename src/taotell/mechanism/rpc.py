@@ -15,7 +15,8 @@ import os
 import socket
 import ssl
 import struct
-from typing import Any
+from contextlib import suppress
+from typing import Any, Self
 from urllib.parse import urlsplit
 
 _WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
@@ -172,21 +173,17 @@ class SubstrateRpc:
 
     def close(self) -> None:
         if self._sock is not None:
-            try:
+            with suppress(Exception):
                 self._send(0x8, b"")
-            except Exception:
-                pass
-            try:
+            with suppress(Exception):
                 self._sock.close()
-            except Exception:
-                pass
             self._sock = None
             self._reader = None
 
-    def __enter__(self) -> "SubstrateRpc":
+    def __enter__(self) -> Self:
         return self
 
-    def __exit__(self, *exc: Any) -> None:
+    def __exit__(self, *exc: object) -> None:
         self.close()
 
     # -- JSON-RPC -----------------------------------------------------------
@@ -217,4 +214,4 @@ class SubstrateRpc:
         value = self.request("state_getStorage", ["0x" + key.hex(), *([block_hash] if block_hash else [])])
         if value is None:
             return None
-        return bytes.fromhex(value[2:] if value.startswith("0x") else value)
+        return bytes.fromhex(value.removeprefix("0x"))

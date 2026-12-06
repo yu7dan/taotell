@@ -14,7 +14,7 @@ display; it is never used in a signed record.
 
 from __future__ import annotations
 
-from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
+from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 from typing import Any
 
 from taotell.subnet.scoring import (  # noqa: F401 - re-exported for callers

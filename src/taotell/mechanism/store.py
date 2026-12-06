@@ -22,8 +22,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from .canonical import canonical_bytes, format_utc, now_utc, parse_utc, sha256_tag
 from taotell.subnet.store import RecordStore
+
+from .canonical import canonical_bytes, format_utc, now_utc, parse_utc, sha256_tag
 
 _HOTKEY_RE = re.compile(r"^[A-Za-z0-9]{16,64}$")
 _ID_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*-\d{8}$")
@@ -111,7 +112,7 @@ class Store:
     root: Path
 
     @classmethod
-    def open(cls, root: str | Path = "data") -> "Store":
+    def open(cls, root: str | Path = "data") -> Store:
         store = cls(Path(root))
         for sub in ("questions", "snapshots", "resolutions", "scores", "records", "evidence"):
             (store.root / sub).mkdir(parents=True, exist_ok=True)

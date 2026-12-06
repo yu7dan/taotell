@@ -3,8 +3,7 @@ from __future__ import annotations
 import json
 
 import pytest
-
-from taotell.subnet.canonical import CanonicalError
+from helpers import MINER_A, chain_question, commit_forecast, new_store
 
 from taotell.mechanism.canonical import sha256_json
 from taotell.mechanism.store import (
@@ -16,8 +15,7 @@ from taotell.mechanism.store import (
     unseal,
     write_sealed,
 )
-
-from helpers import MINER_A, chain_question, commit_forecast, new_store
+from taotell.subnet.canonical import CanonicalError
 
 
 def test_seal_and_unseal_round_trip():

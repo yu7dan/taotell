@@ -15,16 +15,14 @@ from __future__ import annotations
 
 import argparse
 import sys
+from datetime import UTC, datetime, timedelta
 from datetime import date as date_type
-from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from .canonical import format_utc, now_utc, parse_utc
 from .chain import NETWORKS, capture_chain_fields
-from .gate import PriceSourceError, daily_close, candle_to_snapshot
+from .gate import PriceSourceError, candle_to_snapshot, daily_close
 from .store import AlreadyExists, Store
-
-UTC = timezone.utc
 
 
 def build_snapshot(
@@ -103,10 +101,7 @@ def collect_and_save(
         endpoint=endpoint,
         candle_date=candle_date,
     )
-    try:
-        sha = store.save_snapshot(payload, suffix=suffix)
-    except AlreadyExists:
-        raise
+    sha = store.save_snapshot(payload, suffix=suffix)
     return payload, sha
 
 

@@ -151,7 +151,7 @@ def settled_question(
     commit_b = commit_forecast(store, question, MINER_B, 7200)
     reveal_forecast(store, question, commit_a, MINER_A, 3000)
     reveal_forecast(store, question, commit_b, MINER_B, 7200)
-    proposed = resolve(
+    resolve(
         store,
         question,
         snapshot or SNAPSHOT_PATH,

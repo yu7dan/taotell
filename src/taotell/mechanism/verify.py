@@ -13,6 +13,7 @@ from typing import Any
 from taotell.subnet.canonical import digest, format_utc, parse_utc
 from taotell.subnet.protocol import verify_record
 
+from .eligibility import annotate
 from .records import load_question_document
 from .resolution import (
     latest_resolution,
@@ -21,10 +22,13 @@ from .resolution import (
     state_from_snapshot,
     verify_attestations,
 )
-from .eligibility import annotate
 from .scoring import compute_question_scores
 from .store import Store
-from .submission import check_commit_consistency, revealed_submissions, unrevealed_submissions
+from .submission import (
+    check_commit_consistency,
+    revealed_submissions,
+    unrevealed_submissions,
+)
 
 
 class _Checks:

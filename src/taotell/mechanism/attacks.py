@@ -20,23 +20,23 @@ from __future__ import annotations
 import hashlib
 import json
 import tempfile
-from datetime import datetime, timedelta, timezone
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from bittensor.keyfiles import Keypair
 
 from taotell.subnet.canonical import digest, format_utc, parse_utc
 from taotell.subnet.scoring import ScoreRow, aggregate_weights
 
+from .canonical import sha256_file
 from .records import record_question, score_question
 from .resolution import finalize, resolve
-from .canonical import sha256_file
 from .store import Store
 from .submission import commit, reveal
 from .verify import verify_question
 
-UTC = timezone.utc
 OPEN = "2026-12-05T21:30:00Z"
 CLOSE = "2026-12-05T22:40:00Z"
 REVEAL_AT = "2026-12-05T22:41:00Z"
@@ -357,7 +357,7 @@ def _noise(root: Path, repo_root: Path) -> dict[str, Any]:
     for index, outcome in enumerate((1, 0, 1, 0, 1)):
         question = _question(
             f"sn64-noise-{index}-20261205",
-            op=">=" if outcome else ">=",
+            op=">=",
             threshold=250 if outcome else 300,
         )
         questions.append(question)
