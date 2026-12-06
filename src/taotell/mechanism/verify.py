@@ -21,6 +21,7 @@ from .resolution import (
     state_from_snapshot,
     verify_attestations,
 )
+from .eligibility import annotate
 from .scoring import compute_question_scores
 from .store import Store
 from .submission import check_commit_consistency, revealed_submissions
@@ -147,6 +148,7 @@ def _verify_question(store: Store, question_id: str, *, checked_at: str) -> dict
                 }
                 for item in revealed
             ]
+            submissions = [row for row in annotate(store, question, submissions) if row["eligible"]]
             recomputed = compute_question_scores(
                 question, resolution, submissions, computed_at=scores_view["computed_at"]
             )
@@ -162,14 +164,19 @@ def _verify_question(store: Store, question_id: str, *, checked_at: str) -> dict
                 }
                 for row in score_records
             ]
-            same = [
-                {key: value for key, value in row.items() if key in ("question_id", "miner_hotkey", "probability_bp", "outcome", "brier_bp", "score_bp", "stake_rao", "resolution_id")}
-                for row in stored
-            ] == [
-                {key: value for key, value in row.items() if key in ("question_id", "miner_hotkey", "probability_bp", "outcome", "brier_bp", "score_bp", "stake_rao", "resolution_id")}
-                for row in recomputed["scores"]
-            ]
-            checks.add("scores_recompute_from_records", same)
+            fields = ("question_id", "miner_hotkey", "probability_bp", "outcome", "brier_bp", "score_bp", "stake_rao", "resolution_id")
+            same = sorted(
+                ({key: row[key] for key in fields} for row in stored),
+                key=lambda row: row["miner_hotkey"],
+            ) == sorted(
+                ({key: row[key] for key in fields} for row in recomputed["scores"]),
+                key=lambda row: row["miner_hotkey"],
+            )
+            checks.add(
+                "scores_recompute_from_records",
+                same,
+                "" if same else f"stored={stored} recomputed={recomputed['scores']}",
+            )
             if not same:
                 errors.append("score records do not recompute from commits, reveals and the resolution")
             for record in score_records:

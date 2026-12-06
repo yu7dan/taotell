@@ -216,6 +216,9 @@ def reveal(
     if existing is not None:
         return existing
     moment = _moment(now)
+    closes = parse_utc(question["closes_at"])
+    if moment < closes:
+        raise SubmissionError(f"reveal is not open until closes_at {question['closes_at']}")
     record = build_reveal(
         commit_record=commit_record,
         probability_bp=probability_to_bp(probability),
@@ -255,7 +258,10 @@ def revealed_submissions(store: Store, question: dict[str, Any]) -> list[dict[st
         if created >= closes:
             continue
         reveal_record = by_submission.get(commit_record["submission_id"])
-        if reveal_record is None or parse_utc(reveal_record["created_at"]) >= reveal_ends:
+        if reveal_record is None:
+            continue
+        revealed_at = parse_utc(reveal_record["created_at"])
+        if revealed_at < closes or revealed_at >= reveal_ends:
             continue
         hotkey = commit_record["miner_hotkey"]
         current = latest.get(hotkey)
@@ -301,6 +307,8 @@ def check_commit_consistency(
             reveal_record=reveal_record,
             question=protocol_question(question),
         )
+        if parse_utc(reveal_record["created_at"]) < parse_utc(question["closes_at"]):
+            errors.append("reveal created before closes_at")
     except ProtocolError as exc:
         errors.append(f"reveal: {exc}")
     return errors

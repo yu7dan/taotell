@@ -166,6 +166,7 @@ def cmd_verify(store: Store, args: argparse.Namespace) -> int:
 
 def cmd_consensus(store: Store, args: argparse.Namespace) -> int:
     question = _question_document(store, args.question)
+    from .eligibility import annotate
     from .submission import revealed_submissions
 
     rows = [
@@ -176,7 +177,14 @@ def cmd_consensus(store: Store, args: argparse.Namespace) -> int:
         }
         for item in revealed_submissions(store, question)
     ]
-    _print({"ok": True, "consensus": consensus_view(args.question, rows, stake_cap_tao=args.stake_cap)})
+    _print(
+        {
+            "ok": True,
+            "consensus": consensus_view(
+                args.question, annotate(store, question, rows), stake_cap_tao=args.stake_cap
+            ),
+        }
+    )
     return 0
 
 

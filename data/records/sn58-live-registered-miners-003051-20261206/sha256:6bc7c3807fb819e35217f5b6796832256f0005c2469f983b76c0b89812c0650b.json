@@ -1,0 +1,43 @@
+{
+  "anchor": {
+    "block_hash": "0x6b30b23251e8ac6ade8cd3d1e5f2d0dd9db74d26a9952517729bd8837ae1be7a",
+    "block_number": 9659406,
+    "chain_id": "mainnet"
+  },
+  "attestations": [
+    {
+      "payload_sha256": "sha256:7d95efac6b89f1976fd2125a8ce9e656eef9520c9acc55b8885ab1d01f9225e5",
+      "scheme": "sr25519",
+      "signature_hex": "0xac47527329ef26c5b1618e3138ba7beaae174d96c2874b202abf69189e5ab0275ba9fdb78218b79ea6a40cfab4d6ee49c32d0f6bd1a1e3ab3dd66093f2534283",
+      "validator_hotkey": "5D897YmZTX6wTr9yLtikgDv45LH4HJJbtcUEBubVVmThR6TP"
+    }
+  ],
+  "chain_id": "mainnet",
+  "dispute_window_ends_at": "2026-12-06T00:31:35.699132Z",
+  "finalized_at": null,
+  "id": "sha256:6bc7c3807fb819e35217f5b6796832256f0005c2469f983b76c0b89812c0650b",
+  "observed": {
+    "raw": "546",
+    "value": 546
+  },
+  "outcome": 1,
+  "proposed_at": "2026-12-06T00:31:35.699132Z",
+  "question_id": "sn58-live-registered-miners-003051-20261206",
+  "schema": 2,
+  "signature": {
+    "payload_sha256": "sha256:47934ba04062b555c2707bce061b8f17bc0a6241a2c724242be028ecefb2b7fb",
+    "scheme": "sr25519",
+    "signature_hex": "0x3c6d0c15fb10bf7d471e2a4b9d73fe78ff406ff36d2e264dc4f1801525189502020e27490148fdc3a3aa2736caf795e01785d6176795ce72f8134e3f20f64681",
+    "signer_hotkey": "5D897YmZTX6wTr9yLtikgDv45LH4HJJbtcUEBubVVmThR6TP"
+  },
+  "source_snapshot": {
+    "path": "data/snapshots/2026-12-06-signed-003051.json",
+    "sha256": "sha256:86f80e76bbbc667ae5be73968becb9496aa98c34b118d1d0b287dc76c1846fe5",
+    "state_hash": "sha256:e332f70ca996734929223fd8c3fb56812e37e285891822fc61ad46aee93df08c"
+  },
+  "status": "proposed",
+  "supersedes": null,
+  "type": "resolution",
+  "void": false,
+  "void_reason": null
+}

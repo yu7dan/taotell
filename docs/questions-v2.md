@@ -9,7 +9,7 @@ settle 12/24).
 
 - Question files: `data/questions/*.json` (10 files, schema 2)
 - Baseline artifact: `data/baselines/mainnet/9659014.json`,
-  sha256 `sha256:5684e2a3be6c1ec2ded86b1beeb4d5fc6b43c4960209dc1ab27182ed284b5b3d`,
+  sha256 `sha256:5a5d3576704cdcb1e0b9e5dea8d8b59e6f87e859b95728b564c704f59322bcf4`,
   block `9659014`, hash `0x4d0de1a3e6695d10538a9f7c2a1c6e385d1c91e267602c2874625191bdcbfdbc`
 - Validator + settler code: `src/taotell/mechanism/questions_v2.py`
 - Baselines code: `src/taotell/mechanism/baseline.py`
@@ -23,7 +23,7 @@ daily candle; nothing is copied from the old 12/04 scan.
 | Draft problem (P0 review) | v2 fix |
 |---|---|
 | `registered_miners`, `validators`, `emission_total`, `top1_of_earning` are not storage items | exact items: `SubnetworkN`, `ValidatorPermit`, `Emission`, `Incentive` |
-| Q2 threshold 300 is above the 256 UID cap | Q2 threshold is 250, strictly below `MaxAllowedUids[130] = 256` |
+| Q2 threshold 300 is above the netuid 130 UID cap | Q2 moved to netuid 58: 600 UIDs, between baseline 546 and `MaxAllowedUids[58] = 1024` |
 | `validators` was undefined | Q7 counts `ValidatorPermit == true` and publishes the vector length |
 | floats in storage | fixed point only: uids / rao / bp / price_e8 |
 | close/reveal/settle order unsafe | `closes_at < reveal_ends_at < resolves_at`, and the outcome is unobservable before `reveal_ends_at` |
@@ -58,9 +58,9 @@ state and guess; what must not exist is the resolution value itself. The
 selective-reveal attack -- commit, then reveal only if the current state looks
 favourable -- is handled by v2's rule that a committed-but-unrevealed
 submission is invalid and triggers the one-question cooldown (interfaces v2
-§2/§3). Q2 is the weakest question on this axis because its threshold is
-already met; it is kept as a retention question and the cooldown is the
-mitigation.
+§2/§3). Q2 is the weakest question on this axis because its threshold (600) is
+close to the baseline (546); the next-round cooldown is the mitigation for a
+miner that commits and then withholds its reveal.
 
 ## 3. Units, rounding, equality
 
@@ -86,8 +86,9 @@ candle per price pair. Rebuild command (block pinned, so it is reproducible):
 
 ```sh
 PYTHONPATH=src python -m taotell.mechanism.cli baseline \
-  --network mainnet --block 9659014 \
-  --netuids 42,130,129,34,11,18,64,22 \
+  --network mainnet --endpoint wss://archive.chain.opentensor.ai:443 \
+  --block 9659014 \
+  --netuids 42,130,129,34,11,18,64,22,58 \
   --pairs TAO_USDT,BTC_USDT --candle-date 2026-12-04
 ```
 
@@ -166,7 +167,7 @@ block 9659014; "baseline result" is the v2 settler run against that block.
 | # | id | selector (pallet::item, netuid) | baseline block | rule | unit | threshold | baseline | baseline result |
 |---|---|---|---|---|---|---|---|---|
 | Q1 | `sn42-uids-450-20261224` | `SubtensorModule::SubnetworkN`, 42 | 9659014 | `>=` | uids | 450 | 414 | NO |
-| Q2 | `sn130-uids-250-20261224` | `SubtensorModule::SubnetworkN`, 130 | 9659014 | `>=` | uids | 250 | 256 (cap 256) | YES |
+| Q2 | `sn58-uids-600-20261224` | `SubtensorModule::SubnetworkN`, 58 | 9659014 | `>=` | uids | 600 | 546 (cap 1024) | NO |
 | Q3 | `sn129-uids-250-20261224` | `SubtensorModule::SubnetworkN`, 129 | 9659014 | `>=` | uids | 250 | 209 | NO |
 | Q4 | `sn34-top1-emission-5000-20261224` | `SubtensorModule::Emission`, 34 | 9659014 | `<=` | bp | 5000 | 4571 | YES |
 | Q5 | `sn11-top1-emission-4500-20261224` | `SubtensorModule::Emission`, 11 | 9659014 | `>=` | bp | 4500 | 4296 | NO |
@@ -194,21 +195,18 @@ comparison itself is covered by a unit test with a matching, closed candle.
 - Equality at 450 = YES. VOID: `netuid_missing`, `storage_item_missing`.
 - Why: 2,500-slot subnet at 414; growth is the open question.
 
-### Q2 — sha (netuid 130) stays within its 256-UID cap
+### Q2 — subnet 58 (netuid 58) reaches 600 registered UIDs
 
-- Selector: `SubnetworkN[130]`.
+- Selector: `SubnetworkN[58]`.
 - Rounding: exact count.
-- Baseline block 9659014: 256 and `MaxAllowedUids[130] = 256`. The draft's 300
-  was structurally impossible; the P0 review flagged it. The threshold is now
-  **250**, strictly below the cap, so both sides are reachable.
-- Equality at 250 = YES. Deregistration below 250 = NO.
+- Baseline block 9659014: 546 and `MaxAllowedUids[58] = 1024`. The draft's
+  netuid-130 question at 300 UIDs was structurally impossible; it is replaced.
+  Root chose netuid 58 at **600** UIDs, between the baseline and the cap, with
+  headroom on both sides (9.9% above 546, 41.4% below 1,024).
+- Equality at 600 = YES. Anything below 600 = NO.
 - The baseline cross-check in `questions_v2.check_against_baseline` rejects any
   `uids` threshold above `MaxAllowedUids` before a question can go live.
-- Caveat: a threshold already met at reveal time invites selective reveal. The
-  mitigation is the v2 one-question cooldown for committed-but-unrevealed
-  submissions; if root prefers a growth question, the alternative is a subnet
-  with headroom (e.g. netuid 58: 546 / 1,024). That changes the topic, so it
-  needs a decision.
+- The title uses the chain netuid only; no subnet name is guessed.
 
 ### Q3 — Microtensor (netuid 129) reaches 250 registered UIDs
 
@@ -281,7 +279,7 @@ questions correctly VOID because their candle does not exist yet):
 
 ```text
 sn42-uids-450-20261224                 414 uids      0
-sn130-uids-250-20261224                256 uids      1
+sn58-uids-600-20261224                  546 uids      0
 sn129-uids-250-20261224                209 uids      0
 sn34-top1-emission-5000-20261224      4571 bp        1
 sn11-top1-emission-4500-20261224      4296 bp        0
@@ -302,14 +300,14 @@ Tests:
 
 ```sh
 PYTHONPATH=src python -m pytest tests/mechanism/test_questions_v2.py tests/mechanism/test_baseline_v2.py -q
-# 22 passed, 2 skipped (the two live network checks)
-TAOTELL_LIVE=1 PYTHONPATH=src python -m pytest tests/mechanism -q
-# 152 passed: the full mechanism suite, including the live block/candle re-reads
+# 140 passed: the full mechanism suite
+uv run pytest -q
 ```
 
-The live test skips rather than fails if a non-archive node has pruned block
-9659014; the offline test recomputes every derived value from the committed
-artifact, so the settlement path is still covered without network.
+The chain state at block 9659014 is served by
+`wss://archive.chain.opentensor.ai:443`; the default entrypoint has pruned it.
+The offline test recomputes every derived value from the committed artifact, so
+the settlement path is still covered without network.
 
 ## 8. Contract deltas that need root approval
 
@@ -337,8 +335,9 @@ implemented in `docs/interfaces.md` or the v1 pipeline yet.
    canonical-JSON `sha256` seal (the only storage code implemented today), not
    the v2 signed record envelope. If G2 requires signed v2 records, this is a
    migration, not a silent change.
-7. **Q2 framing** is retention at the cap. A literal growth question on netuid
-   130 is impossible until its `MaxAllowedUids` rises above 256.
+7. **Q2 moved to netuid 58.** Netuid 130 is at its 256-UID cap, so the
+   300-UID growth question was impossible. Netuid 58 has 546 / 1,024 at the
+   same pinned block; the approved threshold is 600 UIDs.
 
 ## 9. Not in this change
 

@@ -197,7 +197,7 @@ def test_cli_validates_and_settles_the_v2_question_registry(capsys):
     assert not any(out["baseline_checks"].values())
     by_id = {item["question_id"]: item for item in out["settlements"]}
     assert by_id["sn42-uids-450-20261224"]["outcome"] == 0
-    assert by_id["sn130-uids-250-20261224"]["outcome"] == 1
+    assert by_id["sn58-uids-600-20261224"]["outcome"] == 0
     assert by_id["taousdt-close-150-20261225"]["void"] is True
 
 

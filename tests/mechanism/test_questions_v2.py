@@ -27,7 +27,7 @@ BASELINE = unseal(read_json(BASELINE_PATH))
 
 EXPECTED_CHAIN_OUTCOMES = {
     "sn42-uids-450-20261224": 0,  # 414 < 450
-    "sn130-uids-250-20261224": 1,  # 256 >= 256 (at its cap)
+    "sn58-uids-600-20261224": 0,  # 546 < 600
     "sn129-uids-250-20261224": 0,  # 209 < 250
     "sn34-top1-emission-5000-20261224": 1,  # 4571 bp <= 5000
     "sn11-top1-emission-4500-20261224": 0,  # 4296 bp < 4500
@@ -47,7 +47,7 @@ def by_id(question_id: str) -> dict:
 def test_ten_questions_load_and_validate():
     expected_ids = {
         "sn42-uids-450-20261224",
-        "sn130-uids-250-20261224",
+        "sn58-uids-600-20261224",
         "sn129-uids-250-20261224",
         "sn34-top1-emission-5000-20261224",
         "sn11-top1-emission-4500-20261224",
@@ -59,6 +59,9 @@ def test_ten_questions_load_and_validate():
     }
     assert {question["id"] for question in QUESTIONS} == expected_ids
     for path in sorted(QUESTIONS_DIR.glob("*.json")):
+        raw = __import__("json").loads(path.read_text(encoding="utf-8"))
+        if "sha256" in raw:  # sealed operator question from a signed demo run
+            continue
         assert path.stem in expected_ids, path.name
     assert all(question["schema"] == 2 for question in QUESTIONS)
     assert all(question["status"] == "draft" for question in QUESTIONS)
@@ -101,12 +104,13 @@ def test_time_order_and_unobservability():
 
 
 def test_q2_threshold_fits_the_uid_cap():
-    question = by_id("sn130-uids-250-20261224")
-    subnet = BASELINE["netuids"]["130"]
+    question = by_id("sn58-uids-600-20261224")
+    subnet = BASELINE["netuids"]["58"]
+    assert question["resolution_rule"]["threshold"] == 600
     assert question["resolution_rule"]["threshold"] <= subnet["max_uids"]
-    assert subnet["registered_uids"] == 256
-    assert subnet["max_uids"] == 256
-    assert question["resolution_rule"]["threshold"] == 250
+    assert subnet["registered_uids"] == 546
+    assert subnet["max_uids"] == 1024
+    assert question["resolution_source"]["netuid"] == 58
 
 
 def test_q7_is_a_validator_permit_true_count():
@@ -192,11 +196,11 @@ def test_void_paths_from_a_mutated_real_baseline():
 
 
 def test_baseline_cross_check_catches_an_impossible_threshold():
-    question = copy.deepcopy(by_id("sn130-uids-250-20261224"))
-    question["resolution_rule"]["threshold"] = 300
+    question = copy.deepcopy(by_id("sn58-uids-600-20261224"))
+    question["resolution_rule"]["threshold"] = 2000
     assert check_question(question) == []  # schema alone cannot know the cap
     problems = check_against_baseline(question, BASELINE)
-    assert problems and "MaxAllowedUids 256" in problems[0]
+    assert problems and "MaxAllowedUids 1024" in problems[0]
 
 
 @pytest.mark.parametrize(

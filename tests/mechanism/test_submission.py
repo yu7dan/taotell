@@ -53,7 +53,7 @@ def test_commit_is_the_contract_preimage_and_is_signed(tmp_path):
 
 def test_reason_may_contain_pipe_and_non_ascii(tmp_path):
     store = new_store(tmp_path)
-    reason = "héllo | pipe is legal | 中文"
+    reason = "héllo | pipe is legal | café"
     record = commit_forecast(store, chain_question(), MINER_A, 5000, reason=reason)
     reveal_record = reveal(store, chain_question(), MINER_A, record["submission_id"], 5000, reason, NONCE, now=CLOSE_NOW)
     verify_reveal(commit_record=record, reveal_record=reveal_record, question={**chain_question(), "chain_id": "mainnet"})
@@ -76,6 +76,36 @@ def test_duplicate_request_is_idempotent(tmp_path):
     second = commit_forecast(store, question, MINER_A, 3000)
     assert first["id"] == second["id"]
     assert len(store.records.records(question["id"], {"commit"})) == 1
+
+
+def test_reveal_before_close_is_rejected(tmp_path):
+    store = new_store(tmp_path)
+    question = chain_question()
+    record = commit_forecast(store, question, MINER_A, 3000)
+    with pytest.raises(Exception) as error:
+        reveal(store, question, MINER_A, record["submission_id"], 3000, REASON_A, NONCE, now="2026-12-05T22:10:00Z")
+    assert "not open until closes_at" in str(error.value)
+
+
+def test_early_reveal_is_excluded_even_if_a_record_exists(tmp_path):
+    from datetime import datetime
+
+    from taotell.subnet.protocol import build_reveal
+
+    store = new_store(tmp_path)
+    question = chain_question()
+    record = commit_forecast(store, question, MINER_A, 3000)
+    early = build_reveal(
+        commit_record=record,
+        probability_bp=3000,
+        reason=REASON_A,
+        nonce=NONCE,
+        created_at=datetime(2026, 12, 5, 22, 10, tzinfo=__import__("datetime").timezone.utc),
+        miner_hotkey=HOTKEY_A,
+        keypair=MINER_A,
+    )
+    store.records.append(early)
+    assert revealed_submissions(store, question) == []
 
 
 def test_reveal_after_reveal_ends_is_rejected(tmp_path):

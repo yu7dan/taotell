@@ -56,7 +56,7 @@ def build_snapshot(
     prices: dict[str, Any] = {}
     for pair in pairs:
         prices[pair] = candle_to_snapshot(daily_close(pair, candle_date))
-    return {
+    payload = {
         "schema": 1,
         "date": date,
         "captured_at": captured,
@@ -65,6 +65,23 @@ def build_snapshot(
         "subnets": chain["subnets"],
         "prices": prices,
     }
+    return _integer_only(payload)
+
+
+_FLOAT_DISPLAY_FIELDS = {"emission_total", "top1_of_earning", "close"}
+
+
+def _integer_only(value: Any) -> Any:
+    """Drop legacy float display fields; the exact integers stay in ``_rao``."""
+    if isinstance(value, dict):
+        return {
+            key: _integer_only(item)
+            for key, item in value.items()
+            if key not in _FLOAT_DISPLAY_FIELDS
+        }
+    if isinstance(value, list):
+        return [_integer_only(item) for item in value]
+    return value
 
 
 def collect_and_save(
