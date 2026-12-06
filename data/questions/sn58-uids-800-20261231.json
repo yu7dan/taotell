@@ -1,0 +1,43 @@
+{
+  "category": "subnet-growth",
+  "closes_at": "2026-12-30T12:00:00Z",
+  "id": "sn58-uids-800-20261231",
+  "opens_at": "2026-12-24T00:00:00Z",
+  "resolution_anchor": {
+    "at": "2026-12-31T00:00:00Z",
+    "chain_id": "mainnet",
+    "kind": "block_time",
+    "selection": "first_block_at_or_after"
+  },
+  "resolution_rule": {
+    "kind": "threshold",
+    "op": ">=",
+    "threshold": 800,
+    "unit": "uids"
+  },
+  "resolution_source": {
+    "chain_id": "mainnet",
+    "item": "SubnetworkN",
+    "kind": "chain",
+    "netuid": 58,
+    "pallet": "SubtensorModule"
+  },
+  "resolves_at": "2026-12-31T00:00:00Z",
+  "reveal_ends_at": "2026-12-30T18:00:00Z",
+  "schema": 2,
+  "status": "draft",
+  "title": "Will subnet 58 (netuid 58) reach 800 registered UIDs at 2026-12-31T00:00:00Z?",
+  "void_conditions": [
+    {
+      "at": "anchor",
+      "kind": "netuid_missing",
+      "netuid": 58
+    },
+    {
+      "at": "anchor",
+      "item": "SubnetworkN",
+      "kind": "storage_item_missing",
+      "netuid": 58
+    }
+  ]
+}

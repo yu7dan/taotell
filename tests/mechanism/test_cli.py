@@ -192,12 +192,15 @@ def test_cli_validates_and_settles_the_v2_question_registry(capsys):
         ],
     )
     assert code == 0 and out["ok"] is True
-    assert out["count"] == 10 and len(out["settlements"]) == 10
+    assert out["count"] == 20 and len(out["settlements"]) == 20
     assert not any(out["baseline_checks"].values())
     by_id = {item["question_id"]: item for item in out["settlements"]}
     assert by_id["sn42-uids-450-20261224"]["outcome"] == 0
     assert by_id["sn58-uids-600-20261224"]["outcome"] == 0
+    assert by_id["sn42-uids-700-20261231"]["outcome"] == 0
+    assert by_id["sn18-top1-incentive-5500-20261231"]["outcome"] == 1
     assert by_id["taousdt-close-150-20261225"]["void"] is True
+    assert by_id["taousdt-close-160-20270101"]["void"] is True
 
 
 def test_bootstrap_hotkeys_are_valid_and_deterministic():
