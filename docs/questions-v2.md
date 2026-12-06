@@ -1,13 +1,13 @@
-# Questions v2 — 10 machine-settleable questions
+# Questions v2 — 20 machine-settleable questions (wave 1 + wave 2)
 
 Status: proposal for root approval · 2026-12-06 · owner: mechanism (B)
 
 This file replaces `docs/questions.md` (which stays as a draft placeholder) for
 implementation purposes. It is written against `docs/interfaces.md` v2 and the
-plan's re-dated first wave (open 12/17, close 12/23 12:00, reveals 12:00–18:00,
-settle 12/24).
+plan's two waves (wave 1 open 12/17, close 12/23; wave 2 open 12/24, close
+12/30).
 
-- Question files: `data/questions/*.json` (exactly 10 files, schema 2)
+- Question files: `data/questions/*.json` (exactly 20 files, schema 2)
 - Live smoke/demo artifacts: `data/demo/` (never in `data/questions`)
 - Baseline artifact: `data/baselines/mainnet/9659014.json`,
   sha256 `sha256:5a5d3576704cdcb1e0b9e5dea8d8b59e6f87e859b95728b564c704f59322bcf4`,
@@ -33,6 +33,8 @@ daily candle; nothing is copied from the old 12/04 scan.
 
 ## 2. Time template
 
+### Wave 1 (Q1–Q10)
+
 | Phase | Chain questions | Price questions |
 |---|---|---|
 | opens_at | 2026-12-17T00:00:00Z | 2026-12-17T00:00:00Z |
@@ -40,6 +42,28 @@ daily candle; nothing is copied from the old 12/04 scan.
 | reveal_ends_at | 2026-12-23T18:00:00Z | 2026-12-23T18:00:00Z |
 | resolves_at | 2026-12-24T00:00:00Z | 2026-12-25T00:05:00Z |
 | anchor | first finalized block at/after resolves_at | daily candle opening 2026-12-24T00:00:00Z, closed at 2026-12-25T00:00:00Z |
+
+### Wave 2 (Q11–Q20)
+
+| Phase | Chain questions | Price questions |
+|---|---|---|
+| opens_at | 2026-12-24T00:00:00Z | 2026-12-24T00:00:00Z |
+| closes_at | 2026-12-30T12:00:00Z | 2026-12-30T12:00:00Z |
+| reveal_ends_at | 2026-12-30T18:00:00Z | 2026-12-30T18:00:00Z |
+| resolves_at | 2026-12-31T00:00:00Z | 2027-01-01T00:05:00Z |
+| anchor | first finalized block at/after resolves_at | daily candle opening 2026-12-31T00:00:00Z, closed at 2027-01-01T00:00:00Z |
+
+### Settlement window for G3
+
+The contract default dispute window is 24 hours. The G3 settlement runs for
+wave 1 and wave 2 use `--dispute-window-hours 2`, so a chain question resolving
+at 2026-12-24T00:00:00Z is `finalized` by 02:00Z and G3 stays on 12/24; the
+same choice makes wave 2 finalized by 2026-12-31T02:00:00Z. This is a deliberate
+run parameter, not a claim that the default is 48 hours or that scores appear
+before finalization. If a dispute is expected, drop the override and wait the
+full 24 hours.
+
+
 
 Why the price questions resolve one day later: their settlement candle **opens**
 at 2026-12-24T00:00:00Z, after `reveal_ends_at`. If the candle opened on 12/23,
@@ -143,6 +167,20 @@ If `sum(v) == 0` the share is undefined and the question is VOID
 same pinned block, and `check_against_baseline` recomputes the share; a question
 whose threshold came from an Incentive baseline is rejected.
 
+### `incentive_top1_share_bp` (item `Incentive`, unit `bp`)
+
+Wave 2 Q18 uses the `Incentive` vector explicitly. This is **not** a second
+baseline for the frozen `top1_of_earning` metric; the question declares item
+`Incentive`, formula `incentive_top1_share_bp`, and its threshold is computed
+from the same pinned block's `Incentive` values. The Emission formula above
+remains the default for concentration questions. Never pair an Incentive
+question with an Emission threshold.
+
+`Incentive[netuid]` is a `Vec<u16>` (0..65535); the selector is
+`round_half_up(10000 * max(v) / sum(v))`. At block 9659014 netuid 18 has
+`max = 38624`, `sum = 65515`, so the share is 5895 bp. If `sum == 0` the
+question is VOID (`undefined_share`).
+
 ### `validator_permit_true_count` (item `ValidatorPermit`, unit `uids`)
 
 `ValidatorPermit[netuid]` is a `Vec<bool>` aligned with UIDs. The selector is
@@ -187,6 +225,38 @@ The price rows show VOID at the baseline on purpose: the settlement candle
 (12/24) does not exist yet, so the only honest baseline read is the previous
 closed candle. The settler returns `exchange_candle_missing`; the price
 comparison itself is covered by a unit test with a matching, closed candle.
+
+### Wave 2 (Q11–Q20)
+
+Wave 2 opens after wave 1 closes and uses the same pinned baseline block
+9659014. Chain rows resolve at the first block at/after 2026-12-31T00:00:00Z;
+price rows use the daily candle opening 2026-12-31T00:00:00Z (closed
+2027-01-01T00:00:00Z) and resolve at 2027-01-01T00:05:00Z.
+
+| # | id | selector (pallet::item, netuid) | rule | unit | threshold | baseline | baseline result |
+|---|---|---|---|---|---|---|---|
+| Q11 | `sn42-uids-700-20261231` | `SubnetworkN`, 42 | `>=` | uids | 700 | 414 (cap 2500) | NO |
+| Q12 | `sn58-uids-800-20261231` | `SubnetworkN`, 58 | `>=` | uids | 800 | 546 (cap 1024) | NO |
+| Q13 | `sn64-validators-25-20261231` | `ValidatorPermit`, 64 | `>=` | uids | 25 | 20 | NO |
+| Q14 | `sn11-validators-10-20261231` | `ValidatorPermit`, 11 | `>=` | uids | 10 | 8 | NO |
+| Q15 | `sn18-emission-1500tao-20261231` | `Emission`, 18 | `>=` | rao | 1 500 000 000 000 | 1 476 008 230 302 | NO |
+| Q16 | `sn34-emission-295p5tao-20261231` | `Emission`, 34 | `>=` | rao | 295 500 000 000 | 295 201 646 961 | NO |
+| Q17 | `sn42-top1-emission-2500-20261231` | `Emission`, 42 | `>=` | bp | 2500 | 2313 | NO |
+| Q18 | `sn18-top1-incentive-5500-20261231` | `Incentive`, 18 | `>=` | bp | 5500 | 5895 | YES |
+| Q19 | `taousdt-close-160-20270101` | Gate.io `TAO_USDT` close | `>=` | price_e8 | 16 000 000 000 | 14 340 000 000 (12/04) | candle not yet open → VOID |
+| Q20 | `btcusdt-close-48000-20270101` | Gate.io `BTC_USDT` close | `>=` | price_e8 | 4 800 000 000 000 | 4 548 600 000 000 (12/04) | candle not yet open → VOID |
+
+Every chain row reads block 9659014. The growth question Q11 (netuid 42,
+414 / 2,500) and Q12 (netuid 58, 546 / 1,024) both leave large headroom below
+`MaxAllowedUids`; neither repeats the cap-hugging mistake from the original Q2.
+Q19/Q20 thresholds are round numbers above the pinned 12/04 reference closes
+(143.4 TAO and 45,486 USDT); the actual 12/31 candle does not exist at baseline
+time, so the settler reports `exchange_candle_missing` by design.
+
+The wave-2 baseline cross-check is the same command as wave 1 and covers all 20
+files; `check_against_baseline` rejects a `uids` threshold above
+`MaxAllowedUids` and recomputes every derived share. No new baseline artifact is
+needed because every selector used by wave 2 already exists at block 9659014.
 
 ### Q1 — CADmind (netuid 42) reaches 450 registered UIDs
 
@@ -265,9 +335,40 @@ comparison itself is covered by a unit test with a matching, closed candle.
   (4 548 600 000 000), so the threshold is live, not already decided.
 - VOID: same two candle conditions.
 
+### Wave 2 threshold basis
+
+- **Q11 — netuid 42 reaches 700 UIDs (growth).** Baseline 414 / cap 2,500;
+  700 is 69% above baseline and 1,800 below the cap, so both sides are
+  reachable. VOID: `netuid_missing`, `storage_item_missing` on `SubnetworkN`.
+- **Q12 — netuid 58 reaches 800 UIDs (growth).** Baseline 546 / cap 1,024; 800
+  is 46% above baseline and 224 below the cap. Same VOID conditions.
+- **Q13 — netuid 64 reaches 25 validator permits.** Baseline count(true) = 20
+  out of 256; 25 is above baseline and far below the vector length. VOID:
+  `netuid_missing`, `storage_item_missing` on `ValidatorPermit`.
+- **Q14 — netuid 11 reaches 10 validator permits.** Baseline = 8 out of 256.
+  Same VOID conditions.
+- **Q15 — netuid 18 keeps at least 1,500 TAO emission sum.** Baseline
+  1,476,008,230,302 rao; 1,500,000,000,000 rao is 1.6% above baseline. VOID:
+  `netuid_missing`, `storage_item_missing` on `Emission`.
+- **Q16 — netuid 34 keeps at least 295.5 TAO emission sum.** Baseline
+  295,201,646,961 rao; 295,500,000,000 rao is 0.1% above baseline.
+- **Q17 — netuid 42 raises top-1 emission share to 2,500 bp.** Baseline
+  2,313 bp, so the threshold is 187 bp above baseline. VOID adds
+  `undefined_share` when the emission sum is zero.
+- **Q18 — netuid 18 keeps top-1 incentive share at 5,500 bp.** Baseline
+  `Incentive` share 5,895 bp (`max 38,624`, `sum 65,515`), so 5,500 is 395 bp
+  below baseline. This is the only wave-2 question on the Incentive vector; it
+  is labelled explicitly and never mixed with an Emission threshold.
+- **Q19 — TAO/USDT closes at or above 160.00.** Pinned 12/04 reference close
+  143.4 (14,340,000,000 e8); threshold 16,000,000,000 e8 is a round level above
+  the reference. The 12/31 candle is the only settlement source.
+- **Q20 — BTC/USDT closes at or above 48,000.00.** Pinned 12/04 reference close
+  45,486 (4,548,600,000,000 e8); threshold 4,800,000,000,000 e8 is above the
+  reference. Same candle VOID conditions.
+
 ## 7. Machine settlement
 
-Validate the ten files and settle them against the pinned baseline:
+Validate the twenty files and settle them against the pinned baseline:
 
 ```sh
 PYTHONPATH=src python -m taotell.mechanism.cli questions-v2 \
@@ -275,8 +376,9 @@ PYTHONPATH=src python -m taotell.mechanism.cli questions-v2 \
   --baseline data/baselines/mainnet/9659014.json
 ```
 
-Result on 2026-12-05 (all ten validated; eight chain settlements, two price
-questions correctly VOID because their candle does not exist yet):
+Result on 2026-12-05 (all twenty validated; wave-1 and wave-2 chain questions
+settle against block 9659014, while all four price questions correctly VOID
+because their settlement candles do not exist yet):
 
 ```text
 sn42-uids-450-20261224                 414 uids      0
@@ -289,6 +391,16 @@ sn64-validators-21-20261224             20 uids      0
 sn22-emission-295-20261224       294529544828 rao     0
 taousdt-close-150-20261225          VOID exchange_candle_missing
 btcusdt-close-45000-20261225        VOID exchange_candle_missing
+sn42-uids-700-20261231                 414 uids      0
+sn58-uids-800-20261231                 546 uids      0
+sn64-validators-25-20261231             20 uids      0
+sn11-validators-10-20261231              8 uids      0
+sn18-emission-1500tao-20261231 1476008230302 rao     0
+sn34-emission-295p5tao-20261231 295201646961 rao     0
+sn42-top1-emission-2500-20261231      2313 bp        0
+sn18-top1-incentive-5500-20261231     5895 bp        1
+taousdt-close-160-20270101          VOID exchange_candle_missing
+btcusdt-close-48000-20270101        VOID exchange_candle_missing
 ```
 
 Question files are plain schema-2 JSON, not v1 sealed artifacts; they are
@@ -302,7 +414,7 @@ Tests:
 
 ```sh
 PYTHONPATH=src python -m pytest tests/mechanism/test_questions_v2.py tests/mechanism/test_baseline_v2.py -q
-# 144 passed, 1 xfailed: full mechanism suite
+# 162 passed: full suite
 uv run pytest -q
 ```
 
