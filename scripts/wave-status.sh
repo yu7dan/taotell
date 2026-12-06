@@ -2,7 +2,7 @@
 # Wave health check: heartbeat age, per-question lifecycle counts, errors, weights
 # state and each miner's last action.
 #
-#   scripts/wave-status.sh [--data data] [--max-age 180] [--chain] [--json]
+#   scripts/wave-status.sh [--data data] [--max-age 180] [--chain] [--network test] [--json]
 #
 # Exit codes: 0 healthy, 1 heartbeat missing/stale or errors non-empty, 2 usage.
 # --chain also reads testnet state (timelocked weight commits + Weights[674]) and
@@ -16,11 +16,13 @@ DATA="data"
 MAX_AGE=180
 CHAIN=0
 JSON=0
+NETWORK="test"
 while [ $# -gt 0 ]; do
   case "$1" in
     --data) DATA="$2"; shift 2 ;;
     --max-age) MAX_AGE="$2"; shift 2 ;;
     --chain) CHAIN=1; shift ;;
+    --network) NETWORK="$2"; shift 2 ;;
     --json) JSON=1; shift ;;
     *) echo "unknown flag $1" >&2; exit 2 ;;
   esac
@@ -29,7 +31,7 @@ done
 PY="${PY:-.venv/bin/python}"
 [ -x "$PY" ] || PY=python3
 
-"$PY" - "$DATA" "$MAX_AGE" "$CHAIN" "$JSON" <<'PYEOF'
+"$PY" - "$DATA" "$MAX_AGE" "$CHAIN" "$JSON" "$NETWORK" <<'PYEOF'
 import json
 import os
 import sys
@@ -40,6 +42,7 @@ data = Path(sys.argv[1])
 max_age = float(sys.argv[2])
 check_chain = sys.argv[3] == "1"
 as_json = sys.argv[4] == "1"
+network = sys.argv[5]
 runtime = data / "runtime"
 
 
@@ -172,7 +175,7 @@ if check_chain:
         import bittensor as bt
 
         async def read_chain():
-            async with bt.Subtensor(network="test") as client:
+            async with bt.Subtensor(network=network) as client:
                 return (
                     await client.weights.weights(netuid=674),
                     await client.weights.timelocked_weight_commits(netuid=674),
@@ -186,8 +189,9 @@ if check_chain:
             "revealed_row": {str(uid): {str(dest): round(weight, 6) for dest, weight in row.items()}
                              for uid, row in (rows or {}).items()},
         }
-    except Exception as error:  # noqa: BLE001 - report, do not fail the offline checks
+    except Exception as error:  # noqa: BLE001 - report as a failure, not a silent note
         weights_report["chain"] = {"error": f"{type(error).__name__}: {error}"}
+        problems.append(f"chain check failed: {type(error).__name__}: {error}")
 report["weights"] = weights_report
 
 # miners: last action per identity

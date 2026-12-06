@@ -95,6 +95,7 @@ commit or reveal window cannot be recovered).
 scripts/wave-status.sh                 # human summary; exit 1 when unhealthy
 scripts/wave-status.sh --json          # same data, machine readable
 scripts/wave-status.sh --chain         # also reads Weights[674] + pending commits
+scripts/wave-status.sh --chain --network test   # network for the chain read (default test)
 ```
 
 It reports the heartbeat age (`last_poll_at`), per-question lifecycle counts
@@ -140,9 +141,9 @@ The committed `web/` is a pinned snapshot, not a live view.
 | **12/17 08:00** | 12/17 00:00 | Wave 1 opens. `scripts/wave-run.sh start`; confirm `scripts/wave-status.sh` shows 10 `open` (wave 1) and 10 `scheduled` (wave 2) |
 | 12/23 20:00 | 12/23 12:00 | Wave 1 close. `wave-status.sh` must show 10 `locked`; watch commits stop, then 10 `resolving` |
 | 12/23 23:00 | 12/23 15:00 | Reveals land; `wave-status.sh` shows reveal counts per miner, no errors |
-| 12/24 10:00 | 12/24 02:00 | Chain questions finalized (2h dispute). Expect 10 `finalized`/`scored`; run `uv run taotell verify --all --data data`; check `data/runtime/weights.json` and `wave-status.sh --chain` |
-| 12/25 10:05 | 12/25 02:05 | Wave 1 price questions finalized (candle 12/24 close + 2h). Price settlements go through `price_waiting` -> finalized; verify again |
 | **12/24 08:00** | 12/24 00:00 | Wave 2 opens. `wave-status.sh` shows the second 10 `open`; miners commit only after `opens_at` |
+| 12/24 10:00 | 12/24 02:00 | Wave 1 chain questions finalized (2h dispute). Expect 10 `finalized`/`scored`; run `uv run taotell verify --all --data data`; check `data/runtime/weights.json` and `wave-status.sh --chain` |
+| 12/25 10:05 | 12/25 02:05 | Wave 1 price questions finalized (candle 12/24 close + 2h). Price settlements go through `price_waiting` -> finalized; verify again |
 | 12/30 20:00 | 12/30 12:00 | Wave 2 close; 12/31 02:00Z chain finalize; 12/31 10:00 CST verify |
 | 01/01 10:05 | 01/01 02:05 | Wave 2 price questions finalized (candle 12/31 close + 2h); final verify and site rebuild |
 | 01/12 23:59 | 01/12 15:59 | HackQuest submission deadline (CST); freeze code, no functional edits after this |
@@ -169,6 +170,11 @@ weights).
   validator against the same store.
 - Price candle still open or missing: the runtime waits and retries; a missing
   candle with a declared VOID condition becomes VOID, not a crash.
+- Stale pid file or PID reuse: `wave-run.sh stop` verifies the recorded pid's
+  start time and command line before signalling; on a mismatch it refuses to
+  kill, removes the stale file and exits 1. Run `start` again.
+- Two supervisors at once: `start`/`stop` take an atomic mkdir lock
+  (`data/runtime/.wave.lock`); the second one exits 1 instead of double-running.
 - Weight commit pending: leave it; a new commit would reset the reveal. The
   runtime skips while pending.
 - NetUID deregistered or the subnet unreachable: stop and re-evaluate; do not
