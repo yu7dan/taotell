@@ -139,6 +139,12 @@ class ChainPort(Protocol):
         self, netuid: int, u16: dict[str, int], wallet: Any
     ) -> dict[str, Any]: ...
 
+    async def pending_weight_commit(self, netuid: int, hotkey: str) -> bool: ...
+
+    async def revealed_weights(self, netuid: int) -> dict[int, dict[int, float]]: ...
+
+    async def uids_for(self, netuid: int, hotkeys: list[str]) -> dict[str, int]: ...
+
 
 class SubnetChainPort:
     """Default port: one short-lived :class:`SubnetChain` connection per call.
@@ -245,6 +251,35 @@ class SubnetChainPort:
     ) -> dict[str, Any]:
         return await self._with_chain(lambda chain: chain.set_weights(netuid, u16, wallet))
 
+    async def pending_weight_commit(self, netuid: int, hotkey: str) -> bool:
+        async def read(chain: Any) -> bool:
+            commits = await chain.client.weights.timelocked_weight_commits(netuid=netuid)
+            for entries in (commits or {}).values():
+                for entry in entries or []:
+                    if entry.get("hotkey") == hotkey:
+                        return True
+            return False
+
+        return await self._retry(lambda: self._with_chain(read))
+
+    async def revealed_weights(self, netuid: int) -> dict[int, dict[int, float]]:
+        async def read(chain: Any) -> dict[int, dict[int, float]]:
+            rows = await chain.client.weights.weights(netuid=netuid)
+            return {
+                int(validator_uid): {int(dest): float(weight) for dest, weight in row.items()}
+                for validator_uid, row in (rows or {}).items()
+            }
+
+        return await self._retry(lambda: self._with_chain(read))
+
+    async def uids_for(self, netuid: int, hotkeys: list[str]) -> dict[str, int]:
+        async def read(chain: Any) -> dict[str, int]:
+            metagraph = await chain.metagraph(netuid)
+            wanted = set(hotkeys)
+            return {n.hotkey: int(n.uid) for n in metagraph.neurons if n.hotkey in wanted}
+
+        return await self._retry(lambda: self._with_chain(read))
+
 
 # --- price source -----------------------------------------------------------
 
@@ -254,6 +289,22 @@ class SubnetChainPort:
 
 class PriceResolutionPending(RuntimeError):
     """Price question reached resolves_at but the mechanism resolver is not merged."""
+
+
+def _weights_match(
+    revealed_row: dict[int, float], u16: dict[str, int], uids: dict[str, int]
+) -> bool:
+    """Compare an on-chain weight row with our u16 vector (normalized 0..1)."""
+    expected = {
+        uids[hotkey]: value for hotkey, value in u16.items() if hotkey in uids and value > 0
+    }
+    total = sum(expected.values())
+    if not expected or total <= 0:
+        return False
+    normalized = {uid: value / total for uid, value in expected.items()}
+    if set(revealed_row) != set(normalized):
+        return False
+    return all(abs(revealed_row[uid] - normalized[uid]) < 1e-3 for uid in normalized)
 
 
 CHAIN_NETWORKS: dict[str, str] = {
@@ -620,6 +671,31 @@ class RuntimeValidator:
         same_vector = previous.get("u16") == weights.u16
         last_block = int(previous.get("block_number") or 0)
         current_block = int(head["block_number"])
+
+        operator_hotkey = getattr(self.operator, "ss58_address", "")
+        if operator_hotkey and await self.chain.pending_weight_commit(self.netuid, operator_hotkey):
+            return {
+                "pushed": False,
+                "reason": "pending_reveal",
+                "u16": weights.u16,
+            }
+
+        uids = await self.chain.uids_for(self.netuid, list(weights.u16))
+        revealed = await self.chain.revealed_weights(self.netuid)
+        validator_uid = uids.get(operator_hotkey)
+        if validator_uid is None:
+            validator_uid = (await self.chain.uids_for(self.netuid, [operator_hotkey])).get(
+                operator_hotkey
+            )
+        if validator_uid is not None and _weights_match(
+            revealed.get(int(validator_uid), {}), weights.u16, uids
+        ):
+            return {
+                "pushed": False,
+                "reason": "already revealed on chain",
+                "vector": weights.u16,
+            }
+
         if same_vector and current_block - last_block < self.weight_interval_blocks:
             return {
                 "pushed": False,
