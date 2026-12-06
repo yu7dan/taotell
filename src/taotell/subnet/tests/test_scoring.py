@@ -78,16 +78,31 @@ def test_normalize_all_zero() -> None:
 
 def test_coldkey_cap_redistributes() -> None:
     weights = {"a1": 3000, "a2": 1000, "b": 2000, "c": 1000, "d": 1000, "e": 1000, "f": 1000}
-    coldkeys = {"a1": "cold-a", "a2": "cold-a"}
+    coldkeys = {hotkey: hotkey for hotkey in weights} | {"a1": "cold-a", "a2": "cold-a"}
     capped = cap_per_coldkey(weights, coldkeys, cap_bp=2000)
     assert sum(capped.values()) == 10000
     assert capped["a1"] + capped["a2"] <= 2000
     assert capped["b"] > weights["b"] or capped["c"] > weights["c"]
 
 
-def test_coldkey_cap_is_best_effort_when_every_group_is_capped() -> None:
-    capped = cap_per_coldkey({"a": 6000, "b": 4000}, {}, cap_bp=2000)
+def test_coldkey_cap_is_hard_when_every_group_is_capped() -> None:
+    # two coldkeys cannot hold 10000 bp under a 2000 bp cap: the cap wins and
+    # the vector sums to less than 10000 instead of silently exceeding it.
+    capped = cap_per_coldkey({"a": 6000, "b": 4000}, {"a": "cold-a", "b": "cold-b"}, cap_bp=2000)
+    assert capped == {"a": 2000, "b": 2000}
+
+
+def test_coldkey_cap_never_exceeds_limit_with_five_coldkeys() -> None:
+    weights = {"a": 3000, "b": 2000, "c": 2000, "d": 1500, "e": 1500}
+    coldkeys = {hotkey: hotkey for hotkey in weights}
+    capped = cap_per_coldkey(weights, coldkeys, cap_bp=2000)
+    assert max(capped.values()) <= 2000
     assert sum(capped.values()) == 10000
+
+
+def test_coldkey_cap_requires_every_coldkey() -> None:
+    with pytest.raises(ValueError):
+        cap_per_coldkey({"a": 1000, "b": 1000}, {"a": "cold-a"}, cap_bp=2000)
 
 
 def test_u16_encoding() -> None:
@@ -104,12 +119,13 @@ def test_aggregate_marks_not_ranked_below_five_questions() -> None:
     assert result.weights_bp == {}
 
 
-def test_aggregate_weights_eligible_miner() -> None:
+def test_aggregate_weights_eligible_miner_is_capped() -> None:
     rows = [row("a", 9000, question=f"q{index}") for index in range(MIN_FINALIZED_QUESTIONS)]
     result = aggregate_weights(rows, NOW)
     assert result.eligible == ["a"]
-    assert result.weights_bp == {"a": 10000}
-    assert result.u16 == {"a": 65535}
+    # one coldkey can hold at most 2000 bp of the 10000 bp budget
+    assert result.weights_bp == {"a": 2000}
+    assert result.u16 == {"a": 13107}
 
 
 def test_aggregate_equal_weights_when_raw_is_zero() -> None:
@@ -122,7 +138,7 @@ def test_aggregate_equal_weights_when_raw_is_zero() -> None:
     ]
     result = aggregate_weights(rows, NOW)
     assert result.eligible == ["a", "b"]
-    assert result.weights_bp == {"a": 5000, "b": 5000}
+    assert result.weights_bp == {"a": 2000, "b": 2000}  # hard 2000 bp per coldkey
 
 
 def test_aggregate_prefers_higher_score_and_stake() -> None:

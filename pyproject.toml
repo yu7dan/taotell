@@ -5,6 +5,9 @@ description = "TaoTell: a prediction subnet on Bittensor"
 requires-python = ">=3.11,<3.13"
 dependencies = [
     "bittensor==11.3.8",
+    # bittensor talks to the chain through websockets; on this machine the
+    # system proxy is a SOCKS proxy, which needs python-socks to connect.
+    "python-socks[asyncio]>=2.4,<4",
 ]
 
 [dependency-groups]
