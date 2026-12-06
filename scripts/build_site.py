@@ -20,8 +20,11 @@ SRC = REPO_ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from taotell.api import Dataset, site_pages  # noqa: E402  (path set above)
-from taotell.api import views  # noqa: E402
+from taotell.api import (
+    Dataset,
+    site_pages,
+    views,
+)
 
 
 def build(data_dir: Path, out_dir: Path, *, now: str | None = None) -> dict[str, object]:

@@ -1,5 +1,10 @@
 """Consensus for one question: a stake-weighted median plus the spread.
 
+TODO(merge): delegate to taotell.mechanism.aggregate.consensus — once the
+mechanism workstream lands on main, this module must call it with integer basis
+points and only convert to display floats at the edge. Until then the formula
+below is the local implementation and behaviour is unchanged.
+
 The board publishes one number per question and the question page publishes the
 spread next to it, because a median without dispersion hides disagreement.
 
@@ -16,9 +21,10 @@ Numbers here are display floats. Storage keeps fixed-point integers
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from statistics import mean as _mean
 from statistics import median as _median
-from typing import Any, Iterable
+from typing import Any
 
 DEFAULT_CAP_MULTIPLE = 3.0
 DEFAULT_MIN_CAP_TAO = 1.0

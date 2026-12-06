@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from .conftest import CHAIN_QUESTION, HOTKEY_A, HOTKEY_C, HOTKEY_D, PRICE_QUESTION
-
 from taotell.api import Dataset, views
+
+from .conftest import CHAIN_QUESTION, HOTKEY_A, HOTKEY_C, HOTKEY_D, PRICE_QUESTION
 
 
 def test_empty_board_has_no_rows_and_no_numbers(empty_dataset: Dataset) -> None:
@@ -117,7 +117,7 @@ def test_track_record_uses_only_settled_questions(settled_dataset: Dataset) -> N
     assert category["mean_brier"] == round((0.0784 + 0.2025 + 0.01) / 3, 6)
 
     leaderboard = track["leaderboard"]
-    assert [row["miner_hotkey"] for row in leaderboard][0] == HOTKEY_C
+    assert leaderboard[0]["miner_hotkey"] == HOTKEY_C
     assert all(row["ranked"] is False for row in leaderboard)
     assert track["min_ranked_questions"] == 5
 

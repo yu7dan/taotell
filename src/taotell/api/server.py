@@ -179,7 +179,7 @@ def make_handler(data_dir: str | Path, web_dir: str | Path | None = None):
         server_version = "TaoTellAPI/1"
         protocol_version = "HTTP/1.1"
 
-        def do_GET(self) -> None:  # noqa: N802 - http.server naming
+        def do_GET(self) -> None:
             parsed = urlparse(self.path)
             path = parsed.path
             first = (_segments(path) or [""])[0]
@@ -194,13 +194,13 @@ def make_handler(data_dir: str | Path, web_dir: str | Path | None = None):
             status, payload = handle(dataset, "GET", path, parsed.query)
             self._send_json(status, payload)
 
-        def do_POST(self) -> None:  # noqa: N802 - http.server naming
+        def do_POST(self) -> None:
             self._method_not_allowed()
 
-        def do_PUT(self) -> None:  # noqa: N802
+        def do_PUT(self) -> None:
             self._method_not_allowed()
 
-        def do_DELETE(self) -> None:  # noqa: N802
+        def do_DELETE(self) -> None:
             self._method_not_allowed()
 
         def _method_not_allowed(self) -> None:
@@ -236,7 +236,7 @@ def make_handler(data_dir: str | Path, web_dir: str | Path | None = None):
             self.wfile.write(body)
             return True
 
-        def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+        def log_message(self, format: str, *args: Any) -> None:
             return
 
     return Handler

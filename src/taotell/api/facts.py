@@ -71,10 +71,14 @@ ATTACK_CHECKS: list[dict[str, str]] = [
 ]
 
 LIMITS: list[str] = [
-    "v1 is operator-validator authoritative: independent validators can reproduce scores from "
-    "records, but the operator's attestation is the one used for weights.",
-    "Reference lines and thresholds in the questions are chosen by this project, not an official "
-    "standard.",
+    (
+        "v1 is operator-validator authoritative: independent validators can reproduce scores "
+        "from records, but the operator's attestation is the one used for weights."
+    ),
+    (
+        "Reference lines and thresholds in the questions are chosen by this project, not an "
+        "official standard."
+    ),
     "Attack checks are only reported as passed when a harness produced a raw result.",
 ]
 

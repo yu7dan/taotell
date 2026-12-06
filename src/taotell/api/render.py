@@ -195,8 +195,8 @@ def calibration_svg(bins: list[dict[str, Any]]) -> str:
     width, height, pad = 360, 230, 34
     plot_w = width - pad - 12
     plot_h = height - pad - 16
-    x = lambda value: pad + value * plot_w  # noqa: E731 - local scale helper
-    y = lambda value: height - pad - value * plot_h  # noqa: E731
+    x = lambda value: pad + value * plot_w
+    y = lambda value: height - pad - value * plot_h
     parts = ['<svg viewBox="0 0 360 230" role="img" aria-label="Calibration: predicted probability versus observed frequency">']
     for tick in (0, 0.25, 0.5, 0.75, 1):
         parts.append(
