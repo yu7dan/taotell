@@ -283,9 +283,11 @@ weight_bp     = normalize(raw_weight to sum 10000)
 ```
 
 - `age_days` uses the finalized time, not the submission time.
-- Per-coldkey aggregate weight is capped at `2000 bp`; excess is redistributed proportionally. The coldkey for each hotkey is resolved from the metagraph at the anchor block; it is not carried in the record.
+- Per-coldkey aggregate weight is capped at `2000 bp`; the cap is hard. Excess is redistributed only to coldkeys below the cap. If every coldkey is at the cap, the vector sums to less than 10000 and is not renormalized above the cap. The coldkey for each hotkey is resolved from the metagraph at the anchor block; it is not carried in the record.
+- A missing coldkey mapping is an error: the validator refuses to score. It never falls back to the hotkey as a synthetic coldkey.
 - If all eligible raw weights are zero, eligible miners get equal weight.
 - Miners with fewer than 5 finalized questions are `not_ranked`, not zero-scored.
+- Weights aggregate every finalized question in the store. A validator that reads only the current question cannot produce a five-question aggregate and must not set weights.
 - On-chain weight: `u16 = round(weight_bp * 65535 / 10000)`.
 
 ## 7. Trust model
