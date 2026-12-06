@@ -49,6 +49,12 @@ FORMULAS: dict[str, dict[str, str]] = {
         "nonzero_sum": "emission_sum_rao",
         "published_field": "top1_of_earning",
     },
+    "incentive_top1_share_bp": {
+        "item": "Incentive",
+        "unit": "bp",
+        "field": "incentive_top1_share_bp",
+        "nonzero_sum": "incentive_sum",
+    },
     "validator_permit_true_count": {
         "item": "ValidatorPermit",
         "unit": "uids",
@@ -313,8 +319,9 @@ def check_question(raw: dict[str, Any]) -> list[str]:
             for required in ("netuid_missing", "storage_item_missing"):
                 if required not in seen:
                     errors.append(f"void_conditions: chain questions need {required}")
-            if rule_kind == "formula" and rule.get("name") == "emission_top1_share_bp" and "undefined_share" not in seen:
-                errors.append("void_conditions: Emission share questions need undefined_share")
+            spec = FORMULAS.get(rule.get("name")) if rule_kind == "formula" else None
+            if spec and spec.get("nonzero_sum") and "undefined_share" not in seen:
+                errors.append("void_conditions: share questions need undefined_share")
         if source_kind == "exchange":
             for required in ("exchange_candle_missing", "exchange_candle_not_closed"):
                 if required not in seen:

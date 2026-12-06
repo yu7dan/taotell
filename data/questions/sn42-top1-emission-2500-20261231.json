@@ -1,0 +1,51 @@
+{
+  "category": "concentration",
+  "closes_at": "2026-12-30T12:00:00Z",
+  "id": "sn42-top1-emission-2500-20261231",
+  "opens_at": "2026-12-24T00:00:00Z",
+  "resolution_anchor": {
+    "at": "2026-12-31T00:00:00Z",
+    "chain_id": "mainnet",
+    "kind": "block_time",
+    "selection": "first_block_at_or_after"
+  },
+  "resolution_rule": {
+    "args": {},
+    "kind": "formula",
+    "name": "emission_top1_share_bp",
+    "op": ">=",
+    "threshold": 2500,
+    "unit": "bp"
+  },
+  "resolution_source": {
+    "chain_id": "mainnet",
+    "item": "Emission",
+    "kind": "chain",
+    "netuid": 42,
+    "pallet": "SubtensorModule"
+  },
+  "resolves_at": "2026-12-31T00:00:00Z",
+  "reveal_ends_at": "2026-12-30T18:00:00Z",
+  "schema": 2,
+  "status": "draft",
+  "title": "Will CADmind (netuid 42) raise its top-1 emission share to at least 25.00% at 2026-12-31T00:00:00Z?",
+  "void_conditions": [
+    {
+      "at": "anchor",
+      "kind": "netuid_missing",
+      "netuid": 42
+    },
+    {
+      "at": "anchor",
+      "item": "Emission",
+      "kind": "storage_item_missing",
+      "netuid": 42
+    },
+    {
+      "at": "anchor",
+      "item": "Emission",
+      "kind": "undefined_share",
+      "netuid": 42
+    }
+  ]
+}

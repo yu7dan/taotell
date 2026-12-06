@@ -1,0 +1,45 @@
+{
+  "category": "emission",
+  "closes_at": "2026-12-30T12:00:00Z",
+  "id": "sn34-emission-295p5tao-20261231",
+  "opens_at": "2026-12-24T00:00:00Z",
+  "resolution_anchor": {
+    "at": "2026-12-31T00:00:00Z",
+    "chain_id": "mainnet",
+    "kind": "block_time",
+    "selection": "first_block_at_or_after"
+  },
+  "resolution_rule": {
+    "args": {},
+    "kind": "formula",
+    "name": "emission_sum_rao",
+    "op": ">=",
+    "threshold": 295500000000,
+    "unit": "rao"
+  },
+  "resolution_source": {
+    "chain_id": "mainnet",
+    "item": "Emission",
+    "kind": "chain",
+    "netuid": 34,
+    "pallet": "SubtensorModule"
+  },
+  "resolves_at": "2026-12-31T00:00:00Z",
+  "reveal_ends_at": "2026-12-30T18:00:00Z",
+  "schema": 2,
+  "status": "draft",
+  "title": "Will Yugos (netuid 34) keep an emission sum of at least 295.5 TAO at 2026-12-31T00:00:00Z?",
+  "void_conditions": [
+    {
+      "at": "anchor",
+      "kind": "netuid_missing",
+      "netuid": 34
+    },
+    {
+      "at": "anchor",
+      "item": "Emission",
+      "kind": "storage_item_missing",
+      "netuid": 34
+    }
+  ]
+}
