@@ -55,6 +55,15 @@ def _processes(marker: str) -> list[int]:
     return [int(line) for line in result.stdout.split() if line.strip()]
 
 
+def _wait_for(predicate, timeout: float = 8.0, interval: float = 0.2):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if predicate():
+            return True
+        time.sleep(interval)
+    return predicate()
+
+
 def _kill_matching(marker: str) -> None:
     for pid in _processes(marker):
         try:
@@ -113,7 +122,7 @@ def test_wave_run_start_stop_is_idempotent_and_leaves_no_residue(tmp_path: Path)
             capture_output=True, text=True, cwd=ROOT, timeout=60, check=False,
         )
         assert start.returncode == 0, (start.stdout, start.stderr)
-        assert len(_processes(marker)) == 4
+        assert _wait_for(lambda: len(_processes(marker)) == 4), _processes(marker)
 
         again = subprocess.run(
             ["bash", str(WAVE_RUN), "start", "--data", str(tmp_path), "--no-caffeinate",
@@ -129,8 +138,7 @@ def test_wave_run_start_stop_is_idempotent_and_leaves_no_residue(tmp_path: Path)
             capture_output=True, text=True, cwd=ROOT, timeout=120, check=False,
         )
         assert stop.returncode == 0, (stop.stdout, stop.stderr)
-        time.sleep(0.5)
-        assert _processes(marker) == []
+        assert _wait_for(lambda: _processes(marker) == []), _processes(marker)
         assert list((tmp_path / "runtime" / "pids").glob("*.pid")) == []
     finally:
         subprocess.run(["bash", str(WAVE_RUN), "stop", "--data", str(tmp_path)], cwd=ROOT,
@@ -192,7 +200,8 @@ def _write_lock(data: Path, *, holder: int | None, age_seconds: int = 0) -> None
 def test_wave_run_recovers_a_stale_lock_with_a_dead_holder(tmp_path: Path) -> None:
     marker = "sleep 141"
     try:
-        _write_lock(tmp_path, holder=999_999)  # no such process
+        # dead holder must also be older than the short grace (30s)
+        _write_lock(tmp_path, holder=999_999, age_seconds=60)  # no such process
         start = subprocess.run(
             ["bash", str(WAVE_RUN), "start", "--data", str(tmp_path), "--no-caffeinate",
              "--stub-command", marker],
@@ -228,6 +237,43 @@ def test_wave_run_recovers_a_lock_with_an_old_mtime(tmp_path: Path) -> None:
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="wave-run is the macOS supervisor")
+def test_wave_run_refuses_a_fresh_lock_with_a_dead_holder(tmp_path: Path) -> None:
+    marker = "sleep 148"
+    try:
+        _write_lock(tmp_path, holder=999_999)  # dead, but inside the grace window
+        start = subprocess.run(
+            ["bash", str(WAVE_RUN), "start", "--data", str(tmp_path), "--no-caffeinate",
+             "--stub-command", marker],
+            capture_output=True, text=True, cwd=ROOT, timeout=60, check=False,
+        )
+        assert start.returncode == 1, (start.stdout, start.stderr)
+        assert "fresh" in start.stderr
+        assert _lock_path(tmp_path).exists()
+        assert _processes(marker) == []
+    finally:
+        _kill_matching(marker)
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="wave-run is the macOS supervisor")
+def test_wave_run_respects_a_live_holder_even_when_the_lock_is_old(tmp_path: Path) -> None:
+    """A live holder wins over mtime: stop may legitimately hold the lock a minute."""
+    marker = "sleep 149"
+    try:
+        _write_lock(tmp_path, holder=os.getpid(), age_seconds=300)
+        start = subprocess.run(
+            ["bash", str(WAVE_RUN), "start", "--data", str(tmp_path), "--no-caffeinate",
+             "--stub-command", marker],
+            capture_output=True, text=True, cwd=ROOT, timeout=60, check=False,
+        )
+        assert start.returncode == 1, (start.stdout, start.stderr)
+        assert "live process" in start.stderr
+        assert _lock_path(tmp_path).exists()
+        assert _processes(marker) == []
+    finally:
+        _kill_matching(marker)
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="wave-run is the macOS supervisor")
 def test_wave_run_refuses_a_fresh_live_lock(tmp_path: Path) -> None:
     marker = "sleep 143"
     try:
@@ -242,4 +288,34 @@ def test_wave_run_refuses_a_fresh_live_lock(tmp_path: Path) -> None:
         assert _lock_path(tmp_path).exists()  # a live lock is never removed
         assert _processes(marker) == []
     finally:
+        _kill_matching(marker)
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="wave-run is the macOS supervisor")
+def test_wave_run_stop_kills_the_whole_group_not_just_the_leader(tmp_path: Path) -> None:
+    """A stub with a background child ('sleep 300 & wait') must leave nothing."""
+    stub = tmp_path / "group-stub.sh"
+    stub.write_text("#!/bin/bash\nsleep 303 &\nwait\n", encoding="utf-8")
+    stub.chmod(0o755)
+    marker = "sleep 303"
+    try:
+        start = subprocess.run(
+            ["bash", str(WAVE_RUN), "start", "--data", str(tmp_path / "data"), "--no-caffeinate",
+             "--stub-command", str(stub)],
+            capture_output=True, text=True, cwd=ROOT, timeout=60, check=False,
+        )
+        assert start.returncode == 0, (start.stdout, start.stderr)
+        # one background sleep per component; give the group a moment to spawn
+        assert _wait_for(lambda: len(_processes(marker)) == 4), _processes(marker)
+
+        stop = subprocess.run(
+            ["bash", str(WAVE_RUN), "stop", "--data", str(tmp_path / "data")],
+            capture_output=True, text=True, cwd=ROOT, timeout=120, check=False,
+        )
+        assert stop.returncode == 0, (stop.stdout, stop.stderr)
+        # a group kill is asynchronous: poll briefly for the last child to exit
+        assert _wait_for(lambda: _processes(marker) == []), _processes(marker)
+    finally:
+        subprocess.run(["bash", str(WAVE_RUN), "stop", "--data", str(tmp_path / "data")], cwd=ROOT,
+                       capture_output=True, check=False)
         _kill_matching(marker)
