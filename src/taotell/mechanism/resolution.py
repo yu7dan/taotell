@@ -14,14 +14,13 @@ The default window is 24 hours; tests and replays pass a shorter window.
 from __future__ import annotations
 
 from datetime import datetime, timedelta
-from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
 
 from taotell.subnet.canonical import digest, format_utc, parse_utc
 from taotell.subnet.protocol import seal, sign_body, verify_record
 
-from .questions_v2 import settle
+from .questions_v2 import settle, state_from_snapshot
 from .store import AlreadyExists, Store, read_json, unseal
 
 DISPUTE_WINDOW = timedelta(hours=24)
@@ -86,47 +85,6 @@ def snapshot_path_for(store: Store, source_path: str) -> Path:
     if relocated.exists():
         return relocated
     raise InvalidSnapshot(f"snapshot file not found for recorded path {source_path!r}")
-
-
-def _share_bp(part: Any, total: Any) -> int | None:
-    if part is None or total in (None, 0):
-        return None
-    return int((Decimal(int(part)) * 10000 / Decimal(int(total))).quantize(Decimal(1), rounding=ROUND_HALF_UP))
-
-
-def state_from_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
-    """Normalize a v2 baseline or a v1 snapshot into the v2 selector state."""
-    if "netuids" in snapshot:
-        return snapshot
-    netuids: dict[str, Any] = {}
-    for netuid, subnet in snapshot["subnets"].items():
-        errors = [subnet["error"]] if subnet.get("error") else []
-        netuids[netuid] = {
-            "netuid": int(netuid),
-            "exists": bool(subnet.get("exists")),
-            "errors": errors,
-            "registered_uids": subnet.get("registered_miners"),
-            "validators": subnet.get("validators"),
-            "emission_sum_rao": subnet.get("emission_total_rao"),
-            "emission_top1_rao": subnet.get("top1_emission_rao"),
-            "emission_top1_share_bp": _share_bp(
-                subnet.get("top1_emission_rao"), subnet.get("emission_total_rao")
-            ),
-        }
-    prices: dict[str, Any] = {}
-    for pair, entry in snapshot["prices"].items():
-        candle_open = entry.get("candle_open") or f"{entry['date']}T00:00:00Z"
-        close_e8 = entry.get("close_e8")
-        if close_e8 is None and entry.get("close_raw") is not None:
-            close_e8 = int((Decimal(str(entry["close_raw"])) * 10**8).quantize(Decimal(1), rounding=ROUND_HALF_UP))
-        prices[pair] = {
-            "exchange": entry.get("exchange", "gateio"),
-            "pair": pair,
-            "candle_open": candle_open,
-            "close_e8": close_e8,
-            "window_closed": bool(entry.get("window_closed")),
-        }
-    return {"netuids": netuids, "prices": prices}
 
 
 def _anchor_for(question: dict[str, Any], snapshot: dict[str, Any]) -> dict[str, Any]:
