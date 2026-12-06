@@ -1,6 +1,17 @@
 from __future__ import annotations
 
 import pytest
+from helpers import (
+    DISPUTE_WINDOW,
+    FINALIZE_NOW,
+    OPEN_NOW,
+    OPERATOR,
+    RESOLVE_NOW,
+    SNAPSHOT_PATH,
+    chain_question,
+    new_store,
+    snapshot_copy,
+)
 
 from taotell.mechanism.records import score_question
 from taotell.mechanism.resolution import (
@@ -13,18 +24,6 @@ from taotell.mechanism.resolution import (
     verify_attestations,
 )
 from taotell.subnet.protocol import verify_record
-
-from helpers import (
-    DISPUTE_WINDOW,
-    FINALIZE_NOW,
-    OPEN_NOW,
-    OPERATOR,
-    RESOLVE_NOW,
-    SNAPSHOT_PATH,
-    chain_question,
-    new_store,
-    snapshot_copy,
-)
 
 
 def test_resolution_is_proposed_signed_and_pins_the_block(tmp_path):

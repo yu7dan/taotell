@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -91,7 +91,6 @@ _THRESHOLD_RULE_KEYS = {"kind", "unit", "op", "threshold"}
 _FORMULA_RULE_KEYS = {"kind", "name", "unit", "op", "threshold", "args"}
 
 CANDLE_INTERVAL = timedelta(days=1)
-UTC = timezone.utc
 
 
 class QuestionSchemaError(ValueError):

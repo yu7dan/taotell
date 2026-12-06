@@ -1,14 +1,13 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
+from helpers import SNAPSHOT_PATH
 
 from taotell.mechanism.canonical import parse_utc, sha256_json
 from taotell.mechanism.snapshot import build_snapshot
 from taotell.mechanism.store import read_json, unseal
-
-from helpers import SNAPSHOT_PATH
 
 FIELDS = ("registered_miners", "validators", "emission_total_rao", "top1_emission_rao")
 
@@ -64,7 +63,7 @@ def test_prices_are_closed_gateio_daily_candles(snapshot):
         assert entry["date"] == "2026-12-04"
         assert entry["window_closed"] is True
         assert float(entry["close_raw"]) > 0
-        opened = datetime.fromtimestamp(entry["open_time"], tz=timezone.utc)
+        opened = datetime.fromtimestamp(entry["open_time"], tz=UTC)
         assert opened.date().isoformat() == entry["date"]
         assert opened.hour == opened.minute == opened.second == 0
         # Gate.io row layout: [time, quote_volume, close, high, low, open, ...]
@@ -93,14 +92,14 @@ def test_candle_cannot_be_used_before_it_closes():
 
 
 def test_candle_snapshot_carries_an_rfc3339_open_time():
-    from datetime import datetime, timezone
+    from datetime import datetime
     from decimal import Decimal
 
     from taotell.mechanism.gate import Candle, candle_to_snapshot
 
     candle = Candle(
         pair="TAO_USDT",
-        open_time=datetime(2026, 12, 4, tzinfo=timezone.utc),
+        open_time=datetime(2026, 12, 4, tzinfo=UTC),
         close=Decimal("143.4"),
         window_closed=True,
         raw=["1796342400", "1", "143.4", "1", "1", "1", "1", "true"],

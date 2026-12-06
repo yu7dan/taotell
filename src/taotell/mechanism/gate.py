@@ -13,14 +13,13 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta, timezone
-from decimal import Decimal, InvalidOperation, ROUND_FLOOR
+from datetime import UTC, date, datetime, time, timedelta
+from decimal import ROUND_FLOOR, Decimal, InvalidOperation
 from typing import Any
 
 BASE_URL = "https://api.gateio.ws/api/v4"
 EXCHANGE = "gateio"
 _USER_AGENT = "taotell-mechanism/0.1 (+settlement)"
-UTC = timezone.utc
 
 
 class PriceSourceError(RuntimeError):
