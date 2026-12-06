@@ -18,3 +18,32 @@ build/
 # Local runtime only
 data/local/
 data/tmp/
+
+# Wallet material and keys (never commit)
+.bittensor/
+*.key
+*.keyfile
+*.p12
+id_rsa*
+id_ed25519*
+*.ppk
+
+# Local logs and scratch
+*.log
+*.tmp
+
+# Local databases and coverage output
+*.sqlite
+*.sqlite3
+.coverage
+coverage.xml
+htmlcov/
+.ipynb_checkpoints/
+
+# Editor and OS noise
+.idea/
+.vscode/
+*.swp
+*.orig
+*.rej
+

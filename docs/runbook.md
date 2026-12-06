@@ -1,8 +1,8 @@
 # Live Wave Runbook
 
-The live waves run on the single host. There is no VPS: the read-only site is a
+The live waves run on a single host. There is no VPS: the read-only site is a
 static build, and the validator plus three bootstrap miners are local
-processes. This runbook is for the operator (root) during 12/17-01/09.
+processes. This runbook is for the operator during 12/17-01/09.
 
 ## What runs
 

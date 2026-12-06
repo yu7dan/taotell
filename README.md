@@ -11,8 +11,8 @@ Testnet **NetUID 674** is registered. The validator is UID 0 and three clearly
 labelled bootstrap miners are UID 1-3. Twenty official questions live in
 `data/questions`: wave 1 opens 2026-12-17T00:00Z, wave 2 opens
 2026-12-24T00:00Z. G1 evidence (registration, on-chain weights, one settled
-question) is in [`docs/evidence/g1.md`](docs/evidence/g1.md); current work is
-tracked in [`docs/status/`](docs/status/).
+question) is in [`docs/evidence/g1.md`](docs/evidence/g1.md); every later
+result is recorded in [`docs/evidence/`](docs/evidence/).
 
 ## Hackathon submission
 
@@ -25,10 +25,10 @@ repository: G1 (registration, on-chain weights, one settled question) in
 18 scores, 6 evidence joins, weights revealed) in
 [`docs/evidence/g2.md`](docs/evidence/g2.md).
 
-Form fields, honest limits and owner decisions (LICENSE, project URL, video
-link, wallet) are in [`docs/submission.md`](docs/submission.md); the narrative
-is in [`docs/pitch.md`](docs/pitch.md); the recording plan is in
-[`docs/video-script.md`](docs/video-script.md).
+The narrative is in [`docs/pitch.md`](docs/pitch.md) and the recording plan is
+in [`docs/video-script.md`](docs/video-script.md). The HackQuest form fields
+(project URL, demo video link, prize wallet, license choice) are maintained
+outside this repository.
 
 ## What it is
 
@@ -163,21 +163,19 @@ Live-network tests are marked `live` and are opt-in:
 ## Docs
 
 - [Product](docs/product.md)
-- [Plan](docs/plan.md)
 - [Interfaces (contract v2)](docs/interfaces.md)
 - [Questions v2](docs/questions-v2.md)
 - [Mechanism](docs/mechanism.md)
-- [Hackathon submission](docs/submission.md)
+- [Runbook](docs/runbook.md)
 - [Pitch](docs/pitch.md)
 - [Demo video script](docs/video-script.md)
 - [Demo script](docs/demo-script.md)
-- [Decisions](docs/decisions.md)
-- [Reviews](reviews/)
+- [Evidence (G1, G2, price, attacks)](docs/evidence/)
 
 ## Layout
 
 ```text
-docs/            product, plan, interfaces, questions, evidence, status
+docs/            product, interfaces, mechanism, questions, evidence
 src/taotell/
   subnet/        protocol, chain I/O, validator, miner, runtime
   mechanism/     questions, commit-reveal, Brier, settlement, records, attacks
@@ -187,6 +185,5 @@ wireframes/      screenshots and mockups
 scripts/         build, evidence and dev/ops scripts
 deploy/          deployment notes
 data/            questions, baselines, records, attacks, demo
-reviews/         independent review reports
 tests/           cross-cutting tests
 ```

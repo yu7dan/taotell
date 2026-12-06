@@ -1,4 +1,4 @@
-# Mechanism (workstream B)
+# Mechanism
 
 Status: v2 · 2026-12-06 · matches `src/taotell/mechanism/` and `docs/interfaces.md`
 
