@@ -27,9 +27,11 @@ from taotell.api import (
 )
 
 
-def build(data_dir: Path, out_dir: Path, *, now: str | None = None) -> dict[str, object]:
+def build(
+    data_dir: Path, out_dir: Path, *, now: str | None = None, label: str | None = None
+) -> dict[str, object]:
     dataset = Dataset.load(data_dir)
-    pages = site_pages(dataset, now=now)
+    pages = site_pages(dataset, now=now, label=label)
     out_dir.mkdir(parents=True, exist_ok=True)
 
     stylesheet = Path(__file__).resolve().parents[1] / "src" / "taotell" / "api" / "assets" / "style.css"
@@ -54,6 +56,7 @@ def build(data_dir: Path, out_dir: Path, *, now: str | None = None) -> dict[str,
 
     return {
         "pages": sorted(pages),
+        "label": label,
         "questions": len(dataset.questions),
         "settled": len(dataset.settled()),
         "records": sum(len(rows) for rows in dataset.records.values()),
@@ -68,16 +71,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--data", default=str(REPO_ROOT / "data"), help="record store root")
     parser.add_argument("--out", default=str(REPO_ROOT / "web"), help="output directory")
     parser.add_argument("--now", default=None, help="UTC timestamp to stamp the build with (RFC3339)")
+    parser.add_argument(
+        "--label",
+        default=None,
+        help="visible banner on every page, for builds from synthetic fixtures",
+    )
     args = parser.parse_args(argv)
 
-    summary = build(Path(args.data), Path(args.out), now=args.now)
+    summary = build(Path(args.data), Path(args.out), now=args.now, label=args.label)
     print(f"built {args.out}")
     for page in summary["pages"]:
         print(f"  {page}")
     print(
         f"questions={summary['questions']} settled={summary['settled']} "
         f"records={summary['records']} skipped_files={summary['skipped_files']} "
-        f"removed_pages={summary['removed_pages']} generated_at={summary['generated_at']}"
+        f"removed_pages={summary['removed_pages']} generated_at={summary['generated_at']} "
+        f"label={summary['label'] or '-'}"
     )
     return 0
 

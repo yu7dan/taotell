@@ -13,8 +13,9 @@
   <nav class="tabs" aria-label="Sections"><a href="index.html">Board</a><a href="track-record.html">Track record</a><a href="how-it-works.html" aria-current="page">How it works</a></nav>
   <span class="badge">testnet · NetUID 674</span>
 </header>
+<main id="main">
 <section class="lead">
-  <p>TaoTell is a prediction subnet on Bittensor: miners submit one probability per question, and each question is settled at expiry against on-chain data or a named exchange candle.</p>
+  <h1>TaoTell is a prediction subnet on Bittensor: miners submit one probability per question, and each question is settled at expiry against on-chain data or a named exchange candle.</h1>
 </section>
 
 <div class="grid2">
@@ -55,8 +56,10 @@ Simulated checks will be labelled simulated, and failures are published as failu
   <dt>Subnet started</dt><dd><span class="muted">extrinsic 8597584-0006</span></dd>
   <dt>First miner</dt><dd>UID 1
     <span class="muted">(extrinsic 8597620-0008)</span></dd>
-  <dt>First weights set</dt><dd><span class="muted">extrinsic 8597707-0005</span></dd>
-  <dt>Source</dt><dd><code>docs/evidence/g1.md</code></dd>
+  <dt>Weights</dt><dd>First weights set · block 8597956 · UID 0 -&gt; UID 1 (1.0)
+    <br><span class="muted">commit extrinsic 8597707-0005 · state read at 2026-12-06T00:42:48Z</span></dd>
+  <dt>Source</dt><dd><code>docs/evidence/g1.md</code>
+    · weights row: chain read at block 8597956</dd>
 </dl>
 <p class="note">Questions on the board: 0 · settled:
 0 · miners seen in records: 0 ·
@@ -74,10 +77,11 @@ records: 0.</p>
       <ul class="api"><li><code>GET /questions</code><span class="muted">Board rows; ?status=&amp;limit=&amp;cursor=</span></li><li><code>GET /questions/{id}</code><span class="muted">One question with rules and settlement</span></li><li><code>GET /questions/{id}/consensus</code><span class="muted">Weighted median, median, mean, IQR</span></li><li><code>GET /questions/{id}/records</code><span class="muted">Commit, reveal, resolution, score records</span></li><li><code>GET /miners/{hotkey}</code><span class="muted">Forecasts and scores for one miner</span></li><li><code>GET /miners/{hotkey}/calibration</code><span class="muted">Calibration bins for one miner</span></li><li><code>GET /health</code><span class="muted">Dataset counts and updated_at</span></li></ul>
       <p class="note">Same data as these pages, JSON envelope
       <code>{"ok": true, "data": {}, "updated_at": "...", "next_cursor": null}</code>.</p>
-      <p class="note">The web is read-only. Miners use the CLI: `taotell miner commit`, `taotell miner reveal`.</p>
+      <p class="note">The web is read-only. Miners use the CLI: <code>taotell miner commit</code>, <code>taotell miner reveal</code>, <code>taotell miner status</code>. Operators use <code>taotell resolve</code>, <code>taotell score</code>, <code>taotell verify</code>.</p>
     </div>
   </div>
 </div>
+</main>
 <footer class="site"><span>Read-only v1: no wallet, no funds, no order book.</span> <span>Page generated 2026-12-06T00:00:00Z.</span> <span>Built from the JSON record store with scripts/build_site.py.</span></footer>
 </div>
 </body>

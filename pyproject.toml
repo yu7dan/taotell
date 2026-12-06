@@ -1,3 +1,7 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
 [project]
 name = "taotell"
 version = "0.1.0"
@@ -7,11 +11,17 @@ dependencies = [
     "bittensor==11.3.8",
 ]
 
+[project.scripts]
+taotell = "taotell.cli:main"
+
 [dependency-groups]
 dev = [
     "pytest>=8.3,<9",
     "ruff>=0.8,<1",
 ]
 
+[tool.hatch.build.targets.wheel]
+packages = ["src/taotell"]
+
 [tool.uv]
-package = false
+package = true

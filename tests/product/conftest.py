@@ -8,6 +8,7 @@ ever show records the subnet actually produced.
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import sys
 from pathlib import Path
@@ -90,6 +91,16 @@ HOTKEY_A = "5CXVTXATcbUEkD7qaAc7E5JhBPHDVftd8uYsDm3HzeUcWdfN"
 HOTKEY_B = "5GYZJnTTe9FikD9xnpARDhdJFGNeap3KaU5U4pjJvCTEjohn"
 HOTKEY_C = "5Gmz73uKijcMgdzpnGcxrFDUgNdnCdndKsCC5vzHne6FYbps"
 HOTKEY_D = "5E2mKtXDDNeWua3xSVdG1HBRLGJN4m9S3nZ7JQwCxTnLwYqR"
+
+
+def load_build_site():
+    """Load ``scripts/build_site.py`` as a module: it is a script, not a package."""
+    spec = importlib.util.spec_from_file_location("build_site", REPO_ROOT / "scripts" / "build_site.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["build_site"] = module
+    spec.loader.exec_module(module)
+    return module
 
 
 def _digest(payload: Any) -> str:

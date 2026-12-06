@@ -63,6 +63,21 @@ def record_time(record: dict[str, Any]) -> str:
     return ""
 
 
+def record_sort_time(record: dict[str, Any]) -> str:
+    """Timestamp the merged record stream is ordered by, per record type.
+
+    A commit or a reveal is created, a resolution is proposed (then finalized),
+    a score is computed. Mixing them in one list means sorting on the field the
+    record type actually carries, not on whichever name happens to be present.
+    """
+    kind = record.get("type")
+    if kind == "score":
+        return str(record.get("computed_at") or record.get("created_at") or "")
+    if kind == "resolution":
+        return str(record.get("proposed_at") or record.get("finalized_at") or record.get("created_at") or "")
+    return str(record.get("created_at") or record_time(record))
+
+
 # --- conversions ------------------------------------------------------------
 
 
