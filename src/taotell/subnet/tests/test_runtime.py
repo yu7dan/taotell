@@ -6,6 +6,7 @@ the HTTP intake is a real socket on 127.0.0.1.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import sys
 from dataclasses import dataclass, field
@@ -47,6 +48,9 @@ class FakeChain:
     emission: list[int] = field(default_factory=lambda: [300, 100, 0, 0])
     incentive: list[int] = field(default_factory=lambda: [50, 50, 0, 0])
     query_overrides: dict[str, Any] | None = None
+    pending_commit: bool = False
+    revealed: dict[int, dict[int, float]] = field(default_factory=dict)
+    ledger_uids: dict[str, int] = field(default_factory=dict)
 
     async def head(self) -> dict[str, Any]:
         return {
@@ -124,6 +128,15 @@ class FakeChain:
 
     async def uid_of(self, netuid: int, hotkey: str) -> int | None:
         return None
+
+    async def pending_weight_commit(self, netuid: int, hotkey: str) -> bool:
+        return self.pending_commit
+
+    async def revealed_weights(self, netuid: int) -> dict[int, dict[int, float]]:
+        return {uid: dict(row) for uid, row in self.revealed.items()}
+
+    async def uids_for(self, netuid: int, hotkeys: list[str]) -> dict[str, int]:
+        return {hotkey: self.ledger_uids[hotkey] for hotkey in hotkeys if hotkey in self.ledger_uids}
 
     async def set_weights(self, netuid: int, u16: dict[str, int], wallet: Any) -> dict[str, Any]:
         self.pushes.append({"netuid": netuid, "u16": dict(u16), "block": self.block})
@@ -836,3 +849,87 @@ def test_miner_action_records_which_prior_was_used(tmp_path: Path) -> None:
     assert action["prior_source"] in ("baseline:9659014", "fallback:threshold*1.1")
     assert action["prior_value"] is not None
     assert 200 <= probability <= 9800
+
+
+def _six_question_run(
+    tmp_path: Path, chain: FakeChain
+) -> tuple[runtime.RuntimeValidator, runtime.RuntimeHTTPServer]:
+    questions = [question(index) for index in range(5)]
+    write_questions(tmp_path, questions)
+    operator = Keypair.create_from_seed(bytes([88]) * 32)
+    validator = make_runtime(tmp_path, chain, operator)
+    server = runtime.RuntimeHTTPServer(validator, port=0).start()
+    miners = [make_miner(index, tmp_path, server.url, chain) for index in range(3)]
+    for miner in miners:
+        miner.tick(T0 + timedelta(seconds=10))
+    for miner in miners:
+        miner.tick(T0 + timedelta(seconds=70))
+    return validator, server
+
+
+def _ledger(chain: FakeChain, operator: Keypair) -> dict[str, int]:
+    """uid ledger for the operator and the three seeded miners."""
+    ledger = {operator.ss58_address: 0}
+    for index in range(3):
+        ledger[Keypair.create_from_seed(bytes([40 + index]) * 32).ss58_address] = index + 1
+    chain.ledger_uids = ledger
+    return ledger
+
+
+def test_weight_push_skips_while_a_commit_waits_for_reveal(tmp_path: Path) -> None:
+    chain = FakeChain(hotkeys={}, pending_commit=True)
+    validator, server = _six_question_run(tmp_path, chain)
+    try:
+        report = validator.tick(T0 + timedelta(minutes=15))
+        assert report["questions"]["finalized"] == 5
+        assert report["weights"]["pushed"] is False
+        assert report["weights"]["reason"] == "pending_reveal"
+        assert chain.pushes == []
+    finally:
+        server.shutdown()
+
+
+def test_weight_push_skips_when_the_same_vector_is_already_revealed(tmp_path: Path) -> None:
+    chain = FakeChain(hotkeys={})
+    operator = Keypair.create_from_seed(bytes([88]) * 32)
+    ledger = _ledger(chain, operator)
+    validator, server = _six_question_run(tmp_path, chain)
+    try:
+        first = validator.tick(T0 + timedelta(minutes=15))
+        assert first["weights"]["pushed"] is True
+        miner_uids = sorted(uid for hotkey, uid in ledger.items() if uid != 0)
+        chain.revealed = {0: {uid: 1.0 / 3 for uid in miner_uids}}
+        chain.block += 1000
+        again = validator.tick(T0 + timedelta(minutes=30))
+        assert again["weights"]["pushed"] is False
+        assert again["weights"]["reason"] == "already revealed on chain"
+        assert len(chain.pushes) == 1
+    finally:
+        server.shutdown()
+
+
+def test_weight_push_resumes_when_the_vector_changes(tmp_path: Path) -> None:
+    chain = FakeChain(hotkeys={})
+    operator = Keypair.create_from_seed(bytes([88]) * 32)
+    ledger = _ledger(chain, operator)
+    validator, server = _six_question_run(tmp_path, chain)
+    try:
+        assert validator.tick(T0 + timedelta(minutes=15))["weights"]["pushed"] is True
+        miner_uids = sorted(uid for hotkey, uid in ledger.items() if uid != 0)
+        chain.revealed = {0: {uid: 1.0 / 3 for uid in miner_uids}}
+        chain.block += 1000
+        service = next(iter(validator.services.values()))
+        hotkeys = [hotkey for hotkey in ledger if ledger[hotkey] != 0]
+        from taotell.subnet.scoring import WeightResult
+
+        weights_bp = {hotkey: [5000, 3000, 2000][index] for index, hotkey in enumerate(hotkeys)}
+        u16 = {hotkey: [32768, 19660, 13107][index] for index, hotkey in enumerate(hotkeys)}
+        service.weights = lambda now=None: WeightResult(  # type: ignore[method-assign]
+            weights_bp=weights_bp, u16=u16, eligible=hotkeys
+        )
+        head = asyncio.run(chain.head())
+        report = asyncio.run(validator._push_weights(T0 + timedelta(minutes=31), head))
+        assert report["pushed"] is True
+        assert len(chain.pushes) == 2
+    finally:
+        server.shutdown()
