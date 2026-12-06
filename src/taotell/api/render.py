@@ -368,7 +368,7 @@ def render_question(view: dict[str, Any], *, generated: str, banner: str | None 
             outcome_line = f'<span class="pill {css}">{esc(settlement["outcome_label"])}</span>'
 
         score_rows = "".join(
-            f"<tr><td data-label=\"Miner\"><code title=\"{esc(row['miner_hotkey'])}\">"
+            f"<tr><td data-label=\"Miner\"><code class=\"hotkey\" title=\"{esc(row['miner_hotkey'])}\">"
             f"{esc(short_hotkey(row['miner_hotkey']))}</code></td>"
             f"<td data-label=\"Forecast\">{pct(row['probability'])}</td>"
             f"<td data-label=\"Brier\">{fmt(row['brier'])}</td>"
@@ -516,7 +516,7 @@ outcome. It is a coarse measure next to Brier; both come from the same scored re
     )
 
     leaderboard_rows = "".join(
-        f"<tr><td data-label=\"Miner\">#{index + 1} <code title=\"{esc(row['miner_hotkey'])}\">"
+        f"<tr><td data-label=\"Miner\">#{index + 1} <code class=\"hotkey\" title=\"{esc(row['miner_hotkey'])}\">"
         f"{esc(short_hotkey(row['miner_hotkey']))}</code></td>"
         f"<td data-label=\"Mean score\">{fmt(row['mean_score'])}</td>"
         f"<td data-label=\"Mean Brier\">{fmt(row['mean_brier'])}</td>"

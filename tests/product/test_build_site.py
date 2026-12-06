@@ -337,3 +337,21 @@ def test_attack_checks_stay_not_run_without_results(tmp_path: Path, settled_data
     assert how.count('pill pill-notrun">not run') == 7
     assert "results.json is absent" in how
     assert "Pass<" not in how
+
+
+def test_long_question_ids_wrap_inside_table_cells(tmp_path: Path, settled_data: Path) -> None:
+    """A 43-character question id must not widen the page at 390 px."""
+    out = tmp_path / "web"
+    build_site.build(settled_data, out, now="2026-12-19T13:00:00Z")
+    css = (out / "assets" / "style.css").read_text(encoding="utf-8")
+    # only the short hotkey may stay on one line
+    assert "code.hotkey { white-space: nowrap; }" in css
+    assert "td code { white-space: nowrap; }" not in css
+    cell_rule = css.split("td code {", 1)[1].split("}", 1)[0]
+    assert "overflow-wrap: anywhere" in cell_rule
+    assert "word-break: break-word" in cell_rule
+
+    track = (out / "track-record.html").read_text(encoding="utf-8")
+    assert '<td data-label="Question"><code>' in track
+    question = (out / "questions" / f"{CHAIN_QUESTION['id']}.html").read_text(encoding="utf-8")
+    assert '<code class="hotkey"' in question
