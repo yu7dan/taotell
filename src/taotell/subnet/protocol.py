@@ -175,6 +175,13 @@ def build_commit(
     """Build the Commit record of contract §2 and sign it."""
     _check_probability(probability_bp)
     _check_nonce(nonce)
+    if created_at < parse_utc(question["opens_at"]):
+        raise ProtocolError(
+            "question_closed",
+            "question is not open yet",
+            question_id=question["id"],
+            opens_at=question["opens_at"],
+        )
     if created_at >= parse_utc(question["closes_at"]):
         raise ProtocolError(
             "question_closed",
@@ -290,7 +297,14 @@ def verify_reveal(
             "reveal does not match the commit",
             question_id=commit_record["question_id"],
         )
-    if parse_utc(reveal_record["created_at"]) >= parse_utc(question["reveal_ends_at"]):
+    revealed_at = parse_utc(reveal_record["created_at"])
+    if revealed_at < parse_utc(question["closes_at"]):
+        raise ProtocolError(
+            "question_closed",
+            "reveal arrived before the question closed",
+            closes_at=question["closes_at"],
+        )
+    if revealed_at >= parse_utc(question["reveal_ends_at"]):
         raise ProtocolError(
             "not_revealed",
             "reveal arrived after reveal_ends_at",

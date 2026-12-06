@@ -19,7 +19,6 @@ from decimal import Decimal
 from typing import Any
 
 import bittensor as bt
-
 from _common import add_identity_args, emit, now_utc
 
 from taotell.subnet.canonical import format_utc
