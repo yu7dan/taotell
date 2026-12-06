@@ -24,7 +24,7 @@ Narration: English for the submission. A Chinese-subtitled cut for the owner is 
 **Screen**: slow scroll, stop at Q1.
 
 **Voiceover**:
-"Twenty questions today: registered UIDs, earnings concentration, validator permits, emissions, and two price questions. Every question has a fixed close time and a fixed settlement source."
+"Twenty questions across two waves: registered UIDs, earnings concentration, validator permits, emissions, and price questions. Every question has a fixed close time and a fixed settlement source."
 
 **Must be true**: all twenty are real questions, not placeholders; categories and close times are correct.
 
