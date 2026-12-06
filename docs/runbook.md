@@ -174,7 +174,10 @@ weights).
   start time and command line before signalling; on a mismatch it refuses to
   kill, removes the stale file and exits 1. Run `start` again.
 - Two supervisors at once: `start`/`stop` take an atomic mkdir lock
-  (`data/runtime/.wave.lock`); the second one exits 1 instead of double-running.
+  (`data/runtime/.wave.lock`, holding `pid|lstart`); the second one exits 1
+  instead of double-running. A lock left by a killed process is recovered
+  automatically when its holder pid is dead or the lock is older than 120s
+  (start <10s, stop <40s); otherwise it is respected.
 - Weight commit pending: leave it; a new commit would reset the reveal. The
   runtime skips while pending.
 - NetUID deregistered or the subnet unreachable: stop and re-evaluate; do not
