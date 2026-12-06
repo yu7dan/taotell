@@ -1,0 +1,17 @@
+{
+  "data": {
+    "cap_tao": null,
+    "iqr": null,
+    "mean": null,
+    "median": null,
+    "n": 0,
+    "p25": null,
+    "p75": null,
+    "question_id": "sn42-top1-emission-2500-20261231",
+    "stake_mode": "unweighted",
+    "total_stake_tao": 0.0
+  },
+  "next_cursor": null,
+  "ok": true,
+  "updated_at": null
+}
