@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Launchd agent template for the live wave supervisor.
+
+  Replace __ROOT__ with the checkout path (the repo root), then:
+
+    cp deploy/launchd/com.taotell.wave.plist.template \
+       ~/Library/LaunchAgents/com.taotell.wave.plist
+    launchctl load -w ~/Library/LaunchAgents/com.taotell.wave.plist
+    launchctl print gui/$(id -u)/com.taotell.wave | head
+
+  `wave-run.sh start` is idempotent, so the StartInterval watchdog only restarts
+  a component that died; it never stacks a second validator or miner. Unload the
+  agent (or run `scripts/wave-run.sh stop`) before a manual restart.
+  KeepAlive is false because the supervisor script owns the loop processes; the
+  interval re-runs it and the PID files decide what is already alive.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.taotell.wave</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>__ROOT__/scripts/wave-run.sh</string>
+    <string>start</string>
+    <string>--data</string>
+    <string>__ROOT__/data</string>
+    <string>--port</string>
+    <string>8091</string>
+    <string>--dispute-seconds</string>
+    <string>7200</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>__ROOT__</string>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>StartInterval</key>
+  <integer>300</integer>
+  <key>StandardOutPath</key>
+  <string>__ROOT__/data/runtime/logs/launchd.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>__ROOT__/data/runtime/logs/launchd.err.log</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/usr/bin:/bin:/usr/sbin:/sbin:__ROOT__/.venv/bin</string>
+  </dict>
+</dict>
+</plist>

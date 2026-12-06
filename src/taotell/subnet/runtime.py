@@ -155,7 +155,7 @@ _PORT_TOKEN = object()
 
 
 class SubnetChainPort:
-    """Default port: one short-lived :class:`SubnetChain` connection per call.
+    """Default port: one reused :class:`SubnetChain` connection per process.
 
     The class is final: subclassing it would let a caller combine the capability
     token with fabricated ``head``/``metagraph`` methods.
@@ -188,22 +188,50 @@ class SubnetChainPort:
         self.search_window_blocks = search_window_blocks
         self.retry_attempts = retry_attempts
         self.retry_delay_seconds = retry_delay_seconds
+        self.call_timeout_seconds = 45.0
+        self._chain = None
 
-    async def _with_chain(self, fn: Callable[[Any], Any]) -> Any:
+    async def _connection(self) -> Any:
+        """Open the chain once and reuse it; a wave tick makes dozens of reads."""
         from .chain import SubnetChain
 
-        async with SubnetChain(self.network) as chain:
-            return await fn(chain)
+        if self._chain is None:
+            client = SubnetChain(self.network)
+            await client.__aenter__()
+            self._chain = client
+        return self._chain
+
+    async def reset(self) -> None:
+        """Drop the cached connection so the next call reconnects."""
+        chain, self._chain = self._chain, None
+        if chain is not None:
+            try:
+                await chain.__aexit__(None, None, None)
+            except Exception:  # noqa: BLE001 - a dead socket is already gone
+                return
+
+    async def close(self) -> None:
+        await self.reset()
+
+    async def _with_chain(self, fn: Callable[[Any], Any]) -> Any:
+        chain = await self._connection()
+        return await fn(chain)
 
     async def _retry(self, call: Callable[[], Any]) -> Any:
         last: Exception | None = None
         for attempt in range(self.retry_attempts):
             try:
-                return await call()
+                return await asyncio.wait_for(call(), timeout=self.call_timeout_seconds)
             except Exception as error:
                 last = error
                 message = f"{type(error).__name__}: {error}".lower()
-                if "rate limit" not in message and "rpcpolicy" not in message:
+                retryable = (
+                    "rate limit" in message
+                    or "rpcpolicy" in message
+                    or isinstance(error, TimeoutError)
+                )
+                await self.reset()
+                if not retryable:
                     raise
                 await asyncio.sleep(self.retry_delay_seconds * (attempt + 1))
         raise last if last is not None else RuntimeError("retry failed")
@@ -214,10 +242,10 @@ class SubnetChainPort:
     async def block_at_or_after(self, moment: str) -> dict[str, Any]:
         async def search() -> dict[str, Any]:
             from .canonical import parse_utc
-            from .chain import SubnetChain
 
             target = parse_utc(moment)
-            async with SubnetChain(self.network) as chain:
+            chain = await self._connection()
+            if chain is not None:
                 head = await chain.head()
                 head_time = parse_utc(head["timestamp"] if head["timestamp"].endswith("Z")
                                       else format_utc(datetime.fromisoformat(head["timestamp"]).astimezone(UTC)))
@@ -482,6 +510,25 @@ class RuntimeValidator:
         return report
 
     async def _tick_async(self, now: datetime) -> dict[str, Any]:
+        # The connection is reused inside one tick (a wave tick makes dozens of
+        # reads) but must be dropped before the next asyncio.run(); a websocket
+        # is bound to the loop that opened it.
+        try:
+            return await self._tick_body(now)
+        finally:
+            ports = [self.chain, *self.chain_ports.values()]
+            for port in ports:
+                reset = getattr(port, "reset", None)
+                if reset is None:
+                    continue
+                try:
+                    await reset()
+                except Exception as error:  # noqa: BLE001 - a dead socket is already gone
+                    self.errors.append(
+                        {"question_id": None, "error": f"port reset: {type(error).__name__}: {error}"}
+                    )
+
+    async def _tick_body(self, now: datetime) -> dict[str, Any]:
         head = await self.chain.head()
         scoring_identity = await self._scoring_identity(now)
         proposed = 0
@@ -594,8 +641,15 @@ class RuntimeValidator:
             document = await port.capture(netuid, int(anchor["block_number"]))
             document["chain_id"] = chain_id
             document["network"] = CHAIN_NETWORKS.get(chain_id, chain_id)
+            # One snapshot per (block, question): several questions can settle in
+            # the same block (the wave resolves eight mainnet questions at
+            # 00:00Z), and a block-only path would let the later capture
+            # overwrite the earlier one, breaking that resolution's sha256.
             snapshot = write_snapshot(
-                self.store.root / "snapshots" / chain_id / f"{anchor['block_number']}.json",
+                self.store.root
+                / "snapshots"
+                / chain_id
+                / f"{anchor['block_number']}-{question['id']}.json",
                 document,
             )
             # mechanism owns the settlement formulas (threshold on registered

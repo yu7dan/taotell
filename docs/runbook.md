@@ -42,17 +42,27 @@ uv run taotell question list --data data | head
 
 ## Start and stop
 
-Start the validator first, then the miners. Each loop is append-only and
-idempotent: a restart does not duplicate a score, a commit or a weight
-transaction.
+`scripts/wave-run.sh` owns the process group (one validator + three miners).
+It is idempotent: a repeated `start` never stacks a second process, so a cron or
+launchd watchdog can call it freely.
 
 ```sh
-# terminal 1
+scripts/wave-run.sh start          # defaults: data, testnet 674, port 8091, 7200s dispute
+scripts/wave-run.sh status
+scripts/wave-run.sh stop
+scripts/wave-run.sh start --data data/local/wave-dress --port 8093 --dispute-seconds 10  # rehearsal
+```
+
+PIDs are in `data/runtime/pids/`, logs in `data/runtime/logs/` (validator,
+miner-1/2/3, supervisor). On macOS each loop runs under `caffeinate -s` so the
+host does not sleep through a close; pass `--no-caffeinate` to disable.
+
+Manual equivalent (one process each), if the supervisor is not used:
+
+```sh
 caffeinate -s uv run taotell validator run --data data --network test \
   --netuid 674 --wallet-name taotell --hotkey validator \
   --port 8091 --dispute-seconds 7200 --poll 30
-
-# terminals 2-4 (or a supervisor script)
 uv run taotell miner run --data data --validator-url http://127.0.0.1:8091 \
   --wallet-name taotell --hotkey miner --seed 1 --poll 30
 uv run taotell miner run --data data --validator-url http://127.0.0.1:8091 \
@@ -61,8 +71,38 @@ uv run taotell miner run --data data --validator-url http://127.0.0.1:8091 \
   --wallet-name miner3 --hotkey default --seed 3 --poll 30
 ```
 
-Logs belong under `data/runtime/logs/`; heartbeats and miner state are under
-`data/runtime/`.
+### Keeping it alive (macOS)
+
+`deploy/launchd/com.taotell.wave.plist.template` runs `wave-run.sh start` at
+load and every 300s; because `start` is idempotent, the interval is a watchdog,
+not a duplicate launcher.
+
+```sh
+ROOT=$(pwd)
+sed "s|__ROOT__|$ROOT|g" deploy/launchd/com.taotell.wave.plist.template \
+  > ~/Library/LaunchAgents/com.taotell.wave.plist
+launchctl load -w ~/Library/LaunchAgents/com.taotell.wave.plist
+launchctl print gui/$(id -u)/com.taotell.wave | head
+```
+
+Unload the agent (or run `wave-run.sh stop`) before a manual restart. If the
+host reboots, `RunAtLoad` restarts the group; state files resume (a missed
+commit or reveal window cannot be recovered).
+
+## Health check
+
+```sh
+scripts/wave-status.sh                 # human summary; exit 1 when unhealthy
+scripts/wave-status.sh --json          # same data, machine readable
+scripts/wave-status.sh --chain         # also reads Weights[674] + pending commits
+```
+
+It reports the heartbeat age (`last_poll_at`), per-question lifecycle counts
+(scheduled/open/locked/resolving/finalized/scored/void/price_waiting), runtime
+and evidence-join errors, the last weight push (`data/runtime/weights.json`:
+extrinsic, block, reveal round) and each miner's last commit/reveal. A stale
+heartbeat (older than `--max-age`, default 180s) or a non-empty `errors` list
+exits non-zero, so cron/launchd can alert on it.
 
 ## Daily check (09:00 Asia/Shanghai)
 
@@ -91,6 +131,35 @@ re-commit while it is pending.
 After each settlement: rebuild the site **without** `--now` so lifecycle status
 follows the clock, run the static-API checks, and redeploy the static build.
 The committed `web/` is a pinned snapshot, not a live view.
+
+## Wave checkpoints (CST = UTC+8)
+
+| When (CST) | When (UTC) | Do |
+|---|---|---|
+| 12/16 20:00 | 12/16 12:00 | Pre-flight (above): tests, ruff, doctor, 20 questions, wallets, proxy, balance |
+| **12/17 08:00** | 12/17 00:00 | Wave 1 opens. `scripts/wave-run.sh start`; confirm `scripts/wave-status.sh` shows 10 `open` (wave 1) and 10 `scheduled` (wave 2) |
+| 12/23 20:00 | 12/23 12:00 | Wave 1 close. `wave-status.sh` must show 10 `locked`; watch commits stop, then 10 `resolving` |
+| 12/23 23:00 | 12/23 15:00 | Reveals land; `wave-status.sh` shows reveal counts per miner, no errors |
+| 12/24 10:00 | 12/24 02:00 | Chain questions finalized (2h dispute). Expect 10 `finalized`/`scored`; run `uv run taotell verify --all --data data`; check `data/runtime/weights.json` and `wave-status.sh --chain` |
+| 12/25 10:05 | 12/25 02:05 | Wave 1 price questions finalized (candle 12/24 close + 2h). Price settlements go through `price_waiting` -> finalized; verify again |
+| **12/24 08:00** | 12/24 00:00 | Wave 2 opens. `wave-status.sh` shows the second 10 `open`; miners commit only after `opens_at` |
+| 12/30 20:00 | 12/30 12:00 | Wave 2 close; 12/31 02:00Z chain finalize; 12/31 10:00 CST verify |
+| 01/01 10:05 | 01/01 02:05 | Wave 2 price questions finalized (candle 12/31 close + 2h); final verify and site rebuild |
+| 01/12 23:59 | 01/12 15:59 | HackQuest submission deadline (CST); freeze code, no functional edits after this |
+
+Per-checkpoint commands:
+
+```sh
+scripts/wave-status.sh --max-age 180          # exit non-zero = act
+scripts/wave-status.sh --chain                # weights row / pending commit
+uv run taotell verify --all --data data       # n_questions=20, ok=true after each settlement
+uv run taotell score --data data --question <id>   # only if a question is missing scores
+uv run taotell resolve --data data --question <id> --snapshot <path>  # only for a manual redo
+```
+
+Never run a second validator against `data/`: two writers would race the journal
+(the store serialises appends, but two loops would both try to resolve and push
+weights).
 
 ## Incidents
 
