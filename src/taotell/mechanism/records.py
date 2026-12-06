@@ -1,19 +1,31 @@
-"""Persist scores, records, and the aggregate views built from them."""
+"""Score sets, evidence joins and validator weights for finalized questions."""
 
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from .aggregate import cluster_hotkeys, miner_aggregates, validator_weights
-from .canonical import format_utc, now_utc, parse_utc
-from .question import Question
-from .scoring import DEFAULT_STAKE_CAP_TAO, compute_question_scores
-from .store import AlreadyExists, Store, read_json
+from taotell.subnet.canonical import digest, format_utc, parse_utc
+from taotell.subnet.protocol import seal
+from taotell.subnet.scoring import ScoreRow, aggregate_weights
+
+from .resolution import finalized_resolution, latest_resolution
+from .scoring import compute_question_scores
+from .store import AlreadyExists, Store, read_json, unseal
+from .submission import revealed_submissions
 
 
 class RecordError(RuntimeError):
     pass
+
+
+def load_question_document(store: Store, question_id: str) -> dict[str, Any]:
+    path = store.question_path(question_id)
+    if not path.exists():
+        raise RecordError(f"unknown question {question_id}")
+    raw = read_json(path)
+    return unseal(raw) if "sha256" in raw else raw
 
 
 def artifact_sha(path: str | Path) -> str:
@@ -26,71 +38,66 @@ def artifact_sha(path: str | Path) -> str:
     return sealed["sha256"]
 
 
-def load_question(store: Store, question_id: str) -> Question:
-    return Question.from_dict(store.load_question(question_id))
-
-
 def score_question(
     store: Store,
     question_id: str,
+    keypair: Any,
     *,
     now: str | None = None,
-    stake_cap_tao: float = DEFAULT_STAKE_CAP_TAO,
-    force: bool = False,
+    stakes_rao: dict[str, int] | None = None,
 ) -> dict[str, Any]:
-    question = load_question(store, question_id)
-    resolution = store.load_resolution(question_id)
+    """Sign and append one Score per valid reveal; requires a finalized resolution."""
+    question = load_question_document(store, question_id)
+    resolution = finalized_resolution(store, question_id)
     if resolution is None:
-        raise RecordError(f"{question_id} has no resolution")
-    submissions = store.list_submissions(question_id)
-    computed_at = now or format_utc(now_utc())
-    payload = compute_question_scores(
-        question, resolution, submissions, computed_at=computed_at, stake_cap_tao=stake_cap_tao
-    )
-    try:
-        sha = store.save_scores(question_id, payload, overwrite=force)
-    except AlreadyExists as exc:
-        raise RecordError(f"{question_id} already has scores; use force to recompute") from exc
-    store.journal_append(
-        "scored",
-        question_id,
+        pending = latest_resolution(store, question_id)
+        state = "no resolution" if pending is None else f"resolution is {pending.get('status')}"
+        raise RecordError(f"{question_id} is not finalized ({state}); scores are frozen until it is")
+    computed_at = now or format_utc(datetime.now().astimezone())
+    stakes = stakes_rao or {}
+    submissions = [
         {
-            "n_scores": len(payload["scores"]),
-            "void": payload["void"],
-            "scores_sha256": sha,
-            "stake_cap_tao": float(stake_cap_tao),
-        },
-        at=computed_at,
+            "miner_hotkey": item["reveal"]["miner_hotkey"],
+            "probability_bp": int(item["reveal"]["probability_bp"]),
+            "stake_rao": int(stakes.get(item["reveal"]["miner_hotkey"], 0)),
+        }
+        for item in revealed_submissions(store, question)
+    ]
+    payload = compute_question_scores(question, resolution, submissions, computed_at=computed_at)
+    signed_rows = []
+    for row in payload["scores"]:
+        record = seal({**row, "type": "score", "schema": 2}, keypair)
+        store.records.append(record)
+        signed_rows.append(record)
+    payload["scores"] = signed_rows
+    sha = store.save_scores(question_id, payload)
+    store.journal_append(
+        "scored", question_id, {"n_scores": len(signed_rows), "resolution_id": resolution["id"]}, at=computed_at
     )
     payload["sha256"] = sha
     return payload
 
 
-def record_question(store: Store, question_id: str, *, now: str | None = None, force: bool = False) -> dict[str, Any]:
+def record_question(store: Store, question_id: str, *, now: str | None = None) -> dict[str, Any]:
+    """Build the evidence join from primary records; no mutation, no hashing magic."""
+    question = load_question_document(store, question_id)
+    resolution = latest_resolution(store, question_id)
     scores = store.load_scores(question_id)
-    resolution = store.load_resolution(question_id)
-    if scores is None:
-        raise RecordError(f"{question_id} has no scores; run score first")
     if resolution is None:
         raise RecordError(f"{question_id} has no resolution")
-    question = load_question(store, question_id)
-
-    recorded_at = now or format_utc(now_utc())
+    if scores is None:
+        raise RecordError(f"{question_id} has no scores; run score first")
+    recorded_at = now or format_utc(datetime.now().astimezone())
     parse_utc(recorded_at)
-    artifacts = {
-        "question": artifact_sha(store.question_path(question_id)),
-        "snapshot": resolution["source"]["sha256"],
-        "resolution": artifact_sha(store.resolution_path(question_id)),
-        "scores": artifact_sha(store.scores_path(question_id)),
-    }
     payload = {
-        "schema": 1,
+        "schema": 2,
         "question_id": question_id,
         "recorded_at": recorded_at,
-        "question_sha256": artifacts["question"],
-        "snapshot_sha256": artifacts["snapshot"],
-        "resolution_sha256": artifacts["resolution"],
-        "scores_sha256": artifacts["scores"],
+        "question_sha256": digest(question),
+        "snapshot_sha256": resolution["source_snapshot"]["sha256"],
+        "resolution_id": resolution["id"],
+        "resolution_status": resolution["status"],
+        "scores_sha256": artifact_sha(store.scores_path(question_id)),
         "outcome": resolution["outcome"],
         "void": resolution["void"],
         "observed": resolution["observed"],
@@ -98,54 +105,39 @@ def record_question(store: Store, question_id: str, *, now: str | None = None, f
         "summary": scores["summary"],
         "resolution": resolution,
         "scores": scores["scores"],
-        "question": question.to_dict(),
+        "question": question,
     }
-    try:
-        sha = store.save_record(question_id, payload, overwrite=force)
-    except AlreadyExists as exc:
-        raise RecordError(f"{question_id} already has a record; use force to rewrite it") from exc
-    store.journal_append(
-        "recorded",
-        question_id,
-        {
-            "record_sha256": sha,
-            "question_sha256": artifacts["question"],
-            "snapshot_sha256": artifacts["snapshot"],
-            "resolution_sha256": artifacts["resolution"],
-            "scores_sha256": artifacts["scores"],
-            "n_scores": len(scores["scores"]),
-        },
-        at=recorded_at,
-    )
+    sha = store.save_record(question_id, payload)
+    store.journal_append("recorded", question_id, {"record_sha256": sha}, at=recorded_at)
     payload["sha256"] = sha
     return payload
 
 
 def settled_rows(store: Store) -> list[dict[str, Any]]:
-    """Flat rows (one per scored submission) across every recorded question."""
     rows: list[dict[str, Any]] = []
     scores_dir = store.root / "scores"
     if not scores_dir.exists():
         return rows
     for path in sorted(scores_dir.glob("*.json")):
-        scores = store.load_scores(path.stem)
+        question_id = path.stem
+        scores = store.load_scores(question_id)
         if scores is None or scores.get("void"):
             continue
-        resolution = store.load_resolution(path.stem)
-        if resolution is None or resolution.get("void"):
+        resolution = latest_resolution(store, question_id)
+        if resolution is None or resolution.get("status") != "finalized" or resolution.get("void"):
             continue
         for row in scores["scores"]:
             rows.append(
                 {
                     "miner_hotkey": row["miner_hotkey"],
                     "question_id": row["question_id"],
-                    "probability": row["probability"],
+                    "probability_bp": row["probability_bp"],
                     "outcome": row["outcome"],
-                    "brier": row["brier"],
-                    "score": row["score"],
-                    "stake": row["stake"],
-                    "resolved_at": resolution["resolved_at"],
-                    "void": bool(resolution.get("void")),
+                    "brier_bp": row["brier_bp"],
+                    "score_bp": row["score_bp"],
+                    "stake_rao": int(row["stake_rao"]),
+                    "finalized_at": resolution["finalized_at"],
+                    "resolution_id": resolution["id"],
                 }
             )
     return rows
@@ -155,28 +147,31 @@ def weights_report(
     store: Store,
     *,
     now: str | None = None,
-    halflife_days: float = 30.0,
-    min_questions: int = 5,
-    stake_cap_tao: float = DEFAULT_STAKE_CAP_TAO,
-    stake_exponent: float = 0.5,
-    apply_sybil_cap: bool = True,
+    coldkeys: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    at = now or format_utc(now_utc())
-    rows = settled_rows(store)
-    aggregates = miner_aggregates(rows, now=at, halflife_days=halflife_days, min_questions=min_questions)
-    clusters = cluster_hotkeys(rows) if apply_sybil_cap else []
-    weights = validator_weights(
-        aggregates,
-        min_questions=min_questions,
-        stake_cap_tao=stake_cap_tao,
-        stake_exponent=stake_exponent,
-        clusters=clusters,
-    )
+    """Contract v2 §6 weights: 14-day half-life, isqrt(stake), coldkey cap."""
+    at = now or format_utc(datetime.now().astimezone())
+    moment = parse_utc(at)
+    coldkey_of = coldkeys or {}
+    rows = [
+        ScoreRow(
+            question_id=row["question_id"],
+            miner_hotkey=row["miner_hotkey"],
+            coldkey=coldkey_of.get(row["miner_hotkey"], row["miner_hotkey"]),
+            score_bp=int(row["score_bp"]),
+            finalized_at=parse_utc(row["finalized_at"]),
+            stake_rao=int(row["stake_rao"]),
+        )
+        for row in settled_rows(store)
+    ]
+    result = aggregate_weights(rows, moment)
     return {
-        "schema": 1,
+        "schema": 2,
         "computed_at": at,
         "rows": len(rows),
-        "aggregates": aggregates,
-        "clusters": clusters,
-        "weights": weights,
+        "weights_bp": result.weights_bp,
+        "u16": result.u16,
+        "eligible": sorted(result.eligible),
+        "not_ranked": sorted(result.not_ranked),
+        "decayed_score_bp": result.decayed_score_bp,
     }

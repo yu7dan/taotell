@@ -293,6 +293,17 @@ def read_netuid_state(rpc: SubstrateRpc, netuid: int, block_hash: str) -> dict[s
     incentive = vectors["Incentive"]
     state["validators"] = sum(1 for flag in permits if flag) if permits is not None else None
     state["emission_sum_rao"] = sum(emission) if emission is not None else None
+    if emission and state["emission_sum_rao"]:
+        top_uid = max(range(len(emission)), key=lambda index: emission[index])
+        state["emission_top1_uid"] = top_uid
+        state["emission_top1_rao"] = emission[top_uid]
+        state["emission_top1_share_bp"] = half_up_share_bp(
+            emission[top_uid], state["emission_sum_rao"]
+        )
+    else:
+        state["emission_top1_uid"] = None
+        state["emission_top1_rao"] = None
+        state["emission_top1_share_bp"] = None
     if incentive is not None:
         state["incentive_sum"] = sum(incentive)
         if incentive and state["incentive_sum"] > 0:

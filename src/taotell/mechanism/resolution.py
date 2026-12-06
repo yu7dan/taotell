@@ -1,27 +1,31 @@
-"""Resolve a question against a snapshot.
+"""Resolution records with a dispute window (contract v2 §5).
 
-A resolution is append-only and always points at the snapshot file it used,
-including that file's sha256 and capture time. Missing data is VOID, never a
-guess: a subnet that is not in ``NetworksAdded``, a field the snapshot does
-not contain, or a price candle that is still open all produce ``void=true``.
+A resolution is a signed record, not a derived file:
 
-The snapshot must be captured no earlier than ``resolves_at`` (60 s grace) and
-no later than 2 h after it; later snapshots are treated as missing data.
+* it pins the source snapshot sha256 and state hash;
+* chain questions pin ``chain_id``, ``block_number`` and ``block_hash``;
+* exchange questions pin a ``candle_close`` anchor;
+* it starts as ``proposed`` and only becomes ``finalized`` after
+  ``dispute_window_ends_at``. Scores are refused before that point.
+
+The default window is 24 hours; tests and replays pass a shorter window.
 """
 
 from __future__ import annotations
 
-from datetime import timedelta
-from decimal import Decimal
+from datetime import datetime, timedelta
+from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 from typing import Any
 
-from .canonical import parse_utc
-from .question import ChainFieldRule, PriceCloseRule, Question, compare, persist
-from .store import Store, unseal
+from taotell.subnet.canonical import canonical_json, digest, format_utc, parse_utc
+from taotell.subnet.protocol import seal, sign_body, verify_record
 
+from .questions_v2 import settle
+from .store import AlreadyExists, Store, read_json, unseal
+
+DISPUTE_WINDOW = timedelta(hours=24)
 MAX_SNAPSHOT_DELAY = timedelta(hours=2)
-SNAPSHOT_EARLY_GRACE = timedelta(seconds=60)
 SNAPSHOT_REQUIRED_KEYS = {"schema", "date", "captured_at", "network", "chain", "subnets", "prices"}
 
 
@@ -34,6 +38,10 @@ class ResolutionTooEarly(ResolutionError):
 
 
 class SnapshotTooEarly(ResolutionError):
+    pass
+
+
+class ResolutionNotFinal(ResolutionError):
     pass
 
 
@@ -59,17 +67,14 @@ def validate_snapshot(payload: dict[str, Any]) -> None:
 
 
 def load_snapshot_artifact(path: str | Path) -> tuple[dict[str, Any], str]:
-    """Return (snapshot payload, snapshot sha256) after verifying the seal."""
-    from .store import read_json
-
     sealed = read_json(path)
     payload = unseal(sealed)
-    validate_snapshot(payload)
+    if "netuids" not in payload:
+        validate_snapshot(payload)
     return payload, sealed["sha256"]
 
 
 def snapshot_path_for(store: Store, source_path: str) -> Path:
-    """Resolve the path recorded in a Resolution to an existing file."""
     candidate = Path(source_path)
     if candidate.is_absolute() and candidate.exists():
         return candidate
@@ -79,145 +84,237 @@ def snapshot_path_for(store: Store, source_path: str) -> Path:
     raise InvalidSnapshot(f"snapshot file not found for recorded path {source_path!r}")
 
 
-def _chain_field_value(snapshot: dict[str, Any], rule: ChainFieldRule) -> tuple[Any, bool, str | None]:
-    subnets = snapshot["subnets"]
-    subnet = subnets.get(str(rule.netuid))
-    if subnet is None:
-        return None, True, f"netuid {rule.netuid} is missing from snapshot {snapshot['date']}"
-    if not subnet.get("exists"):
-        return None, True, f"netuid {rule.netuid} is not registered (NetworksAdded=false)"
-    value = subnet.get(rule.field)
-    if value is None:
-        return None, True, f"field {rule.field} is missing for netuid {rule.netuid} in snapshot {snapshot['date']}"
-    if subnet.get("error"):
-        return value, True, f"snapshot recorded a field error for netuid {rule.netuid}: {subnet['error']}"
-    return value, False, None
+def _share_bp(part: Any, total: Any) -> int | None:
+    if part is None or total in (None, 0):
+        return None
+    return int((Decimal(int(part)) * 10000 / Decimal(int(total))).quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
-def _price_close_value(snapshot: dict[str, Any], rule: PriceCloseRule) -> tuple[Any, bool, str | None]:
-    entry = snapshot["prices"].get(rule.pair)
-    if entry is None:
-        return None, True, f"no Gate.io candle for {rule.pair} in snapshot {snapshot['date']}"
-    if entry.get("date") != rule.date:
-        return None, True, f"snapshot has {rule.pair} candle {entry.get('date')}, rule needs {rule.date}"
-    if not entry.get("window_closed"):
-        return None, True, f"{rule.pair} candle for {rule.date} is still open"
-    return entry.get("close"), False, None
+def state_from_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
+    """Normalize a v2 baseline or a v1 snapshot into the v2 selector state."""
+    if "netuids" in snapshot:
+        return snapshot
+    netuids: dict[str, Any] = {}
+    for netuid, subnet in snapshot["subnets"].items():
+        errors = [subnet["error"]] if subnet.get("error") else []
+        netuids[netuid] = {
+            "netuid": int(netuid),
+            "exists": bool(subnet.get("exists")),
+            "errors": errors,
+            "registered_uids": subnet.get("registered_miners"),
+            "validators": subnet.get("validators"),
+            "emission_sum_rao": subnet.get("emission_total_rao"),
+            "emission_top1_rao": subnet.get("top1_emission_rao"),
+            "emission_top1_share_bp": _share_bp(
+                subnet.get("top1_emission_rao"), subnet.get("emission_total_rao")
+            ),
+        }
+    prices: dict[str, Any] = {}
+    for pair, entry in snapshot["prices"].items():
+        candle_open = entry.get("candle_open") or f"{entry['date']}T00:00:00Z"
+        close_e8 = entry.get("close_e8")
+        if close_e8 is None and entry.get("close_raw") is not None:
+            close_e8 = int((Decimal(str(entry["close_raw"])) * 10**8).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+        prices[pair] = {
+            "exchange": entry.get("exchange", "gateio"),
+            "pair": pair,
+            "candle_open": candle_open,
+            "close_e8": close_e8,
+            "window_closed": bool(entry.get("window_closed")),
+        }
+    return {"netuids": netuids, "prices": prices}
 
 
-def evaluate(rule: ChainFieldRule | PriceCloseRule, snapshot: dict[str, Any]) -> tuple[Any, int | None, bool, str | None]:
-    """Return (observed, outcome, void, note)."""
-    if isinstance(rule, ChainFieldRule):
-        observed, void, note = _chain_field_value(snapshot, rule)
-        comparison_value = observed
-    else:
-        observed, void, note = _price_close_value(snapshot, rule)
-        entry = snapshot["prices"].get(rule.pair, {})
-        comparison_value = Decimal(str(entry["close_raw"])) if entry.get("close_raw") else observed
-    if void:
-        return observed, None, True, note
-    outcome = 1 if compare(rule.op, comparison_value, rule.threshold) else 0
-    return observed, outcome, False, None
+def _anchor_for(question: dict[str, Any], snapshot: dict[str, Any]) -> dict[str, Any]:
+    source = question["resolution_source"]
+    if source["kind"] == "chain":
+        chain = snapshot.get("chain") or {}
+        return {
+            "chain_id": source["chain_id"],
+            "block_number": snapshot.get("block_number") or chain.get("block"),
+            "block_hash": snapshot.get("block_hash") or chain.get("block_hash"),
+        }
+    return {
+        "kind": "candle_close",
+        "exchange": source["exchange"],
+        "pair": source["pair"],
+        "candle_open": source["candle_open"],
+        "must_be_closed": True,
+    }
 
 
-def _ensure_resolving(store: Store, question: Question, now: str) -> None:
-    if question.status == "open":
-        question.transition("locked", now)
-        persist(store, question)
-    if question.status == "locked":
-        question.transition("resolving", now)
-        persist(store, question)
+def _attest(body: dict[str, Any], keypair: Any) -> dict[str, Any]:
+    signed = {**body, "attestations": []}
+    signature = sign_body(signed, keypair)
+    return {
+        "scheme": signature["scheme"],
+        "validator_hotkey": signature["signer_hotkey"],
+        "signature_hex": signature["signature_hex"],
+        "payload_sha256": signature["payload_sha256"],
+    }
+
+
+def verify_attestations(record: dict[str, Any]) -> bool:
+    from taotell.subnet.protocol import verify_body_signature
+
+    body = {
+        key: value
+        for key, value in record.items()
+        if key not in ("id", "signature", "attestations")
+    }
+    signed = {**body, "attestations": []}
+    attestations = record.get("attestations") or []
+    if not attestations:
+        return False
+    for attestation in attestations:
+        candidate = {
+            "scheme": attestation.get("scheme"),
+            "signer_hotkey": attestation.get("validator_hotkey"),
+            "signature_hex": attestation.get("signature_hex"),
+            "payload_sha256": attestation.get("payload_sha256"),
+        }
+        if not verify_body_signature(signed, candidate):
+            return False
+    return True
+
+
+def resolution_records(store: Store, question_id: str) -> list[dict[str, Any]]:
+    return store.records.records(question_id, {"resolution"})
+
+
+def _resolution_order(record: dict[str, Any]) -> tuple[str, int, str]:
+    return (
+        str(record.get("proposed_at", "")),
+        1 if record.get("status") == "finalized" else 0,
+        str(record.get("id", "")),
+    )
+
+
+def latest_resolution(store: Store, question_id: str) -> dict[str, Any] | None:
+    found = sorted(resolution_records(store, question_id), key=_resolution_order)
+    return found[-1] if found else None
+
+
+def finalized_resolution(store: Store, question_id: str) -> dict[str, Any] | None:
+    latest = latest_resolution(store, question_id)
+    if latest is not None and latest.get("status") == "finalized":
+        return latest
+    return None
 
 
 def resolve(
     store: Store,
-    question: Question,
+    question: dict[str, Any],
     snapshot_file: str | Path,
+    keypair: Any,
     *,
-    now: str,
+    now: str | datetime,
     supersede: bool = False,
+    dispute_window: timedelta = DISPUTE_WINDOW,
 ) -> dict[str, Any]:
-    now_dt = parse_utc(now)
-    resolves_at = parse_utc(question.resolves_at)
-    if now_dt < resolves_at:
-        raise ResolutionTooEarly(f"{question.id} resolves at {question.resolves_at}, now is {now}")
-    already_resolved = question.status in ("resolved", "void")
-    previous_sha = None
-    if store.resolution_path(question.id).exists():
-        if not supersede:
-            from .store import AlreadyExists
-
-            raise AlreadyExists(f"{question.id} already has a resolution; use supersede for a correction")
-        from .store import read_json
-
-        previous_sha = read_json(store.resolution_path(question.id))["sha256"]
-    if question.status not in ("open", "locked", "resolving") and not (
-        supersede and already_resolved
-    ):
-        raise ResolutionError(f"{question.id} is {question.status}; cannot resolve")
+    moment = parse_utc(now) if isinstance(now, str) else now
+    resolves_at = parse_utc(question["resolves_at"])
+    if moment < resolves_at:
+        raise ResolutionTooEarly(f"{question['id']} resolves at {question['resolves_at']}, now is {now}")
+    previous = latest_resolution(store, question["id"])
+    if previous is not None and not supersede:
+        raise AlreadyExists(f"{question['id']} already has a resolution; use supersede for a correction")
 
     snapshot, snapshot_sha = load_snapshot_artifact(snapshot_file)
     captured_at = parse_utc(snapshot["captured_at"])
-    if captured_at < resolves_at - SNAPSHOT_EARLY_GRACE:
+    if captured_at < resolves_at:
         raise SnapshotTooEarly(
-            f"snapshot captured_at {snapshot['captured_at']} precedes resolves_at {question.resolves_at}"
+            f"snapshot captured_at {snapshot['captured_at']} precedes resolves_at {question['resolves_at']}"
         )
-    if snapshot["date"] != resolves_at.date().isoformat():
-        raise InvalidSnapshot(
-            f"snapshot date {snapshot['date']} != UTC date of resolves_at ({resolves_at.date()})"
-        )
-    if isinstance(question.resolution_rule, ChainFieldRule) and not snapshot["chain"].get("finalized"):
-        raise InvalidSnapshot("chain snapshot is not from a finalized block")
+    state = state_from_snapshot(snapshot)
+    settlement = settle(question, state)
 
-    if not already_resolved:
-        _ensure_resolving(store, question, now)
-
-    observed, outcome, void, note = evaluate(question.resolution_rule, snapshot)
-    if captured_at > resolves_at + MAX_SNAPSHOT_DELAY:
-        void = True
-        outcome = None
-        note = (
-            f"snapshot captured_at {snapshot['captured_at']} is more than 2h after resolves_at "
-            f"{question.resolves_at}"
-        )
-
-    payload = {
-        "question_id": question.id,
-        "resolved_at": now,
-        "source": {
-            "kind": "snapshot",
+    source = question["resolution_source"]
+    body = {
+        "type": "resolution",
+        "schema": 2,
+        "question_id": question["id"],
+        "chain_id": source.get("chain_id", "mainnet"),
+        "anchor": _anchor_for(question, snapshot),
+        "source_snapshot": {
             "path": str(snapshot_file),
             "sha256": snapshot_sha,
-            "captured_at": snapshot["captured_at"],
+            "state_hash": digest(state),
         },
-        "observed": observed,
-        "outcome": outcome,
-        "void": void,
-        "note": note,
-        "supersedes": previous_sha,
+        "observed": {
+            "raw": settlement["observed_raw"],
+            "value": settlement["observed_value"],
+        },
+        "outcome": settlement["outcome"],
+        "void": settlement["void"],
+        "void_reason": settlement["void_reason"],
+        "status": "proposed",
+        "proposed_at": format_utc(moment),
+        "dispute_window_ends_at": format_utc(moment + dispute_window),
+        "finalized_at": None,
+        "supersedes": None if previous is None else previous["id"],
     }
-    sha = store.save_resolution(payload, supersede=supersede)
-    payload["sha256"] = sha
-
-    target = "void" if void else "resolved"
-    if already_resolved:
-        question.status = target
-    else:
-        question.transition(target, now)
-    persist(store, question)
+    body["attestations"] = [_attest(body, keypair)]
+    record = seal(body, keypair)
+    store.records.append(record)
+    store.save_resolution(question["id"], record)
     store.journal_append(
-        "resolved",
-        question.id,
-        {
-            "outcome": outcome,
-            "void": void,
-            "observed": observed,
-            "snapshot_sha256": snapshot_sha,
-            "note": note,
-            "supersedes": previous_sha,
-            "resolution_sha256": sha,
-        },
-        at=now,
+        "resolution_proposed", question["id"], {"resolution_id": record["id"]}, at=format_utc(moment)
     )
-    return payload
+    return record
 
+
+def finalize(
+    store: Store,
+    question_id: str,
+    keypair: Any,
+    *,
+    now: str | datetime,
+) -> dict[str, Any]:
+    """Promote the newest proposed resolution after its dispute window."""
+    moment = parse_utc(now) if isinstance(now, str) else now
+    previous = latest_resolution(store, question_id)
+    if previous is None:
+        raise ResolutionError(f"{question_id} has no resolution")
+    if previous.get("status") == "finalized":
+        return previous
+    window_end = parse_utc(previous["dispute_window_ends_at"])
+    if moment < window_end:
+        raise ResolutionNotFinal(
+            f"{question_id} dispute window ends at {previous['dispute_window_ends_at']}"
+        )
+    if not verify_attestations(previous):
+        raise ResolutionError("proposed resolution has no valid attestation")
+
+    body = {
+        key: value
+        for key, value in previous.items()
+        if key not in ("id", "signature", "attestations")
+    }
+    body["status"] = "finalized"
+    body["finalized_at"] = format_utc(moment)
+    body["supersedes"] = previous["id"]
+    body["attestations"] = [_attest(body, keypair)]
+    record = seal(body, keypair)
+    store.records.append(record)
+    store.save_resolution(question_id, record)
+    store.journal_append(
+        "resolution_finalized", question_id, {"resolution_id": record["id"]}, at=format_utc(moment)
+    )
+    return record
+
+
+def verify_resolution(record: dict[str, Any]) -> list[str]:
+    """Re-verify a signed resolution and its attestation."""
+    problems: list[str] = []
+    try:
+        verify_record(record)
+    except Exception as exc:  # noqa: BLE001 - report, do not crash the verifier
+        problems.append(f"resolution record: {exc}")
+    if not verify_attestations(record):
+        problems.append("resolution attests no valid validator signature")
+    if record.get("void") and record.get("outcome") is not None:
+        problems.append("void resolution has a non-null outcome")
+    if record.get("status") == "finalized" and not record.get("finalized_at"):
+        problems.append("finalized resolution has no finalized_at")
+    return problems

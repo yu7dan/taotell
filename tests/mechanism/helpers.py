@@ -1,18 +1,24 @@
-"""Fixtures built on the recorded, real snapshot in data/snapshots/.
+"""Shared fixtures for the v2 mechanism tests.
 
-No settlement value in these tests is invented: the snapshot file was captured
-from finney and Gate.io by the collector, and negative cases are produced by
-removing or corrupting *that* data, never by substituting a different number.
+Every settlement value comes from the recorded real snapshot in
+``data/snapshots/2026-12-05.json`` (captured from finney at block 9658889).
+Negative cases mutate *that* data, never invent a different number.
 """
 
 from __future__ import annotations
 
 import copy
 import json
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
+from bittensor.keyfiles import Keypair
+
+from taotell.mechanism import records
+from taotell.mechanism.resolution import finalize, resolve
 from taotell.mechanism.store import Store, read_json, unseal, write_sealed
+from taotell.mechanism.submission import commit, new_submission_id, reveal
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SNAPSHOT_PATH = REPO_ROOT / "data" / "snapshots" / "2026-12-05.json"
@@ -20,58 +26,46 @@ SNAPSHOT_PATH = REPO_ROOT / "data" / "snapshots" / "2026-12-05.json"
 OPEN_NOW = "2026-12-05T22:10:00Z"
 CLOSE_NOW = "2026-12-05T22:41:00Z"
 RESOLVE_NOW = "2026-12-05T22:49:00Z"
-LATE_NOW = "2026-12-05T23:11:00Z"
+FINALIZE_NOW = "2026-12-05T23:50:00Z"
+DISPUTE_WINDOW = timedelta(hours=1)
 
-HOTKEY_A = "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty"
-HOTKEY_B = "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY"
-HOTKEY_C = "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy"
-NONCE = "aabbccddeeff00112233"
-REASON_A = "chain growth looks steady"
+MINER_A = Keypair.create_from_uri("//Alice")
+MINER_B = Keypair.create_from_uri("//Bob")
+OPERATOR = Keypair.create_from_uri("//Dave")
+HOTKEY_A = MINER_A.ss58_address
+HOTKEY_B = MINER_B.ss58_address
+NONCE = "a" * 64
+REASON_A = "chain growth looks steady | with a separator"
 
 
 def chain_question(**overrides: Any) -> dict[str, Any]:
     raw = {
-        "id": "netu64-registered-miners-250-20261205",
-        "title": "Will netuid 64 still have at least 250 registered miners at 2026-12-05T22:48:00Z?",
+        "id": "sn64-uids-250-20261205",
+        "schema": 2,
+        "title": "Will netuid 64 still have at least 250 registered UIDs at 2026-12-05T22:48:00Z?",
         "category": "subnet-growth",
         "opens_at": "2026-12-05T21:00:00Z",
         "closes_at": "2026-12-05T22:40:00Z",
+        "reveal_ends_at": "2026-12-05T22:44:00Z",
         "resolves_at": "2026-12-05T22:48:00Z",
-        "resolution_source": "chain-snapshot",
-        "resolution_rule": {
-            "kind": "chain_field",
+        "resolution_source": {
+            "kind": "chain",
+            "chain_id": "mainnet",
+            "pallet": "SubtensorModule",
+            "item": "SubnetworkN",
             "netuid": 64,
-            "field": "registered_miners",
-            "op": ">=",
-            "threshold": 250,
         },
-        "edge_cases": "equal counts as YES; unregistered subnet is VOID",
-        "void_rule": "exclude",
-        "status": "draft",
-    }
-    raw.update(overrides)
-    return raw
-
-
-def price_question(**overrides: Any) -> dict[str, Any]:
-    raw = {
-        "id": "tao-usdt-150-20261205",
-        "title": "Will TAO_USDT close at or above 150.00 on the 2026-12-04 daily candle?",
-        "category": "price",
-        "opens_at": "2026-12-05T21:00:00Z",
-        "closes_at": "2026-12-05T22:40:00Z",
-        "resolves_at": "2026-12-05T22:48:00Z",
-        "resolution_source": "gateio-candlestick",
-        "resolution_rule": {
-            "kind": "price_close",
-            "exchange": "gateio",
-            "pair": "TAO_USDT",
-            "date": "2026-12-04",
-            "op": ">=",
-            "threshold": 150.0,
+        "resolution_anchor": {
+            "kind": "block_time",
+            "chain_id": "mainnet",
+            "at": "2026-12-05T22:48:00Z",
+            "selection": "first_block_at_or_after",
         },
-        "edge_cases": "equal counts as YES; a still-open candle is VOID",
-        "void_rule": "exclude",
+        "resolution_rule": {"kind": "threshold", "unit": "uids", "op": ">=", "threshold": 250},
+        "void_conditions": [
+            {"kind": "netuid_missing", "netuid": 64, "at": "anchor"},
+            {"kind": "storage_item_missing", "item": "SubnetworkN", "netuid": 64, "at": "anchor"},
+        ],
         "status": "draft",
     }
     raw.update(overrides)
@@ -99,66 +93,86 @@ def new_store(tmp_path: Path) -> Store:
 
 def commit_forecast(
     store: Store,
-    question,
-    hotkey: str,
-    probability: float,
+    question: dict[str, Any],
+    keypair=MINER_A,
+    probability_bp: int = 3000,
     *,
     reason: str = REASON_A,
     nonce: str = NONCE,
-    stake: float = 10.0,
     commit_now: str = OPEN_NOW,
+    submission_id: str | None = None,
 ):
-    from taotell.mechanism.submission import commit
-
     return commit(
         store,
         question,
-        hotkey,
-        probability,
+        keypair,
+        probability_bp,
         reason,
         nonce,
         now=commit_now,
-        commit_block=100,
-        stake=stake,
+        submission_id=submission_id,
     )
 
 
 def reveal_forecast(
     store: Store,
-    question,
-    hotkey: str,
-    probability: float,
+    question: dict[str, Any],
+    commit_record: dict[str, Any],
+    keypair=MINER_A,
+    probability_bp: int = 3000,
     *,
     reason: str = REASON_A,
     nonce: str = NONCE,
     reveal_now: str = CLOSE_NOW,
 ):
-    from taotell.mechanism.submission import reveal
+    return reveal(
+        store,
+        question,
+        keypair,
+        commit_record["submission_id"],
+        probability_bp,
+        reason,
+        nonce,
+        now=reveal_now,
+    )
 
-    return reveal(store, question, hotkey, probability, reason, nonce, now=reveal_now)
 
-
-def settled_question(store: Store, raw: dict[str, Any] | None = None, *, snapshot: Path | None = None):
-    """Drive one question to a recorded, scored state using the real snapshot."""
-    from taotell.mechanism import records
-    from taotell.mechanism.question import create
-    from taotell.mechanism.resolution import resolve
-
+def settled_question(
+    store: Store,
+    raw: dict[str, Any] | None = None,
+    *,
+    snapshot: Path | None = None,
+    stakes: dict[str, int] | None = None,
+):
     raw = raw or chain_question()
-    question = create(store, raw, now=OPEN_NOW)
-    commit_forecast(store, question, HOTKEY_A, 0.30)
-    commit_forecast(store, question, HOTKEY_B, 0.72, stake=5.0)
-    reveal_forecast(store, question, HOTKEY_A, 0.30)
-    reveal_forecast(store, question, HOTKEY_B, 0.72)
-    resolution = resolve(
+    store.save_question(raw)
+    question = raw
+    commit_a = commit_forecast(store, question, MINER_A, 3000)
+    commit_b = commit_forecast(store, question, MINER_B, 7200)
+    reveal_forecast(store, question, commit_a, MINER_A, 3000)
+    reveal_forecast(store, question, commit_b, MINER_B, 7200)
+    proposed = resolve(
         store,
         question,
         snapshot or SNAPSHOT_PATH,
+        OPERATOR,
         now=RESOLVE_NOW,
+        dispute_window=DISPUTE_WINDOW,
     )
-    scores = records.score_question(store, question.id, now=RESOLVE_NOW)
-    record = records.record_question(store, question.id, now=RESOLVE_NOW)
-    return question, resolution, scores, record
+    finalized = finalize(store, question["id"], OPERATOR, now=FINALIZE_NOW)
+    scores = records.score_question(
+        store,
+        question["id"],
+        OPERATOR,
+        now=FINALIZE_NOW,
+        stakes_rao=stakes or {HOTKEY_A: 10 * 10**9, HOTKEY_B: 5 * 10**9},
+    )
+    record = records.record_question(store, question["id"], now=FINALIZE_NOW)
+    return question, finalized, scores, record
+
+
+def make_submission_id() -> str:
+    return new_submission_id()
 
 
 def json_roundtrip(path: Path) -> dict[str, Any]:

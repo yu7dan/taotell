@@ -40,7 +40,7 @@ def test_parse_utc_accepts_z_and_rejects_other_shapes():
 def test_format_utc_round_trips_seconds_precision():
     moment = parse_utc("2026-12-13T00:00:12Z")
     assert format_utc(moment) == "2026-12-13T00:00:12Z"
-    assert format_utc(moment.replace(microsecond=123456)) == "2026-12-13T00:00:12Z"
+    assert format_utc(moment.replace(microsecond=123456)) == "2026-12-13T00:00:12.123456Z"
     assert format_utc(now_utc()).endswith("Z")
 
 

@@ -18,11 +18,12 @@ module, not re-implemented here.
 
 from __future__ import annotations
 
+import secrets
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from taotell.subnet.canonical import digest, format_utc, parse_utc
+from taotell.subnet.canonical import format_utc, parse_utc
 from taotell.subnet.protocol import (
     COMMIT_DOMAIN,
     ProtocolError,
@@ -118,20 +119,9 @@ def _moment(value: str | datetime | None) -> datetime:
     return parse_utc(value)
 
 
-def submission_id_for(
-    *, chain_id: str, question_id: str, miner_hotkey: str, version: int, commit: str
-) -> str:
-    """Content-addressed submission id: stable for retries, new per version."""
-    return digest(
-        {
-            "domain": "taotell.submission.v2",
-            "chain_id": chain_id,
-            "question_id": question_id,
-            "miner_hotkey": miner_hotkey,
-            "version": int(version),
-            "commit": commit,
-        }
-    )
+def new_submission_id() -> str:
+    """Opaque 32-hex-character handle chosen by the miner (contract §2)."""
+    return secrets.token_hex(16)
 
 
 def commit(
@@ -145,8 +135,13 @@ def commit(
     now: str | datetime | None = None,
     anchor: str = "validator_log",
     tx_hash: str | None = None,
+    submission_id: str | None = None,
 ) -> dict[str, Any]:
-    """Build, sign and append the next Commit version."""
+    """Build, sign and append the next Commit version.
+
+    ``submission_id`` is stable across versions: omit it and the previous
+    version's handle is reused (or a new handle is minted on the first commit).
+    """
     protocol_q = protocol_question(question)
     miner_hotkey = safe_hotkey(keypair.ss58_address)
     probability_bp = probability_to_bp(probability)
@@ -158,8 +153,6 @@ def commit(
         raise ProtocolError("question_closed", "question is closed", question_id=question["id"])
 
     latest = store.records.latest_commit(question["id"], miner_hotkey, closes)
-    version = 1 if latest is None else int(latest["version"]) + 1
-    replaces_id = None if latest is None else latest["id"]
     commit_hash_value = commit_hash(
         chain_id=protocol_q["chain_id"],
         question_id=question["id"],
@@ -168,13 +161,16 @@ def commit(
         reason=reason,
         nonce=nonce,
     )
-    submission_id = submission_id_for(
-        chain_id=protocol_q["chain_id"],
-        question_id=question["id"],
-        miner_hotkey=miner_hotkey,
-        version=version,
-        commit=commit_hash_value,
-    )
+    submission_id = submission_id or (latest["submission_id"] if latest else None) or new_submission_id()
+    for existing in commits(store, question["id"]):
+        if (
+            existing.get("submission_id") == submission_id
+            and existing.get("commit") == commit_hash_value
+            and existing.get("miner_hotkey") == miner_hotkey
+        ):
+            return existing
+    version = 1 if latest is None else int(latest["version"]) + 1
+    replaces_id = None if latest is None else latest["id"]
     record = build_commit(
         question=protocol_q,
         miner_hotkey=miner_hotkey,

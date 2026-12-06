@@ -9,14 +9,12 @@
     "network": "mainnet",
     "subnets": {
       "64": {
-        "emission_total": 295.20164632,
         "emission_total_rao": 295201646320,
         "error": null,
         "exists": true,
         "netuid": 64,
         "registered_miners": 256,
         "top1_emission_rao": 41794703597,
-        "top1_of_earning": 0.14158,
         "top1_uid": 252,
         "uid_count_emission": 256,
         "uid_count_permits": 256,
@@ -28,17 +26,15 @@
   "network": "mainnet",
   "prices": {},
   "schema": 1,
-  "sha256": "sha256:d9e598f352969ddc6ee5d1e1b008a2f32d25b286c5f656994f6fee60017c3395",
+  "sha256": "sha256:8d58a3fbf3e54693422a9765d02f60575a003568c0ab91e794edf056f559528f",
   "subnets": {
     "64": {
-      "emission_total": 295.20164632,
       "emission_total_rao": 295201646320,
       "error": null,
       "exists": true,
       "netuid": 64,
       "registered_miners": 256,
       "top1_emission_rao": 41794703597,
-      "top1_of_earning": 0.14158,
       "top1_uid": 252,
       "uid_count_emission": 256,
       "uid_count_permits": 256,

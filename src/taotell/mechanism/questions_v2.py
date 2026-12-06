@@ -42,11 +42,12 @@ CHAIN_IDS = ("mainnet", "testnet", "test")
 
 FORMULAS: dict[str, dict[str, str]] = {
     "emission_sum_rao": {"item": "Emission", "unit": "rao", "field": "emission_sum_rao"},
-    "incentive_top1_share_bp": {
-        "item": "Incentive",
+    "emission_top1_share_bp": {
+        "item": "Emission",
         "unit": "bp",
-        "field": "incentive_top1_share_bp",
-        "nonzero_sum": "incentive_sum",
+        "field": "emission_top1_share_bp",
+        "nonzero_sum": "emission_sum_rao",
+        "published_field": "top1_of_earning",
     },
     "validator_permit_true_count": {
         "item": "ValidatorPermit",
@@ -313,8 +314,8 @@ def check_question(raw: dict[str, Any]) -> list[str]:
             for required in ("netuid_missing", "storage_item_missing"):
                 if required not in seen:
                     errors.append(f"void_conditions: chain questions need {required}")
-            if rule_kind == "formula" and rule.get("name") == "incentive_top1_share_bp" and "undefined_share" not in seen:
-                errors.append("void_conditions: incentive share questions need undefined_share")
+            if rule_kind == "formula" and rule.get("name") == "emission_top1_share_bp" and "undefined_share" not in seen:
+                errors.append("void_conditions: Emission share questions need undefined_share")
         if source_kind == "exchange":
             for required in ("exchange_candle_missing", "exchange_candle_not_closed"):
                 if required not in seen:

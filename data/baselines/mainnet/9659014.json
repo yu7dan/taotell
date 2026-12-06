@@ -15,6 +15,9 @@
   "netuids": {
     "11": {
       "emission_sum_rao": 295201646878,
+      "emission_top1_rao": 126805265576,
+      "emission_top1_share_bp": 4296,
+      "emission_top1_uid": 74,
       "errors": [],
       "exists": true,
       "incentive_sum": 65531,
@@ -33,6 +36,9 @@
     },
     "129": {
       "emission_sum_rao": 295201646887,
+      "emission_top1_rao": 109552161978,
+      "emission_top1_share_bp": 3711,
+      "emission_top1_uid": 0,
       "errors": [],
       "exists": true,
       "incentive_sum": 65532,
@@ -51,6 +57,9 @@
     },
     "130": {
       "emission_sum_rao": 295201647151,
+      "emission_top1_rao": 256120930360,
+      "emission_top1_share_bp": 8676,
+      "emission_top1_uid": 0,
       "errors": [],
       "exists": true,
       "incentive_sum": 65535,
@@ -69,6 +78,9 @@
     },
     "18": {
       "emission_sum_rao": 1476008230302,
+      "emission_top1_rao": 498107054237,
+      "emission_top1_share_bp": 3375,
+      "emission_top1_uid": 84,
       "errors": [],
       "exists": true,
       "incentive_sum": 65515,
@@ -87,6 +99,9 @@
     },
     "22": {
       "emission_sum_rao": 294529544828,
+      "emission_top1_rao": 94200587498,
+      "emission_top1_share_bp": 3198,
+      "emission_top1_uid": 58,
       "errors": [],
       "exists": true,
       "incentive_sum": 65125,
@@ -105,6 +120,9 @@
     },
     "34": {
       "emission_sum_rao": 295201646961,
+      "emission_top1_rao": 134943103930,
+      "emission_top1_share_bp": 4571,
+      "emission_top1_uid": 135,
       "errors": [],
       "exists": true,
       "incentive_sum": 65533,
@@ -123,6 +141,9 @@
     },
     "42": {
       "emission_sum_rao": 266399999250,
+      "emission_top1_rao": 61623013189,
+      "emission_top1_share_bp": 2313,
+      "emission_top1_uid": 11,
       "errors": [],
       "exists": true,
       "incentive_sum": 65532,
@@ -141,6 +162,9 @@
     },
     "64": {
       "emission_sum_rao": 295201646320,
+      "emission_top1_rao": 41794703597,
+      "emission_top1_share_bp": 1416,
+      "emission_top1_uid": 252,
       "errors": [],
       "exists": true,
       "incentive_sum": 65527,
@@ -201,5 +225,5 @@
     }
   },
   "schema": 2,
-  "sha256": "sha256:980d86b377b984d9f96dab68cbea96dd2d2dfdb130028ac1f09b718fc1deddfd"
+  "sha256": "sha256:5684e2a3be6c1ec2ded86b1beeb4d5fc6b43c4960209dc1ab27182ed284b5b3d"
 }
