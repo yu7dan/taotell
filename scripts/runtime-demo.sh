@@ -1,7 +1,10 @@
 #!/bin/bash
 # Local runtime demo: one chain question, one validator, three bootstrap miners.
 #
-#   scripts/runtime-demo.sh [wait-seconds]
+#   scripts/runtime-demo.sh [--data DIR] [--wait N] [--reset] [--prepare-only]
+#
+# --data must resolve under data/local/; --reset clears a non-empty directory and
+# --prepare-only writes the question without starting the loops.
 #
 # Creates the question under data/local/runtime-demo/questions, starts
 # `taotell validator run` and three `taotell miner run` loops as subprocesses,
@@ -14,11 +17,26 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 DATA="${DATA:-data/local/runtime-demo}"
 NETUID="${NETUID:-674}"
-WAIT="${1:-260}"
-PY=".venv/bin/python"
+WAIT=260
+RESET=0
+PREPARE_ONLY=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --data) DATA="$2"; shift 2 ;;
+    --netuid) NETUID="$2"; shift 2 ;;
+    --wait) WAIT="$2"; shift 2 ;;
+    --reset) RESET=1; shift ;;
+    --prepare-only) PREPARE_ONLY=1; shift ;;
+    [0-9]*) WAIT="$1"; shift ;;  # legacy positional wait-seconds
+    *) echo "unknown flag $1" >&2; exit 2 ;;
+  esac
+done
 
-rm -rf "$DATA"
-mkdir -p "$DATA/questions"
+# shellcheck source=scripts/paths.sh
+. "$ROOT/scripts/paths.sh"
+PY=".venv/bin/python"
+DATA="$(guard_data_path "$ROOT" "$DATA" "runtime-demo" local)" || exit 2
+prepare_data_dir "$DATA" local "$RESET" "runtime-demo" || exit 2
 
 QUESTION_ID=$("$PY" - "$DATA" <<'PY'
 import json, sys
@@ -57,6 +75,10 @@ print(question["id"])
 PY
 )
 echo "question: $QUESTION_ID"
+if [ "$PREPARE_ONLY" = "1" ]; then
+  echo "prepare-only: question ready in $DATA/questions"
+  exit 0
+fi
 
 run() { PYTHONPATH=src "$PY" -c "$@"; }
 

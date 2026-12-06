@@ -19,6 +19,10 @@ Run command (from the repository root):
 scripts/price-live.sh --data docs/evidence/price-live --wait 150
 ```
 
+Re-running against the committed evidence directory requires
+`--reset-evidence`; the script never clears a non-empty `docs/evidence/` path
+without that flag (and refuses `data/`, `docs/` and empty paths outright).
+
 The question is a mechanism-valid single price question on Gate.io
 `TAO_USDT`, the daily candle that opened `2026-12-04T00:00:00Z`, rule
 `close_e8 >= 14000000000`:

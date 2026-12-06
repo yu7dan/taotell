@@ -30,6 +30,11 @@ each question reads subnet metadata, the metagraph and three storage vectors at
 its anchor); the run was resumed with `wave-run.sh start` on the same append-only
 store and finished normally. No records were edited or backdated.
 
+The script refuses to reuse a non-empty data directory unless `--reset` is
+passed (the rehearsal directory from this run still exists, so a rerun needs
+`--reset`); it only accepts paths under `data/local/`, and `--prepare-only`
+writes the questions without starting the supervisor.
+
 ## Result
 
 ```

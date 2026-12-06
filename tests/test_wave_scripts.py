@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
 import time
+import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -355,3 +357,88 @@ def test_wave_run_start_fails_when_a_component_dies_immediately(tmp_path: Path) 
     assert start.returncode == 1, (start.stdout, start.stderr)
     assert "failed to start" in start.stderr
     assert list((tmp_path / "data" / "runtime" / "pids").glob("*.pid")) == []
+
+
+REHEARSAL_SCRIPTS = [
+    "formula-dress.sh",
+    "wave-dress.sh",
+    "runtime-demo.sh",
+    "g2-run.sh",
+    "price-live.sh",
+]
+
+OFFICIAL_PATHS = ["data", "data/questions", "data/records", "docs", "docs/evidence", "docs/evidence/g2/data", "", "/"]
+
+
+def _official_snapshot() -> tuple[int, int]:
+    questions = len(list((ROOT / "data" / "questions").glob("*.json")))
+    evidence = len(list((ROOT / "docs" / "evidence").rglob("*")))
+    return questions, evidence
+
+
+@pytest.mark.parametrize("script", REHEARSAL_SCRIPTS)
+@pytest.mark.parametrize("bad_path", OFFICIAL_PATHS)
+def test_rehearsal_scripts_refuse_official_data_paths(script: str, bad_path: str) -> None:
+    before = _official_snapshot()
+    result = subprocess.run(
+        ["bash", str(ROOT / "scripts" / script), "--data", bad_path, "--prepare-only"],
+        capture_output=True, text=True, cwd=ROOT, timeout=60, check=False,
+    )
+    assert result.returncode == 2, (script, bad_path, result.stdout, result.stderr)
+    assert _official_snapshot() == before  # nothing created or deleted
+
+
+@pytest.mark.parametrize("script", ["formula-dress.sh", "wave-dress.sh", "runtime-demo.sh"])
+def test_local_rehearsal_paths_require_an_explicit_reset(script: str) -> None:
+    relative = f"data/local/guard-test-{uuid.uuid4().hex[:8]}"
+    path = ROOT / relative
+    try:
+        first = subprocess.run(
+            ["bash", str(ROOT / "scripts" / script), "--data", relative, "--prepare-only"],
+            capture_output=True, text=True, cwd=ROOT, timeout=120, check=False,
+        )
+        assert first.returncode == 0, (first.stdout, first.stderr)
+        assert (path / "questions").is_dir() and list((path / "questions").glob("*.json"))
+
+        second = subprocess.run(
+            ["bash", str(ROOT / "scripts" / script), "--data", relative, "--prepare-only"],
+            capture_output=True, text=True, cwd=ROOT, timeout=60, check=False,
+        )
+        assert second.returncode == 2, (second.stdout, second.stderr)
+        assert "--reset" in second.stderr
+
+        third = subprocess.run(
+            ["bash", str(ROOT / "scripts" / script), "--data", relative, "--reset", "--prepare-only"],
+            capture_output=True, text=True, cwd=ROOT, timeout=120, check=False,
+        )
+        assert third.returncode == 0, (third.stdout, third.stderr)
+    finally:
+        shutil.rmtree(path, ignore_errors=True)
+
+
+def test_evidence_script_never_clears_without_the_flag() -> None:
+    relative = f"docs/evidence/guard-test-{uuid.uuid4().hex[:8]}"
+    path = ROOT / relative
+    try:
+        path.mkdir(parents=True)
+        marker = path / "keep-me.txt"
+        marker.write_text("official evidence\n", encoding="utf-8")
+
+        refused = subprocess.run(
+            ["bash", str(ROOT / "scripts" / "g2-run.sh"), "--data", relative, "--prepare-only"],
+            capture_output=True, text=True, cwd=ROOT, timeout=60, check=False,
+        )
+        assert refused.returncode == 2, (refused.stdout, refused.stderr)
+        assert "--reset-evidence" in refused.stderr
+        assert marker.exists()  # nothing was cleared
+
+        cleared = subprocess.run(
+            ["bash", str(ROOT / "scripts" / "g2-run.sh"), "--data", relative,
+             "--reset-evidence", "--prepare-only"],
+            capture_output=True, text=True, cwd=ROOT, timeout=120, check=False,
+        )
+        assert cleared.returncode == 0, (cleared.stdout, cleared.stderr)
+        assert not marker.exists()
+        assert list((path / "questions").glob("*.json"))
+    finally:
+        shutil.rmtree(path, ignore_errors=True)

@@ -2,7 +2,10 @@
 # Dress rehearsal for the live wave: ten short chain questions on testnet 674,
 # driven by the real supervisor (scripts/wave-run.sh).
 #
-#   scripts/wave-dress.sh [--data data/local/wave-dress] [--port 8093] [--wait 900]
+#   scripts/wave-dress.sh [--data DIR] [--port N] [--wait N] [--reset] [--prepare-only]
+#
+# --data must resolve under data/local/; --reset clears a non-empty directory and
+# --prepare-only writes the questions without starting the supervisor.
 #
 # Creates ten schema-2 chain questions with staggered anchors (about six minutes
 # end to end), starts one validator + three miners through wave-run.sh, waits for
@@ -17,20 +20,26 @@ DATA="data/local/wave-dress"
 PORT=8093
 NETUID=674
 WAIT=900
+RESET=0
+PREPARE_ONLY=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --data) DATA="$2"; shift 2 ;;
     --port) PORT="$2"; shift 2 ;;
     --netuid) NETUID="$2"; shift 2 ;;
     --wait) WAIT="$2"; shift 2 ;;
+    --reset) RESET=1; shift ;;
+    --prepare-only) PREPARE_ONLY=1; shift ;;
     *) echo "unknown flag $1" >&2; exit 2 ;;
   esac
 done
 
+# shellcheck source=scripts/paths.sh
+. "$ROOT/scripts/paths.sh"
 PY=".venv/bin/python"
 TAOTELL=".venv/bin/taotell"
-rm -rf "$DATA"
-mkdir -p "$DATA/questions"
+DATA="$(guard_data_path "$ROOT" "$DATA" "wave-dress" local)" || exit 2
+prepare_data_dir "$DATA" local "$RESET" "wave-dress" || exit 2
 
 "$PY" - "$DATA" "$NETUID" <<'PYQ'
 import json
@@ -80,8 +89,17 @@ print("\n".join(ids))
 PYQ
 
 echo "questions written to $DATA/questions"
-bash scripts/wave-run.sh start --data "$DATA" --port "$PORT" --netuid "$NETUID" \
-  --dispute-seconds 10 --poll 5 --no-caffeinate
+if [ "$PREPARE_ONLY" = "1" ]; then
+  echo "prepare-only: questions ready in $DATA/questions"
+  exit 0
+fi
+
+if ! bash scripts/wave-run.sh start --data "$DATA" --port "$PORT" --netuid "$NETUID" \
+  --dispute-seconds 10 --poll 5 --no-caffeinate; then
+  echo "wave-dress: supervisor failed to start; stopping and aborting" >&2
+  bash scripts/wave-run.sh stop --data "$DATA" >/dev/null 2>&1 || true
+  exit 1
+fi
 
 deadline=$((SECONDS + WAIT))
 while [ $SECONDS -lt $deadline ]; do
