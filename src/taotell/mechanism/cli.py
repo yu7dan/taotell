@@ -276,6 +276,14 @@ def cmd_questions_v2(store: Store, args: argparse.Namespace) -> int:
     return 0 if result["ok"] else 1
 
 
+def cmd_attacks(store: Store, args: argparse.Namespace) -> int:
+    from .attacks import build_results
+
+    results = build_results(Path(args.out))
+    _print(results)
+    return 0
+
+
 def cmd_loop(store: Store, args: argparse.Namespace) -> int:
     from .live_loop import run_live_loop
 
@@ -413,6 +421,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--question", required=True)
     _add_common(p)
     p.set_defaults(func=cmd_show)
+
+    p = sub.add_parser("attacks")
+    p.add_argument("--out", default="data/attacks")
+    _add_common(p)
+    p.set_defaults(func=cmd_attacks)
 
     p = sub.add_parser("loop")
     p.add_argument("--netuid", type=int, default=64)

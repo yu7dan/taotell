@@ -1,0 +1,68 @@
+{
+  "checks": [
+    {
+      "evidence": "data/attacks/honest.json",
+      "file_sha256": "sha256:72c272f74faf8c6360cc698925cf1a6d9dcccb39ce1ee384c3348edab784a10f",
+      "name": "honest",
+      "raw_sha256": "sha256:a4ba878d80dd208e63a88c5b727e91d15a654f930381677bda9ca4d91041c731",
+      "simulated": true,
+      "status": "pass",
+      "summary": "3 bootstrap miners on 5 synthetic questions; every signed score and record recomputes."
+    },
+    {
+      "evidence": "data/attacks/lazy.json",
+      "file_sha256": "sha256:f2183044d7304a0dad0810352b29f92fcc9860376768926d9bc5f205a061ea77",
+      "name": "lazy",
+      "raw_sha256": "sha256:b968516e41dc4293e5d2962ce34540a0a2b094462066e7b21ab6cd8d88494e36",
+      "simulated": true,
+      "status": "pass",
+      "summary": "Commit without reveal produces no score and excludes the hotkey from the next round; the round after is restored."
+    },
+    {
+      "evidence": "data/attacks/copy.json",
+      "file_sha256": "sha256:3d5c74b5204bfc6f62a94f95305b29d60b4bdc2534fa9dd777f1ee5fb29aa6e5",
+      "name": "copy",
+      "raw_sha256": "sha256:69c8e32168746028b33d4e3a0a73a217766a32d7a847417c18d182b05317e40c",
+      "simulated": true,
+      "status": "pass",
+      "summary": "A commit after closes_at is rejected; copying a revealed forecast without one's own commit is rejected."
+    },
+    {
+      "evidence": "data/attacks/collusion.json",
+      "file_sha256": "sha256:26a301ebd366259a29f41eef14d3c6aa440f3fe51115c2b904125a5f9edef480",
+      "name": "collusion",
+      "raw_sha256": "sha256:047ab084181d3a16cb1fb2d9fc81975b91b937624abf52b2b91bc229e3acc716",
+      "simulated": true,
+      "status": "not_implemented",
+      "summary": "v1 has no homogeneous-cluster discount; colluding miners who submit the same probability are not penalized."
+    },
+    {
+      "evidence": "data/attacks/sybil.json",
+      "file_sha256": "sha256:af495f33e92db22fa62427606aa447f84e48cbf51a4496e6a63ff9c20dcf54a6",
+      "name": "sybil",
+      "raw_sha256": "sha256:39a9abe106aff9ba917a610e5e2e52bc0b2a49f3b24f43217fc299139bd0732f",
+      "simulated": true,
+      "status": "pending_core_fix",
+      "summary": "10 hotkeys share one coldkey; aggregate weight is 10000 bp (cap 2000 bp)."
+    },
+    {
+      "evidence": "data/attacks/stale.json",
+      "file_sha256": "sha256:0ecd6c4b9ffc60308a4094ffd92472b73586802e77f5f4046860fdfb3bc086fb",
+      "name": "stale",
+      "raw_sha256": "sha256:f5f2efd6c98328f7d089261da56905d7b41744bc2d067ce3778dcbdae5180409",
+      "simulated": true,
+      "status": "pass",
+      "summary": "Reveal before closes_at and commit at/after closes_at are both rejected."
+    },
+    {
+      "evidence": "data/attacks/noise.json",
+      "file_sha256": "sha256:a91c2444d9da85a7dc2e351fd7d924341cf038ebb240b12a118c6eccdf813076",
+      "name": "noise",
+      "raw_sha256": "sha256:e2fbe276d55c9f875266fbf5d5e94a808c831c8a1c55653ad8b6abb7dbe8e016",
+      "simulated": true,
+      "status": "pass",
+      "summary": "A random 50% forecaster has a worse total Brier score than a calibrated forecaster."
+    }
+  ],
+  "generated_at": "2026-12-06T00:47:49.433453Z"
+}

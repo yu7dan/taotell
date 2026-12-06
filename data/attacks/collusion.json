@@ -1,0 +1,14 @@
+{
+  "inputs": {
+    "simulated": true
+  },
+  "name": "collusion",
+  "raw_sha256": "sha256:047ab084181d3a16cb1fb2d9fc81975b91b937624abf52b2b91bc229e3acc716",
+  "records": [],
+  "result": {
+    "detail": "no cluster detection or discount exists in mechanism v2; status is honest, not pass."
+  },
+  "simulated": true,
+  "status": "not_implemented",
+  "summary": "v1 has no homogeneous-cluster discount; colluding miners who submit the same probability are not penalized."
+}
