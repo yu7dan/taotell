@@ -30,6 +30,7 @@ NETUID=674
 DISPUTE_SECONDS=7200
 POLL=30
 CAFFEINATE=1
+START_VERIFY_SECONDS="${START_VERIFY_SECONDS:-1}"
 STUB="${WAVE_COMPONENT_STUB:-}"
 
 while [ $# -gt 0 ]; do
@@ -273,13 +274,26 @@ start_component() {
   esac
   rm -f "$pid_file" "$caff_file"
   component_argv "$name" "$wallet" "$hotkey" "$seed"
-  # macOS has no setsid(1): a tiny python wrapper starts the component in a new
-  # session, so the recorded pid is the group leader and stop can signal the
-  # whole group (a shell stub's background children included).
-  nohup /usr/bin/python3 -c 'import os,sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' \
-    "${CMD[@]}" >>"$log_file" 2>&1 &
+  # macOS has no setsid(1): scripts/session_exec.py starts the component in its
+  # own process group (or accepts an existing one when the wrapper is already a
+  # group leader), so the recorded pid is the group id and stop can signal the
+  # whole group, background children included.
+  nohup /usr/bin/python3 "$ROOT/scripts/session_exec.py" "${CMD[@]}" >>"$log_file" 2>&1 &
   local pid=$!
   write_pid_file "$pid_file" "$pid" "$(marker_for "$name")"
+
+  # The wrapper can die before exec (bad stub path, missing interpreter): wait a
+  # moment and verify the recorded process is alive and is the expected command
+  # before reporting success, so a component is never silently lost.
+  local wait_seconds="${START_VERIFY_SECONDS:-1}"
+  sleep "$wait_seconds"
+  pid_identity "$pid_file"
+  if [ $? -ne 0 ]; then
+    echo "$name failed to start (see $log_file)" >&2
+    tail -n 3 "$log_file" 2>/dev/null | sed 's/^/  /' >&2 || true
+    rm -f "$pid_file" "$caff_file"
+    return 1
+  fi
   if [ "$CAFFEINATE" = "1" ] && command -v caffeinate >/dev/null 2>&1; then
     # -w waits for the component pid; the watcher exits by itself if the
     # component dies and is also stopped explicitly on `stop`
@@ -377,12 +391,17 @@ case "$ACTION" in
     if [ -z "$STUB" ] && ! ls "$DATA/questions"/*.json >/dev/null 2>&1; then
       echo "warning: no questions in $DATA/questions yet; the loops will idle until questions appear" >&2
     fi
-    start_component validator
+    rc=0
+    start_component validator || rc=1
     sleep 4
     for spec in "${MINERS[@]}"; do
       IFS=':' read -r wallet hotkey seed <<<"$spec"
-      start_component "miner-$seed" "$wallet" "$hotkey" "$seed"
+      start_component "miner-$seed" "$wallet" "$hotkey" "$seed" || rc=1
     done
+    if [ "$rc" -ne 0 ]; then
+      echo "one or more components failed to start; run 'scripts/wave-run.sh status'" >&2
+      exit 1
+    fi
     echo "validator heartbeat: $RUNTIME/validator.json; logs: $LOGS"
     ;;
   stop)
