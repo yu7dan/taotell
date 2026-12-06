@@ -14,14 +14,14 @@ The default window is 24 hours; tests and replays pass a shorter window.
 from __future__ import annotations
 
 from datetime import datetime, timedelta
-from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
 
 from taotell.subnet.canonical import digest, format_utc, parse_utc
 from taotell.subnet.protocol import seal, sign_body, verify_record
 
-from .questions_v2 import settle
+from .canonical import sha256_file
+from .questions_v2 import settle, state_from_snapshot, validate_question_document
 from .store import AlreadyExists, Store, read_json, unseal
 
 DISPUTE_WINDOW = timedelta(hours=24)
@@ -66,12 +66,34 @@ def validate_snapshot(payload: dict[str, Any]) -> None:
             raise InvalidSnapshot(f"unsupported exchange for {pair}: {price.get('exchange')!r}")
 
 
-def load_snapshot_artifact(path: str | Path) -> tuple[dict[str, Any], str]:
-    sealed = read_json(path)
-    payload = unseal(sealed)
-    if "netuids" not in payload:
+def load_snapshot_artifact(path: str | Path) -> tuple[dict[str, Any], str, str]:
+    """Return ``(document, file_sha256, state_hash)`` for sealed or plain files.
+
+    Sealed mechanism artifacts keep the historical ``digest(state)`` state
+    hash. A plain schema-2 runtime snapshot uses the core snapshot convention:
+    ``chain_id`` + ``anchor`` + ``queries`` + uid-sorted ``metagraph``.
+    """
+    raw = read_json(path)
+    if "sha256" in raw:
+        payload = unseal(raw)
+        if "netuids" not in payload:
+            validate_snapshot(payload)
+        return payload, raw["sha256"], digest(state_from_snapshot(payload))
+
+    payload = raw
+    file_sha = sha256_file(path)
+    if payload.get("schema") == 2 and {"queries", "metagraph", "anchor"} <= set(payload):
+        from taotell.subnet.snapshot import Snapshot
+
+        snapshot = Snapshot.load(path)
+        return payload, file_sha, snapshot.state_hash
+    if "subnets" in payload:
         validate_snapshot(payload)
-    return payload, sealed["sha256"]
+        return payload, file_sha, digest(state_from_snapshot(payload))
+    raise InvalidSnapshot(
+        "unsupported plain snapshot shape: expected schema-2 queries/metagraph/anchor "
+        "or a legacy schema-1 subnets/prices document"
+    )
 
 
 def snapshot_path_for(store: Store, source_path: str) -> Path:
@@ -86,47 +108,6 @@ def snapshot_path_for(store: Store, source_path: str) -> Path:
     if relocated.exists():
         return relocated
     raise InvalidSnapshot(f"snapshot file not found for recorded path {source_path!r}")
-
-
-def _share_bp(part: Any, total: Any) -> int | None:
-    if part is None or total in (None, 0):
-        return None
-    return int((Decimal(int(part)) * 10000 / Decimal(int(total))).quantize(Decimal(1), rounding=ROUND_HALF_UP))
-
-
-def state_from_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
-    """Normalize a v2 baseline or a v1 snapshot into the v2 selector state."""
-    if "netuids" in snapshot:
-        return snapshot
-    netuids: dict[str, Any] = {}
-    for netuid, subnet in snapshot["subnets"].items():
-        errors = [subnet["error"]] if subnet.get("error") else []
-        netuids[netuid] = {
-            "netuid": int(netuid),
-            "exists": bool(subnet.get("exists")),
-            "errors": errors,
-            "registered_uids": subnet.get("registered_miners"),
-            "validators": subnet.get("validators"),
-            "emission_sum_rao": subnet.get("emission_total_rao"),
-            "emission_top1_rao": subnet.get("top1_emission_rao"),
-            "emission_top1_share_bp": _share_bp(
-                subnet.get("top1_emission_rao"), subnet.get("emission_total_rao")
-            ),
-        }
-    prices: dict[str, Any] = {}
-    for pair, entry in snapshot["prices"].items():
-        candle_open = entry.get("candle_open") or f"{entry['date']}T00:00:00Z"
-        close_e8 = entry.get("close_e8")
-        if close_e8 is None and entry.get("close_raw") is not None:
-            close_e8 = int((Decimal(str(entry["close_raw"])) * 10**8).quantize(Decimal(1), rounding=ROUND_HALF_UP))
-        prices[pair] = {
-            "exchange": entry.get("exchange", "gateio"),
-            "pair": pair,
-            "candle_open": candle_open,
-            "close_e8": close_e8,
-            "window_closed": bool(entry.get("window_closed")),
-        }
-    return {"netuids": netuids, "prices": prices}
 
 
 def _anchor_for(question: dict[str, Any], snapshot: dict[str, Any]) -> dict[str, Any]:
@@ -217,6 +198,7 @@ def resolve(
     dispute_window: timedelta = DISPUTE_WINDOW,
 ) -> dict[str, Any]:
     moment = parse_utc(now) if isinstance(now, str) else now
+    validate_question_document(question)
     resolves_at = parse_utc(question["resolves_at"])
     if moment < resolves_at:
         raise ResolutionTooEarly(f"{question['id']} resolves at {question['resolves_at']}, now is {now}")
@@ -224,14 +206,14 @@ def resolve(
     if previous is not None and not supersede:
         raise AlreadyExists(f"{question['id']} already has a resolution; use supersede for a correction")
 
-    snapshot, snapshot_sha = load_snapshot_artifact(snapshot_file)
+    snapshot, snapshot_sha, snapshot_state_hash = load_snapshot_artifact(snapshot_file)
     captured_at = parse_utc(snapshot["captured_at"])
     if captured_at < resolves_at:
         raise SnapshotTooEarly(
             f"snapshot captured_at {snapshot['captured_at']} precedes resolves_at {question['resolves_at']}"
         )
     state = state_from_snapshot(snapshot)
-    settlement = settle(question, state)
+    settlement = settle(question, state, validate=False)
 
     source = question["resolution_source"]
     body = {
@@ -243,7 +225,7 @@ def resolve(
         "source_snapshot": {
             "path": str(snapshot_file),
             "sha256": snapshot_sha,
-            "state_hash": digest(state),
+            "state_hash": snapshot_state_hash,
         },
         "observed": {
             "raw": settlement["observed_raw"],

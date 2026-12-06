@@ -14,16 +14,20 @@ from taotell.subnet.canonical import digest, format_utc, parse_utc
 from taotell.subnet.protocol import verify_record
 
 from .eligibility import annotate
+from .questions_v2 import (
+    QuestionSchemaError,
+    state_from_snapshot,
+    validate_question_document,
+)
 from .records import load_question_document
 from .resolution import (
     latest_resolution,
     load_snapshot_artifact,
     snapshot_path_for,
-    state_from_snapshot,
     verify_attestations,
 )
 from .scoring import compute_question_scores
-from .store import Store
+from .store import Store, latest_score_records
 from .submission import (
     check_commit_consistency,
     revealed_submissions,
@@ -64,7 +68,21 @@ def _verify_question(store: Store, question_id: str, *, checked_at: str) -> dict
     errors.extend(journal["problems"])
 
     question = load_question_document(store, question_id)
-    checks.add("question_document", question.get("schema") == 2, f"chain_id={question.get('resolution_source', {}).get('chain_id')}")
+    try:
+        validate_question_document(question)
+        checks.add("question_document", True, f"chain_id={question.get('resolution_source', {}).get('chain_id')}")
+    except QuestionSchemaError as exc:
+        checks.add("question_document", False, "; ".join(exc.errors[:3]))
+        errors.extend(exc.errors)
+        return {
+            "schema": 2,
+            "question_id": question_id,
+            "checked_at": checked_at,
+            "ok": False,
+            "checks": checks.items,
+            "errors": errors,
+            "unrevealed": [],
+        }
 
     commits = store.records.records(question_id, {"commit"})
     reveals = {record["submission_id"]: record for record in store.records.records(question_id, {"reveal"})}
@@ -114,19 +132,19 @@ def _verify_question(store: Store, question_id: str, *, checked_at: str) -> dict
         )
         try:
             snapshot_path = snapshot_path_for(store, resolution["source_snapshot"]["path"])
-            snapshot, snapshot_sha = load_snapshot_artifact(snapshot_path)
+            snapshot, snapshot_sha, snapshot_state_hash = load_snapshot_artifact(snapshot_path)
             state = state_from_snapshot(snapshot)
             source_ok = snapshot_sha == resolution["source_snapshot"]["sha256"]
             checks.add("snapshot_integrity", source_ok, snapshot_sha if source_ok else "sha256 mismatch")
             if not source_ok:
                 errors.append("snapshot sha256 differs from the resolution")
-            state_ok = digest(state) == resolution["source_snapshot"]["state_hash"]
+            state_ok = snapshot_state_hash == resolution["source_snapshot"]["state_hash"]
             checks.add("snapshot_state_hash", state_ok)
             if not state_ok:
                 errors.append("snapshot state hash differs from the resolution")
             from .questions_v2 import settle
 
-            recomputed = settle(question, state)
+            recomputed = settle(question, state, validate=False)
             observed_ok = (
                 recomputed["observed_value"] == resolution["observed"]["value"]
                 and recomputed["outcome"] == resolution["outcome"]
@@ -145,12 +163,17 @@ def _verify_question(store: Store, question_id: str, *, checked_at: str) -> dict
                 errors.append("finalized resolution has no finalized_at")
 
     scores_view = store.load_scores(question_id)
-    score_records = store.records.records(question_id, {"score"})
+    score_records_all = store.records.records(question_id, {"score"})
+    score_records = latest_score_records(score_records_all)
     if scores_view is None and not score_records:
         checks.add("scores_present", False, "no scores")
         errors.append("no scores")
     else:
-        checks.add("scores_present", True, f"{len(score_records)} signed scores")
+        checks.add(
+            "scores_present",
+            True,
+            f"{len(score_records)} latest per miner from {len(score_records_all)} signed scores",
+        )
         if resolution is None or resolution.get("status") != "finalized":
             checks.add("scores_after_finalization", False, "scores exist without a finalized resolution")
             errors.append("scores exist before the resolution is finalized")
@@ -167,8 +190,13 @@ def _verify_question(store: Store, question_id: str, *, checked_at: str) -> dict
                 for item in revealed
             ]
             submissions = [row for row in annotate(store, question, submissions) if row["eligible"]]
+            computed_at = (
+                scores_view["computed_at"]
+                if scores_view is not None
+                else score_records[0]["computed_at"]
+            )
             recomputed = compute_question_scores(
-                question, resolution, submissions, computed_at=scores_view["computed_at"]
+                question, resolution, submissions, computed_at=computed_at
             )
             stored = [
                 {
@@ -197,7 +225,7 @@ def _verify_question(store: Store, question_id: str, *, checked_at: str) -> dict
             )
             if not same:
                 errors.append("score records do not recompute from commits, reveals and the resolution")
-            for record in score_records:
+            for record in score_records_all:
                 try:
                     verify_record(record)
                 except Exception as exc:  # noqa: BLE001
@@ -205,8 +233,11 @@ def _verify_question(store: Store, question_id: str, *, checked_at: str) -> dict
 
     record = store.load_record(question_id)
     if record is None:
-        checks.add("evidence_record_present", False, "no evidence record")
-        errors.append("no evidence record")
+        if store.is_question_sealed(question_id):
+            checks.add("evidence_record_present", True, "legacy sealed question; join not required")
+        else:
+            checks.add("evidence_record_present", False, "runtime store has no evidence join")
+            errors.append("no evidence record for plain runtime question")
     elif resolution is not None:
         matches = (
             record.get("resolution_id") == resolution.get("id")
