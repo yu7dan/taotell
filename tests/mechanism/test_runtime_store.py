@@ -60,6 +60,8 @@ def test_verify_real_g1_evidence_store():
 
 
 def test_five_plain_runtime_questions_verify(tmp_path):
+    # TODO(runtime): replace this synthetic store with a clean data/local/g2
+    # evidence run once runtime republishes it.
     store = Store.open(tmp_path / "data")
     questions = [
         _runtime_question(
