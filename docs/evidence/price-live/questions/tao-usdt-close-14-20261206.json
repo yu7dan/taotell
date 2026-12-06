@@ -1,0 +1,45 @@
+{
+  "id": "tao-usdt-close-14-20261206",
+  "schema": 2,
+  "title": "Will TAO/USDT close at or above 140.00 on the Gate.io 2026-12-04 daily candle?",
+  "category": "price",
+  "status": "open",
+  "opens_at": "2026-11-20T00:00:00Z",
+  "closes_at": "2026-11-28T00:00:00Z",
+  "reveal_ends_at": "2026-11-30T00:00:00Z",
+  "resolves_at": "2026-12-06T00:00:00Z",
+  "resolution_source": {
+    "kind": "exchange",
+    "exchange": "gateio",
+    "pair": "TAO_USDT",
+    "interval": "1d",
+    "candle_open": "2026-12-04T00:00:00Z",
+    "field": "close",
+    "must_be_closed": true
+  },
+  "resolution_anchor": {
+    "kind": "candle",
+    "candle_open": "2026-12-04T00:00:00Z",
+    "must_be_closed": true
+  },
+  "resolution_rule": {
+    "kind": "threshold",
+    "unit": "price_e8",
+    "op": ">=",
+    "threshold": 14000000000
+  },
+  "void_conditions": [
+    {
+      "kind": "exchange_candle_missing",
+      "exchange": "gateio",
+      "pair": "TAO_USDT",
+      "candle_open": "2026-12-04T00:00:00Z"
+    },
+    {
+      "kind": "exchange_candle_not_closed",
+      "exchange": "gateio",
+      "pair": "TAO_USDT",
+      "candle_open": "2026-12-04T00:00:00Z"
+    }
+  ]
+}

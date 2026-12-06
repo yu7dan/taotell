@@ -1,0 +1,44 @@
+{
+  "anchor": {
+    "block_hash": "0x7f9b257a5a7084f163fa0f6bac0985150bc43cd7a4c9425defabf5c0b3e8465e",
+    "block_number": 8600884,
+    "chain_id": "test",
+    "timestamp": "2026-12-06T10:28:24.001Z"
+  },
+  "attestations": [
+    {
+      "payload_sha256": "sha256:60392f8c7ec70bb1477c7dbe531ed9dc46903cd9023e44ae3f97286e6d0edba5",
+      "scheme": "sr25519",
+      "signature_hex": "0x926cebe39dd16120c8634a3753ffab5bf14da612bd14bb6d9a00fe481eec8e4eca4217bde22f2bb2405bf817f3ed3ba1eee690d8730ab87797694c7d18b78c8b",
+      "validator_hotkey": "5GYZJnTTe9FikD9xnpARDhdJFGNeap3KaU5U4pjJvCTEjohn"
+    }
+  ],
+  "chain_id": "test",
+  "dispute_window_ends_at": "2026-12-06T10:28:29.001Z",
+  "finalized_at": "2026-12-06T10:28:43.348212Z",
+  "id": "sha256:37a7befe7e12338991145a19653d23aa26387a2845fca4d2b93f259f67347295",
+  "observed": {
+    "raw": "14340000000",
+    "value": 14340000000
+  },
+  "outcome": 1,
+  "proposed_at": "2026-12-06T10:28:24.001Z",
+  "question_id": "tao-usdt-close-14-20261206",
+  "schema": 2,
+  "signature": {
+    "payload_sha256": "sha256:bcad8adc28cf5c788c96c887f47731fa9cd341182315d738aacb992dea2dbbcd",
+    "scheme": "sr25519",
+    "signature_hex": "0xa24382482bfb8ef1d10687cafa395d932b126dd688401ce1c2fa813acad50e459e5f2dcbda4699d87bf578339a862f2d7f5cf265ba71181acceef648ce81b78b",
+    "signer_hotkey": "5GYZJnTTe9FikD9xnpARDhdJFGNeap3KaU5U4pjJvCTEjohn"
+  },
+  "source_snapshot": {
+    "path": "docs/evidence/price-live/snapshots/test/price/tao-usdt-close-14-20261206.json",
+    "sha256": "sha256:bb0cff6e5c933ef16f6d85815e901fa5b7de0b038f59c06508543e5f00b3ebae",
+    "state_hash": "sha256:b7fc8d64f18986f81ed1f4097775c072e202c52d53e4e456552ddd9263d9010c"
+  },
+  "status": "finalized",
+  "supersedes": "sha256:93556b184879f297955469f4a2642ffc80aa35ab220a8127cb9c88c0247cfa39",
+  "type": "resolution",
+  "void": false,
+  "void_reason": null
+}

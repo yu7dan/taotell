@@ -149,6 +149,11 @@ class ChainPort(Protocol):
     async def metagraph(self, netuid: int) -> list[dict[str, Any]]: ...
 
 
+# Capability stamped on real chain ports. ``ScoringIdentity.from_chain_port``
+# requires it, so a duck-typed object cannot mint a trusted identity.
+_PORT_TOKEN = object()
+
+
 class SubnetChainPort:
     """Default port: one short-lived :class:`SubnetChain` connection per call.
 
@@ -165,6 +170,7 @@ class SubnetChainPort:
         retry_attempts: int = 3,
         retry_delay_seconds: float = 2.0,
     ) -> None:
+        object.__setattr__(self, "_port_token", _PORT_TOKEN)
         self.network = network
         self.search_window_blocks = search_window_blocks
         self.retry_attempts = retry_attempts
