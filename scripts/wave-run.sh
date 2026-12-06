@@ -65,6 +65,64 @@ MINERS=(
 
 now_iso() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
+LOCK="$RUNTIME/.wave.lock"
+LOCK_STALE_SECONDS=120
+
+lock_age_seconds() {
+  # mtime of the lock directory; 0 when it cannot be read
+  local mtime now
+  mtime="$(stat -f %m "$LOCK" 2>/dev/null || stat -c %Y "$LOCK" 2>/dev/null)" || return 0
+  [ -n "$mtime" ] || { echo 0; return 0; }
+  now="$(date +%s)"
+  echo $((now - mtime))
+}
+
+lock_holder_pid() {
+  cut -d'|' -f1 "$LOCK/holder" 2>/dev/null
+}
+
+lock_is_stale() {
+  # stale when the holder pid is gone, or the lock is older than the grace
+  # window (a start takes <10s and a stop at most ~40s)
+  local holder age
+  holder="$(lock_holder_pid)"
+  age="$(lock_age_seconds)"
+  if [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null; then
+    echo "stale lock: holder pid $holder is not running" >&2
+    return 0
+  fi
+  if [ "${age:-0}" -gt "$LOCK_STALE_SECONDS" ]; then
+    echo "stale lock: age ${age}s > ${LOCK_STALE_SECONDS}s" >&2
+    return 0
+  fi
+  if [ -z "$holder" ] && [ "${age:-0}" -eq 0 ]; then
+    # a lock with no holder that we cannot age is treated as busy
+    return 1
+  fi
+  return 1
+}
+
+acquire_lock() {
+  mkdir -p "$RUNTIME"
+  local attempt
+  for attempt in 1 2; do
+    if mkdir "$LOCK" 2>/dev/null; then
+      printf '%s|%s\n' "$$" "$(lstart_of_pid "$$")" >"$LOCK/holder"
+      trap 'rm -rf "$LOCK"' EXIT INT TERM
+      return 0
+    fi
+    if [ "$attempt" -eq 1 ] && lock_is_stale; then
+      echo "removing stale lock $LOCK and retrying once" >&2
+      rm -rf "$LOCK"
+      continue
+    fi
+    echo "another wave-run start/stop is in progress ($LOCK, holder $(lock_holder_pid)); refusing" >&2
+    return 1
+  done
+  echo "could not acquire $LOCK" >&2
+  return 1
+}
+
 # Fills the global CMD array for one component; every value is quoted.
 component_argv() {
   local name="$1" wallet="$2" hotkey="$3" seed="$4"
@@ -94,11 +152,12 @@ pid_of() {
 }
 
 lstart_of_pid() {
-  ps -p "$1" -o lstart= 2>/dev/null | sed 's/^ *//; s/ *$//'
+  # -ww: never truncate a long command line / data path
+  ps -ww -p "$1" -o lstart= 2>/dev/null | sed 's/^ *//; s/ *$//'
 }
 
 command_of_pid() {
-  ps -p "$1" -o command= 2>/dev/null
+  ps -ww -p "$1" -o command= 2>/dev/null
 }
 
 write_pid_file() {
@@ -262,11 +321,7 @@ status_component() {
 case "$ACTION" in
   start)
     mkdir -p "$LOGS" "$PIDS" "$RUNTIME"
-    if ! mkdir "$RUNTIME/.wave.lock" 2>/dev/null; then
-      echo "another wave-run start/stop is in progress ($RUNTIME/.wave.lock); refusing" >&2
-      exit 1
-    fi
-    trap 'rmdir "$RUNTIME/.wave.lock" 2>/dev/null' EXIT INT TERM
+    acquire_lock || exit 1
     echo "[$(now_iso)] wave start: data=$DATA port=$PORT netuid=$NETUID dispute=${DISPUTE_SECONDS}s stub=${STUB:-none}" >>"$LOGS/supervisor.log"
     if [ -z "$STUB" ] && ! ls "$DATA/questions"/*.json >/dev/null 2>&1; then
       echo "warning: no questions in $DATA/questions yet; the loops will idle until questions appear" >&2
@@ -281,11 +336,7 @@ case "$ACTION" in
     ;;
   stop)
     mkdir -p "$RUNTIME"
-    if ! mkdir "$RUNTIME/.wave.lock" 2>/dev/null; then
-      echo "another wave-run start/stop is in progress ($RUNTIME/.wave.lock); refusing" >&2
-      exit 1
-    fi
-    trap 'rmdir "$RUNTIME/.wave.lock" 2>/dev/null' EXIT INT TERM
+    acquire_lock || exit 1
     rc=0
     for name in miner-3 miner-2 miner-1 validator; do
       signal_component "$name"
