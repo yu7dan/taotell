@@ -124,9 +124,9 @@ Exception: `resolving` longer than 2 hours → `void`, handled by `void_conditio
 
 ### Submission
 
-- probability `p ∈ [0,1]`, two decimals
+- probability `probability_bp ∈ [0,10000]`, integer basis points (contract v2 stores no floats)
 - one-sentence reason + reason hash
-- commit-reveal: commit before `closes_at`, reveal before `reveal_ends_at`; no reveal = invalid; a committed-but-unrevealed submission triggers a one-question cooldown
+- commit-reveal: commit before `closes_at`, reveal before `reveal_ends_at`; no reveal = invalid; a committed-but-unrevealed submission triggers a one-round cooldown (the next wave of questions)
 
 ### Scoring
 
@@ -134,13 +134,13 @@ Exception: `resolving` longer than 2 hours → `void`, handled by `void_conditio
 - per-question score: `1 - Brier` (0 to 1)
 - total: time-decayed weighted average
 - leaderboard threshold: at least N questions (v1: 5)
-- one submission per question; re-commit before close to change
+- versioned commits: each re-commit before `closes_at` is a new version; only the latest version is revealed and scored
 
 ### Aggregation
 
-- "subnet consensus" = stake-weighted median (robust to outliers)
+- "subnet consensus" = stake-weighted median (robust to outliers); when fewer than five miners or total stake is zero, use the unweighted median
 - also publish: simple median, mean, dispersion (IQR)
-- no single large stake decides consensus; weight caps are set by mechanism review
+- no single large stake decides consensus: each stake is capped at `max(1 TAO, 3 × median non-zero stake)`
 
 ### Anti-gaming
 
