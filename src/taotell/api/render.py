@@ -407,7 +407,9 @@ def render_question(view: dict[str, Any], *, generated: str, banner: str | None 
   <h2>Settlement record</h2>
   <div class="empty"><strong>Not settled yet.</strong>
   When the anchor passes, the pinned snapshot and the sha256 appear here, followed by a
-  24-hour dispute window and one score per miner.</div>
+  published dispute window (24 hours by default; 2 hours for the tournament waves, so a
+  12/24 question finalizes by 02:00Z and scores land the same night) and one score per
+  miner.</div>
 </div>"""
 
     body = f"""<p class="breadcrumb"><a href="{prefix}index.html">← Board</a></p>

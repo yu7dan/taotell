@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from .conftest import CHAIN_QUESTION, HOTKEY_A, REPO_ROOT
+from .conftest import CHAIN_QUESTION, HOTKEY_A, PRICE_QUESTION, REPO_ROOT
 
 SPEC = importlib.util.spec_from_file_location("build_site", REPO_ROOT / "scripts" / "build_site.py")
 assert SPEC and SPEC.loader
@@ -355,3 +355,28 @@ def test_long_question_ids_wrap_inside_table_cells(tmp_path: Path, settled_data:
     assert '<td data-label="Question"><code>' in track
     question = (out / "questions" / f"{CHAIN_QUESTION['id']}.html").read_text(encoding="utf-8")
     assert '<code class="hotkey"' in question
+
+
+def test_dispute_window_copy_names_the_wave_override(tmp_path: Path, settled_data: Path) -> None:
+    """No page may claim a fixed 24-hour window: the waves finalize in 2 hours."""
+    out = tmp_path / "web"
+    build_site.build(settled_data, out, now="2026-12-19T13:00:00Z")
+    pages = {
+        "how it works": (out / "how-it-works.html").read_text(encoding="utf-8"),
+        "open question": (out / "questions" / f"{PRICE_QUESTION['id']}.html").read_text(
+            encoding="utf-8"
+        ),
+        "settled question": (out / "questions" / f"{CHAIN_QUESTION['id']}.html").read_text(
+            encoding="utf-8"
+        ),
+    }
+    for name, text in pages.items():
+        assert "24-hour dispute window" not in text, name
+    for name in ("how it works", "open question"):
+        text = pages[name]
+        assert "24 hours by default" in text, name
+        assert "2 hours for the tournament waves" in text, name
+        assert "02:00Z" in text, name
+    # the settled page shows the record card instead of the empty state, but the rule
+    # it explains is the same one published on the mechanism page
+    assert "Settlement record" in pages["settled question"]
