@@ -293,8 +293,12 @@ class ValidatorService:
                 candle=close[1],
             )
 
-    def _check_observed(self, observed: dict[str, Any], snapshot: Snapshot) -> None:
+    def _check_observed(
+        self, observed: dict[str, Any], snapshot: Snapshot, *, void: bool = False
+    ) -> None:
         """Recompute the observed value from the snapshot's chain reads."""
+        if void:
+            return
         source = self.question.get("resolution_source") or {}
         item = source.get("item")
         if not item:
@@ -309,6 +313,10 @@ class ValidatorService:
             raise ProtocolError(
                 "invalid_question", "snapshot item belongs to another netuid", expected=netuid
             )
+        if isinstance(entry[1], list):
+            # vector items (ValidatorPermit/Emission/Incentive) are settled by
+            # the mechanism formula path; there is no scalar to compare here.
+            return
         expected = int(entry[1])
         if int(observed.get("value", -1)) != expected:
             raise ProtocolError(
@@ -356,7 +364,7 @@ class ValidatorService:
             self._check_price(observed, snapshot, void=void)
         else:
             self._check_anchor(anchor, snapshot.previous_block)
-            self._check_observed(observed, snapshot)
+            self._check_observed(observed, snapshot, void=void)
         if void and outcome is not None:
             raise ProtocolError("invalid_question", "void resolutions have outcome=null")
         if not void and outcome not in (0, 1):

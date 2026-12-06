@@ -135,11 +135,25 @@ async def capture_chain_snapshot(chain: Any, netuid: int, block: int) -> dict[st
     hyperparameters = await chain.client.subnets.subnet_hyperparameters(
         netuid=int(netuid), block=block
     )
+    def vector(name: str) -> list[int]:
+        return [int(value) for value in (raw_values.get(name) or [])]
+
+    raw_values: dict[str, Any] = {}
+    for name, item in (
+        ("Incentive", storage.SubtensorModule.Incentive),
+        ("Emission", storage.SubtensorModule.Emission),
+        ("ValidatorPermit", storage.SubtensorModule.ValidatorPermit),
+    ):
+        raw_values[name] = await view.query(item, [int(netuid)])
+
     queries = {
         "SubnetworkN": [
             int(netuid),
             int(await view.query(storage.SubtensorModule.SubnetworkN, [int(netuid)])),
         ],
+        "Incentive": [int(netuid), vector("Incentive")],
+        "Emission": [int(netuid), vector("Emission")],
+        "ValidatorPermit": [int(netuid), vector("ValidatorPermit")],
         "MaxAllowedUids": [
             int(netuid),
             int(await view.query(storage.SubtensorModule.MaxAllowedUids, [int(netuid)])),
