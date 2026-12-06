@@ -215,8 +215,9 @@ starts only when at least five miners carry at least 1 TAO each.
 
 ## 7. Data layout: official vs demo
 
-`data/questions/` is the official registry and contains exactly ten schema-2
-files. Live smoke runs and signed demos write under `data/demo/` with the same
+`data/questions/` is the official registry and contains exactly twenty schema-2
+files (wave 1: ten, wave 2: ten). Live smoke runs and signed demos write under
+`data/demo/` with the same
 relative layout (`questions/`, `records/`, `resolutions/`, `scores/`,
 `snapshots/`, `journal.jsonl`). Product/API defaults read only
 `data/questions`; the demo build reads `data/demo`. Derived evidence joins live
