@@ -26,9 +26,9 @@ repository: G1 (registration, on-chain weights, one settled question) in
 [`docs/evidence/g2.md`](docs/evidence/g2.md).
 
 The narrative is in [`docs/pitch.md`](docs/pitch.md) and the recording plan is
-in [`docs/video-script.md`](docs/video-script.md). The HackQuest form fields
-(project URL, demo video link, prize wallet, license choice) are maintained
-outside this repository.
+in [`docs/video-script.md`](docs/video-script.md). The remaining HackQuest form
+fields (project URL, demo video link, prize wallet) are maintained outside this
+repository.
 
 ## What it is
 
@@ -159,6 +159,15 @@ uv run ruff check .
 
 Live-network tests are marked `live` and are opt-in:
 `TAOTELL_LIVE=1 uv run pytest -q -m live`.
+
+## License
+
+Apache License 2.0. The full text is in [`LICENSE`](LICENSE); the project
+copyright notice and the third-party notices are in [`NOTICE`](NOTICE).
+
+The runtime dependencies keep their own licenses: `bittensor` 11.3.8 and
+`python-socks` 3.2.2 are both Apache-2.0, and their notices are preserved in
+[`NOTICE`](NOTICE).
 
 ## Docs
 
