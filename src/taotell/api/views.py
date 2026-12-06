@@ -1,0 +1,574 @@
+"""View models shared by the static site and the JSON API.
+
+One dataset, one set of numbers: the HTML pages and the API responses are built
+from the same dictionaries, so the board cannot disagree with ``/questions``.
+
+Nothing here guesses. Missing submissions produce ``None`` and the renderer
+prints ``--`` with a sentence that says why.
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from typing import Any
+
+from . import facts as facts_module
+from .consensus import consensus as compute_consensus
+from .dataset import Dataset, format_utc, parse_utc
+
+POSITIONING = (
+    "TaoTell is a prediction subnet on Bittensor: miners submit one probability per question, "
+    "and each question is settled at expiry against on-chain data or a named exchange candle."
+)
+
+MIN_RANKED_QUESTIONS = 5
+HISTOGRAM_BINS = 10
+
+CATEGORY_LABELS = {
+    "subnet-growth": "Subnet growth",
+    "concentration": "Concentration",
+    "validators": "Validators",
+    "emission": "Emission",
+    "price": "Price",
+}
+
+STATUS_LABELS = {
+    "draft": "draft",
+    "open": "open",
+    "locked": "locked",
+    "resolving": "resolving",
+    "resolved": "resolved",
+    "void": "void",
+    "archived": "archived",
+}
+
+def category_label(category: str) -> str:
+    return CATEGORY_LABELS.get(category, category or "uncategorized")
+
+
+def format_value(unit: str | None, value: Any) -> str:
+    """Fixed-point integer to human text; never rounds silently to a wrong scale."""
+    if value is None:
+        return "--"
+    if isinstance(value, bool):
+        return str(value)
+    if isinstance(value, str):
+        return value
+    if isinstance(value, float) and unit in (None, "", "price_e8"):
+        return f"{value:.2f}" if unit else f"{value}"
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return str(value)
+    if unit == "rao":
+        return f"{number / 1e9:.9f} TAO".replace(".000000000 TAO", " TAO")
+    if unit == "bp":
+        return f"{number / 100:.2f}%"
+    if unit == "price_e8":
+        return f"{number / 1e8:.2f}"
+    if unit == "uids":
+        return f"{int(number)} UIDs"
+    return str(value)
+
+
+def percent(probability: float | None) -> str:
+    return "--" if probability is None else f"{round(probability * 100)}%"
+
+
+# --- rules ------------------------------------------------------------------
+
+
+def describe_source(question: dict[str, Any]) -> str:
+    source = question["resolution_source"]
+    kind = source.get("kind")
+    if kind == "chain":
+        return (
+            f"Subtensor storage `{source.get('pallet')}.{source.get('item')}` "
+            f"for netuid {source.get('netuid')} on chain `{source.get('chain_id')}`."
+        )
+    if kind == "exchange":
+        field = source.get("field", "close")
+        return (
+            f"{source.get('exchange', 'exchange')} `{source.get('pair')}` daily candle, "
+            f"`{field}` field, candle opening {source.get('candle_open')}."
+        )
+    return json.dumps(source, sort_keys=True) if source else "not stated"
+
+
+def describe_anchor(question: dict[str, Any]) -> str:
+    anchor = question["resolution_anchor"]
+    kind = anchor.get("kind")
+    if kind == "block_time":
+        return (
+            f"First block at or after {anchor.get('at')} on chain `{anchor.get('chain_id')}`; "
+            "the resolution record pins `block_number` and `block_hash`."
+        )
+    if kind == "candle_close":
+        return (
+            f"Candle whose open time equals {anchor.get('candle_open')}; "
+            f"`must_be_closed={str(anchor.get('must_be_closed', True)).lower()}`."
+        )
+    return json.dumps(anchor, sort_keys=True) if anchor else "not stated"
+
+
+def describe_rule(question: dict[str, Any]) -> str:
+    rule = question["resolution_rule"]
+    kind = rule.get("kind")
+    if kind == "threshold":
+        unit = rule.get("unit")
+        threshold = format_value(unit, rule.get("threshold"))
+        op = rule.get("op")
+        text = f"`{op} {threshold}`"
+        equality = "counts as YES" if op in (">=", "<=") else "counts as NO"
+        return f"{text} — a value exactly equal to the threshold {equality}."
+    if kind == "formula":
+        arguments = rule.get("args") or {}
+        rendered = ", ".join(f"{key}={value}" for key, value in sorted(arguments.items()))
+        return f"Formula `{rule.get('name')}` ({rendered}); defined in the mechanism docs with a worked example."
+    return json.dumps(rule, sort_keys=True) if rule else "not stated"
+
+
+def describe_window(question: dict[str, Any]) -> str:
+    return (
+        f"Opens {question.get('opens_at')} · closes {question.get('closes_at')} · "
+        f"reveal until {question.get('reveal_ends_at')} · resolves {question.get('resolves_at')} (UTC)."
+    )
+
+
+def describe_void(condition: dict[str, Any]) -> str:
+    kind = condition.get("kind")
+    if kind == "netuid_missing":
+        return f"VOID if netuid {condition.get('netuid')} is missing from the pinned snapshot."
+    if kind == "storage_item_missing":
+        return (
+            f"VOID if storage item `{condition.get('item')}` is missing for "
+            f"netuid {condition.get('netuid')}."
+        )
+    if kind == "undefined_share":
+        return (
+            f"VOID if the share derived from `{condition.get('item')}` for netuid "
+            f"{condition.get('netuid')} is undefined (zero denominator)."
+        )
+    if kind == "exchange_candle_missing":
+        return (
+            f"VOID if the {condition.get('exchange')} {condition.get('pair')} candle at "
+            f"{condition.get('candle_open')} is still missing after the 2-hour retry."
+        )
+    if kind == "exchange_candle_not_closed":
+        return (
+            f"VOID if the {condition.get('exchange')} {condition.get('pair')} candle at "
+            f"{condition.get('candle_open')} is not closed at the anchor."
+        )
+    return json.dumps(condition, sort_keys=True)
+
+
+def rules(question: dict[str, Any]) -> list[dict[str, str]]:
+    """The four frozen lines: source, anchor, rule, window."""
+    return [
+        {"label": "Source", "value": describe_source(question)},
+        {"label": "Anchor", "value": describe_anchor(question)},
+        {"label": "Rule", "value": describe_rule(question)},
+        {"label": "Window", "value": describe_window(question)},
+    ]
+
+
+def void_conditions(question: dict[str, Any]) -> list[str]:
+    conditions = question.get("void_conditions") or []
+    if not conditions:
+        return ["VOID if the source data is missing at the anchor (no score, no weight)."]
+    return [describe_void(condition) for condition in conditions]
+
+
+# --- question parts ---------------------------------------------------------
+
+
+def histogram(submissions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    bins = [0] * HISTOGRAM_BINS
+    for submission in submissions:
+        probability = submission.get("probability")
+        if probability is None:
+            continue
+        index = min(int(float(probability) * HISTOGRAM_BINS), HISTOGRAM_BINS - 1)
+        bins[index] += 1
+    return [
+        {
+            "index": index,
+            "from": index / HISTOGRAM_BINS,
+            "to": (index + 1) / HISTOGRAM_BINS,
+            "label": f"{index * 10}-{(index + 1) * 10}",
+            "count": count,
+        }
+        for index, count in enumerate(bins)
+    ]
+
+
+def timeline(question: dict[str, Any], resolution: dict[str, Any] | None, has_scores: bool) -> list[dict[str, str]]:
+    status = question.get("status", "draft")
+    reached_close = status in ("locked", "resolving", "resolved", "void", "archived")
+    reached_resolve = status in ("resolving", "resolved", "void", "archived")
+    steps = [
+        {"label": "Open", "at": question.get("opens_at"), "state": "done" if status != "draft" else "pending"},
+        {"label": "Close", "at": question.get("closes_at"), "state": "done" if reached_close else "pending"},
+        {
+            "label": "Reveal ends",
+            "at": question.get("reveal_ends_at"),
+            "state": "done" if reached_resolve else "pending",
+        },
+        {
+            "label": "Resolve",
+            "at": question.get("resolves_at"),
+            "state": "done" if resolution is not None else ("active" if reached_resolve else "pending"),
+        },
+        {
+            "label": "Scored",
+            "at": (resolution or {}).get("finalized_at"),
+            "state": "done" if has_scores else "pending",
+        },
+    ]
+    return steps
+
+
+def settlement(question_id: str, resolution: dict[str, Any] | None, scores: list[dict[str, Any]]) -> dict[str, Any] | None:
+    if resolution is None:
+        return None
+    final = resolution.get("status") in ("finalized", "settled")
+    if resolution["void"]:
+        label = "VOID"
+    elif not final:
+        label = "proposed"
+    elif resolution["outcome"] == 1:
+        label = "YES"
+    elif resolution["outcome"] == 0:
+        label = "NO"
+    else:
+        label = "not final"
+    anchor = resolution.get("anchor") or {}
+    snapshot = resolution.get("source_snapshot") or {}
+    return {
+        "outcome": resolution["outcome"],
+        "outcome_label": label,
+        "void": resolution["void"],
+        "void_reason": resolution.get("void_reason"),
+        "observed": resolution.get("observed") or {},
+        "anchor": anchor,
+        "snapshot": snapshot,
+        "status": resolution.get("status"),
+        "proposed_at": resolution.get("proposed_at"),
+        "finalized_at": resolution.get("finalized_at"),
+        "attestations": len(resolution.get("attestations") or []),
+        "n_scores": len(scores),
+    }
+
+
+# --- views ------------------------------------------------------------------
+
+
+def _question_payload(question: dict[str, Any]) -> dict[str, Any]:
+    """Contract fields only, no display helpers."""
+    raw = dict(question["raw"])
+    raw.pop("sha256", None)
+    return raw
+
+
+def question_view(dataset: Dataset, question_id: str) -> dict[str, Any] | None:
+    question = dataset.questions.get(question_id)
+    if question is None:
+        return None
+    forecasts = dataset.forecasts(question_id)
+    revealed = dataset.revealed(question_id)
+    resolution = dataset.resolutions.get(question_id)
+    scores = dataset.scores.get(question_id, [])
+    aggregate = compute_consensus(question_id, revealed)
+    return {
+        "question": _question_payload(question),
+        "status": question.get("status"),
+        "category_label": category_label(question.get("category", "")),
+        "consensus": aggregate,
+        "forecasts_total": len(forecasts),
+        "revealed_total": len(revealed),
+        "unrevealed_total": len(forecasts) - len(revealed),
+        "histogram": histogram(revealed),
+        "rules": rules(question),
+        "void_conditions": void_conditions(question),
+        "timeline": timeline(question, resolution, bool(scores)),
+        "settlement": settlement(question_id, resolution, scores),
+        "scores": scores,
+        "miner_entry": {
+            "note": "The web is read-only in v1. Forecasts are submitted by a miner program over the protocol.",
+            "commit": (
+                f"taotell miner commit --question {question_id} --probability-bp 7200 --reason \"...\""
+            ),
+            "reveal": "taotell miner reveal --question " + question_id + " --submission-id <id>",
+        },
+    }
+
+
+def board(dataset: Dataset, *, now: str | None = None) -> dict[str, Any]:
+    rows = []
+    for question_id in dataset.question_ids():
+        question = dataset.questions[question_id]
+        revealed = dataset.revealed(question_id)
+        aggregate = compute_consensus(question_id, revealed)
+        rows.append(
+            {
+                "id": question_id,
+                "title": question["title"],
+                "category": question["category"],
+                "category_label": category_label(question["category"]),
+                "closes_at": question.get("closes_at"),
+                "status": question.get("status"),
+                "status_label": STATUS_LABELS.get(question.get("status", ""), question.get("status", "")),
+                "consensus": aggregate["weighted_median"],
+                "consensus_pct": percent(aggregate["weighted_median"]),
+                "participants": aggregate["n"],
+                "forecasts_total": len(dataset.forecasts(question_id)),
+                "has_resolution": question_id in dataset.resolutions,
+            }
+        )
+    counts = {
+        "questions": len(rows),
+        "open": sum(1 for row in rows if row["status"] == "open"),
+        "locked": sum(1 for row in rows if row["status"] == "locked"),
+        "settled": len(dataset.settled()),
+        "forecasts": sum(row["participants"] for row in rows),
+        "miners": len(dataset.miners()),
+    }
+    return {"rows": rows, "counts": counts, "positioning": POSITIONING, "updated_at": dataset.updated_at(), "now": now}
+
+
+def _calibration_bins(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    buckets: dict[int, list[tuple[float, int]]] = {}
+    for row in rows:
+        probability = row.get("probability")
+        outcome = row.get("outcome")
+        if probability is None or outcome not in (0, 1):
+            continue
+        index = min(int(float(probability) * HISTOGRAM_BINS), HISTOGRAM_BINS - 1)
+        buckets.setdefault(index, []).append((float(probability), int(outcome)))
+    bins = []
+    for index in sorted(buckets):
+        values = buckets[index]
+        bins.append(
+            {
+                "index": index,
+                "label": f"{index * 10}-{(index + 1) * 10}%",
+                "n": len(values),
+                "predicted": round(sum(p for p, _ in values) / len(values), 4),
+                "observed": round(sum(o for _, o in values) / len(values), 4),
+            }
+        )
+    return bins
+
+
+def track_record(dataset: Dataset, *, now: str | None = None) -> dict[str, Any]:
+    settled_ids = dataset.settled()
+    scored_rows: list[dict[str, Any]] = []
+    per_question: list[dict[str, Any]] = []
+    for question_id in settled_ids:
+        scores = [row for row in dataset.scores.get(question_id, []) if row.get("outcome") in (0, 1)]
+        if not scores:
+            continue
+        question = dataset.questions[question_id]
+        resolution = dataset.resolutions[question_id]
+        at = resolution.get("finalized_at") or question.get("resolves_at") or ""
+        mean_brier = sum(row["brier"] for row in scores if row["brier"] is not None) / len(scores)
+        per_question.append(
+            {
+                "id": question_id,
+                "title": question["title"],
+                "outcome": resolution["outcome"],
+                "at": at,
+                "n": len(scores),
+                "mean_brier": round(mean_brier, 6),
+                "category": question["category"],
+                "category_label": category_label(question["category"]),
+            }
+        )
+        for row in scores:
+            scored_rows.append({**row, "category": question["category"], "at": at})
+
+    per_question.sort(key=lambda row: row["at"])
+
+    by_category: dict[str, list[dict[str, Any]]] = {}
+    for row in scored_rows:
+        by_category.setdefault(row["category"], []).append(row)
+    categories = []
+    for category, rows in sorted(by_category.items()):
+        calls = [row for row in rows if row.get("probability") is not None]
+        hits = sum(
+            1
+            for row in calls
+            if (row["probability"] >= 0.5 and row["outcome"] == 1)
+            or (row["probability"] < 0.5 and row["outcome"] == 0)
+        )
+        categories.append(
+            {
+                "category": category,
+                "category_label": category_label(category),
+                "n": len(calls),
+                "hit_rate": round(hits / len(calls), 4) if calls else None,
+                "mean_brier": round(sum(row["brier"] for row in calls) / len(calls), 6) if calls else None,
+            }
+        )
+
+    by_miner: dict[str, list[dict[str, Any]]] = {}
+    for row in scored_rows:
+        if row.get("miner_hotkey"):
+            by_miner.setdefault(row["miner_hotkey"], []).append(row)
+    leaderboard = []
+    for hotkey, rows in by_miner.items():
+        scores = [row["score"] for row in rows if row["score"] is not None]
+        briers = [row["brier"] for row in rows if row["brier"] is not None]
+        leaderboard.append(
+            {
+                "miner_hotkey": hotkey,
+                "n": len(rows),
+                "mean_score": round(sum(scores) / len(scores), 6) if scores else None,
+                "mean_brier": round(sum(briers) / len(briers), 6) if briers else None,
+                "ranked": len(rows) >= MIN_RANKED_QUESTIONS,
+            }
+        )
+    leaderboard.sort(key=lambda row: (-(row["mean_score"] or 0.0), row["miner_hotkey"]))
+
+    return {
+        "settled_questions": len(per_question),
+        "scores": len(scored_rows),
+        "min_ranked_questions": MIN_RANKED_QUESTIONS,
+        "calibration": _calibration_bins(scored_rows),
+        "per_question": per_question,
+        "categories": categories,
+        "leaderboard": leaderboard,
+        "now": now,
+    }
+
+
+def miner_view(dataset: Dataset, hotkey: str) -> dict[str, Any] | None:
+    forecasts = []
+    for question_id in dataset.question_ids():
+        for submission in dataset.forecasts(question_id):
+            if submission["miner_hotkey"] != hotkey:
+                continue
+            question = dataset.questions[question_id]
+            forecasts.append(
+                {
+                    "question_id": question_id,
+                    "title": question["title"],
+                    "status": question.get("status"),
+                    "probability": submission["probability"],
+                    "revealed": submission["valid"],
+                    "stake_tao": submission["stake_tao"],
+                    "committed_at": submission["committed_at"],
+                    "revealed_at": submission["revealed_at"],
+                }
+            )
+    scored = []
+    for question_id in dataset.question_ids():
+        for row in dataset.scores.get(question_id, []):
+            if row["miner_hotkey"] != hotkey:
+                continue
+            scored.append(
+                {
+                    "question_id": question_id,
+                    "probability": row["probability"],
+                    "outcome": row["outcome"],
+                    "brier": row["brier"],
+                    "score": row["score"],
+                    "computed_at": row["computed_at"],
+                }
+            )
+    if not forecasts and not scored:
+        return None
+    scores = [row["score"] for row in scored if row["score"] is not None]
+    briers = [row["brier"] for row in scored if row["brier"] is not None]
+    return {
+        "miner_hotkey": hotkey,
+        "forecasts": forecasts,
+        "scores": scored,
+        "summary": {
+            "n_questions": len(scored),
+            "n_forecasts": len(forecasts),
+            "mean_score": round(sum(scores) / len(scores), 6) if scores else None,
+            "mean_brier": round(sum(briers) / len(briers), 6) if briers else None,
+            "ranked": len(scored) >= MIN_RANKED_QUESTIONS,
+            "min_ranked_questions": MIN_RANKED_QUESTIONS,
+        },
+        "calibration": _calibration_bins(
+            [
+                {"probability": row["probability"], "outcome": row["outcome"]}
+                for row in scored
+            ]
+        ),
+    }
+
+
+def mechanism_view(dataset: Dataset, *, now: str | None = None) -> dict[str, Any]:
+    published = facts_module.load_facts(dataset.root)
+    steps = [
+        {
+            "number": 1,
+            "title": "Question",
+            "detail": "Source, anchor, threshold and window are frozen before the question opens; the title is just a title.",
+        },
+        {
+            "number": 2,
+            "title": "Commit",
+            "detail": "A miner commits the hash of probability, reason and nonce before close. Nothing but the hash is public.",
+        },
+        {
+            "number": 3,
+            "title": "Settle",
+            "detail": "At the anchor the operator publishes the pinned snapshot or candle with its sha256, then a 24-hour dispute window.",
+        },
+        {
+            "number": 4,
+            "title": "Score",
+            "detail": "Brier score per question, 1 - Brier as the score, time-decayed for weights; signed records are append-only.",
+        },
+    ]
+    return {
+        "positioning": POSITIONING,
+        "steps": steps,
+        "network": published["network"],
+        "attack_checks": published["attack_checks"],
+        "limits": published["limits"],
+        "sources": published["sources"],
+        "facts_override": published["override"],
+        "counts": {
+            "questions": len(dataset.questions),
+            "settled": len(dataset.settled()),
+            "miners": len(dataset.miners()),
+            "records": sum(len(rows) for rows in dataset.records.values()),
+        },
+        "api": [
+            {"method": "GET", "path": "/questions", "note": "Board rows; ?status=&limit=&cursor="},
+            {"method": "GET", "path": "/questions/{id}", "note": "One question with rules and settlement"},
+            {"method": "GET", "path": "/questions/{id}/consensus", "note": "Weighted median, median, mean, IQR"},
+            {"method": "GET", "path": "/questions/{id}/records", "note": "Commit, reveal, resolution, score records"},
+            {"method": "GET", "path": "/miners/{hotkey}", "note": "Forecasts and scores for one miner"},
+            {"method": "GET", "path": "/miners/{hotkey}/calibration", "note": "Calibration bins for one miner"},
+            {"method": "GET", "path": "/health", "note": "Dataset counts and updated_at"},
+        ],
+        "miner_entry": "The web is read-only. Miners use the CLI: `taotell miner commit`, `taotell miner reveal`.",
+        "now": now,
+    }
+
+
+def health(dataset: Dataset) -> dict[str, Any]:
+    return {
+        "status": "ok",
+        "questions": len(dataset.questions),
+        "records": sum(len(rows) for rows in dataset.records.values()),
+        "settled": len(dataset.settled()),
+        "miners": len(dataset.miners()),
+        "skipped_files": len(dataset.problems),
+        "updated_at": dataset.updated_at(),
+    }
+
+
+def generated_at(now: str | None) -> str:
+    if now:
+        parsed = parse_utc(now)
+        if parsed is not None:
+            return format_utc(parsed)
+    return format_utc(datetime.now(tz=timezone.utc))

@@ -1,0 +1,670 @@
+"""HTML rendering for the static read-only site.
+
+No framework, no CDN, no client-side fetch: every page is a function of the same
+view dictionaries the JSON API returns. Charts are inline SVG so the site works
+from ``file://`` and from any static host.
+"""
+
+from __future__ import annotations
+
+import re
+from html import escape
+from typing import Any
+
+from . import views
+from .dataset import Dataset
+
+_CODE_RE = re.compile(r"`([^`]+)`")
+
+NAV = [
+    ("index.html", "Board"),
+    ("track-record.html", "Track record"),
+    ("how-it-works.html", "How it works"),
+]
+
+
+def esc(value: Any) -> str:
+    return escape("" if value is None else str(value), quote=True)
+
+
+def code(text: Any) -> str:
+    """Escape, then turn ``backtick spans`` into <code>."""
+    escaped = esc(text)
+    return _CODE_RE.sub(lambda match: f"<code>{match.group(1)}</code>", escaped)
+
+
+def short_hotkey(hotkey: str) -> str:
+    if len(hotkey) <= 14:
+        return hotkey
+    return f"{hotkey[:6]}…{hotkey[-4:]}"
+
+
+def pct(value: float | None) -> str:
+    return "--" if value is None else f"{round(value * 100)}%"
+
+
+def fmt(value: float | None, digits: int = 4) -> str:
+    return "--" if value is None else f"{value:.{digits}f}"
+
+
+# --- shell ------------------------------------------------------------------
+
+
+def page(*, title: str, prefix: str, active: str, body: str, footer: str) -> str:
+    nav = "".join(
+        f'<a href="{prefix}{href}"'
+        + (' aria-current="page"' if href == active else "")
+        + f">{esc(label)}</a>"
+        for href, label in NAV
+    )
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{esc(title)}</title>
+<link rel="stylesheet" href="{prefix}assets/style.css">
+</head>
+<body>
+<div class="wrap">
+<header class="site">
+  <a class="brand" href="{prefix}index.html">TaoTell</a>
+  <nav class="tabs" aria-label="Sections">{nav}</nav>
+  <span class="badge">testnet · NetUID 674</span>
+</header>
+{body}
+<footer class="site">{footer}</footer>
+</div>
+</body>
+</html>
+"""
+
+
+def footer_text(generated: str | None, updated_at: str | None) -> str:
+    parts = ["Read-only v1: no wallet, no funds, no order book."]
+    if updated_at:
+        parts.append(f"Newest record {updated_at}.")
+    if generated:
+        parts.append(f"Page generated {generated}.")
+    parts.append("Built from the JSON record store with scripts/build_site.py.")
+    return " ".join(f"<span>{esc(part)}</span>" for part in parts)
+
+
+# --- board ------------------------------------------------------------------
+
+
+def render_board(view: dict[str, Any], *, generated: str, prefix: str = "") -> str:
+    counts = view["counts"]
+    rows = view["rows"]
+    if rows:
+        def participants_label(row: dict[str, Any]) -> str:
+            if row["participants"] == 0:
+                return "no forecasts yet"
+            if row["participants"] == 1:
+                return "1 miner"
+            return f"{row['participants']} miners"
+
+        body_rows = "".join(
+            f"""<a class="qrow" href="{prefix}questions/{esc(row['id'])}.html">
+  <div class="qrow-main">
+    <div class="qrow-title">{esc(row['title'])}</div>
+    <div class="qrow-meta"><span class="chip">{esc(row['category_label'])}</span><span>Closes {esc(row['closes_at'])}</span><span>{participants_label(row)}</span></div>
+  </div>
+  <div class="qrow-prob"><span class="prob">{esc(row['consensus_pct'])}</span><span class="prob-cap">{'consensus' if row['participants'] else 'no consensus'}</span></div>
+  <div class="qrow-status"><span class="status status-{esc(row['status'])}">{esc(row['status_label'])}</span></div>
+</a>"""
+            for row in rows
+        )
+        board = f"""<div class="board">
+  <div class="board-head"><span>Question</span><span>Consensus</span><span>Status</span></div>
+  {body_rows}
+</div>"""
+    else:
+        board = """<div class="empty"><strong>No questions yet.</strong>
+This board is built from <code>data/questions/</code>. Nothing is published there yet, so there is
+no question, no consensus and no track record to show. When the mechanism workstream writes a
+question file, run <code>python scripts/build_site.py</code> and it appears here.</div>"""
+
+    stats = f"""<dl class="stats">
+  <div><dt>Questions</dt><dd>{counts['questions']}</dd></div>
+  <div><dt>Open</dt><dd>{counts['open']}</dd></div>
+  <div><dt>Settled</dt><dd>{counts['settled']}</dd></div>
+  <div><dt>Miners</dt><dd>{counts['miners']}</dd></div>
+  <div><dt>Forecasts</dt><dd>{counts['forecasts']}</dd></div>
+</dl>"""
+
+    body = f"""<section class="lead">
+  <p>{esc(view['positioning'])}</p>
+</section>
+{stats}
+<section aria-label="Questions">
+{board}
+</section>
+<p class="note">Sorted by close time, all times UTC. Consensus is the stake-weighted median of
+revealed forecasts; the question page shows the spread next to it.</p>"""
+    return page(
+        title="TaoTell · Board",
+        prefix=prefix,
+        active="index.html",
+        body=body,
+        footer=footer_text(generated, view.get("updated_at")),
+    )
+
+
+# --- question ---------------------------------------------------------------
+
+
+def histogram_svg(bins: list[dict[str, Any]]) -> str:
+    width, height, pad_left, pad_bottom, pad_top = 360, 150, 6, 24, 8
+    plot_height = height - pad_bottom - pad_top
+    max_count = max((bin_["count"] for bin_ in bins), default=0)
+    bar_width = (width - 2 * pad_left) / len(bins)
+    parts = [
+        f'<svg viewBox="0 0 {width} {height}" role="img" aria-label="Distribution of revealed forecasts">'
+    ]
+    if max_count == 0:
+        parts.append(
+            f'<line class="axis" x1="{pad_left}" y1="{height - pad_bottom}" '
+            f'x2="{width - pad_left}" y2="{height - pad_bottom}"></line>'
+        )
+    for index, bin_ in enumerate(bins):
+        count = bin_["count"]
+        bar_height = 0 if max_count == 0 else (count / max_count) * plot_height
+        x = pad_left + index * bar_width + 2
+        y = height - pad_bottom - bar_height
+        parts.append(
+            f'<rect class="bar" x="{x:.1f}" y="{y:.1f}" width="{max(bar_width - 4, 1):.1f}" '
+            f'height="{max(bar_height, 0.6):.1f}" rx="2">'
+            f"<title>{bin_['index'] * 10}–{(bin_['index'] + 1) * 10}%: {count} forecast"
+            f"{'s' if count != 1 else ''}</title></rect>"
+        )
+        if count:
+            parts.append(
+                f'<text x="{x + (bar_width - 4) / 2:.1f}" y="{y - 3:.1f}" text-anchor="middle">{count}</text>'
+            )
+    for index in range(0, len(bins) + 1, 2):
+        x = pad_left + index * bar_width
+        label = min(index * 10, 100)
+        anchor = "end" if label == 100 else "middle"
+        parts.append(f'<text x="{x:.1f}" y="{height - 8}" text-anchor="{anchor}">{label}</text>')
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+def calibration_svg(bins: list[dict[str, Any]]) -> str:
+    width, height, pad = 360, 230, 34
+    plot_w = width - pad - 12
+    plot_h = height - pad - 16
+    x = lambda value: pad + value * plot_w  # noqa: E731 - local scale helper
+    y = lambda value: height - pad - value * plot_h  # noqa: E731
+    parts = ['<svg viewBox="0 0 360 230" role="img" aria-label="Calibration: predicted probability versus observed frequency">']
+    for tick in (0, 0.25, 0.5, 0.75, 1):
+        parts.append(
+            f'<line class="grid" x1="{x(0):.1f}" y1="{y(tick):.1f}" x2="{x(1):.1f}" y2="{y(tick):.1f}"></line>'
+        )
+        parts.append(f'<text x="{pad - 6}" y="{y(tick) + 3:.1f}" text-anchor="end">{round(tick * 100)}%</text>')
+    for tick in (0, 0.5, 1):
+        parts.append(f'<text x="{x(tick):.1f}" y="{height - 12}" text-anchor="middle">{round(tick * 100)}%</text>')
+    parts.append(
+        f'<line class="axis" x1="{x(0):.1f}" y1="{y(0):.1f}" x2="{x(1):.1f}" y2="{y(0):.1f}"></line>'
+        f'<line class="axis" x1="{x(0):.1f}" y1="{y(0):.1f}" x2="{x(0):.1f}" y2="{y(1):.1f}"></line>'
+    )
+    parts.append(
+        f'<line class="ideal" x1="{x(0):.1f}" y1="{y(0):.1f}" x2="{x(1):.1f}" y2="{y(1):.1f}"></line>'
+    )
+    if bins:
+        points = " ".join(f"{x(bin_['predicted']):.1f},{y(bin_['observed']):.1f}" for bin_ in bins)
+        parts.append(f'<polyline class="line" points="{points}"></polyline>')
+        for bin_ in bins:
+            parts.append(
+                f'<circle class="dot" cx="{x(bin_["predicted"]):.1f}" cy="{y(bin_["observed"]):.1f}" r="3.2">'
+                f"<title>{bin_['label']}: n={bin_['n']}, predicted {bin_['predicted']:.2f}, "
+                f"observed {bin_['observed']:.2f}</title></circle>"
+            )
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+def brier_svg(rows: list[dict[str, Any]]) -> str:
+    width, height, pad_left, pad_bottom = 360, 170, 34, 26
+    plot_w = width - pad_left - 12
+    plot_h = height - pad_bottom - 12
+    top = max([0.25] + [row["mean_brier"] for row in rows])
+    parts = ['<svg viewBox="0 0 360 170" role="img" aria-label="Mean Brier score per settled question">']
+    parts.append(
+        f'<line class="axis" x1="{pad_left}" y1="{height - pad_bottom}" x2="{width - 12}" '
+        f'y2="{height - pad_bottom}"></line>'
+        f'<line class="axis" x1="{pad_left}" y1="12" x2="{pad_left}" y2="{height - pad_bottom}"></line>'
+    )
+    for tick in (0, top / 2, top):
+        y = height - pad_bottom - (tick / top) * plot_h
+        parts.append(
+            f'<line class="grid" x1="{pad_left}" y1="{y:.1f}" x2="{width - 12}" y2="{y:.1f}"></line>'
+            f'<text x="{pad_left - 5}" y="{y + 3:.1f}" text-anchor="end">{tick:.2f}</text>'
+        )
+    step = plot_w / max(len(rows), 1)
+    bar_width = min(step * 0.6, 44)
+    for index, row in enumerate(rows):
+        x = pad_left + step * (index + 0.5)
+        bar_h = (row["mean_brier"] / top) * plot_h
+        parts.append(
+            f'<rect class="bar" x="{x - bar_width / 2:.1f}" y="{height - pad_bottom - bar_h:.1f}" '
+            f'width="{bar_width:.1f}" height="{max(bar_h, 1):.1f}" rx="2">'
+            f"<title>{row['id']}: mean Brier {row['mean_brier']:.4f} over {row['n']} forecasts</title></rect>"
+        )
+    if rows:
+        parts.append(
+            f'<text x="{pad_left}" y="{height - 8}" text-anchor="start">{esc(rows[0]["at"][:10])}</text>'
+            f'<text x="{width - 12}" y="{height - 8}" text-anchor="end">{esc(rows[-1]["at"][:10])}</text>'
+        )
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+def render_question(view: dict[str, Any], *, generated: str, prefix: str = "../") -> str:
+    question = view["question"]
+    aggregate = view["consensus"]
+    settlement = view["settlement"]
+
+    if aggregate["n"]:
+        big = pct(aggregate["weighted_median"])
+        spread = (
+            f"Median {pct(aggregate['median'])} · mean {pct(aggregate['mean'])} · "
+            f"IQR {fmt(aggregate['iqr'], 2)} (p25 {pct(aggregate['p25'])} – p75 {pct(aggregate['p75'])})"
+        )
+        method = (
+            f"Stake-weighted median of {aggregate['n']} revealed forecast"
+            f"{'s' if aggregate['n'] != 1 else ''} "
+            f"({aggregate['stake_mode']} weighting)."
+        )
+    else:
+        big = "—"
+        spread = "No revealed forecast yet."
+        method = "Consensus appears after the reveal window opens; before that only commit hashes are public."
+
+    unrevealed = view["unrevealed_total"]
+    reveal_note = ""
+    if unrevealed:
+        reveal_note = (
+            f'<p class="note">{unrevealed} commit{"s" if unrevealed != 1 else ""} not revealed yet; '
+            "an unrevealed commit produces no score.</p>"
+        )
+
+    histogram_block = (
+        histogram_svg(view["histogram"])
+        if aggregate["n"]
+        else '<div class="empty"><strong>No revealed forecasts yet.</strong>'
+        "The histogram is drawn from revealed probabilities only. Before the reveal window a "
+        "commit is a hash, not a probability.</div>"
+    )
+
+    rules_rows = "".join(
+        f"<dt>{esc(row['label'])}</dt><dd>{code(row['value'])}</dd>" for row in view["rules"]
+    )
+    void_items = "".join(f"<li>{code(item)}</li>" for item in view["void_conditions"])
+    timeline_items = "".join(
+        f'<li class="{esc(step["state"])}">{esc(step["label"])}'
+        + (f' · {esc(step["at"])}' if step["at"] else "")
+        + "</li>"
+        for step in view["timeline"]
+    )
+
+    if settlement is not None:
+        anchor = settlement["anchor"]
+        snapshot = settlement["snapshot"]
+        anchor_text = ""
+        if anchor.get("block_number") is not None:
+            anchor_text = f"block {anchor.get('block_number')} · {anchor.get('block_hash')}"
+        elif anchor.get("candle_open"):
+            anchor_text = (
+                f"{anchor.get('exchange')} {anchor.get('pair')} candle {anchor.get('candle_open')}"
+            )
+        observed = settlement["observed"]
+        observed_text = str(observed.get("raw", observed.get("value", "--")))
+        if observed.get("value") is not None and str(observed.get("value")) != observed_text:
+            observed_text = f"{observed_text} (value {observed['value']})"
+        if settlement["void"]:
+            outcome_line = f'<span class="pill pill-fail">VOID</span> {esc(settlement["void_reason"] or "")}'
+        else:
+            css = "pill-pass" if settlement["outcome_label"] == "YES" else "pill-fail"
+            outcome_line = f'<span class="pill {css}">{esc(settlement["outcome_label"])}</span>'
+
+        score_rows = "".join(
+            f"<tr><td data-label=\"Miner\"><code title=\"{esc(row['miner_hotkey'])}\">"
+            f"{esc(short_hotkey(row['miner_hotkey']))}</code></td>"
+            f"<td data-label=\"Forecast\">{pct(row['probability'])}</td>"
+            f"<td data-label=\"Brier\">{fmt(row['brier'])}</td>"
+            f"<td data-label=\"Score\">{fmt(row['score'])}</td></tr>"
+            for row in view["scores"]
+        )
+        scores_table = (
+            f"""<table class="stack">
+  <thead><tr><th>Miner</th><th>Forecast</th><th>Brier</th><th>Score</th></tr></thead>
+  <tbody>{score_rows}</tbody>
+</table>"""
+            if view["scores"]
+            else '<p class="note">No score record yet. Scores are written only after the resolution is finalized.</p>'
+        )
+        settlement_block = f"""<div class="card">
+  <h2>Settlement record</h2>
+  <p class="outcome-line">{outcome_line}</p>
+  <dl class="kv">
+    <dt>Observed at anchor</dt><dd><code>{esc(observed_text)}</code></dd>
+    <dt>Anchor</dt><dd><code>{esc(anchor_text or "not recorded")}</code></dd>
+    <dt>Snapshot</dt><dd><code>{esc(snapshot.get("path") or "not recorded")}</code>
+      <br><span class="muted">sha256 {esc(snapshot.get("sha256") or "--")}</span></dd>
+    <dt>Resolution state</dt><dd>{esc(settlement["status"])}{" · finalized " + esc(settlement["finalized_at"]) if settlement["finalized_at"] else ""}</dd>
+    <dt>Attestations</dt><dd>{settlement["attestations"]}</dd>
+  </dl>
+  <h2 class="sub">Per-miner score</h2>
+  {scores_table}
+</div>"""
+    else:
+        settlement_block = """<div class="card">
+  <h2>Settlement record</h2>
+  <div class="empty"><strong>Not settled yet.</strong>
+  When the anchor passes, the pinned snapshot and the sha256 appear here, followed by a
+  24-hour dispute window and one score per miner.</div>
+</div>"""
+
+    body = f"""<p class="breadcrumb"><a href="{prefix}index.html">← Board</a></p>
+<div class="qhead">
+  <span class="chip">{esc(view['category_label'])}</span>
+  <span class="status status-{esc(view['status'])}">{esc(view['status'])}</span>
+</div>
+<h1>{esc(question.get("title", ""))}</h1>
+<p class="mono small muted">{esc(question.get("id", ""))}</p>
+
+<div class="grid2">
+  <div>
+    <div class="card">
+      <div class="bigprob">{esc(big)}</div>
+      <p class="prob-caption">subnet consensus<div class="muted small">{esc(method)}</div></p>
+      <p class="spread">{esc(spread)}</p>
+      {reveal_note}
+    </div>
+
+    <div class="card">
+      <h2>Distribution of miner forecasts</h2>
+      {histogram_block}
+      <p class="note">Ten bins, 0–100%. Consensus is the stake-weighted median; the simple median,
+      mean and IQR are published next to it so one large holder cannot pass for the crowd.</p>
+    </div>
+
+    {settlement_block}
+  </div>
+
+  <div>
+    <div class="card">
+      <h2>Settlement rules</h2>
+      <dl class="rules">{rules_rows}</dl>
+      <h2 class="sub">Void conditions</h2>
+      <ul class="plain">{void_items}</ul>
+    </div>
+
+    <div class="card">
+      <h2>Timeline</h2>
+      <ul class="timeline">{timeline_items}</ul>
+      <p class="note">All times UTC. A commit is valid only before close; a reveal only until the
+      reveal deadline. A committed-but-unrevealed submission scores nothing.</p>
+    </div>
+
+    <div class="card">
+      <h2>Miner entry</h2>
+      <p class="note">{esc(view['miner_entry']['note'])}</p>
+      <pre>{esc(view['miner_entry']['commit'])}
+{esc(view['miner_entry']['reveal'])}</pre>
+    </div>
+  </div>
+</div>"""
+    return page(
+        title=f"TaoTell · {question.get('title', 'Question')}",
+        prefix=prefix,
+        active="",
+        body=body,
+        footer=footer_text(generated, None),
+    )
+
+
+# --- track record -----------------------------------------------------------
+
+
+def render_track(view: dict[str, Any], *, generated: str, prefix: str = "") -> str:
+    if view["settled_questions"]:
+        calibration = calibration_svg(view["calibration"])
+        brier = brier_svg(view["per_question"])
+        per_question_rows = "".join(
+            f"<tr><td data-label=\"Question\"><code>{esc(row['id'])}</code></td>"
+            f"<td data-label=\"Category\">{esc(row['category_label'])}</td>"
+            f"<td data-label=\"Outcome\">{'YES' if row['outcome'] == 1 else 'NO'}</td>"
+            f"<td data-label=\"Forecasts\">{row['n']}</td>"
+            f"<td data-label=\"Mean Brier\">{fmt(row['mean_brier'])}</td>"
+            f"<td data-label=\"Settled\">{esc(row['at'][:10])}</td></tr>"
+            for row in view["per_question"]
+        )
+        history = f"""<table class="stack">
+  <thead><tr><th>Question</th><th>Category</th><th>Outcome</th><th>Forecasts</th><th>Mean Brier</th><th>Settled</th></tr></thead>
+  <tbody>{per_question_rows}</tbody>
+</table>"""
+    else:
+        calibration = """<div class="empty"><strong>No settled questions yet.</strong>
+The calibration curve appears when at least one question has a finalized resolution and scores.
+There is no curve to draw from zero settlements, and this page will not draw a sample one.</div>"""
+        brier = """<div class="empty"><strong>No Brier history yet.</strong>
+One point per settled question, in settlement order.</div>"""
+        history = """<div class="empty"><strong>No reproducible records yet.</strong>
+Every settled question will list its outcome, forecast count and mean Brier here.</div>"""
+
+    category_rows = "".join(
+        f"<tr><td data-label=\"Category\">{esc(row['category_label'])}</td>"
+        f"<td data-label=\"Forecasts\">{row['n']}</td>"
+        f"<td data-label=\"Direction hit rate\">"
+        f"{'--' if row['hit_rate'] is None else str(round(row['hit_rate'] * 100)) + '%'}</td>"
+        f"<td data-label=\"Mean Brier\">{fmt(row['mean_brier'])}</td></tr>"
+        for row in view["categories"]
+    )
+    categories = (
+        f"""<table class="stack">
+  <thead><tr><th>Category</th><th>Forecasts</th><th>Direction hit rate</th><th>Mean Brier</th></tr></thead>
+  <tbody>{category_rows}</tbody>
+</table>
+<p class="note">Hit rate counts a forecast as correct when it is on the same side of 50% as the
+outcome. It is a coarse measure next to Brier; both come from the same scored records.</p>"""
+        if view["categories"]
+        else '<div class="empty"><strong>No category history yet.</strong>Hit rate needs settled questions.</div>'
+    )
+
+    leaderboard_rows = "".join(
+        f"<tr><td data-label=\"Miner\">#{index + 1} <code title=\"{esc(row['miner_hotkey'])}\">"
+        f"{esc(short_hotkey(row['miner_hotkey']))}</code></td>"
+        f"<td data-label=\"Mean score\">{fmt(row['mean_score'])}</td>"
+        f"<td data-label=\"Mean Brier\">{fmt(row['mean_brier'])}</td>"
+        f"<td data-label=\"Questions\">{row['n']}</td>"
+        f"<td data-label=\"Status\">{'ranked' if row['ranked'] else 'not ranked'}</td></tr>"
+        for index, row in enumerate(view["leaderboard"])
+    )
+    leaderboard = (
+        f"""<table class="stack">
+  <thead><tr><th>Miner</th><th>Mean score</th><th>Mean Brier</th><th>Questions</th><th>Status</th></tr></thead>
+  <tbody>{leaderboard_rows}</tbody>
+</table>
+<p class="note">A miner enters the leaderboard after {view['min_ranked_questions']} finalized
+questions. Below that the row says "not ranked" instead of inventing a rank.</p>"""
+        if view["leaderboard"]
+        else '<div class="empty"><strong>No miner has a score yet.</strong>Nothing to rank.</div>'
+    )
+
+    body = f"""<section class="lead">
+  <p>The track record is the reason to read the board: how often the subnet's probabilities were
+  right, per question and per category, from the same signed records anyone can recompute.</p>
+</section>
+
+<dl class="stats">
+  <div><dt>Settled questions</dt><dd>{view['settled_questions']}</dd></div>
+  <div><dt>Scored forecasts</dt><dd>{view['scores']}</dd></div>
+</dl>
+
+<div class="grid2">
+  <div>
+    <div class="card">
+      <h2>Calibration</h2>
+      {calibration}
+      <p class="chart-caption">y: observed frequency · x: predicted probability</p>
+      <p class="note">The dashed line is perfect calibration; a point above it means the subnet was
+      under-confident, below it over-confident.</p>
+    </div>
+    <div class="card">
+      <h2>Reproducible records</h2>
+      {history}
+    </div>
+  </div>
+  <div>
+    <div class="card">
+      <h2>Brier score over time</h2>
+      {brier}
+      <p class="note">Mean Brier per settled question; lower is better.</p>
+    </div>
+    <div class="card">
+      <h2>Hit rate by category</h2>
+      {categories}
+    </div>
+    <div class="card">
+      <h2>Miner leaderboard</h2>
+      {leaderboard}
+    </div>
+  </div>
+</div>"""
+    return page(
+        title="TaoTell · Track record",
+        prefix=prefix,
+        active="track-record.html",
+        body=body,
+        footer=footer_text(generated, None),
+    )
+
+
+# --- how it works -----------------------------------------------------------
+
+
+def render_how(view: dict[str, Any], *, generated: str, prefix: str = "") -> str:
+    network = view["network"]
+    steps = "".join(
+        f"""<li class="step"><span class="stepnum">{step['number']}</span>
+  <div><b>{esc(step['title'])}</b><div class="muted">{esc(step['detail'])}</div></div></li>"""
+        for step in view["steps"]
+    )
+
+    check_rows = "".join(
+        f"<tr><td data-label=\"Check\">{esc(check['name'])}</td>"
+        f"<td data-label=\"Status\"><span class=\"pill pill-{esc(check.get('status', 'not run').replace(' ', ''))}\">"
+        f"{esc(check.get('status', 'not run'))}</span></td>"
+        f"<td data-label=\"What it means\">{esc(check.get('detail', ''))}</td></tr>"
+        for check in view["attack_checks"]
+    )
+    checks = f"""<table class="stack">
+  <thead><tr><th>Check</th><th>Status</th><th>What it means here</th></tr></thead>
+  <tbody>{check_rows}</tbody>
+</table>
+<p class="note">"not run" means no harness produced a result on this branch. It is not a pass.
+Simulated checks will be labelled simulated, and failures are published as failures.</p>"""
+
+    limits = "".join(f"<li>{esc(item)}</li>" for item in view["limits"])
+    sources = "".join(
+        f"<dt>{esc(source['name'])}</dt><dd>{esc(source['detail'])}</dd>" for source in view["sources"]
+    )
+    api_rows = "".join(
+        f'<li><code>{esc(endpoint["method"])} {esc(endpoint["path"])}</code>'
+        f'<span class="muted">{esc(endpoint["note"])}</span></li>'
+        for endpoint in view["api"]
+    )
+
+    netuid = network.get("netuid")
+    runtime = f"""<dl class="kv">
+  <dt>Network</dt><dd>{esc(network.get('network'))}</dd>
+  <dt>NetUID</dt><dd><code>{esc(netuid)}</code></dd>
+  <dt>Subnet registered</dt><dd>block {esc(network.get('registered_block'))}
+    <span class="muted">(extrinsic {esc(network.get('registration_extrinsic'))})</span></dd>
+  <dt>Subnet started</dt><dd><span class="muted">extrinsic {esc(network.get('subnet_started_extrinsic'))}</span></dd>
+  <dt>First miner</dt><dd>UID {esc(network.get('miner_uid'))}
+    <span class="muted">(extrinsic {esc(network.get('miner_extrinsic'))})</span></dd>
+  <dt>First weights set</dt><dd><span class="muted">extrinsic {esc(network.get('weights_extrinsic'))}</span></dd>
+  <dt>Source</dt><dd><code>{esc(network.get('evidence'))}</code></dd>
+</dl>
+<p class="note">Questions on the board: {view['counts']['questions']} · settled:
+{view['counts']['settled']} · miners seen in records: {view['counts']['miners']} ·
+records: {view['counts']['records']}.</p>"""
+
+    override = ""
+    if view.get("facts_override"):
+        override = f'<p class="note">Runtime facts overridden by <code>{esc(view["facts_override"])}</code>.</p>'
+
+    body = f"""<section class="lead">
+  <p>{esc(view['positioning'])}</p>
+</section>
+
+<div class="grid2">
+  <div>
+    <div class="card">
+      <h2>Four steps</h2>
+      <ol class="steps">{steps}</ol>
+    </div>
+
+    <div class="card">
+      <h2>Attack checks</h2>
+      {checks}
+    </div>
+
+    <div class="card">
+      <h2>Where the numbers come from</h2>
+      <dl class="kv">{sources}</dl>
+    </div>
+  </div>
+
+  <div>
+    <div class="card">
+      <h2>Runtime</h2>
+      {runtime}
+      {override}
+    </div>
+
+    <div class="card">
+      <h2>Claims and limits</h2>
+      <ul class="plain">{limits}</ul>
+    </div>
+
+    <div class="card">
+      <h2>Read-only API</h2>
+      <ul class="api">{api_rows}</ul>
+      <p class="note">Same data as these pages, JSON envelope
+      <code>{{"ok": true, "data": {{}}, "updated_at": "...", "next_cursor": null}}</code>.</p>
+      <p class="note">{esc(view['miner_entry'])}</p>
+    </div>
+  </div>
+</div>"""
+    return page(
+        title="TaoTell · How it works",
+        prefix=prefix,
+        active="how-it-works.html",
+        body=body,
+        footer=footer_text(generated, None),
+    )
+
+
+# --- site -------------------------------------------------------------------
+
+
+def site_pages(dataset: Dataset, *, now: str | None = None) -> dict[str, str]:
+    """Every page of the static site, keyed by its path under the output directory."""
+    generated = views.generated_at(now)
+    board_view = views.board(dataset, now=now)
+    pages = {
+        "index.html": render_board(board_view, generated=generated),
+        "track-record.html": render_track(views.track_record(dataset, now=now), generated=generated),
+        "how-it-works.html": render_how(views.mechanism_view(dataset, now=now), generated=generated),
+    }
+    for question_id in dataset.question_ids():
+        view = views.question_view(dataset, question_id)
+        if view is None:
+            continue
+        pages[f"questions/{question_id}.html"] = render_question(view, generated=generated)
+    return pages
