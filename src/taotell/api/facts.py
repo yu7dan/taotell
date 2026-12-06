@@ -1,14 +1,21 @@
 """Facts the mechanism page states in public, each with the file it came from.
 
 The page must not turn "we plan to test this" into "we tested this". Every entry
-carries ``status`` and ``evidence``; anything that has not been run says
-``not run`` in the UI.
+carries ``status`` and ``evidence``; when no harness result exists the check says
+``not run``.
 
-Override: if ``data/mechanism/facts.json`` exists it replaces the constants
-below, so the mechanism workstream can publish results without touching this
-package. The expected shape::
+Attack results are read from ``data/attacks/results.json`` (mechanism-owned)::
 
-    {"network": {...}, "attack_checks": [{"name": ..., "status": ...}], ...}
+    {"generated_at": "2026-12-06T00:52:03Z",
+     "checks": [{"name": "honest", "status": "pass", "simulated": true,
+                 "summary": "...", "evidence": "data/attacks/honest.json"}]}
+
+``status`` is one of ``pass`` / ``fail`` / ``not_implemented`` /
+``pending_core_fix`` and is shown as Pass / Fail / Not implemented / Pending core
+fix. Without that file the seven checks below stay ``not run``.
+
+Fallback override: ``data/mechanism/facts.json`` can still replace network facts
+and, when there is no attack results file, individual checks.
 """
 
 from __future__ import annotations
@@ -39,45 +46,106 @@ NETWORK: dict[str, Any] = {
     "evidence": "docs/evidence/g1.md",
 }
 
-# The seven checks in docs/product.md. None of them has a harness in this
-# branch yet, so every one of them is reported as not run.
-ATTACK_CHECKS: list[dict[str, str]] = [
+# The seven checks in docs/product.md, in the order the page shows them. None of
+# them has a published result in this branch, so every one says "not run".
+ATTACK_CHECKS: list[dict[str, Any]] = [
     {
         "name": "honest baseline",
         "status": "not run",
-        "detail": "Needs a multi-miner run; three bootstrap miners are the target.",
+        "summary": "Needs a multi-miner run; three bootstrap miners are the target.",
     },
     {
         "name": "lazy (empty submission)",
         "status": "not run",
-        "detail": "Rule exists: a submission without a valid reveal produces no score.",
+        "summary": "Rule exists: a submission without a valid reveal produces no score.",
     },
     {
         "name": "copy (copy a peer)",
         "status": "not run",
-        "detail": "Rule exists: commit-reveal hides the probability until after close.",
+        "summary": "Rule exists: commit-reveal hides the probability until after close.",
     },
     {
         "name": "collusion (ring)",
         "status": "not run",
-        "detail": "No discount for homogeneous clusters is implemented yet.",
+        "summary": "No discount for homogeneous clusters is implemented yet.",
     },
     {
         "name": "sybil (many keys)",
         "status": "not run",
-        "detail": "Per-hotkey stake cap exists; a sybil run is not part of G1.",
+        "summary": "Per-hotkey stake cap exists; a sybil run is not part of G1.",
     },
     {
         "name": "stale (old answer)",
         "status": "not run",
-        "detail": "Rule exists: only a commit before close can be revealed and scored.",
+        "summary": "Rule exists: only a commit before close can be revealed and scored.",
     },
     {
         "name": "noise (random)",
         "status": "not run",
-        "detail": "Needs settled history to measure; no question has settled in this branch.",
+        "summary": "Needs settled history to measure; no question has settled in this branch.",
     },
 ]
+
+ATTACK_STATUS_LABELS = {
+    "pass": "Pass",
+    "fail": "Fail",
+    "not_implemented": "Not implemented",
+    "pending_core_fix": "Pending core fix",
+    "not run": "not run",
+}
+
+
+def attack_status_label(status: Any) -> str:
+    """Published status -> the words on the page; unknown values are not hidden."""
+    text = str(status or "not run").strip()
+    if text in ATTACK_STATUS_LABELS:
+        return ATTACK_STATUS_LABELS[text]
+    return text.replace("_", " ").capitalize() if text else "not run"
+
+
+def normalize_attack_check(raw: dict[str, Any]) -> dict[str, Any]:
+    status = str(raw.get("status") or "not run")
+    return {
+        "name": str(raw.get("name") or "unnamed check"),
+        "status": status,
+        "status_label": attack_status_label(status),
+        "simulated": bool(raw.get("simulated")),
+        "summary": str(raw.get("summary") or raw.get("detail") or ""),
+        "evidence": str(raw.get("evidence") or ""),
+    }
+
+
+def load_attack_results(
+    data_root: str | Path,
+) -> tuple[list[dict[str, Any]] | None, str | None, str | None, str | None]:
+    """Read ``data/attacks/results.json``.
+
+    Returns ``(checks, source, generated_at, error)``. ``checks`` is ``None``
+    when the file is absent, so the caller keeps the honest "not run" defaults.
+    """
+    root = Path(data_root)
+    path = root / "attacks" / "results.json"
+    # displayed relative to the store, so the page reads "data/attacks/results.json"
+    # regardless of where the store is checked out
+    source = str(Path(root.name) / "attacks" / "results.json")
+    if not path.is_file():
+        return None, None, None, None
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        return None, source, None, f"{type(error).__name__}: {error}"
+    if not isinstance(payload, dict) or not isinstance(payload.get("checks"), list):
+        return None, source, None, "results file has no checks list"
+    checks = [
+        normalize_attack_check(check)
+        for check in payload["checks"]
+        if isinstance(check, dict) and check.get("name")
+    ]
+    if not checks:
+        return None, str(path), None, "results file lists no named checks"
+    generated = payload.get("generated_at")
+    return checks, source, str(generated) if generated else None, None
+
 
 LIMITS: list[str] = [
     (
@@ -100,10 +168,14 @@ SOURCES: list[dict[str, str]] = [
 
 
 def load_facts(data_root: str | Path) -> dict[str, Any]:
-    """Return the fact set, with the published override applied when present."""
+    """Return the fact set, with published results and overrides applied."""
+    checks, attacks_source, attacks_generated_at, attacks_error = load_attack_results(data_root)
     facts: dict[str, Any] = {
         "network": dict(NETWORK),
-        "attack_checks": [dict(check) for check in ATTACK_CHECKS],
+        "attack_checks": checks or [normalize_attack_check(check) for check in ATTACK_CHECKS],
+        "attacks_source": attacks_source,
+        "attacks_generated_at": attacks_generated_at,
+        "attacks_error": attacks_error,
         "limits": list(LIMITS),
         "sources": [dict(source) for source in SOURCES],
         "override": None,
@@ -119,11 +191,17 @@ def load_facts(data_root: str | Path) -> dict[str, Any]:
         return facts
     if isinstance(published.get("network"), dict):
         facts["network"].update(published["network"])
-    if isinstance(published.get("attack_checks"), list):
+    if isinstance(published.get("attack_checks"), list) and checks is None:
         merged = {check["name"]: check for check in facts["attack_checks"]}
         for check in published["attack_checks"]:
-            if isinstance(check, dict) and check.get("name"):
-                merged[check["name"]] = {**merged.get(check["name"], {}), **check}
+            if not isinstance(check, dict) or not check.get("name"):
+                continue
+            patch = dict(check)
+            if "detail" in patch and "summary" not in patch:
+                patch["summary"] = patch.pop("detail")
+            merged[check["name"]] = normalize_attack_check(
+                {**merged.get(check["name"], {}), **patch}
+            )
         facts["attack_checks"] = list(merged.values())
     if isinstance(published.get("limits"), list):
         facts["limits"] = [str(item) for item in published["limits"]]
