@@ -41,6 +41,9 @@ DEFAULT_DISPUTE_WINDOW = timedelta(hours=24)
 
 
 _IDENTITY_TOKEN = object()
+# Set only inside ScoringIdentity.from_chain_port, so __post_init__ can tell a
+# factory construction from a caller's dataclasses.replace()/direct call.
+_BUILD_GUARD = threading.local()
 
 
 @dataclass(frozen=True)
@@ -60,10 +63,14 @@ class ScoringIdentity:
     block_number: int
     block_hash: str
     rows: tuple[tuple[str, tuple[tuple[str, Any], ...]], ...]
-    _token: Any = field(default=None, repr=False, compare=False)
+    # Stamped by from_chain_port via object.__setattr__. init=False keeps the
+    # token out of dataclasses.replace(), so a forged ``rows`` cannot be
+    # wrapped in a valid identity.
+    _token: Any = field(default=None, init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
-        if self._token is not _IDENTITY_TOKEN:
+        building = getattr(_BUILD_GUARD, "active", False)
+        if not building and self._token is not _IDENTITY_TOKEN:
             raise TypeError(
                 "ScoringIdentity is built by ScoringIdentity.from_chain_port(port, ...); "
                 "a caller-supplied identity map is not accepted"
@@ -108,14 +115,19 @@ class ScoringIdentity:
             )
             for row in raw_rows
         )
-        return cls(
-            netuid=int(netuid),
-            network=chain_id or (network or ""),
-            block_number=int(head["block_number"]),
-            block_hash=str(head["block_hash"]).removeprefix("0x"),
-            rows=rows,
-            _token=_IDENTITY_TOKEN,
-        )
+        _BUILD_GUARD.active = True
+        try:
+            identity = cls(
+                netuid=int(netuid),
+                network=chain_id or (network or ""),
+                block_number=int(head["block_number"]),
+                block_hash=str(head["block_hash"]).removeprefix("0x"),
+                rows=rows,
+            )
+        finally:
+            _BUILD_GUARD.active = False
+        object.__setattr__(identity, "_token", _IDENTITY_TOKEN)
+        return identity
 
     def metagraph(self) -> dict[str, dict[str, Any]]:
         return {hotkey: dict(fields) for hotkey, fields in self.rows}
