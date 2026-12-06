@@ -17,6 +17,7 @@ Display layers may format; storage and hashing use the fixed-point values.
 - Hotkey: SS58 string
 - `canonical_json(x)`: UTF-8, NFC-normalized strings, keys sorted, no insignificant whitespace, no floats. This is the only encoding used for hashing and signing.
 - `Signature`: `{ "scheme": "sr25519", "signer_hotkey": "...", "signature_hex": "...", "payload_sha256": "sha256:..." }`
+- `payload_sha256 = sha256(canonical_json(body without signature))`; `signature_hex` is the sr25519 signature over those 32 bytes.
 - `BlockRef`: `{ "chain_id": "test", "block_number": 9658945, "block_hash": "0x..." }`
 
 ## 1. Question
@@ -169,7 +170,7 @@ Validator checks:
 3. `created_at < reveal_ends_at`
 4. `question_id` matches and the commit is the latest version before close
 
-If no valid reveal by `reveal_ends_at`, the submission is `invalid`, produces no score, and triggers the one-question cooldown defined in `docs/mechanism.md`.
+If no valid reveal by `reveal_ends_at`, the submission is `invalid`, produces no score, and triggers the one-round cooldown defined in `docs/mechanism.md`: the hotkey is ineligible for every question in the next round, where a round is the set of questions sharing the next strictly later `closes_at`.
 
 ## 4. Record shape
 
@@ -394,5 +395,5 @@ data/
 4. Every record is signed and content-addressed.
 5. Scores are written only after a resolution is `finalized`.
 6. Corrections use `supersedes`; nothing is mutated.
-7. No valid reveal, no score; a committed-but-unrevealed submission triggers the one-question cooldown.
+7. No valid reveal, no score; a committed-but-unrevealed submission triggers the one-round cooldown (all questions in the next round).
 8. `void_conditions` are structured predicates with a defined source.
