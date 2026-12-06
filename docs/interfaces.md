@@ -121,6 +121,16 @@ Commit preimage (`canonical_json`):
 
 `commit = sha256(canonical_json(preimage))`.
 
+Two ids, different jobs:
+
+- `submission_id` is a 32-hex-char random value chosen by the miner on the first
+  commit for a question. It never changes across versions and is echoed by the
+  reveal. It is an opaque handle, not a hash of content.
+- `id` is the record hash: `sha256(canonical_json(body without id and signature))`.
+  The signature covers the canonical body *including* `id`.
+- `commit` is the preimage hash above. A same-version record with a different
+  `submission_id` is a different submission.
+
 Versioning:
 
 - Each commit is a new immutable record with `version = max + 1`.
@@ -161,27 +171,24 @@ Validator checks:
 
 If no valid reveal by `reveal_ends_at`, the submission is `invalid`, produces no score, and triggers the one-question cooldown defined in `docs/mechanism.md`.
 
-## 4. Record envelope
+## 4. Record shape
 
-Every artifact is stored in one append-only envelope:
+Records are flat typed objects (the Commit, Reveal, Resolution, Score shapes in
+§2, §3, §5, §6), not wrappers with a nested `payload`. Every record has:
 
 ```json
 {
-  "type": "commit | reveal | resolution | score | attestation",
+  "type": "commit | reveal | resolution | score",
   "schema": 2,
   "id": "sha256:...",
-  "question_id": "...",
-  "actor": "hotkey or operator id",
-  "chain_id": "test",
   "created_at": "...",
-  "payload": {},
-  "payload_sha256": "sha256:...",
-  "signature": {},
-  "supersedes": null
+  "signature": { "scheme": "sr25519", "signer_hotkey": "...", "signature_hex": "0x...", "payload_sha256": "sha256:..." }
 }
 ```
 
-`id = sha256(canonical_json(envelope without id and signature))`. Corrections are new records with `supersedes`; nothing is mutated.
+`id = sha256(canonical_json(record without id and signature))`; the signature
+covers that same body plus `id`. Corrections are new records with a top-level
+`supersedes`; nothing is mutated.
 
 ## 5. Resolution
 
@@ -210,9 +217,23 @@ Every artifact is stored in one append-only envelope:
   "finalized_at": null,
   "supersedes": null,
   "attestations": [
-    { "validator_hotkey": "5G...", "signature_hex": "0x..." }
+    {
+      "scheme": "sr25519",
+      "validator_hotkey": "5G...",
+      "signature_hex": "0x...",
+      "payload_sha256": "sha256:..."
+    }
   ]
 }
+```
+
+An attestation signs `canonical_json({...resolution without id, signature,
+attestations, "attestations": []})`. A price question anchors on the exchange
+candle instead of a chain block:
+
+```json
+{ "kind": "candle_close", "exchange": "gateio", "pair": "TAO_USDT",
+  "candle_open": "2026-12-24T00:00:00Z", "must_be_closed": true }
 ```
 
 States: `proposed → finalized | disputed → finalized | void`.
@@ -238,7 +259,8 @@ States: `proposed → finalized | disputed → finalized | void`.
   "stake_rao": "12500000000",
   "weight_bp": 310,
   "computed_at": "...",
-  "resolution_id": "sha256:..."
+  "resolution_id": "sha256:...",
+  "signature": { "scheme": "sr25519", "signer_hotkey": "5G...", "signature_hex": "0x...", "payload_sha256": "sha256:..." }
 }
 ```
 
@@ -260,7 +282,7 @@ weight_bp     = normalize(raw_weight to sum 10000)
 ```
 
 - `age_days` uses the finalized time, not the submission time.
-- Per-coldkey aggregate weight is capped at `2000 bp`; excess is redistributed proportionally.
+- Per-coldkey aggregate weight is capped at `2000 bp`; excess is redistributed proportionally. The coldkey for each hotkey is resolved from the metagraph at the anchor block; it is not carried in the record.
 - If all eligible raw weights are zero, eligible miners get equal weight.
 - Miners with fewer than 5 finalized questions are `not_ranked`, not zero-scored.
 - On-chain weight: `u16 = round(weight_bp * 65535 / 10000)`.
