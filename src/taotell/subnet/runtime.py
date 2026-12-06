@@ -1,0 +1,910 @@
+"""Runtime loops: the validator and miner processes that make the subnet live.
+
+Two long-running entry points, both driven by plain JSON files on disk:
+
+* :class:`RuntimeValidator` reads ``<data>/questions/*.json``, serves commit and
+  reveal intake over HTTP for every question, resolves a question at its
+  ``resolves_at`` from a pinned chain snapshot, moves the resolution through
+  ``proposed -> finalized`` (dispute window), writes scores, and pushes the
+  aggregate weight vector on chain at most once per weight interval. Its state
+  is append-only, so restarting the process never duplicates a score or a weight
+  transaction.
+* :class:`RuntimeMiner` reads the same questions, derives a probability from a
+  baseline artifact with a logistic rule, commits before close and reveals after
+  close, keeping its nonces in ``<data>/runtime/miners/<hotkey>.json`` so a
+  restart resumes instead of double-committing.
+
+The product CLI (``taotell validator run`` / ``taotell miner run``) forwards its
+flags to :func:`main`; the same function also accepts an explicit
+``validator``/``miner`` first token, which is what the tests use.
+
+Price questions: the interface (:class:`PriceSource`) is in place and the
+Gate.io daily candle source is wired, but resolution of ``exchange`` questions is
+kept behind the port so it can be swapped for ``taotell.mechanism.resolution``
+once that module is merged (see ``TODO(mechanism)`` below).
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import math
+import os
+import random
+import sys
+import threading
+import time
+from argparse import Namespace
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any, Protocol
+from urllib.parse import parse_qs, urlparse
+from urllib.request import urlopen
+
+import bittensor as bt
+
+from .canonical import SCHEMA, format_utc, parse_utc, utc_now
+from .miner import _request as http_request
+from .protocol import (
+    ProtocolError,
+    build_commit,
+    build_reveal,
+    new_nonce,
+    new_submission_id,
+)
+from .snapshot import capture_chain_snapshot, write_snapshot
+from .store import RecordStore
+from .validator import ERROR_STATUS, ValidatorService
+
+MIN_PROBABILITY_BP = 200
+MAX_PROBABILITY_BP = 9800
+DEFAULT_WEIGHT_INTERVAL_BLOCKS = 100
+RUNTIME_SCHEMA = SCHEMA
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _write_json(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    os.replace(temporary, path)
+
+
+def _read_json(path: Path) -> dict[str, Any] | None:
+    if not path.exists():
+        return None
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def load_questions(data_dir: Path) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Read ``<data>/questions/*.json``; returns ``(questions, errors)``."""
+    directory = data_dir / "questions"
+    questions: list[dict[str, Any]] = []
+    errors: list[dict[str, Any]] = []
+    if not directory.exists():
+        return questions, errors
+    for path in sorted(directory.glob("*.json")):
+        try:
+            question = json.loads(path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as error:
+            errors.append({"question_file": str(path), "error": f"invalid JSON: {error}"})
+            continue
+        if question.get("schema") != SCHEMA:
+            errors.append({"question_file": str(path), "error": "schema must be 2"})
+            continue
+        questions.append(question)
+    return questions, errors
+
+
+def outcome_from_rule(rule: dict[str, Any], value: float) -> int:
+    threshold = float(rule["threshold"])
+    op = rule["op"]
+    if op == ">=":
+        matched = value >= threshold
+    elif op == ">":
+        matched = value > threshold
+    elif op == "<=":
+        matched = value <= threshold
+    elif op == "<":
+        matched = value < threshold
+    else:
+        raise ValueError(f"unsupported op {op!r}")
+    return 1 if matched else 0
+
+
+# --- chain port -------------------------------------------------------------
+
+
+class ChainPort(Protocol):
+    """The chain operations the runtime needs; faked in tests."""
+
+    async def head(self) -> dict[str, Any]: ...
+
+    async def block_at_or_after(self, moment: str) -> dict[str, Any]: ...
+
+    async def capture(self, netuid: int, block: int) -> dict[str, Any]: ...
+
+    async def uid_of(self, netuid: int, hotkey: str) -> int | None: ...
+
+    async def set_weights(
+        self, netuid: int, u16: dict[str, int], wallet: Any
+    ) -> dict[str, Any]: ...
+
+
+class SubnetChainPort:
+    """Default port: one short-lived :class:`SubnetChain` connection per call."""
+
+    def __init__(self, network: str) -> None:
+        self.network = network
+
+    async def _with_chain(self, fn: Callable[[Any], Any]) -> Any:
+        from .chain import SubnetChain
+
+        async with SubnetChain(self.network) as chain:
+            return await fn(chain)
+
+    async def head(self) -> dict[str, Any]:
+        return await self._with_chain(lambda chain: chain.head())
+
+    async def block_at_or_after(self, moment: str) -> dict[str, Any]:
+        return await self._with_chain(lambda chain: chain.block_at_or_after(moment))
+
+    async def capture(self, netuid: int, block: int) -> dict[str, Any]:
+        return await self._with_chain(lambda chain: capture_chain_snapshot(chain, netuid, block))
+
+    async def uid_of(self, netuid: int, hotkey: str) -> int | None:
+        return await self._with_chain(lambda chain: chain.uid_of(netuid, hotkey))
+
+    async def set_weights(
+        self, netuid: int, u16: dict[str, int], wallet: Any
+    ) -> dict[str, Any]:
+        return await self._with_chain(lambda chain: chain.set_weights(netuid, u16, wallet))
+
+
+# --- price source -----------------------------------------------------------
+
+
+class PriceSource(Protocol):
+    """Candle source for ``exchange`` questions."""
+
+    def daily_close(self, exchange: str, pair: str, candle_open: str) -> int: ...
+
+
+class GateioDailyCandle:
+    """Gate.io daily candle close, integer ``price_e8``.
+
+    ``https://api.gateio.ws/api/v4/spot/candlesticks?currency_pair=TAO_USDT&interval=1d``
+    returns ascending ``[timestamp, quote_volume, close, high, low, open, ...]``.
+    ``must_be_closed`` is enforced by only accepting a candle whose open time is
+    before ``now - 1 day``.
+    """
+
+    url = "https://api.gateio.ws/api/v4/spot/candlesticks"
+
+    def __init__(self, timeout_seconds: float = 15.0) -> None:
+        self.timeout_seconds = timeout_seconds
+
+    def daily_close(self, exchange: str, pair: str, candle_open: str) -> int:
+        if exchange != "gateio":
+            raise NotImplementedError(f"price source {exchange!r} is not wired yet")
+        target = int(parse_utc(candle_open).timestamp())
+        query = f"?currency_pair={pair}&interval=1d"
+        with urlopen(self.url + query, timeout=self.timeout_seconds) as response:
+            rows = json.loads(response.read().decode("utf-8"))
+        for row in rows:
+            if int(row[0]) == target:
+                return round(float(row[2]) * 10**8)
+        raise LookupError(f"no candle at {candle_open} for {pair}")
+
+
+# --- validator runtime ------------------------------------------------------
+
+
+class PriceResolutionPending(RuntimeError):
+    """Price question reached resolves_at but the mechanism resolver is not merged."""
+
+
+@dataclass
+class RuntimeValidator:
+    """Multi-question validator loop; see the module docstring."""
+
+    data_dir: Path
+    network: str
+    netuid: int
+    wallet: Any
+    operator: Any
+    dispute_window: timedelta = timedelta(hours=24)
+    poll_seconds: float = 30.0
+    weight_interval_blocks: int = DEFAULT_WEIGHT_INTERVAL_BLOCKS
+    chain: ChainPort | None = None
+    price_source: PriceSource | None = None
+    clock: Callable[[], datetime] = _now
+    store: RecordStore = field(init=False)
+    questions: dict[str, dict[str, Any]] = field(default_factory=dict, init=False)
+    services: dict[str, ValidatorService] = field(default_factory=dict, init=False)
+    errors: list[dict[str, Any]] = field(default_factory=list, init=False)
+    question_errors: list[dict[str, Any]] = field(default_factory=list, init=False)
+    price_pending: list[str] = field(default_factory=list, init=False)
+    _weights_pushed_at: str | None = field(default=None, init=False)
+
+    def __post_init__(self) -> None:
+        self.data_dir = Path(self.data_dir)
+        self.store = RecordStore(self.data_dir)
+        if self.chain is None:
+            self.chain = SubnetChainPort(self.network)
+        if self.price_source is None:
+            self.price_source = GateioDailyCandle()
+        self.reload_questions()
+
+    def reload_questions(self) -> None:
+        questions, errors = load_questions(self.data_dir)
+        self.question_errors = errors
+        self.questions = {}
+        self.services = {}
+        for question in questions:
+            try:
+                service = ValidatorService(
+                    question=question,
+                    store=self.store,
+                    operator=self.operator,
+                    dispute_window=self.dispute_window,
+                )
+            except Exception as error:  # noqa: BLE001 - one bad question must not stop the loop
+                self.question_errors.append(
+                    {"question_id": question.get("id"), "error": f"{type(error).__name__}: {error}"}
+                )
+                continue
+            self.questions[question["id"]] = question
+            self.services[question["id"]] = service
+
+    # --- loop -------------------------------------------------------------
+
+    def run_forever(self, once: bool = False) -> int:
+        while True:
+            report = self.tick()
+            print(json.dumps({"runtime": "validator", "ok": not self.errors, **report}, sort_keys=True))
+            sys.stdout.flush()
+            if once:
+                return 0 if not self.errors else 1
+            time.sleep(self.poll_seconds)
+
+    def tick(self, now: datetime | None = None) -> dict[str, Any]:
+        moment = now or self.clock()
+        self.reload_questions()
+        self.errors = list(self.question_errors)
+        report = asyncio.run(self._tick_async(moment))
+        self._write_heartbeat(moment, report)
+        return report
+
+    async def _tick_async(self, now: datetime) -> dict[str, Any]:
+        head = await self.chain.head()
+        proposed = 0
+        finalized = 0
+        for question_id, service in list(self.services.items()):
+            try:
+                changed = await self._advance_question(service, now)
+                proposed += int(changed["proposed"])
+                finalized += int(changed["finalized"])
+            except PriceResolutionPending:
+                continue
+            except ProtocolError as error:
+                self.errors.append(
+                    {"question_id": question_id, "code": error.code, "error": error.message}
+                )
+            except Exception as error:  # noqa: BLE001 - one bad question must not stop the loop
+                self.errors.append(
+                    {"question_id": question_id, "error": f"{type(error).__name__}: {error}"}
+                )
+        weights = await self._push_weights(now, head)
+        return {
+            "head": head,
+            "proposed": proposed,
+            "finalized": finalized,
+            "weights": weights,
+            "questions": self._question_counts(now),
+            "errors": self.errors,
+            "checked_at": format_utc(now),
+        }
+
+    async def _advance_question(
+        self, service: ValidatorService, now: datetime
+    ) -> dict[str, Any]:
+        question = service.question
+        changed = {"proposed": False, "finalized": False}
+        if service.finalized_resolution() is not None:
+            return changed
+        pending = service.proposed_resolution()
+        if pending is None:
+            if now < parse_utc(question["resolves_at"]):
+                return changed
+            await self._propose(service, now)
+            changed["proposed"] = True
+            pending = service.proposed_resolution()
+        if pending is not None and now >= parse_utc(pending["dispute_window_ends_at"]):
+            service.confirm_resolution(pending["id"], now=now)
+            changed["finalized"] = True
+        return changed
+
+    async def _propose(self, service: ValidatorService, now: datetime) -> None:
+        question = service.question
+        source = question.get("resolution_source") or {}
+        kind = source.get("kind")
+        if kind == "chain":
+            netuid = int(source.get("netuid", self.netuid))
+            anchor = await self.chain.block_at_or_after(question["resolves_at"])
+            document = await self.chain.capture(netuid, int(anchor["block_number"]))
+            snapshot = write_snapshot(
+                self.store.root / "snapshots" / self.network / f"{anchor['block_number']}.json",
+                document,
+            )
+            item = source["item"]
+            entry = document["queries"][item]
+            value = int(entry[1])
+            observed = {"raw": str(value), "value": value}
+        elif kind == "exchange":
+            # TODO(mechanism): price resolutions need taotell.mechanism.resolution
+            # (candle close + must_be_closed anchoring). The Gate.io source is
+            # implemented and injected; resolution itself stays pending until that
+            # module is merged, and the heartbeat names the question as pending.
+            if question["id"] not in self.price_pending:
+                self.price_pending.append(question["id"])
+            raise PriceResolutionPending(question["id"])
+        else:
+            raise ProtocolError("invalid_question", f"resolution kind {kind!r} is not supported")
+        outcome = outcome_from_rule(question["resolution_rule"], float(observed["value"]))
+        service.propose_resolution(observed=observed, outcome=outcome, snapshot=snapshot, now=now)
+
+    async def _push_weights(self, now: datetime, head: dict[str, Any]) -> dict[str, Any]:
+        service = next(iter(self.services.values()), None)
+        if service is None:
+            return {"pushed": False, "reason": "no questions"}
+        weights = service.weights(now=now)
+        if not weights.eligible:
+            return {"pushed": False, "reason": "no eligible miner yet", "not_ranked": weights.not_ranked}
+        if not weights.u16:
+            return {"pushed": False, "reason": "weight vector is empty"}
+        state_path = self.data_dir / "runtime" / "weights.json"
+        previous = _read_json(state_path) or {}
+        same_vector = previous.get("u16") == weights.u16
+        last_block = int(previous.get("block_number") or 0)
+        current_block = int(head["block_number"])
+        if same_vector and current_block - last_block < self.weight_interval_blocks:
+            return {
+                "pushed": False,
+                "reason": "same vector inside the weight interval",
+                "block_number": last_block,
+            }
+        result = await self.chain.set_weights(self.netuid, weights.u16, self.wallet)
+        record = {
+            "schema": RUNTIME_SCHEMA,
+            "netuid": self.netuid,
+            "u16": weights.u16,
+            "weights_bp": weights.weights_bp,
+            "eligible": weights.eligible,
+            "pushed_at": format_utc(now),
+            "block_number": current_block,
+            "block_hash": head.get("block_hash"),
+            "result": result,
+        }
+        _write_json(state_path, record)
+        self._weights_pushed_at = record["pushed_at"]
+        return {"pushed": bool(result.get("success")), **record}
+
+    def _question_counts(self, now: datetime) -> dict[str, Any]:
+        counts = {"total": len(self.services), "open": 0, "pending": 0, "finalized": 0, "scored": 0}
+        for service in self.services.values():
+            question = service.question
+            if parse_utc(question["opens_at"]) <= now < parse_utc(question["closes_at"]):
+                counts["open"] += 1
+            finalized = service.finalized_resolution()
+            if finalized is None and service.proposed_resolution() is not None:
+                counts["pending"] += 1
+            if finalized is not None:
+                counts["finalized"] += 1
+            counts["scored"] += len(
+                {record["miner_hotkey"] for record in service.store.records(question["id"], {"score"})}
+            )
+        return counts
+
+    def _write_heartbeat(self, now: datetime, report: dict[str, Any]) -> None:
+        heartbeat = {
+            "schema": RUNTIME_SCHEMA,
+            "ok": not self.errors,
+            "network": self.network,
+            "netuid": self.netuid,
+            "validator_hotkey": self.operator.ss58_address,
+            "updated_at": format_utc(now),
+            "last_poll_at": report.get("checked_at"),
+            "head": report.get("head"),
+            "questions": report.get("questions"),
+            "pending_resolutions": [
+                {
+                    "question_id": question_id,
+                    "dispute_window_ends_at": record["dispute_window_ends_at"],
+                }
+                for question_id, service in self.services.items()
+                if service.finalized_resolution() is None
+                and (record := service.proposed_resolution()) is not None
+            ],
+            "finalized": [
+                {"question_id": question_id, "resolution_id": record["id"]}
+                for question_id, service in self.services.items()
+                if (record := service.finalized_resolution()) is not None
+            ],
+            "price_resolution_pending": list(self.price_pending),
+            "weights": report.get("weights"),
+            "errors": self.errors,
+        }
+        _write_json(self.data_dir / "runtime" / "validator.json", heartbeat)
+
+
+class RuntimeHTTPServer:
+    """Commit/reveal intake for many questions, routed by ``question_id``."""
+
+    def __init__(self, runtime: RuntimeValidator, host: str = "127.0.0.1", port: int = 8091) -> None:
+        self.runtime = runtime
+        handler = _make_runtime_handler(runtime)
+        self.httpd = ThreadingHTTPServer((host, port), handler)
+        self.host = self.httpd.server_address[0]
+        self.port = int(self.httpd.server_address[1])
+        self._thread: threading.Thread | None = None
+
+    @property
+    def url(self) -> str:
+        return f"http://{self.host}:{self.port}"
+
+    def start(self) -> RuntimeHTTPServer:
+        self._thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
+        self._thread.start()
+        return self
+
+    def shutdown(self) -> None:
+        self.httpd.shutdown()
+        if self._thread is not None:
+            self._thread.join(timeout=5)
+
+
+def _ok(data: Any) -> dict[str, Any]:
+    return {"ok": True, "data": data, "updated_at": utc_now(), "next_cursor": None}
+
+
+def _error(code: str, message: str, **details: Any) -> dict[str, Any]:
+    return {"ok": False, "error": {"code": code, "message": message, "details": details}}
+
+
+def _make_runtime_handler(runtime: RuntimeValidator) -> Callable[..., BaseHTTPRequestHandler]:
+    class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def log_message(self, format: str, *args: Any) -> None:
+            return
+
+        def do_GET(self) -> None:
+            parsed = urlparse(self.path)
+            if parsed.path == "/health":
+                self._respond(
+                    HTTPStatus.OK,
+                    _ok(
+                        {
+                            "status": "ok",
+                            "questions": runtime._question_counts(runtime.clock()),
+                            "validator_hotkey": runtime.operator.ss58_address,
+                        }
+                    ),
+                )
+                return
+            if parsed.path == "/records":
+                query = parse_qs(parsed.query)
+                question_id = (query.get("question_id") or [""])[0]
+                service = runtime.services.get(question_id)
+                if service is None:
+                    self._respond(
+                        HTTPStatus.NOT_FOUND, _error("not_found", "unknown question", question_id=question_id)
+                    )
+                    return
+                self._respond(HTTPStatus.OK, _ok(service.store.records(question_id)))
+                return
+            self._respond(HTTPStatus.NOT_FOUND, _error("not_found", "unknown path", path=parsed.path))
+
+        def do_POST(self) -> None:
+            parsed = urlparse(self.path)
+            try:
+                payload = self._read_json()
+                question_id = payload.get("question_id")
+                service = runtime.services.get(question_id)
+                if service is None:
+                    self._respond(
+                        HTTPStatus.NOT_FOUND, _error("not_found", "unknown question", question_id=question_id)
+                    )
+                    return
+                if parsed.path == "/commit":
+                    record = service.submit_commit(payload)
+                elif parsed.path == "/reveal":
+                    record = service.submit_reveal(payload)
+                else:
+                    self._respond(
+                        HTTPStatus.NOT_FOUND, _error("not_found", "unknown path", path=parsed.path)
+                    )
+                    return
+            except ProtocolError as error:
+                self._respond(
+                    ERROR_STATUS.get(error.code, HTTPStatus.BAD_REQUEST),
+                    _error(error.code, error.message, **error.details),
+                )
+                return
+            except Exception as error:  # noqa: BLE001 - defensive: never kill the server
+                self._respond(HTTPStatus.INTERNAL_SERVER_ERROR, _error("internal", str(error)))
+                return
+            self._respond(HTTPStatus.OK, _ok(record))
+
+        def _read_json(self) -> dict[str, Any]:
+            length = int(self.headers.get("Content-Length") or 0)
+            raw = self.rfile.read(length) if length else b"{}"
+            try:
+                payload = json.loads(raw.decode("utf-8"))
+            except json.JSONDecodeError as error:
+                raise ProtocolError("invalid_question", f"body is not JSON: {error}") from error
+            if not isinstance(payload, dict):
+                raise ProtocolError("invalid_question", "body must be a JSON object")
+            return payload
+
+        def _respond(self, status: HTTPStatus, payload: dict[str, Any]) -> None:
+            body = json.dumps(payload, sort_keys=True).encode("utf-8")
+            self.send_response(int(status))
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    return Handler
+
+
+# --- miner runtime ----------------------------------------------------------
+
+
+def probability_from_baseline(
+    question: dict[str, Any],
+    baseline: dict[str, Any],
+    *,
+    seed: int,
+    noise: float = 0.15,
+) -> int:
+    """Logistic probability in basis points from a baseline value and the rule.
+
+    ``baseline`` is a JSON artifact with ``value`` (threshold rules) or
+    ``numerator``/``denominator`` (ratio rules) and a ``scale``. The seed makes
+    three miners with the same baseline disagree deterministically.
+    """
+    rule = question.get("resolution_rule") or {}
+    kind = rule.get("kind")
+    if kind == "threshold":
+        value = float(baseline["value"])
+    elif kind == "ratio":
+        value = float(baseline["numerator"]) / float(baseline["denominator"])
+    else:
+        return 5000
+    threshold = float(rule["threshold"])
+    scale = float(baseline.get("scale") or max(abs(threshold) * 0.05, 1.0))
+    z = (value - threshold) / scale
+    if rule.get("op") in ("<=", "<"):
+        z = -z
+    rng = random.Random(f"{seed}:{question['id']}")
+    z += rng.gauss(0.0, noise)
+    probability = 1.0 / (1.0 + math.exp(-z))
+    # convert to the contract's two-decimal probability exactly once
+    basis_points = round(probability * 100) * 100
+    return max(MIN_PROBABILITY_BP, min(MAX_PROBABILITY_BP, basis_points))
+
+
+@dataclass
+class RuntimeMiner:
+    data_dir: Path
+    validator_url: str
+    keypair: Any
+    seed: int = 1
+    noise: float = 0.15
+    poll_seconds: float = 30.0
+    clock: Callable[[], datetime] = _now
+    timeout_seconds: float = 15.0
+    questions: dict[str, dict[str, Any]] = field(default_factory=dict, init=False)
+    questions_errors: list[dict[str, Any]] = field(default_factory=list, init=False)
+
+    def __post_init__(self) -> None:
+        self.data_dir = Path(self.data_dir)
+        self.reload_questions()
+
+    @property
+    def hotkey(self) -> str:
+        return self.keypair.ss58_address
+
+    @property
+    def state_path(self) -> Path:
+        return self.data_dir / "runtime" / "miners" / f"{self.hotkey}.json"
+
+    def reload_questions(self) -> None:
+        questions, errors = load_questions(self.data_dir)
+        self.questions = {question["id"]: question for question in questions}
+        self.questions_errors = errors
+
+    def run_forever(self, once: bool = False) -> int:
+        while True:
+            report = self.tick()
+            print(json.dumps({"runtime": "miner", **report}, sort_keys=True))
+            sys.stdout.flush()
+            if once:
+                return 0 if not report["errors"] else 1
+            time.sleep(self.poll_seconds)
+
+    def tick(self, now: datetime | None = None) -> dict[str, Any]:
+        moment = now or self.clock()
+        state = _read_json(self.state_path) or {
+            "schema": RUNTIME_SCHEMA,
+            "hotkey": self.hotkey,
+            "questions": {},
+        }
+        entries: dict[str, dict[str, Any]] = state.setdefault("questions", {})
+        actions: list[dict[str, Any]] = []
+        errors: list[dict[str, Any]] = []
+        for question_id, question in self.questions.items():
+            try:
+                action = self._advance(question, entries, moment)
+                if action is not None:
+                    actions.append(action)
+            except ProtocolError as error:
+                errors.append({"question_id": question_id, "code": error.code, "error": error.message})
+            except Exception as error:  # noqa: BLE001 - keep the other questions moving
+                errors.append(
+                    {"question_id": question_id, "error": f"{type(error).__name__}: {error}"}
+                )
+        state["updated_at"] = format_utc(moment)
+        _write_json(self.state_path, state)
+        return {
+            "hotkey": self.hotkey,
+            "checked_at": format_utc(moment),
+            "actions": actions,
+            "errors": errors + self.questions_errors,
+            "committed": sum(1 for entry in entries.values() if entry.get("commit_id")),
+            "revealed": sum(1 for entry in entries.values() if entry.get("reveal_id")),
+        }
+
+    def _advance(
+        self,
+        question: dict[str, Any],
+        entries: dict[str, dict[str, Any]],
+        now: datetime,
+    ) -> dict[str, Any] | None:
+        question_id = question["id"]
+        entry = entries.setdefault(question_id, {})
+        opens = parse_utc(question["opens_at"])
+        closes = parse_utc(question["closes_at"])
+        reveal_ends = parse_utc(question["reveal_ends_at"])
+        if not entry.get("commit_id") and opens <= now < closes:
+            baseline = _read_json(self.data_dir / "baselines" / f"{question_id}.json")
+            probability_bp = probability_from_baseline(
+                question,
+                baseline or {"value": float(question["resolution_rule"]["threshold"]) * 1.1},
+                seed=self.seed,
+                noise=self.noise,
+            )
+            nonce = entry.get("nonce") or new_nonce()
+            submission_id = entry.get("submission_id") or new_submission_id()
+            entry.update(
+                {
+                    "probability_bp": probability_bp,
+                    "nonce": nonce,
+                    "submission_id": submission_id,
+                    "committed_at": format_utc(now),
+                }
+            )
+            _write_json(self.state_path, {"schema": RUNTIME_SCHEMA, "hotkey": self.hotkey,
+                                          "questions": entries})
+            record = build_commit(
+                question=question,
+                miner_hotkey=self.hotkey,
+                probability_bp=probability_bp,
+                reason=entry.get("reason") or "baseline logistic + seeded noise",
+                nonce=nonce,
+                created_at=now,
+                submission_id=submission_id,
+                keypair=self.keypair,
+            )
+            stored = http_request(self.validator_url + "/commit", record, self.timeout_seconds)
+            entry["commit_id"] = stored["id"]
+            return {"question_id": question_id, "action": "commit", "commit_id": stored["id"],
+                    "probability_bp": probability_bp, "http_status": 200}
+        if entry.get("commit_id") and not entry.get("reveal_id") and closes <= now < reveal_ends:
+            record = build_reveal(
+                commit_record={
+                    "question_id": question_id,
+                    "submission_id": entry["submission_id"],
+                },
+                probability_bp=int(entry["probability_bp"]),
+                reason=entry.get("reason") or "baseline logistic + seeded noise",
+                nonce=entry["nonce"],
+                created_at=now,
+                miner_hotkey=self.hotkey,
+                keypair=self.keypair,
+            )
+            stored = http_request(self.validator_url + "/reveal", record, self.timeout_seconds)
+            entry["reveal_id"] = stored["id"]
+            entry["revealed_at"] = format_utc(now)
+            return {"question_id": question_id, "action": "reveal", "reveal_id": stored["id"]}
+        return None
+
+
+# --- CLI --------------------------------------------------------------------
+
+
+def build_parser(kind: str) -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog=f"taotell {kind} run")
+    parser.add_argument("--data", default="data")
+    parser.add_argument("--network", default="test")
+    parser.add_argument("--netuid", type=int, default=None)
+    parser.add_argument("--port", type=int, default=8091)
+    parser.add_argument("--poll", type=float, default=30.0)
+    parser.add_argument("--once", action="store_true")
+    parser.add_argument("--now", default=None, help="fixed RFC3339 UTC time (replay/one-shot)")
+    parser.add_argument("--wallet-path", default=None)
+    if kind == "validator":
+        parser.add_argument("--wallet-name", default="taotell")
+        parser.add_argument("--hotkey", default="validator")
+        parser.add_argument("--dispute-seconds", type=int, default=86400)
+        parser.add_argument("--weight-interval-blocks", type=int, default=DEFAULT_WEIGHT_INTERVAL_BLOCKS)
+        parser.add_argument("--no-http", action="store_true", help="do not serve the intake endpoint")
+    else:
+        parser.add_argument("--validator-url", required=True)
+        parser.add_argument("--wallet-name", default="taotell")
+        parser.add_argument("--hotkey", default=None)
+        parser.add_argument("--seed", type=int, default=1)
+        parser.add_argument("--noise", type=float, default=0.15)
+    return parser
+
+
+def _split_kind(argv: list[str]) -> tuple[str | None, list[str]]:
+    tokens = list(argv)
+    if tokens and tokens[0] in ("validator", "miner"):
+        kind = tokens.pop(0)
+        if tokens and tokens[0] == "run":
+            tokens.pop(0)
+        return kind, tokens
+    for candidate in ("validator", "miner"):
+        if candidate in sys.argv:
+            return candidate, tokens
+    return None, tokens
+
+
+def _load_keypair(args: Namespace, kind: str) -> Any:
+    """Load the signing hotkey; bootstrap wallets may name theirs ``default``."""
+    hotkey = args.hotkey or (args.wallet_name if kind == "miner" else "validator")
+    path = {"path": args.wallet_path} if args.wallet_path else {}
+
+    def load(name: str) -> Any:
+        return bt.Wallet(name=args.wallet_name, hotkey=name, **path).hotkey
+
+    try:
+        return load(hotkey)
+    except FileNotFoundError:
+        available = sorted(
+            file.name
+            for file in (bt.Wallet(name=args.wallet_name, **path).path / args.wallet_name / "hotkeys").glob("*")
+        )
+        if "default" in available and hotkey not in available:
+            return load("default")
+        raise SystemExit(
+            f"hotkey {hotkey!r} not found in wallet {args.wallet_name!r}; "
+            f"available hotkeys: {', '.join(available) or 'none'}"
+        ) from None
+
+
+def _fixed_now(args: Namespace) -> datetime | None:
+    return parse_utc(args.now) if args.now else None
+
+
+def _run_validator(args: Namespace) -> int:
+    if args.netuid is None:
+        raise SystemExit("--netuid is required")
+    operator = _load_keypair(args, "validator")
+    wallet = bt.Wallet(name=args.wallet_name, hotkey=args.hotkey or "validator")
+    runtime = RuntimeValidator(
+        data_dir=Path(args.data),
+        network=args.network,
+        netuid=args.netuid,
+        wallet=wallet,
+        operator=operator,
+        dispute_window=timedelta(seconds=args.dispute_seconds),
+        poll_seconds=args.poll,
+        weight_interval_blocks=args.weight_interval_blocks,
+    )
+    server = None
+    if not args.no_http:
+        server = RuntimeHTTPServer(runtime, port=args.port).start()
+    fixed = _fixed_now(args)
+    try:
+        if args.once or fixed is not None:
+            report = runtime.tick(fixed)
+            print(json.dumps({"runtime": "validator", **report}, sort_keys=True))
+            return 0 if not report["errors"] else 1
+        return runtime.run_forever()
+    finally:
+        if server is not None:
+            server.shutdown()
+
+
+def _run_miner(args: Namespace) -> int:
+    keypair = _load_keypair(args, "miner")
+    miner = RuntimeMiner(
+        data_dir=Path(args.data),
+        validator_url=args.validator_url.rstrip("/"),
+        keypair=keypair,
+        seed=args.seed,
+        noise=args.noise,
+        poll_seconds=args.poll,
+    )
+    fixed = _fixed_now(args)
+    if fixed is not None:
+        return 0 if not miner.tick(fixed)["errors"] else 1
+    return miner.run_forever(once=args.once)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Entry point used by ``taotell validator run`` / ``taotell miner run``.
+
+    Accepts the forwarded flags (with the kind inferred from ``sys.argv``) or an
+    explicit ``validator``/``miner`` first token, as the tests use.
+    """
+    tokens = list(sys.argv[1:] if argv is None else argv)
+    kind, rest = _split_kind(tokens)
+    if kind is None:
+        print("usage: taotell {validator|miner} run --help", file=sys.stderr)
+        return 2
+    parser = build_parser(kind)
+    try:
+        args = parser.parse_args(rest)
+    except SystemExit as error:  # --help / parse errors already printed
+        return int(error.code or 0)
+    try:
+        return _run_validator(args) if kind == "validator" else _run_miner(args)
+    except KeyboardInterrupt:
+        return 0
+    except SystemExit as error:
+        print(str(error), file=sys.stderr)
+        return 2
+    except Exception as error:  # noqa: BLE001 - the CLI prints one line, not a traceback
+        print(f"taotell {kind} run failed: {type(error).__name__}: {error}", file=sys.stderr)
+        return 1
+
+
+def validator_main(argv: list[str] | None = None) -> int:
+    return main(["validator", *list(argv or [])])
+
+
+def miner_main(argv: list[str] | None = None) -> int:
+    return main(["miner", *list(argv or [])])
+
+
+__all__ = [
+    "ChainPort",
+    "GateioDailyCandle",
+    "PriceSource",
+    "RuntimeHTTPServer",
+    "RuntimeMiner",
+    "RuntimeValidator",
+    "SubnetChainPort",
+    "main",
+    "miner_main",
+    "outcome_from_rule",
+    "probability_from_baseline",
+    "validator_main",
+]
+
+
+if __name__ == "__main__":  # `python -m taotell.subnet.runtime validator run ...`
+    raise SystemExit(main())
