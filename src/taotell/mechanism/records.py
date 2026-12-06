@@ -13,7 +13,7 @@ from taotell.subnet.scoring import ScoreRow, aggregate_weights
 from .eligibility import annotate
 from .resolution import finalized_resolution, latest_resolution
 from .scoring import compute_question_scores
-from .store import Store, read_json, unseal
+from .store import Store, StoreError, read_json
 from .submission import revealed_submissions
 
 
@@ -22,11 +22,10 @@ class RecordError(RuntimeError):
 
 
 def load_question_document(store: Store, question_id: str) -> dict[str, Any]:
-    path = store.question_path(question_id)
-    if not path.exists():
-        raise RecordError(f"unknown question {question_id}")
-    raw = read_json(path)
-    return unseal(raw) if "sha256" in raw else raw
+    try:
+        return store.load_question(question_id)
+    except StoreError as exc:
+        raise RecordError(str(exc)) from exc
 
 
 def artifact_sha(path: str | Path) -> str:

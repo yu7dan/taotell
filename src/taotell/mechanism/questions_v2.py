@@ -668,9 +668,12 @@ def settle_from_snapshot(question: dict[str, Any], document: dict[str, Any]) -> 
     return settle(question, state_from_snapshot(document))
 
 
-def settle(question: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
-    """Settle a validated question against one pinned-block / one-candle state."""
-    validate_question(question)
+def settle(
+    question: dict[str, Any], state: dict[str, Any], *, validate: bool = True
+) -> dict[str, Any]:
+    """Settle a question against one pinned-block / one-candle state."""
+    if validate:
+        validate_question(question)
     value, void_reason = observed_value(question, state)
     rule = question["resolution_rule"]
     if void_reason is not None:
