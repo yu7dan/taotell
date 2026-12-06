@@ -347,7 +347,10 @@ th {
   letter-spacing: 0.04em;
   white-space: nowrap;
 }
-td code { white-space: nowrap; }
+/* A short hotkey stays on one line; a long question id must wrap, never push
+   the table (and the page) wider than the viewport. */
+code.hotkey { white-space: nowrap; }
+td code { overflow-wrap: anywhere; word-break: break-word; }
 tr:last-child td { border-bottom: 0; }
 
 /* empty states */
@@ -430,7 +433,12 @@ footer.site {
   table.stack thead { display: none; }
   table.stack tr { border-bottom: 1px solid var(--line); padding: 8px 0; }
   table.stack tr:last-child { border-bottom: 0; }
-  table.stack td { border: 0; padding: 1px 0; display: flex; gap: 8px; }
+  table.stack td { border: 0; padding: 1px 0; display: flex; gap: 8px; min-width: 0; }
+  table.stack td > code {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
   table.stack td::before {
     content: attr(data-label);
     flex: none;

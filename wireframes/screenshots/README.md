@@ -25,6 +25,7 @@ Two datasets are shown, and the difference matters:
 | `demo-question-1280.png` | 1280 | `data/demo` question page: 40% median, histogram of 3 forecasts, settlement YES (observed 546 UIDs), per-miner Brier |
 | `demo-question-390.png` | 390 | same |
 | `demo-track-record-1280.png` | 1280 | `data/demo`: calibration and Brier from the one settled question; miners below 5 questions are "not ranked" |
+| `demo-track-record-390.png` | 390 | same, the case that used to overflow: the long question id now wraps inside its cell |
 | `fixture-settled-question-1280.png` | 1280 | `tests/product` fixture, `SYNTHETIC FIXTURE` banner |
 | `fixture-settled-question-390.png` | 390 | same |
 | `fixture-settled-track-record-1280.png` | 1280 | same |
@@ -57,6 +58,14 @@ Every page was measured at 1280 px and 390 px with
 `document.documentElement.scrollWidth == window.innerWidth`, no element crossing
 the right edge, and no `overflow: hidden` element clipping its content. Tables
 restack into labelled rows below 520 px.
+
+The 390 px demo track record used to fail this gate: the 43-character question id
+inherited `white-space: nowrap` from `td code` and pushed
+`document.documentElement.scrollWidth` to 441 px against a 390 px viewport. Table
+cells now wrap (`overflow-wrap: anywhere`, `word-break: break-word`,
+`min-width: 0`) and only the short hotkey keeps `code.hotkey` on one line; the
+page now measures 390 / 390 and 1280 / 1280 with no clipped element, and
+`demo-track-record-390.png` is that measurement's picture.
 
 ## Reproduce
 
