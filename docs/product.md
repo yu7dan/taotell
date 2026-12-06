@@ -149,7 +149,7 @@ Exception: `resolving` longer than 2 hours → `void`, handled by `void_conditio
 |---|---|
 | lazy (empty submission) | no valid submission, no score |
 | copy (copy a peer) | commit-reveal + submission similarity check |
-| collusion (ring) | not implemented in v1; disclosed as a gap (a homogeneous-cluster discount is planned) |
+| collusion (ring) | not implemented in v1; disclosed as a gap |
 | sybil (many keys) | per-UID cap + registration cost + stake weight cap |
 | stale (old answer) | close time + question version + timestamp |
 | noise (random) | calibration floor + minimum question count |
@@ -160,7 +160,7 @@ Exception: `resolving` longer than 2 hours → `void`, handled by `void_conditio
 - Chain questions: pin `chain_id`, `block_number`, and `block_hash`; the anchor is the first block at or after the stated UTC time. Read the exact pallet/item for the netuid; publish the snapshot file, state hash, and sha256. Wall-clock windows are not an anchor.
 - Price questions: Gate.io daily candle whose open time is exactly the stated UTC date; `must_be_closed=true`; use the `close` field.
 - Missing data: retry for 2 hours; still missing → VOID.
-- Dispute: 24-hour window; anyone can submit evidence; the operator reviews and publishes a ruling; scores are written only after the resolution is finalized.
+- Dispute: 24-hour window by default; the tournament waves use an explicit 2-hour window so a 12/24 question finalizes by 02:00Z. Anyone can submit evidence; the operator reviews and publishes a ruling; scores are written only after the resolution is finalized.
 - Edges: equality counts as YES; subnet deregistration at the anchor → VOID; exchange outage → VOID unless a pre-declared fallback is in the question.
 
 ## MVP scope (5 weeks)
@@ -169,7 +169,7 @@ Exception: `resolving` longer than 2 hours → `void`, handled by `void_conditio
 - one scoring + aggregation + anti-gaming implementation
 - 3 bootstrap miners (labeled as bootstrap)
 - 3 pages + API + mechanism page
-- 1 VPS running validator + 3 miners
+- one host (the single host) running the validator + 3 miners
 
 Explicitly out: trading, funds, mobile, multilingual UI, generic questions, complex frontend animation.
 
@@ -177,9 +177,9 @@ Explicitly out: trading, funds, mobile, multilingual UI, generic questions, comp
 
 | Date | Deliverable |
 |---|---|
-| 12/07 | Spec + 10 questions + wireframes + demo script approved |
-| 12/07–12/10 | NetUID gate: wallet → test TAO → register → minimal miner/validator → set weights |
-| 12/11–12/16 | Freeze MVP, start three workstreams; one question end-to-end |
+| 12/07 | Spec + 20 questions + wireframes + demo script approved (done 12/06) |
+| 12/07–12/10 | NetUID gate: wallet → test TAO → register → minimal miner/validator → set weights (passed 12/06, NetUID 674) |
+| 12/11–12/16 | Freeze MVP, start three workstreams; one question end-to-end (testnet run done 12/06; runtime G2 in progress) |
 | 12/17–12/24 | 20 questions + 3 miners + board |
 | 12/23–01/04 | 40-question stretch only if the pipeline is fully automated; anti-gaming + track record |
 | 01/05–01/09 | Hardening, docs, video, pitch |
@@ -199,5 +199,5 @@ See `demo-script.md`. Every feature must appear in the script before it is built
 ## Open items
 
 - Product name: TaoTell (fixed 2026-12-06)
-- VPS: do not buy now; compare after G1 and report the exact number
-- Price questions: keep two by default (Gate.io is available); final confirmation from the owner
+- Host: no VPS for v1; the single host runs the validator + 3 miners
+- Price questions: two per wave (Gate.io daily candle); implemented in the 20-question set

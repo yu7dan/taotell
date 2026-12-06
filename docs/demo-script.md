@@ -2,9 +2,11 @@
 
 Principle: write the shots first, then the code. Every shot has a "must be true" check; if it cannot be true, do not shoot it.
 
-Status: target script, not a claim about the current build. In particular, the
-seven attack checks in the 1:35–1:50 shot are `not run` until the harness in
-Phase 4 produces raw results; do not narrate them as completed before then.
+Status: target script, not a claim about the current build. The seven attack
+checks have raw results in `data/attacks/` (six pass, `collusion` is
+`not_implemented`); the numbers shown on screen must be the real ones in
+`data/attacks/results.json`, and any check without a raw result must be shown
+as `not run`.
 
 Narration: English for the submission. A Chinese-subtitled cut for the owner is a separate file and is not stored in this repo.
 
@@ -24,7 +26,7 @@ Narration: English for the submission. A Chinese-subtitled cut for the owner is 
 **Voiceover**:
 "Twenty questions today: registered UIDs, earnings concentration, validator permits, emissions, and two price questions. Every question has a fixed close time and a fixed settlement source."
 
-**Must be true**: all ten are real questions, not placeholders; categories and close times are correct.
+**Must be true**: all twenty are real questions, not placeholders; categories and close times are correct.
 
 ## 0:20–0:35 · Question detail
 
@@ -40,7 +42,7 @@ Narration: English for the submission. A Chinese-subtitled cut for the owner is 
 **Screen**: forecast histogram; hover over 0.72; participant list.
 
 **Voiceover**:
-"Three bootstrap miners have submitted. The consensus is not the mean; it is the stake-weighted median. Dispersion is published next to it so one large holder cannot drag the consensus. The label says bootstrap, not external users."
+"Three bootstrap miners have submitted. The consensus is not the mean; it is the median, stake-weighted once five miners hold at least 1 TAO. With three bootstrap miners today the page says the median is unweighted. Dispersion is published next to it so one large holder cannot drag the consensus. The label says bootstrap, not external users."
 
 **Must be true**: the distribution comes from real submissions; the weighted median and dispersion are computed, not hardcoded.
 
@@ -55,7 +57,7 @@ Narration: English for the submission. A Chinese-subtitled cut for the owner is 
 
 ## 1:05–1:20 · Settlement and score
 
-**Screen**: switch to a settled question. Outcome YES, Brier 0.0784, score 0.9216, leaderboard change.
+**Screen**: switch to a settled question. Outcome YES, the real Brier and score, leaderboard change.
 
 **Voiceover**:
 "When the question closes, the pinned snapshot is published and every miner is scored by Brier. 0.72 scores well because it was calibrated. A confident 0.99 scores better only when it is right, and much worse when it is wrong."
@@ -76,7 +78,7 @@ Narration: English for the submission. A Chinese-subtitled cut for the owner is 
 **Screen**: How it works page. Four-step diagram + seven attack results.
 
 **Voiceover**:
-"The mechanism is not just a claim. Before launch we ran seven attack checks: lazy, copy, collusion, sybil, stale, noise, and an honest baseline. Each one is labeled live or simulated; with three bootstrap miners, sybil, collusion, and copy are simulated with synthetic keys and published raw results."
+"The mechanism is not just a claim. We ran seven simulated attack checks: lazy, copy, collusion, sybil, stale, noise, and an honest baseline. Six pass from signed records. Collusion is not implemented and the page says so; every check carries its raw result and the simulated label."
 
 **Must be true**: all seven checks have a harness and raw results; simulated checks say simulated; failures are disclosed.
 
@@ -87,7 +89,7 @@ Narration: English for the submission. A Chinese-subtitled cut for the owner is 
 **Voiceover**:
 "The subnet is live on Bittensor testnet; the NetUID is here. This is not one model claiming accuracy. It is a group of miners competing under public scoring."
 
-**Must be true**: the NetUID exists; the validator and at least one miner are running.
+**Must be true**: the NetUID exists; the validator and three bootstrap miners are running.
 
 ## If time is short, cut
 

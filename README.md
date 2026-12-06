@@ -1,69 +1,170 @@
 # TaoTell
 
-A prediction subnet on Bittensor: miners submit probabilistic forecasts, validators score them against delayed ground truth, and weights and emissions reward calibration. The web board is a window into the subnet.
+A prediction subnet on Bittensor: miners submit one probability per question,
+validators score those forecasts against delayed ground truth, and weights and
+emissions reward calibration. The web board is a read-only window into the
+subnet; the miner entry point is the CLI.
 
 ## Status
 
-P1 · NetUID validation in progress (started 2026-12-06)
+Testnet **NetUID 674** is registered. The validator is UID 0 and three clearly
+labelled bootstrap miners are UID 1-3. Twenty official questions live in
+`data/questions`: wave 1 opens 2026-12-17T00:00Z, wave 2 opens
+2026-12-24T00:00Z. G1 evidence (registration, on-chain weights, one settled
+question) is in [`docs/evidence/g1.md`](docs/evidence/g1.md); current work is
+tracked in [`docs/status/`](docs/status/).
 
 ## What it is
 
-- A Track 1 subnet: forecasts are the digital commodity; miner, validator, weights, and emissions are the core.
-- A public board and API: questions, consensus probabilities, settlements, and track record.
+- A Track 1 subnet: forecasts are the digital commodity; miner, validator,
+  weights and emissions are the core.
+- A public board and API: questions, consensus probabilities, settlements and
+  track record.
 - A miner entry point: CLI only. The web is read-only in v1.
-- A reproducible evidence system: every question, submission, and score has a record and a hash.
+- A reproducible evidence system: every question, submission and score is a
+  signed record with a hash, and the store verifies as a journal.
 
 ## What it is not
 
-- Not a betting platform. No user funds, no outcome tokens.
-- No self-built wallet, staking, or trading. Use Bittensor primitives.
-- Not a market dashboard, chat app, or TUI.
-- No browser wallet connect, no browser signing, no hosted miner in v1.
+- Not a betting platform. No user funds, no outcome tokens, no order book.
+- No self-built wallet, staking or trading. Bittensor primitives only.
+- Not a market dashboard, chat app or TUI.
+- No browser wallet connect or browser signing in v1.
 
-## Layout
+## Quickstart
 
-```text
-docs/            product, plan, cluster, interfaces, questions, demo script
-src/taotell/
-  subnet/        miner, validator, protocol, chain I/O
-  mechanism/     questions, commit-reveal, Brier, settlement, records
-  api/           read-only API
-web/             board
-wireframes/      wireframes
-tests/           tests
-scripts/         dev and ops scripts
-deploy/          deployment
-data/            questions, snapshots, submissions, settlements, scores
-reviews/         independent review reports
+Requires Python 3.11-3.12 and [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv sync
+uv run taotell --version
+uv run taotell doctor --network test
+uv run pytest -q
 ```
+
+`python-socks[asyncio]` is a hard dependency: bittensor reaches the chain
+through websockets, and a SOCKS system proxy fails without it.
+
+### Read-only board and API
+
+```bash
+uv run taotell serve --data data --web web --port 8080
+# http://127.0.0.1:8080/
+```
+
+`/questions`, `/questions/<id>`, `/questions/<id>/consensus`,
+`/questions/<id>/records`, `/miners/<hotkey>`, `/miners/<hotkey>/calibration`
+and `/health` return the contract envelopes; generated HTML pages are served
+under `/questions/<id>.html`. The same read-only API can be frozen as JSON
+under `web/api/` for a static deploy.
+
+Rebuild the site from the record store:
+
+```bash
+uv run python scripts/build_site.py --data data --out web \
+  --now 2026-12-06T00:00:00Z --static-api
+```
+
+`--now` pins the observation instant used for display status, which makes the
+build reproducible; without it the current clock is used.
+
+### Miner CLI
+
+Commit before close, reveal during the reveal window. `--keypair-uri` is an
+sr25519 keypair URI (a dev URI or a mnemonic; never commit a real secret).
+
+```bash
+uv run taotell miner commit --question sn58-uids-600-20261224 \
+  --keypair-uri <sr25519-uri> --probability 0.72 \
+  --reason "one sentence" --nonce <nonce>
+
+uv run taotell miner reveal --question sn58-uids-600-20261224 \
+  --keypair-uri <sr25519-uri> --submission-id <id> \
+  --probability 0.72 --reason "one sentence" --nonce <nonce>
+
+uv run taotell miner status --hotkey <hotkey>
+```
+
+A commit is valid only before `closes_at`; a reveal only until
+`reveal_ends_at`; a committed-but-unrevealed submission scores nothing and
+cools the miner out of the next round.
+
+### Validator and miner loops
+
+The long-running processes live in `src/taotell/subnet/runtime.py`. The
+validator captures the pinned snapshot or exchange candle at `resolves_at`,
+moves the resolution `proposed -> finalized` through the dispute window, writes
+Brier scores, and pushes the aggregate weight vector on chain at most once per
+weight interval. State is append-only, so a restart does not duplicate scores
+or weight transactions.
+
+```bash
+uv run taotell validator run --data data --network test --netuid 674 \
+  --wallet-name taotell --hotkey validator --port 8091 \
+  --dispute-seconds 7200
+
+uv run taotell miner run --data data --validator-url http://127.0.0.1:8091 \
+  --wallet-name miner --hotkey default --seed 1
+```
+
+The contract default dispute window is 24 hours. The tournament waves settle
+with a 2-hour window (`--dispute-seconds 7200`) so a 12/24 question finalizes
+by 02:00Z and scores land the same night.
+
+## Data and evidence
+
+- `data/questions/` - the 20 official schema-2 questions (wave 1 and wave 2).
+- `data/baselines/mainnet/9659014.json` - the sealed pinned mainnet baseline,
+  with its sha256 and generation command recorded in the artifact.
+- `data/attacks/` - raw results and `results.json` for the seven attack checks.
+  Every check is simulated, and `collusion` is reported as `not_implemented`.
+- `data/demo/` - the demo dataset used for screenshots; it is not official.
+- `data/archive/v1/` - the first demo run, kept for reference.
+- `docs/evidence/g1.md` - the G1 chain run, fixed-code settlement and verify
+  output.
+- `docs/evidence/g2.md` - the five-question runtime run once it lands.
+
+## Deploying the read-only site
+
+`web/` is a static build with no external CDN, font or environment secret.
+`vercel.json` sets `outputDirectory: web`, and
+[`deploy/vercel.md`](deploy/vercel.md) lists the pre-deploy checks. The live
+Python API is not deployed; `web/api/` is the frozen read-only copy.
+
+## Tests and lint
+
+```bash
+uv run pytest -q          # unit, integration and e2e suites
+uv run ruff check .
+```
+
+Live-network tests are marked `live` and are opt-in:
+`TAOTELL_LIVE=1 uv run pytest -q -m live`.
 
 ## Docs
 
 - [Product](docs/product.md)
 - [Plan](docs/plan.md)
-- [Cluster](docs/cluster.md)
-- [Interfaces](docs/interfaces.md)
-- [Questions](docs/questions.md)
+- [Interfaces (contract v2)](docs/interfaces.md)
+- [Questions v2](docs/questions-v2.md)
+- [Mechanism](docs/mechanism.md)
 - [Demo script](docs/demo-script.md)
 - [Decisions](docs/decisions.md)
+- [Reviews](reviews/)
 
-## Quickstart
+## Layout
 
-```bash
-uv venv && source .venv/bin/activate
-uv pip install -e .           # bittensor 11.3.8 + python-socks (SOCKS proxy support)
-uv run pytest src/taotell/subnet/tests   # protocol, scoring, end-to-end records
-
-# read-only: current testnet head, wallet balance, registration costs
-uv run python scripts/g1/01-connect.py --network test --wallet-name taotell --hotkey validator
+```text
+docs/            product, plan, interfaces, questions, evidence, status
+src/taotell/
+  subnet/        protocol, chain I/O, validator, miner, runtime
+  mechanism/     questions, commit-reveal, Brier, settlement, records, attacks
+  api/           read-only API and HTML renderer
+web/             static board and frozen API
+wireframes/      screenshots and mockups
+scripts/         build, evidence and dev/ops scripts
+deploy/          deployment notes
+data/            questions, baselines, records, attacks, demo
+reviews/         independent review reports
+tests/           cross-cutting tests
 ```
-
-`python-socks[asyncio]` is a hard dependency here: bittensor connects through
-`websockets`, and a SOCKS system proxy (Clash and friends) fails with
-`connecting through a SOCKS proxy requires python-socks` without it.
-
-## Development
-
-Specs are frozen in `docs/interfaces.md` (contract v2). The subnet runtime lives
-in `src/taotell/subnet/`; G1 evidence and its re-runnable scripts are in
-`docs/evidence/g1.md` and `scripts/g1/`.
