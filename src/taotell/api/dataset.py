@@ -21,10 +21,11 @@ display floats once, at the edge, and keeps the raw record next to the value.
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 BP = 10000.0
 RAO = 1_000_000_000.0
@@ -45,12 +46,12 @@ def parse_utc(value: Any) -> datetime | None:
     except ValueError:
         return None
     if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
-    return parsed.astimezone(timezone.utc)
+        parsed = parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC)
 
 
 def format_utc(value: datetime) -> str:
-    return value.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return value.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def record_time(record: dict[str, Any]) -> str:
@@ -207,7 +208,7 @@ class Dataset:
     # -- loading ------------------------------------------------------------
 
     @classmethod
-    def load(cls, root: str | Path) -> "Dataset":
+    def load(cls, root: str | Path) -> Dataset:
         dataset = cls(root=Path(root))
         dataset._load_questions()
         dataset._load_records()

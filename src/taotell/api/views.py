@@ -10,7 +10,7 @@ prints ``--`` with a sentence that says why.
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from . import facts as facts_module
@@ -571,4 +571,4 @@ def generated_at(now: str | None) -> str:
         parsed = parse_utc(now)
         if parsed is not None:
             return format_utc(parsed)
-    return format_utc(datetime.now(tz=timezone.utc))
+    return format_utc(datetime.now(tz=UTC))

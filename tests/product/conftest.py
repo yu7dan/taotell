@@ -20,7 +20,7 @@ SRC = REPO_ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from taotell.api import Dataset  # noqa: E402  (path set above)
+from taotell.api import Dataset
 
 CHAIN_QUESTION: dict[str, Any] = {
     "id": "sn140-uids-300-20261220",

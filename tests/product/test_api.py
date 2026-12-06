@@ -9,9 +9,10 @@ import urllib.request
 from pathlib import Path
 
 import pytest
-from .conftest import CHAIN_QUESTION, HOTKEY_A, PRICE_QUESTION
 
 from taotell.api import Dataset, handle, serve
+
+from .conftest import CHAIN_QUESTION, HOTKEY_A, PRICE_QUESTION
 
 
 def get(dataset: Dataset, path: str, query: str = "") -> tuple[int, dict]:

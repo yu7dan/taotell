@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
+
 from .conftest import CHAIN_QUESTION, HOTKEY_A, REPO_ROOT
 
 SPEC = importlib.util.spec_from_file_location("build_site", REPO_ROOT / "scripts" / "build_site.py")

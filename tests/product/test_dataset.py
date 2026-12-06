@@ -5,9 +5,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .conftest import CHAIN_QUESTION, HOTKEY_A, HOTKEY_D, PRICE_QUESTION, write_json
-
 from taotell.api import Dataset
+
+from .conftest import CHAIN_QUESTION, HOTKEY_A, HOTKEY_D, PRICE_QUESTION, write_json
 
 
 def test_empty_store_is_empty(empty_dataset: Dataset) -> None:
