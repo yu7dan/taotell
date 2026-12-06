@@ -3,9 +3,10 @@
 Weights are the frozen contract v2 formula in :mod:`taotell.subnet.scoring`.
 This module keeps the board's consensus rule, which is frozen as:
 
-* fewer than five submissions with a non-zero stake -> unweighted statistics;
+* fewer than five submissions with a meaningful stake (>= 1 TAO) ->
+  unweighted statistics;
 * otherwise stake-weighted, with one miner's weight capped at
-  ``max(1 TAO, 3 * median(non-zero stakes))``.
+  ``max(1 TAO, 3 * median(meaningful stakes))``.
 
 Everything is integer basis points. ``cap_tao`` is a decimal string for
 display; it is never used in a signed record.
@@ -28,6 +29,8 @@ from taotell.subnet.scoring import (  # noqa: F401 - re-exported for callers
 RAO_PER_TAO = 10**9
 MIN_CONSENSUS_N = 5
 MIN_CAP_RAO = 1 * RAO_PER_TAO
+# A stake below 1 TAO is dust: it cannot buy a meaningful say in consensus.
+MIN_MEANINGFUL_STAKE_RAO = 1 * RAO_PER_TAO
 
 
 def _round_half_up(value: Decimal) -> int:
@@ -129,7 +132,8 @@ def consensus(
 
     probabilities = [int(row["probability_bp"]) for row in rows]
     stakes = [int(row.get("stake_rao", 0)) for row in rows]
-    nonzero_stake_n = sum(1 for stake in stakes if stake > 0)
+    meaningful_stakes = [stake if stake >= MIN_MEANINGFUL_STAKE_RAO else 0 for stake in stakes]
+    nonzero_stake_n = sum(1 for stake in meaningful_stakes if stake > 0)
     explicit_cap = None if stake_cap_tao is None else int(Decimal(str(stake_cap_tao)) * RAO_PER_TAO)
     unweighted = nonzero_stake_n < MIN_CONSENSUS_N
 
@@ -146,10 +150,10 @@ def consensus(
             "total_stake_rao": 0,
         }
 
-    cap = explicit_cap if explicit_cap is not None else _cap_rao(stakes)
+    cap = explicit_cap if explicit_cap is not None else _cap_rao(meaningful_stakes)
     weighted = sorted(
         (probability, min(stake, cap))
-        for probability, stake in zip(probabilities, stakes, strict=True)
+        for probability, stake in zip(probabilities, meaningful_stakes, strict=True)
     )
     effective_total = sum(weight for _, weight in weighted)
     return {

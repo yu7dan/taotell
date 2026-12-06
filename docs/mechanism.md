@@ -194,18 +194,24 @@ record field. Fewer than five finalized questions means `not_ranked`, not zero.
 `n, median_bp, mean_bp, p25_bp, p75_bp, stake_mode, cap_tao,
 total_stake_rao`.
 
-- `nonzero_stake_n < 5` (miners with `stake_rao > 0`): unweighted
-  median/mean/percentiles, `stake_mode = "unweighted"`, `cap_tao = null`.
-  This includes the all-zero-stake case and a five-key round where only one
-  key is funded.
+- `MIN_MEANINGFUL_STAKE_RAO = 1 TAO` (`1_000_000_000` rao). A stake below it
+  is dust and counts as zero, both for the eligibility count and for the
+  weighted calculation. The floor matches the cap floor, so no sub-TAO stake
+  can buy a weighted voice.
+- `nonzero_stake_n < 5` (miners with `stake_rao >= MIN_MEANINGFUL_STAKE_RAO`):
+  unweighted median/mean/percentiles, `stake_mode = "unweighted"`,
+  `cap_tao = null`. This includes the all-zero-stake case and a five-key round
+  where only one key is funded.
 - otherwise stake-weighted, with each miner capped at
-  `max(1 TAO, 3 * median(non-zero stakes))`; `cap_tao` is a decimal string.
+  `max(1 TAO, 3 * median(meaningful stakes))`; dust is weighted as zero and
+  `cap_tao` is a decimal string.
 - rows with `eligible=false` are removed before any statistic.
 
 A single whale therefore cannot drag the median at MVP size: three miners with
 stakes 1, 1 and 10,000 TAO are unweighted, and five miners where four have zero
-stake and one has 10,000 TAO are also unweighted. Weighted mode starts only
-when at least five miners actually carry a non-zero stake.
+stake and one has 10,000 TAO are also unweighted. Four 1-RAO keys plus one
+10,000-TAO whale are still unweighted because 1 RAO is dust. Weighted mode
+starts only when at least five miners carry at least 1 TAO each.
 
 ## 7. Data layout: official vs demo
 

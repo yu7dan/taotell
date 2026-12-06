@@ -2,27 +2,27 @@
   "checks": [
     {
       "evidence": "data/attacks/honest.json",
-      "file_sha256": "sha256:72c272f74faf8c6360cc698925cf1a6d9dcccb39ce1ee384c3348edab784a10f",
+      "file_sha256": "sha256:762bffea90b7f9abf7a951a20122c7952ed79210fd303be365c5aa69707791f2",
       "name": "honest",
-      "raw_sha256": "sha256:a4ba878d80dd208e63a88c5b727e91d15a654f930381677bda9ca4d91041c731",
+      "raw_sha256": "sha256:1178f012faf52c5aac2c1595a8afdc6750a5c1fe764204adaa8178a1085033ac",
       "simulated": true,
       "status": "pass",
       "summary": "3 bootstrap miners on 5 synthetic questions; every signed score and record recomputes."
     },
     {
       "evidence": "data/attacks/lazy.json",
-      "file_sha256": "sha256:f2183044d7304a0dad0810352b29f92fcc9860376768926d9bc5f205a061ea77",
+      "file_sha256": "sha256:c84688ed4fcf88a0a8740c59db58d62e19b2ca1427feed133f291df56ddfd8bb",
       "name": "lazy",
-      "raw_sha256": "sha256:b968516e41dc4293e5d2962ce34540a0a2b094462066e7b21ab6cd8d88494e36",
+      "raw_sha256": "sha256:b711b78b9e8d7c6b41cb19b0379e3c0dcec28fcea8f8b02150d5184e6fbd8478",
       "simulated": true,
       "status": "pass",
       "summary": "Commit without reveal produces no score and excludes the hotkey from the next round; the round after is restored."
     },
     {
       "evidence": "data/attacks/copy.json",
-      "file_sha256": "sha256:3d5c74b5204bfc6f62a94f95305b29d60b4bdc2534fa9dd777f1ee5fb29aa6e5",
+      "file_sha256": "sha256:b37c0f1556f7c26c398de2344b946adac6cfcb7cb59d2b8cdd7fe57ec7867d3b",
       "name": "copy",
-      "raw_sha256": "sha256:69c8e32168746028b33d4e3a0a73a217766a32d7a847417c18d182b05317e40c",
+      "raw_sha256": "sha256:8ec17446068b3d7356167d9c8f1d26a450926cdb34712a3ad07366e9ea6a2fe5",
       "simulated": true,
       "status": "pass",
       "summary": "A commit after closes_at is rejected; copying a revealed forecast without one's own commit is rejected."
@@ -47,22 +47,22 @@
     },
     {
       "evidence": "data/attacks/stale.json",
-      "file_sha256": "sha256:0ecd6c4b9ffc60308a4094ffd92472b73586802e77f5f4046860fdfb3bc086fb",
+      "file_sha256": "sha256:9f368079dbfdfbec7baa43d74bf89cbdf2421ac79346606f462a544d6272ea1e",
       "name": "stale",
-      "raw_sha256": "sha256:f5f2efd6c98328f7d089261da56905d7b41744bc2d067ce3778dcbdae5180409",
+      "raw_sha256": "sha256:72a63337e4d8aaeaaa95dadabfe6b0e3ebf9041029d9a5fd9667a7208fbe05bf",
       "simulated": true,
       "status": "pass",
       "summary": "Reveal before closes_at and commit at/after closes_at are both rejected."
     },
     {
       "evidence": "data/attacks/noise.json",
-      "file_sha256": "sha256:a91c2444d9da85a7dc2e351fd7d924341cf038ebb240b12a118c6eccdf813076",
+      "file_sha256": "sha256:0704353bdc50a02ae62231b3e4ada2a9585f5f9958293b47cc1c902b4c3f4827",
       "name": "noise",
-      "raw_sha256": "sha256:e2fbe276d55c9f875266fbf5d5e94a808c831c8a1c55653ad8b6abb7dbe8e016",
+      "raw_sha256": "sha256:7873bc7afd551137c3d6a6567af30e796a8fec564cf6903a9e13eec71f6b2e60",
       "simulated": true,
       "status": "pass",
       "summary": "A random 50% forecaster has a worse total Brier score than a calibrated forecaster."
     }
   ],
-  "generated_at": "2026-12-06T00:47:49.433453Z"
+  "generated_at": "2026-12-06T00:52:03.192565Z"
 }
