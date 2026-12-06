@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from .canonical import SCHEMA, canonical_json, digest, format_utc, parse_utc, utc_now
+from .canonical import SCHEMA, canonical_json, digest, parse_utc, utc_now
 
 SNAPSHOT_SCHEMA = SCHEMA
 
@@ -55,6 +55,17 @@ class Snapshot:
             "metagraph": sorted(
                 self.document["metagraph"], key=lambda row: int(row["uid"])
             ),
+        }
+
+    @property
+    def previous_block(self) -> dict[str, Any] | None:
+        block = self.document.get("previous_block")
+        if block is None:
+            return None
+        return {
+            "block_number": int(block["block_number"]),
+            "block_hash": block["block_hash"],
+            "timestamp": block["timestamp"],
         }
 
     @property
@@ -108,17 +119,27 @@ async def capture_chain_snapshot(chain: Any, netuid: int, block: int) -> dict[st
     ``metagraph`` one row per neuron, so the outcome can be recomputed from the
     file alone.
     """
+    from bittensor._generated import storage
+
     info = await chain.client.chain.block_info(block=block)
+    previous = await chain.client.chain.block_info(block=max(1, int(block) - 1))
+    view = await chain.client.at(block)
     subnet = await chain.client.subnets.subnet(netuid=int(netuid), block=block)
     metagraph = await chain.client.subnets.metagraph(netuid=int(netuid), block=block)
     hyperparameters = await chain.client.subnets.subnet_hyperparameters(
         netuid=int(netuid), block=block
     )
     queries = {
-        "SubnetworkN": [int(netuid), int(subnet.neuron_count)],
+        "SubnetworkN": [
+            int(netuid),
+            int(await view.query(storage.SubtensorModule.SubnetworkN, [int(netuid)])),
+        ],
+        "MaxAllowedUids": [
+            int(netuid),
+            int(await view.query(storage.SubtensorModule.MaxAllowedUids, [int(netuid)])),
+        ],
         "SubnetTempo": [int(netuid), int(subnet.tempo)],
         "SubnetBurn": [int(netuid), int(subnet.burn.rao)],
-        "MaxAllowedUids": [int(netuid), int(hyperparameters["max_allowed_uids"])],
         "RegistrationAllowed": [int(netuid), bool(hyperparameters["registration_allowed"])],
     }
     rows = [
@@ -143,7 +164,12 @@ async def capture_chain_snapshot(chain: Any, netuid: int, block: int) -> dict[st
             "block_hash": info["hash"],
             "timestamp": info["timestamp"],
         },
-        "captured_at": format_utc(utc_now()),
+        "previous_block": {
+            "block_number": int(previous["number"]),
+            "block_hash": previous["hash"],
+            "timestamp": previous["timestamp"],
+        },
+        "captured_at": utc_now(),
         "queries": queries,
         "metagraph": sorted(rows, key=lambda row: row["uid"]),
     }

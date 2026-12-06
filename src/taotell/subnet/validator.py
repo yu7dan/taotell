@@ -227,6 +227,60 @@ class ValidatorService:
             return None
         return max(pending, key=lambda record: (record.get("proposed_at") or "", record["id"]))
 
+    def _check_anchor(self, anchor: dict[str, Any], previous: dict[str, Any] | None) -> None:
+        """Anchor must be the first block at or after ``resolves_at``."""
+        resolves_at = parse_utc(self.question["resolves_at"])
+        if parse_utc(anchor["timestamp"]) < resolves_at:
+            raise ProtocolError(
+                "invalid_question",
+                "anchor block is before resolves_at",
+                resolves_at=self.question["resolves_at"],
+                anchor_timestamp=anchor["timestamp"],
+            )
+        if previous is None:
+            raise ProtocolError(
+                "invalid_question", "snapshot has no previous_block, anchor cannot be verified"
+            )
+        if int(previous["block_number"]) != int(anchor["block_number"]) - 1:
+            raise ProtocolError(
+                "invalid_question",
+                "previous_block is not the block before the anchor",
+                previous_block=previous["block_number"],
+                anchor_block=anchor["block_number"],
+            )
+        if parse_utc(previous["timestamp"]) >= resolves_at:
+            raise ProtocolError(
+                "invalid_question",
+                "an earlier block already satisfied resolves_at",
+                previous_timestamp=previous["timestamp"],
+                resolves_at=self.question["resolves_at"],
+            )
+
+    def _check_observed(self, observed: dict[str, Any], snapshot: Snapshot) -> None:
+        """Recompute the observed value from the snapshot's chain reads."""
+        source = self.question.get("resolution_source") or {}
+        item = source.get("item")
+        if not item:
+            raise ProtocolError("invalid_question", "question has no resolution_source.item")
+        netuid = int(source.get("netuid", self.question.get("netuid", 0)))
+        entry = snapshot.query(item)
+        if not isinstance(entry, list) or len(entry) != 2:
+            raise ProtocolError(
+                "invalid_question", "snapshot does not contain the resolution item", item=item
+            )
+        if int(entry[0]) != netuid:
+            raise ProtocolError(
+                "invalid_question", "snapshot item belongs to another netuid", expected=netuid
+            )
+        expected = int(entry[1])
+        if int(observed.get("value", -1)) != expected:
+            raise ProtocolError(
+                "invalid_question",
+                "observed value does not match the snapshot",
+                observed=observed.get("value"),
+                snapshot=expected,
+            )
+
     def propose_resolution(
         self,
         *,
@@ -260,6 +314,8 @@ class ValidatorService:
                 "cannot propose a resolution before the anchor block time",
                 anchor_timestamp=anchor["timestamp"],
             )
+        self._check_anchor(anchor, snapshot.previous_block)
+        self._check_observed(observed, snapshot)
         if void and outcome is not None:
             raise ProtocolError("invalid_question", "void resolutions have outcome=null")
         if not void and outcome not in (0, 1):
@@ -387,8 +443,6 @@ class ValidatorService:
         snapshot.check(resolution["source_snapshot"])
         metagraph = snapshot.metagraph()
         stakes = {hotkey: int(row.get("alpha_stake_rao", 0)) for hotkey, row in metagraph.items()}
-        coldkeys = {hotkey: row["coldkey"] for hotkey, row in metagraph.items()}
-
         # Score rows are written with the weight that the frozen §6 rule assigns
         # once this question is included (aggregate over every finalized
         # question in the store, so eligibility is real, not per question).
@@ -416,23 +470,41 @@ class ValidatorService:
                 self.store.append(sealed)
             written.append(sealed)
 
-        weights = self.weights(coldkeys, now=moment)
-        for sealed in written:
-            hotkey = sealed["miner_hotkey"]
-            weight = weights.weights_bp.get(hotkey, 0)
-            if sealed["weight_bp"] != weight:
-                # append-only: the first score keeps weight 0, the corrected
-                # record supersedes it with the aggregate weight
+        # The §6 weight vector depends on the whole finalized history, so every
+        # score (older questions included) is reissued when its weight changes:
+        # append-only, the new record supersedes the previous one.
+        weights = self.weights(now=moment)
+        self._sync_score_weights(weights, moment)
+        return written
+
+    def _sync_score_weights(self, weights: WeightResult, moment: datetime) -> None:
+        for question_id in self.all_questions():
+            resolution = self.finalized_resolution(question_id)
+            if resolution is None:
+                continue
+            latest: dict[str, dict[str, Any]] = {}
+            for record in self.store.records(question_id, {"score"}):
+                if record.get("resolution_id") != resolution["id"]:
+                    continue
+                current = latest.get(record["miner_hotkey"])
+                if current is None or _score_is_newer(record, current):
+                    latest[record["miner_hotkey"]] = record
+            for index, (hotkey, record) in enumerate(sorted(latest.items())):
+                target = weights.weights_bp.get(hotkey, 0)
+                if record.get("weight_bp") == target:
+                    continue
                 corrected = {
                     key: value
-                    for key, value in sealed.items()
+                    for key, value in record.items()
                     if key not in ("id", "signature", "supersedes")
                 }
-                corrected["supersedes"] = sealed["id"]
-                corrected["weight_bp"] = weight
+                corrected["supersedes"] = record["id"]
+                corrected["weight_bp"] = target
+                # strictly newer than the record it supersedes, so the latest
+                # version is unambiguous even within the same second
+                corrected["computed_at"] = format_utc(moment + timedelta(seconds=index + 1))
                 with self._lock:
                     self.store.append(seal(corrected, self.operator))
-        return written
 
     def _previous_score_id(self, question_id: str, hotkey: str) -> str | None:
         previous = [
@@ -442,20 +514,16 @@ class ValidatorService:
         ]
         if not previous:
             return None
-        return max(previous, key=lambda record: record["computed_at"])["id"]
+        return max(previous, key=lambda record: parse_utc(record["computed_at"]))["id"]
 
     # --- scores and weights -----------------------------------------------
 
-    def score_rows(
-        self,
-        coldkeys: dict[str, str],
-        question_ids: list[str] | None = None,
-    ) -> list[ScoreRow]:
+    def score_rows(self, question_ids: list[str] | None = None) -> list[ScoreRow]:
         """Every final score in the store, one row per (question, miner).
 
-        ``coldkeys`` maps hotkey -> coldkey, read from the chain at the anchor
-        block. A hotkey without a coldkey is an error: the per-coldkey weight cap
-        cannot be applied without it.
+        The coldkey for each hotkey is resolved from the *anchored metagraph
+        snapshot* of the question, never from the caller, so a fake coldkey map
+        cannot defeat the per-coldkey weight cap.
         """
         question_ids = question_ids or self.all_questions()
         rows: list[ScoreRow] = []
@@ -463,22 +531,25 @@ class ValidatorService:
             resolution = self.finalized_resolution(question_id)
             if resolution is None or resolution.get("void"):
                 continue
+            snapshot = Snapshot.load(resolution["source_snapshot"]["path"])
+            snapshot.check(resolution["source_snapshot"])
+            metagraph = snapshot.metagraph()
             latest_by_miner: dict[str, dict[str, Any]] = {}
             for record in self.store.records(question_id, {"score"}):
                 if record.get("resolution_id") != resolution["id"]:
                     continue
                 current = latest_by_miner.get(record["miner_hotkey"])
-                if current is None or record["computed_at"] >= current["computed_at"]:
+                if current is None or _score_is_newer(record, current):
                     latest_by_miner[record["miner_hotkey"]] = record
             for record in latest_by_miner.values():
                 hotkey = record["miner_hotkey"]
-                if hotkey not in coldkeys:
-                    raise ValueError(f"coldkey missing for hotkey {hotkey}")
+                if hotkey not in metagraph:
+                    raise ValueError(f"hotkey {hotkey} is not in the anchored snapshot")
                 rows.append(
                     ScoreRow(
                         question_id=question_id,
                         miner_hotkey=hotkey,
-                        coldkey=coldkeys[hotkey],
+                        coldkey=metagraph[hotkey]["coldkey"],
                         score_bp=int(record["score_bp"]),
                         finalized_at=parse_utc(resolution["finalized_at"]),
                         stake_rao=int(record["stake_rao"]),
@@ -495,13 +566,21 @@ class ValidatorService:
             return ids
         return [self.question["id"]]
 
-    def weights(self, coldkeys: dict[str, str], now: datetime | None = None) -> WeightResult:
-        return aggregate_weights(self.score_rows(coldkeys), now or datetime.now().astimezone())
+    def weights(self, now: datetime | None = None) -> WeightResult:
+        return aggregate_weights(self.score_rows(), now or datetime.now().astimezone())
 
     def push_weights(
         self, chain: Any, wallet: Any, netuid: int, weights: WeightResult
     ) -> dict[str, Any]:
         return chain.set_weights(netuid, weights.u16, wallet)
+
+
+def _score_is_newer(record: dict[str, Any], current: dict[str, Any]) -> bool:
+    """Newer timestamp wins; on a tie, a correcting record wins."""
+    left, right = parse_utc(record["computed_at"]), parse_utc(current["computed_at"])
+    if left != right:
+        return left > right
+    return record.get("supersedes") is not None and current.get("supersedes") is None
 
 
 def _attest(operator: Any, body: dict[str, Any]) -> dict[str, Any]:

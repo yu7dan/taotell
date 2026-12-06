@@ -47,6 +47,14 @@ QUESTION = {
     "closes_at": "2026-12-05T23:50:00Z",
     "reveal_ends_at": "2026-12-05T23:51:00Z",
     "resolves_at": "2026-12-05T23:51:45Z",
+    "resolution_source": {
+        "kind": "chain",
+        "chain_id": "test",
+        "pallet": "SubtensorModule",
+        "item": "SubnetworkN",
+        "netuid": 42,
+    },
+    "resolution_rule": {"kind": "threshold", "unit": "uids", "op": ">=", "threshold": 450},
     "status": "open",
 }
 
@@ -82,6 +90,11 @@ def make_snapshot(store: RecordStore, meta: dict[str, dict], anchor: dict = ANCH
             "block_number": anchor["block_number"],
             "block_hash": anchor["block_hash"],
             "timestamp": anchor["timestamp"],
+        },
+        "previous_block": {
+            "block_number": anchor["block_number"] - 1,
+            "block_hash": "0x" + "ac" * 32,
+            "timestamp": "2026-12-05T23:51:42Z",
         },
         "captured_at": "2026-12-05T23:51:50Z",
         "queries": {"SubnetworkN": [42, 461]},
@@ -181,8 +194,10 @@ def test_end_to_end_commit_reveal_resolve_finalize(store: RecordStore, operator:
         assert (scores[0]["brier_bp"], scores[0]["score_bp"]) == (784, 9216)
         assert scores[0]["stake_rao"] == str(12 * 10**9)
 
-        weights = service.weights({"5ColdkeyA": "5ColdkeyA"} | {miner_key.ss58_address: "5ColdkeyA"}, now=NOW)
+        weights = service.weights(now=NOW)
         assert weights.not_ranked == [miner_key.ss58_address]  # one question < five
+        # coldkeys come from the anchored snapshot, not from the caller
+        assert service.score_rows()[0].coldkey == "5ColdkeyA"
 
         chain = FakeChain()
         payload = service.push_weights(
@@ -437,8 +452,8 @@ def _five_question_store(store: RecordStore, operator: Keypair, stakeholders: di
             "id": f"sn42-uids-450-202612{10 + index:02d}",
             "opens_at": f"2026-12-0{index + 1}T00:00:00Z",
             "closes_at": "2026-12-05T23:50:00Z",
-            "reveal_ends_at": "2026-12-05T23:59:00Z",
-            "resolves_at": "2026-12-06T00:05:00Z",
+            "reveal_ends_at": "2026-12-05T23:51:00Z",
+            "resolves_at": "2026-12-05T23:51:45Z",
         }
         persist_question(store, question)
         service = make_service(store, operator, question=question)
@@ -460,7 +475,7 @@ def _five_question_store(store: RecordStore, operator: Keypair, stakeholders: di
                     probability_bp=info["probability_bp"],
                     reason="five question set",
                     nonce=nonce,
-                    created_at=utc("2026-12-05T23:52:00Z"),
+                    created_at=utc("2026-12-05T23:50:30Z"),
                     miner_hotkey=hotkey,
                     keypair=info["keypair"],
                 )
@@ -508,12 +523,64 @@ def test_five_finalized_questions_produce_eligible_contract_weights(
     }
     service = _five_question_store(store, operator, stakeholders)
     coldkeys = {hotkey: info["coldkey"] for hotkey, info in stakeholders.items()}
-    weights = service.weights(coldkeys, now=NOW)
+    weights = service.weights(now=NOW)
     assert sorted(weights.eligible) == sorted(coldkeys)
     assert weights.weights_bp
     assert sum(weights.weights_bp.values()) <= 10000
     for hotkey in coldkeys:
         assert weights.weights_bp[hotkey] <= 2000
-    assert len(service.score_rows(coldkeys)) == 15
-    with pytest.raises(ValueError):
-        service.score_rows({})
+    assert len(service.score_rows()) == 15
+    # B9: every finalized question's latest signed score carries the same
+    # weight as the aggregate vector (backfilled after the fifth question)
+    for question_id in service.all_questions():
+        resolution = service.finalized_resolution(question_id)
+        latest: dict[str, dict] = {}
+        for record in store.records(question_id, {"score"}):
+            if record["resolution_id"] != resolution["id"]:
+                continue
+            current = latest.get(record["miner_hotkey"])
+            if current is None or (
+                utc(record["computed_at"]),
+                record.get("supersedes") is not None,
+            ) >= (
+                utc(current["computed_at"]),
+                current.get("supersedes") is not None,
+            ):
+                latest[record["miner_hotkey"]] = record
+        for hotkey, record in latest.items():
+            assert record["weight_bp"] == weights.weights_bp[hotkey]
+            assert record["weight_bp"] > 0
+
+
+def test_anchor_must_be_first_block_after_resolves_at(store: RecordStore, operator: Keypair) -> None:
+    service = make_service(store, operator)
+    miner = Keypair.create_from_seed(bytes([11]) * 32)
+    snapshot = make_snapshot(store, {miner.ss58_address: {"uid": 1, "hotkey": miner.ss58_address, "coldkey": "cold"}})
+    # fixture anchor 23:51:48 is after resolves_at 23:51:45 -> valid
+    assert service.propose_resolution(
+        observed={"raw": "461", "value": 461}, outcome=1, snapshot=snapshot, now=NOW
+    )["status"] == "proposed"
+
+    other = RecordStore(store.root.parent / "early")
+    other_service = make_service(other, operator)
+    early = make_snapshot(
+        other,
+        {miner.ss58_address: {"uid": 1, "hotkey": miner.ss58_address, "coldkey": "cold"}},
+        anchor={**ANCHOR, "block_number": 8597700, "timestamp": "2026-12-05T23:51:40Z"},
+    )
+    with pytest.raises(ProtocolError) as error:
+        other_service.propose_resolution(
+            observed={"raw": "461", "value": 461}, outcome=1, snapshot=early, now=NOW
+        )
+    assert "anchor block is before resolves_at" in str(error.value)
+
+
+def test_observed_is_recomputed_from_snapshot(store: RecordStore, operator: Keypair) -> None:
+    service = make_service(store, operator)
+    miner = Keypair.create_from_seed(bytes([12]) * 32)
+    snapshot = make_snapshot(store, {miner.ss58_address: {"uid": 1, "hotkey": miner.ss58_address, "coldkey": "cold"}})
+    with pytest.raises(ProtocolError) as error:
+        service.propose_resolution(
+            observed={"raw": "999", "value": 999}, outcome=1, snapshot=snapshot, now=NOW
+        )
+    assert "does not match the snapshot" in str(error.value)
