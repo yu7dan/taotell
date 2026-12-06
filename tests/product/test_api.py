@@ -72,7 +72,7 @@ def test_question_detail_fields(settled_dataset: Dataset) -> None:
     data = payload["data"]
     assert data["question"]["id"] == CHAIN_QUESTION["id"]
     assert data["question"]["closes_at"] == "2026-12-19T12:00:00Z"
-    assert data["consensus"]["weighted_median"] == 0.72
+    assert data["consensus"]["median"] == 0.72
     assert data["consensus"]["n"] == 3
     assert data["settlement"]["outcome"] == 1
     assert data["settlement"]["observed"]["raw"] == "312"
@@ -86,10 +86,15 @@ def test_consensus_endpoint(settled_dataset: Dataset) -> None:
     assert status == 200
     consensus = payload["data"]
     assert consensus["question_id"] == CHAIN_QUESTION["id"]
-    assert consensus["weighted_median"] == 0.72
     assert consensus["median"] == 0.72
-    assert consensus["iqr"] == pytest.approx(0.175)
-    assert consensus["stake_mode"] == "capped"
+    assert consensus["mean"] == 0.7233
+    assert consensus["p25"] == 0.55
+    assert consensus["p75"] == 0.9
+    assert consensus["iqr"] == pytest.approx(0.35)
+    # three staked miners is below the mechanism's five-stake threshold
+    assert consensus["stake_mode"] == "unweighted"
+    assert consensus["cap_tao"] is None
+    assert consensus["total_stake_tao"] == 0.0
 
 
 def test_records_endpoint_is_paginated(settled_dataset: Dataset) -> None:

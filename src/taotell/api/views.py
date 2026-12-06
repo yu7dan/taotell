@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from . import facts as facts_module
-from .consensus import consensus as compute_consensus
+from .consensus import consensus_bp, display_consensus
 from .dataset import (
     DISPLAY_STATUSES,
     Dataset,
@@ -326,7 +326,7 @@ def weights_state(network: dict[str, Any]) -> dict[str, str]:
         if extrinsic:
             detail_parts.append(f"commit extrinsic {extrinsic}")
         if network.get("weights_revealed_at"):
-            detail_parts.append(f"state read at {network['weights_revealed_at']}")
+            detail_parts.append(f"revealed {network['weights_revealed_at']}")
     else:
         label = "Weight commit submitted; reveal pending"
         if extrinsic:
@@ -358,7 +358,7 @@ def question_view(dataset: Dataset, question_id: str) -> dict[str, Any] | None:
     revealed = dataset.revealed(question_id)
     resolution = dataset.resolutions.get(question_id)
     scores = dataset.scores.get(question_id, [])
-    aggregate = compute_consensus(question_id, revealed)
+    aggregate = display_consensus(consensus_bp(question_id, revealed))
     return {
         "question": _question_payload(question),
         "status": question["display_status"],
@@ -433,7 +433,7 @@ def board(dataset: Dataset, *, now: str | None = None) -> dict[str, Any]:
     for question_id in dataset.question_ids():
         question = dataset.questions[question_id]
         revealed = dataset.revealed(question_id)
-        aggregate = compute_consensus(question_id, revealed)
+        aggregate = display_consensus(consensus_bp(question_id, revealed))
         rows.append(
             {
                 "id": question_id,
@@ -445,8 +445,8 @@ def board(dataset: Dataset, *, now: str | None = None) -> dict[str, Any]:
                 "status": question["display_status"],
                 "status_label": status_label(question),
                 "raw_status": question["raw_status"],
-                "consensus": aggregate["weighted_median"],
-                "consensus_pct": percent(aggregate["weighted_median"]),
+                "consensus": aggregate["median"],
+                "consensus_pct": percent(aggregate["median"]),
                 "participants": aggregate["n"],
                 "forecasts_total": len(dataset.forecasts(question_id)),
                 "has_resolution": question_id in dataset.resolutions,
@@ -667,6 +667,7 @@ def mechanism_view(
         "steps": steps,
         "network": published["network"],
         "weights": weights_state(published["network"]),
+        "evidence_run": published["network"].get("evidence_run"),
         "attack_checks": published["attack_checks"],
         "attacks_source": published.get("attacks_source"),
         "attacks_generated_at": published.get("attacks_generated_at"),
@@ -683,7 +684,7 @@ def mechanism_view(
         "api": [
             {"method": "GET", "path": "/questions", "note": "Board rows; ?status=&limit=&cursor="},
             {"method": "GET", "path": "/questions/{id}", "note": "One question with rules and settlement"},
-            {"method": "GET", "path": "/questions/{id}/consensus", "note": "Weighted median, median, mean, IQR"},
+            {"method": "GET", "path": "/questions/{id}/consensus", "note": "Median, mean, p25/p75, IQR"},
             {"method": "GET", "path": "/questions/{id}/records", "note": "Commit, reveal, resolution, score records"},
             {"method": "GET", "path": "/miners/{hotkey}", "note": "Forecasts and scores for one miner"},
             {"method": "GET", "path": "/miners/{hotkey}/calibration", "note": "Calibration bins for one miner"},

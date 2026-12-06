@@ -3,65 +3,75 @@
 Captured from the static build with headless Microsoft Edge over the DevTools
 protocol on macOS (2026-12-06). Full page height, device scale factor 1.
 
+Two datasets are shown, and the difference matters:
+
+* the **official wave** — the ten v2 question files committed in `data/questions`,
+  with the published attack results in `data/attacks/results.json`;
+* the **demo dataset** — `data/demo`, one captured live run used to show a settled
+  question end to end. Every page carries a `DEMO DATASET` banner;
+* the **synthetic fixture** — `tests/product` fixtures, used only to exercise the
+  settled-state rendering. Every page carries a `SYNTHETIC FIXTURE` banner.
+
 | file | width | build source |
 |---|---|---|
-| `board-1280.png` | 1280 | the ten wave-1 question files from the mechanism worktree (`data/questions`, incl. `sn58-uids-600`), observed at 2026-12-06 → 10 `scheduled`, wave banner visible |
+| `board-1280.png` | 1280 | `data` observed at 2026-12-06: 10 `scheduled` questions, wave line |
 | `board-390.png` | 390 | same |
-| `question-1280.png` | 1280 | `sn58-uids-600-20261224` from the same set; scheduled, empty consensus, four rules, timeline |
+| `question-1280.png` | 1280 | `sn58-uids-600-20261224` from `data`; scheduled, empty consensus, four rules, timeline |
 | `question-390.png` | 390 | same |
-| `track-record-1280.png` | 1280 | same set; honest empty state (no settled question) |
-| `how-it-works-1280.png` | 1280 | same set plus `data/attacks/results.json`; the seven checks show their published statuses (Pass ×5, Not implemented, Pending core fix), all marked simulated |
-| `fixture-settled-question-1280.png` | 1280 | `tests/product` fixture with **`--label "SYNTHETIC FIXTURE"`**; banner visible at the top |
-| `fixture-settled-question-390.png` | 390 | same fixture and label |
-| `fixture-settled-track-record-1280.png` | 1280 | same fixture and label |
-
-The six question-set images were built without a label because they show real
-question files and real attack results; the three `fixture-*` images carry a
-visible banner inside the image, so synthetic numbers cannot be quoted as subnet
-data even if the filename is lost.
+| `track-record-1280.png` | 1280 | `data`; honest empty state (no settled question yet) |
+| `how-it-works-1280.png` | 1280 | `data` + `data/attacks/results.json`: 6 Pass, 1 Not implemented (collusion), all simulated; weights block 8597956 and evidence run anchor 8599429 |
+| `demo-board-1280.png` | 1280 | `data/demo`: 1 settled question, 3 bootstrap miners, 40% unweighted median, `DEMO DATASET` banner |
+| `demo-board-390.png` | 390 | same |
+| `demo-question-1280.png` | 1280 | `data/demo` question page: 40% median, histogram of 3 forecasts, settlement YES (observed 546 UIDs), per-miner Brier |
+| `demo-question-390.png` | 390 | same |
+| `demo-track-record-1280.png` | 1280 | `data/demo`: calibration and Brier from the one settled question; miners below 5 questions are "not ranked" |
+| `fixture-settled-question-1280.png` | 1280 | `tests/product` fixture, `SYNTHETIC FIXTURE` banner |
+| `fixture-settled-question-390.png` | 390 | same |
+| `fixture-settled-track-record-1280.png` | 1280 | same |
 
 ## What each source is
 
-- The ten-question screenshots are the real v2 question files from the mechanism
-  worktree. This branch's own `data/` has no question files yet, so the committed
-  `web/` shows the empty state and no wave banner. No commit, reveal, resolution
-  or score exists for those ten questions yet: every row is `scheduled` (the
-  file says `draft`, which is a registry state, not a lifecycle position) and
-  every consensus cell is empty by design.
-- The board's wave line is derived from the question files: earliest `opens_at`,
-  question count, the first settle date, and any later settle dates (the two
-  price questions resolve on 2026-12-25; the other eight on 2026-12-24).
-- Attack statuses come from `data/attacks/results.json` (mechanism-owned). With
-  no such file the page shows all seven checks as `not run`, which is what the
-  committed `web/` does.
-- The `fixture-settled-*` screenshots come from the test fixtures in
-  `tests/product/conftest.py` and are built with
-  `scripts/build_site.py --label "SYNTHETIC FIXTURE"`. The banner is part of the
-  page, not an annotation added afterwards. Fixtures are never placed in `data/`
-  and are never served as subnet data.
+- `data/questions` holds ten real question files (`sn58-uids-600` included), all
+  still stored as `status: draft`; the board derives `scheduled` from the clock, so
+  every row says `Opens 2026-12-17T00:00Z` and every consensus cell is empty. That
+  is the honest state: no commit, reveal, resolution or score exists for the wave
+  yet. `data/demo` is the one place a full lifecycle exists.
+- The demo dataset is a captured live run (`data/demo/records`, `resolutions`,
+  `scores`, snapshot and journal), not synthetic Brier numbers: three bootstrap
+  miners submitted 20/40/60% with zero stake, so the mechanism publishes an
+  *unweighted* median of 40%, and the outcome was YES at 546 registered UIDs.
+  The banner says "not production subnet data" because it is one demo run, not the
+  subnet's record.
+- Consensus numbers come from `taotell.mechanism.aggregate.consensus` through the
+  adapter in `src/taotell/api/consensus.py`; the board, the question page and
+  `/questions/<id>/consensus` all read the same view.
+- Attack statuses come from `data/attacks/results.json`: honest, lazy, copy, stale,
+  noise and sybil Pass; collusion is Not implemented. All seven are marked
+  simulated (synthetic keys and rounds).
+- The synthetic fixture screenshots come from `tests/product/conftest.py` and are
+  built with `--label "SYNTHETIC FIXTURE"`. Fixtures are never placed in `data/`.
 
 ## No horizontal scrolling
 
 Every page was measured at 1280 px and 390 px with
 `document.documentElement.scrollWidth == window.innerWidth`, no element crossing
-the right edge, and no `overflow: hidden` element clipping its content (the
-board's status column was widened so `Opens 2026-12-17T00:00Z` fits). Tables
+the right edge, and no `overflow: hidden` element clipping its content. Tables
 restack into labelled rows below 520 px.
 
 ## Reproduce
 
 ```sh
-# question set + attack results (read-only export of the mechanism worktree)
-mkdir -p /tmp/taotell-wave1/data
-cp -R ../taotell-mechanism/data/questions /tmp/taotell-wave1/data/
-cp -R ../taotell-mechanism/data/attacks /tmp/taotell-wave1/data/
-.venv/bin/python scripts/build_site.py --data /tmp/taotell-wave1/data --out /tmp/taotell-wave1-web --now 2026-12-06T00:00:00Z
+# official wave (the committed site and its frozen API)
+.venv/bin/python scripts/build_site.py --data data --out web --now 2026-12-06T00:00:00Z --static-api
 
-# settled fixture, labelled so the banner appears in the image
+# demo dataset, labelled so the banner is part of the page
+.venv/bin/python scripts/build_site.py --data data/demo --out /tmp/demo-web --now 2026-12-06T02:00:00Z --label "DEMO DATASET"
+
+# synthetic fixture, labelled
 .venv/bin/python -c 'import sys, pathlib; sys.path.insert(0, "tests/product"); import conftest; conftest.build_settled(pathlib.Path("/tmp/taotell-fixture-data"))'
 .venv/bin/python scripts/build_site.py --data /tmp/taotell-fixture-data --out /tmp/taotell-fixture-web --now 2026-12-19T13:00:00Z --label "SYNTHETIC FIXTURE"
 ```
 
-Then open `file:///tmp/taotell-wave1-web/index.html`, or serve both trees with
-`taotell serve --data /tmp/taotell-wave1/data --web /tmp/taotell-wave1-web`, or take
-screenshots with a headless browser at the widths above.
+Then open `file:///` on `web/index.html` or `/tmp/demo-web/index.html`, or serve
+them with `taotell serve --data data --web web`, or take screenshots with a
+headless browser at the widths above.

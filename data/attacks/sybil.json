@@ -1,0 +1,30 @@
+{
+  "inputs": {
+    "coldkey": "sybil-coldkey",
+    "n_hotkeys": 10,
+    "n_questions": 5,
+    "stake_rao": 1000000000
+  },
+  "name": "sybil",
+  "raw_sha256": "sha256:49fcdf448985db17abd7bdb24d6e7b111312255ec89e04a715fb4ccb7449e1c6",
+  "records": [],
+  "result": {
+    "cap_bp": 2000,
+    "coldkey_weight_bp": 2000,
+    "weights_bp": {
+      "sybil-hotkey-0": 200,
+      "sybil-hotkey-1": 200,
+      "sybil-hotkey-2": 200,
+      "sybil-hotkey-3": 200,
+      "sybil-hotkey-4": 200,
+      "sybil-hotkey-5": 200,
+      "sybil-hotkey-6": 200,
+      "sybil-hotkey-7": 200,
+      "sybil-hotkey-8": 200,
+      "sybil-hotkey-9": 200
+    }
+  },
+  "simulated": true,
+  "status": "pass",
+  "summary": "10 hotkeys share one coldkey; aggregate weight is 2000 bp (cap 2000 bp)."
+}

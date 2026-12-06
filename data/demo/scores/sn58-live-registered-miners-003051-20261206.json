@@ -1,0 +1,116 @@
+{
+  "computed_at": "2026-12-06T00:31:35.699132Z",
+  "eligibility": [
+    {
+      "eligibility": {
+        "cooldown": false,
+        "previous_round": null,
+        "round": "2026-12-06T00:31:11.182605Z"
+      },
+      "eligible": true,
+      "miner_hotkey": "5HKRSU7riR4tLcfygvVt2pKeAsJwANS4YD6HNQSD6r4E7PW4",
+      "probability_bp": 2000,
+      "stake_rao": 0
+    },
+    {
+      "eligibility": {
+        "cooldown": false,
+        "previous_round": null,
+        "round": "2026-12-06T00:31:11.182605Z"
+      },
+      "eligible": true,
+      "miner_hotkey": "5DPXUGZzQuN7ZgTQPmCVLC68qY4wKrKE4fhm75MJSgHe5SKZ",
+      "probability_bp": 4000,
+      "stake_rao": 0
+    },
+    {
+      "eligibility": {
+        "cooldown": false,
+        "previous_round": null,
+        "round": "2026-12-06T00:31:11.182605Z"
+      },
+      "eligible": true,
+      "miner_hotkey": "5GpiehQ8oZrLYwtfUgKnMY2TTxzjvW5ogqTGtRazsyFbgXg5",
+      "probability_bp": 6000,
+      "stake_rao": 0
+    }
+  ],
+  "excluded": [],
+  "outcome": 1,
+  "question_id": "sn58-live-registered-miners-003051-20261206",
+  "resolution_id": "sha256:50535075461e88ae508b2e3e87eb73a955a800ec69de52f41fbd215ad4f56aab",
+  "schema": 2,
+  "scores": [
+    {
+      "brier_bp": 3600,
+      "computed_at": "2026-12-06T00:31:35.699132Z",
+      "id": "sha256:ea9b096ceb5f0498996bfd2d1a035ebbbe28feffe8c1a058e488e01264c9b8eb",
+      "miner_hotkey": "5DPXUGZzQuN7ZgTQPmCVLC68qY4wKrKE4fhm75MJSgHe5SKZ",
+      "outcome": 1,
+      "probability_bp": 4000,
+      "question_id": "sn58-live-registered-miners-003051-20261206",
+      "resolution_id": "sha256:50535075461e88ae508b2e3e87eb73a955a800ec69de52f41fbd215ad4f56aab",
+      "schema": 2,
+      "score_bp": 6400,
+      "signature": {
+        "payload_sha256": "sha256:138276d4b77a8836f4bf0e30e27b36c1371773e4f86d8e2bc77b04b4ea8e9de0",
+        "scheme": "sr25519",
+        "signature_hex": "0x5811a3dea0567465e5cf3b83bddcd49cbc431680b63ab013278ee529a40e226f7f934cef27bf3ac4a5b5d35259f575c46e5a3ed8a6735130c61e3ac3c6e7ab83",
+        "signer_hotkey": "5D897YmZTX6wTr9yLtikgDv45LH4HJJbtcUEBubVVmThR6TP"
+      },
+      "stake_rao": "0",
+      "type": "score",
+      "weight_bp": 3334
+    },
+    {
+      "brier_bp": 1600,
+      "computed_at": "2026-12-06T00:31:35.699132Z",
+      "id": "sha256:51c2ad154ee913012436a8ddb0ec5416710b1cebcea0effdaaa94496563c96a4",
+      "miner_hotkey": "5GpiehQ8oZrLYwtfUgKnMY2TTxzjvW5ogqTGtRazsyFbgXg5",
+      "outcome": 1,
+      "probability_bp": 6000,
+      "question_id": "sn58-live-registered-miners-003051-20261206",
+      "resolution_id": "sha256:50535075461e88ae508b2e3e87eb73a955a800ec69de52f41fbd215ad4f56aab",
+      "schema": 2,
+      "score_bp": 8400,
+      "signature": {
+        "payload_sha256": "sha256:394565a6b91795148e8e198eee535e770e7756822363963ec689c81f4e257c5e",
+        "scheme": "sr25519",
+        "signature_hex": "0x40651cd31707ac813a8c8efd1be2abee6e7f4ba42f5f7ba76896ee5d4d98bd75ff11a780a4650a93ad509ce8a7342f1df9b311adcbc04a13372ec59672f71d86",
+        "signer_hotkey": "5D897YmZTX6wTr9yLtikgDv45LH4HJJbtcUEBubVVmThR6TP"
+      },
+      "stake_rao": "0",
+      "type": "score",
+      "weight_bp": 3333
+    },
+    {
+      "brier_bp": 6400,
+      "computed_at": "2026-12-06T00:31:35.699132Z",
+      "id": "sha256:22fb46b262e0842807557d02a74bac5836406ce26858b005d032830e59d2c77e",
+      "miner_hotkey": "5HKRSU7riR4tLcfygvVt2pKeAsJwANS4YD6HNQSD6r4E7PW4",
+      "outcome": 1,
+      "probability_bp": 2000,
+      "question_id": "sn58-live-registered-miners-003051-20261206",
+      "resolution_id": "sha256:50535075461e88ae508b2e3e87eb73a955a800ec69de52f41fbd215ad4f56aab",
+      "schema": 2,
+      "score_bp": 3600,
+      "signature": {
+        "payload_sha256": "sha256:471ca221128900858ca322c97205d10d28246bf6e0322606d430f5346d34d39d",
+        "scheme": "sr25519",
+        "signature_hex": "0xf25fddf8de9ceca350df9e2ef890591954951aec74aa95859d57aca43263c46fc62e90467edce3cce9266fb3f77d42def345588a638e2b573479eb234648b988",
+        "signer_hotkey": "5D897YmZTX6wTr9yLtikgDv45LH4HJJbtcUEBubVVmThR6TP"
+      },
+      "stake_rao": "0",
+      "type": "score",
+      "weight_bp": 3333
+    }
+  ],
+  "sha256": "sha256:ae82b002d704febadee4b585418dcea0d31d8d06d1896711a4a7f66ba9f686ba",
+  "summary": {
+    "mean_brier_bp": 3866,
+    "mean_score_bp": 6133,
+    "n_scores": 3,
+    "n_unrevealed": 0
+  },
+  "void": false
+}

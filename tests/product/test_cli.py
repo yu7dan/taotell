@@ -221,3 +221,23 @@ def test_packaging_declares_the_console_script() -> None:
     assert pyproject["tool"]["uv"]["package"] is True
     assert pyproject["project"]["version"] == taotell.__version__
     assert callable(cli.main)
+
+
+def test_delegated_question_list_runs_after_the_merge(capsys) -> None:
+    if importlib.util.find_spec("taotell.mechanism") is None:
+        pytest.skip("mechanism is not merged into this branch yet")
+    assert cli.main(["--data", str(REPO_ROOT / "data"), "question", "list"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["ok"] is True
+    ids = [question["id"] for question in payload["questions"]]
+    assert "sn58-uids-600-20261224" in ids
+    assert len(ids) >= 10
+
+
+def test_delegated_help_comes_from_the_mechanism_parser(capsys) -> None:
+    if importlib.util.find_spec("taotell.mechanism") is None:
+        pytest.skip("mechanism is not merged into this branch yet")
+    assert cli.main(["miner", "commit", "--help"]) == 0
+    out = capsys.readouterr().out
+    assert "--probability-bp" in out
+    assert "--keypair-uri" in out

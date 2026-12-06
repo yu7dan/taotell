@@ -4,7 +4,7 @@
 that window: it only reads ``data/`` and never writes a record.
 """
 
-from .consensus import consensus
+from .consensus import consensus_bp, display_consensus
 from .dataset import Dataset
 from .render import site_pages
 from .server import ApiError, handle, make_handler, serve
@@ -13,7 +13,8 @@ from .static_api import static_api_files
 __all__ = [
     "ApiError",
     "Dataset",
-    "consensus",
+    "consensus_bp",
+    "display_consensus",
     "handle",
     "make_handler",
     "serve",

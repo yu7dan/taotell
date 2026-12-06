@@ -1,0 +1,45 @@
+{
+  "category": "validators",
+  "closes_at": "2026-12-23T12:00:00Z",
+  "id": "sn64-validators-21-20261224",
+  "opens_at": "2026-12-17T00:00:00Z",
+  "resolution_anchor": {
+    "at": "2026-12-24T00:00:00Z",
+    "chain_id": "mainnet",
+    "kind": "block_time",
+    "selection": "first_block_at_or_after"
+  },
+  "resolution_rule": {
+    "args": {},
+    "kind": "formula",
+    "name": "validator_permit_true_count",
+    "op": ">=",
+    "threshold": 21,
+    "unit": "uids"
+  },
+  "resolution_source": {
+    "chain_id": "mainnet",
+    "item": "ValidatorPermit",
+    "kind": "chain",
+    "netuid": 64,
+    "pallet": "SubtensorModule"
+  },
+  "resolves_at": "2026-12-24T00:00:00Z",
+  "reveal_ends_at": "2026-12-23T18:00:00Z",
+  "schema": 2,
+  "status": "draft",
+  "title": "Will Chutes (netuid 64) have at least 21 validators (ValidatorPermit == true) at 2026-12-24T00:00:00Z?",
+  "void_conditions": [
+    {
+      "at": "anchor",
+      "kind": "netuid_missing",
+      "netuid": 64
+    },
+    {
+      "at": "anchor",
+      "item": "ValidatorPermit",
+      "kind": "storage_item_missing",
+      "netuid": 64
+    }
+  ]
+}
