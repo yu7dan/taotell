@@ -146,9 +146,12 @@ by 02:00Z and scores land the same night.
 ## Deploying the read-only site
 
 `web/` is a static build with no external CDN, font or environment secret.
-`vercel.json` sets `outputDirectory: web`, and
-[`deploy/vercel.md`](deploy/vercel.md) lists the pre-deploy checks. The live
-Python API is not deployed; `web/api/` is the frozen read-only copy.
+Production: <https://taotell-site.vercel.app> (Vercel project `taotell-site`).
+[`deploy/vercel.md`](deploy/vercel.md) has the exact deploy step — copy `web/`
+to a temporary directory with `vercel.json` and deploy from there, because the
+repository root triggers Python detection via `pyproject.toml` and a project-root
+`api/` directory would be read as Functions — plus the pre-deploy checks. The
+live Python API is not deployed; `web/api/` is the frozen read-only copy.
 
 ## Tests and lint
 
