@@ -65,6 +65,7 @@ PINNED_BASELINE_BLOCK = 9_659_014
 MIN_PROBABILITY_BP = 200
 MAX_PROBABILITY_BP = 9800
 DEFAULT_WEIGHT_INTERVAL_BLOCKS = 100
+CLOCK_SKEW_TOLERANCE = timedelta(seconds=30)
 RUNTIME_SCHEMA = SCHEMA
 
 
@@ -405,6 +406,20 @@ class RuntimeValidator:
         self.questions = {}
         self.services = {}
         for question in questions:
+            try:
+                from taotell.mechanism.questions_v2 import check_question
+
+                validation_errors = check_question(question)
+            except ImportError:
+                validation_errors = []
+            if validation_errors:
+                self.question_errors.append(
+                    {
+                        "question_id": question.get("id"),
+                        "error": "QuestionSchemaError: " + "; ".join(validation_errors),
+                    }
+                )
+                continue
             # Registry questions carry chain_id inside resolution_source; the
             # validator signs records with a top-level chain_id, so default it
             # from the source and fall back to the --network the loop runs on.
@@ -498,7 +513,12 @@ class RuntimeValidator:
                 return changed
             changed["proposed"] = True
             pending = service.proposed_resolution()
-        if pending is not None and now >= parse_utc(pending["dispute_window_ends_at"]):
+        confirm_now = now
+        if pending is not None:
+            # propose may have adopted the chain's block time, which can be a
+            # few seconds ahead of the host clock
+            confirm_now = max(now, parse_utc(pending["proposed_at"]))
+        if pending is not None and confirm_now >= parse_utc(pending["dispute_window_ends_at"]):
             if self._scoring_unavailable:
                 self.errors.append(
                     {
@@ -507,7 +527,7 @@ class RuntimeValidator:
                     }
                 )
                 return changed
-            service.confirm_resolution(pending["id"], now=now)
+            service.confirm_resolution(pending["id"], now=confirm_now)
             changed["finalized"] = True
         return changed
 
@@ -544,10 +564,14 @@ class RuntimeValidator:
             port = self.port_for(chain_id)
             anchor = await port.block_at_or_after(question["resolves_at"])
             anchor = {**anchor, "timestamp": utc_z(anchor["timestamp"])}
-            if now < parse_utc(anchor["timestamp"]):
-                # the anchor block can be a few seconds younger than our clock;
-                # this is transient, retry on the next poll instead of erroring
-                return False
+            anchor_time = parse_utc(anchor["timestamp"])
+            if now < anchor_time:
+                # The chain's block time is authoritative and can run a few
+                # seconds ahead of the host clock; adopt it for small skew and
+                # wait only when the gap is implausible.
+                if anchor_time - now > CLOCK_SKEW_TOLERANCE:
+                    return False
+                now = anchor_time
             document = await port.capture(netuid, int(anchor["block_number"]))
             document["chain_id"] = chain_id
             document["network"] = CHAIN_NETWORKS.get(chain_id, chain_id)
@@ -708,10 +732,25 @@ class RuntimeValidator:
             }
         )
         document["market"] = candle
+        # The independent verifier rebuilds the settlement state with mechanism's
+        # state_from_snapshot: it needs a ``prices`` entry (and the v2 marker
+        # ``netuids``) next to the raw queries.
+        document["netuids"] = {}
+        document["prices"] = {
+            pair: {
+                "exchange": candle.get("exchange", question["resolution_source"]["exchange"]),
+                "pair": pair,
+                "candle_open": question["resolution_source"]["candle_open"],
+                "date": question["resolution_source"]["candle_open"][:10],
+                "close_e8": int(candle["close_e8"]),
+                "window_closed": True,
+            }
+        }
         snapshot = write_snapshot(
             self.store.root / "snapshots" / self.network / "price" / f"{question['id']}.json",
             document,
         )
+        now = max(now, parse_utc(document["anchor"]["timestamp"]))
         outcome, void, void_reason, observed_value = self._settle_price(question, candle)
         service.propose_resolution(
             observed={
@@ -815,10 +854,14 @@ class RuntimeValidator:
         metagraph, which belongs to another subnet).
         """
         try:
-            rows = await self.chain.metagraph(self.netuid)
-            identity = ScoringIdentity.from_chain_metagraph(
-                netuid=self.netuid, network=self.network, rows=rows
+            identity = await ScoringIdentity.from_chain_port(
+                self.chain, netuid=self.netuid, network=self.network
             )
+            if identity.netuid != self.netuid or identity.network != self.network:
+                raise ValueError(
+                    f"scoring identity is {identity.network}/{identity.netuid}, "
+                    f"expected {self.network}/{self.netuid}"
+                )
         except Exception as error:  # noqa: BLE001 - report and retry, do not swap chains
             self.errors.append(
                 {
@@ -1048,6 +1091,7 @@ class RuntimeMiner:
     seed: int = 1
     noise: float = 0.15
     poll_seconds: float = 30.0
+    network: str = "test"
     clock: Callable[[], datetime] = _now
     timeout_seconds: float = 15.0
     questions: dict[str, dict[str, Any]] = field(default_factory=dict, init=False)
@@ -1072,7 +1116,7 @@ class RuntimeMiner:
             effective = dict(question)
             effective.setdefault(
                 "chain_id",
-                (question.get("resolution_source") or {}).get("chain_id") or "mainnet",
+                (question.get("resolution_source") or {}).get("chain_id") or self.network,
             )
             self.questions[question["id"]] = effective
         self.questions_errors = errors
@@ -1354,6 +1398,7 @@ def _run_miner(args: Namespace) -> int:
         seed=args.seed,
         noise=args.noise,
         poll_seconds=args.poll,
+        network=args.network,
     )
     fixed = _fixed_now(args)
     if fixed is not None:

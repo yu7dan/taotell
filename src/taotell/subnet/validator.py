@@ -14,6 +14,7 @@ gate is evaluated on real history rather than on one question.
 from __future__ import annotations
 
 import json
+import re
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -39,45 +40,91 @@ from .store import RecordStore
 DEFAULT_DISPUTE_WINDOW = timedelta(hours=24)
 
 
+_IDENTITY_TOKEN = object()
+
+
 @dataclass(frozen=True)
 class ScoringIdentity:
     """Trusted miner identity for scoring and weights (delivery subnet).
 
-    Built by the runtime from ``ChainPort.metagraph(delivery_netuid)``; the
-    resolution snapshot decides observed/outcome/void but is *not* the identity
-    source. ValidatorService only accepts this type (or None for legacy runs
-    that score against the question's own metagraph), never a caller dict.
+    The only way to build one is :meth:`from_chain_port`, which reads the
+    metagraph and head block itself from a chain port; the rows are frozen and
+    the block hash pins what was read. ``ValidatorService`` accepts only this
+    type (or None for legacy stores that score against the question snapshot).
+    This is an API boundary that makes a caller-supplied identity map impossible,
+    not a sandbox against a hostile Python process.
     """
 
     netuid: int
     network: str
-    rows: dict[str, dict[str, Any]]
+    block_number: int
+    block_hash: str
+    rows: tuple[tuple[str, tuple[tuple[str, Any], ...]], ...]
+    _token: Any = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
-        if not isinstance(self.rows, dict):
-            raise TypeError("ScoringIdentity rows must be a hotkey -> dict map")
+        if self._token is not _IDENTITY_TOKEN:
+            raise TypeError(
+                "ScoringIdentity is built by ScoringIdentity.from_chain_port(port, ...); "
+                "a caller-supplied identity map is not accepted"
+            )
+        if not re.fullmatch(r"[0-9a-f]{64}", str(self.block_hash)):
+            raise ValueError("ScoringIdentity needs a 64-hex block hash")
         if not self.rows:
-            raise ValueError("ScoringIdentity needs a non-empty hotkey map")
-        for hotkey, row in self.rows.items():
-            if not isinstance(hotkey, str) or not isinstance(row, dict):
-                raise TypeError("ScoringIdentity rows must map hotkey -> dict")
-            if not isinstance(row.get("coldkey"), str):
-                raise TypeError(f"ScoringIdentity row {hotkey} has no coldkey string")
-            if "alpha_stake_rao" not in row:
-                raise ValueError(f"ScoringIdentity row {hotkey} has no alpha_stake_rao")
+            raise ValueError("ScoringIdentity needs a non-empty hotkey set")
+        for hotkey, fields in self.rows:
+            values = dict(fields)
+            if not isinstance(hotkey, str) or not isinstance(values.get("coldkey"), str):
+                raise TypeError("ScoringIdentity rows must be (hotkey, coldkey)")
+            try:
+                int(values["alpha_stake_rao"])
+            except (KeyError, TypeError, ValueError) as error:
+                raise ValueError(f"ScoringIdentity row {hotkey} has no integer stake") from error
 
     @classmethod
-    def from_chain_metagraph(
-        cls, *, netuid: int, network: str, rows: list[dict[str, Any]]
+    async def from_chain_port(
+        cls, port: Any, *, netuid: int, network: str | None = None
     ) -> ScoringIdentity:
+        """Read the delivery metagraph through the chain port and freeze it."""
+        for method in ("head", "metagraph"):
+            if not callable(getattr(port, method, None)):
+                raise TypeError(f"ScoringIdentity needs a chain port with {method}()")
+        head = await port.head()
+        chain_id = str(head.get("chain_id") or "")
+        if network is not None and network != chain_id:
+            raise ValueError(
+                f"network {network!r} does not match the port chain {chain_id!r}"
+            )
+        raw_rows = await port.metagraph(int(netuid))
+        rows = tuple(
+            (
+                str(row["hotkey"]),
+                (
+                    ("coldkey", str(row["coldkey"])),
+                    ("alpha_stake_rao", int(row["alpha_stake_rao"])),
+                    ("uid", int(row.get("uid", -1))),
+                    ("validator_permit", bool(row.get("validator_permit", False))),
+                ),
+            )
+            for row in raw_rows
+        )
         return cls(
             netuid=int(netuid),
-            network=str(network),
-            rows={row["hotkey"]: dict(row) for row in rows},
+            network=chain_id or (network or ""),
+            block_number=int(head["block_number"]),
+            block_hash=str(head["block_hash"]).removeprefix("0x"),
+            rows=rows,
+            _token=_IDENTITY_TOKEN,
         )
 
     def metagraph(self) -> dict[str, dict[str, Any]]:
-        return self.rows
+        return {hotkey: dict(fields) for hotkey, fields in self.rows}
+
+    def hotkey_row(self, hotkey: str) -> dict[str, Any] | None:
+        for candidate, fields in self.rows:
+            if candidate == hotkey:
+                return dict(fields)
+        return None
 
 
 @dataclass
