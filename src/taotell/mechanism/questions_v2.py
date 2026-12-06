@@ -336,6 +336,48 @@ def validate_question(raw: dict[str, Any]) -> dict[str, Any]:
     return raw
 
 
+def validate_question_document(question: dict[str, Any]) -> dict[str, Any]:
+    """Validate a registry question or a core runtime question.
+
+    Registry questions must pass :func:`validate_question` unchanged. Core
+    runtime questions may carry a top-level ``chain_id``, a timestamp id and a
+    shorter void list; those are normalized for validation, but rule units,
+    ops, formulas, thresholds, times and anchor shape are still fully checked.
+    """
+    try:
+        return validate_question(question)
+    except QuestionSchemaError as original:
+        candidate = dict(question)
+        candidate.pop("chain_id", None)
+        try:
+            resolves = parse_utc(candidate["resolves_at"])
+        except (KeyError, ValueError):
+            raise original from None
+        candidate["id"] = f"runtime-question-{resolves.strftime('%Y%m%d')}"
+        source = candidate.get("resolution_source") or {}
+        conditions = list(candidate.get("void_conditions") or [])
+        if isinstance(source, dict) and source.get("kind") == "chain":
+            kinds = {item.get("kind") for item in conditions if isinstance(item, dict)}
+            netuid = source.get("netuid")
+            if "netuid_missing" not in kinds:
+                conditions.append({"kind": "netuid_missing", "netuid": netuid, "at": "anchor"})
+            if "storage_item_missing" not in kinds:
+                conditions.append(
+                    {
+                        "kind": "storage_item_missing",
+                        "item": source.get("item"),
+                        "netuid": netuid,
+                        "at": "anchor",
+                    }
+                )
+        candidate["void_conditions"] = conditions
+        try:
+            validate_question(candidate)
+        except QuestionSchemaError:
+            raise original from None
+        return question
+
+
 def load_question(path: str | Path) -> dict[str, Any]:
     path = Path(path)
     try:

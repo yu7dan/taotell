@@ -21,7 +21,7 @@ from taotell.subnet.canonical import digest, format_utc, parse_utc
 from taotell.subnet.protocol import seal, sign_body, verify_record
 
 from .canonical import sha256_file
-from .questions_v2 import settle, state_from_snapshot
+from .questions_v2 import settle, state_from_snapshot, validate_question_document
 from .store import AlreadyExists, Store, read_json, unseal
 
 DISPUTE_WINDOW = timedelta(hours=24)
@@ -89,7 +89,11 @@ def load_snapshot_artifact(path: str | Path) -> tuple[dict[str, Any], str, str]:
         return payload, file_sha, snapshot.state_hash
     if "subnets" in payload:
         validate_snapshot(payload)
-    return payload, file_sha, digest(state_from_snapshot(payload))
+        return payload, file_sha, digest(state_from_snapshot(payload))
+    raise InvalidSnapshot(
+        "unsupported plain snapshot shape: expected schema-2 queries/metagraph/anchor "
+        "or a legacy schema-1 subnets/prices document"
+    )
 
 
 def snapshot_path_for(store: Store, source_path: str) -> Path:
@@ -194,6 +198,7 @@ def resolve(
     dispute_window: timedelta = DISPUTE_WINDOW,
 ) -> dict[str, Any]:
     moment = parse_utc(now) if isinstance(now, str) else now
+    validate_question_document(question)
     resolves_at = parse_utc(question["resolves_at"])
     if moment < resolves_at:
         raise ResolutionTooEarly(f"{question['id']} resolves at {question['resolves_at']}, now is {now}")
@@ -208,7 +213,7 @@ def resolve(
             f"snapshot captured_at {snapshot['captured_at']} precedes resolves_at {question['resolves_at']}"
         )
     state = state_from_snapshot(snapshot)
-    settlement = settle(question, state)
+    settlement = settle(question, state, validate=False)
 
     source = question["resolution_source"]
     body = {

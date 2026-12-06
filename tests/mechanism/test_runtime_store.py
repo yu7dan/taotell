@@ -1,14 +1,17 @@
 from __future__ import annotations
 
 import json
+import shutil
 from datetime import timedelta
 from pathlib import Path
 
-from helpers import OPERATOR
+import pytest
+from helpers import MINER_A, MINER_B, OPERATOR
 
 from taotell.mechanism.records import record_question, score_question
 from taotell.mechanism.resolution import finalize, resolve
 from taotell.mechanism.store import Store
+from taotell.mechanism.submission import commit, reveal
 from taotell.mechanism.verify import verify_all
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -94,6 +97,14 @@ def test_five_plain_runtime_questions_verify(tmp_path):
     for question in questions:
         path = store.root / "questions" / f"{question['id']}.json"
         path.write_text(json.dumps(question, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        record = commit(
+            store, question, MINER_A, 6000, "runtime fixture", "b" * 64,
+            now="2026-12-06T05:35:00Z",
+        )
+        reveal(
+            store, question, MINER_A, record["submission_id"], 6000,
+            "runtime fixture", "b" * 64, now="2026-12-06T05:36:30Z",
+        )
         resolve(
             store,
             question,
@@ -104,9 +115,75 @@ def test_five_plain_runtime_questions_verify(tmp_path):
         )
         finalize(store, question["id"], OPERATOR, now=question["resolves_at"])
         score_question(store, question["id"], OPERATOR, now=question["resolves_at"])
+        # Runtime stores often have no derived scores file; record_question must
+        # derive the latest-per-miner view from the signed score records.
+        store.scores_path(question["id"]).unlink()
         record_question(store, question["id"], now=question["resolves_at"])
 
     report = verify_all(store)
     assert report["n_questions"] == 5
     assert report["ok"] is True, [item["errors"] for item in report["reports"] if not item["ok"]]
     assert {question["id"] for question in store.list_questions()} == {q["id"] for q in questions}
+
+
+def test_two_score_backfills_verify_with_latest_per_miner(tmp_path):
+    store = Store.open(tmp_path / "data")
+    question = _runtime_question(
+        "g2-backfill-uids-2-20261206",
+        "SubnetworkN",
+        {"kind": "threshold", "unit": "uids", "op": ">=", "threshold": 2},
+    )
+    (store.root / "questions").mkdir(parents=True, exist_ok=True)
+    (store.root / "questions" / f"{question['id']}.json").write_text(
+        json.dumps(question, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    for keypair, probability in ((MINER_A, 7000), (MINER_B, 6000)):
+        record = commit(
+            store, question, keypair, probability, "backfill test", "a" * 64,
+            now="2026-12-06T05:35:00Z",
+        )
+        reveal(
+            store, question, keypair, record["submission_id"], probability,
+            "backfill test", "a" * 64, now="2026-12-06T05:36:30Z",
+        )
+    resolve(store, question, G1_SNAPSHOT, OPERATOR, now=question["resolves_at"], dispute_window=timedelta(0))
+    finalize(store, question["id"], OPERATOR, now=question["resolves_at"])
+    score_question(store, question["id"], OPERATOR, now="2026-12-06T05:37:22Z")
+    score_question(store, question["id"], OPERATOR, now="2026-12-06T05:37:23Z")
+    store.scores_path(question["id"]).unlink()
+    record_question(store, question["id"], now="2026-12-06T05:37:23Z")
+
+    assert len(store.records.records(question["id"], {"score"})) == 4
+    assert len(store.load_scores(question["id"])["scores"]) == 2
+    report = verify_all(store)
+    assert report["ok"] is True, [item["errors"] for item in report["reports"] if not item["ok"]]
+
+
+@pytest.mark.parametrize("mutation", ["unit", "threshold"])
+def test_mutated_plain_question_fails_validation(tmp_path, mutation):
+    store = Store.open(tmp_path / "data")
+    question = _runtime_question(
+        "g2-mutated-uids-2-20261206",
+        "SubnetworkN",
+        {"kind": "threshold", "unit": "uids", "op": ">=", "threshold": 2},
+    )
+    if mutation == "unit":
+        question["resolution_rule"]["unit"] = "bp"
+    else:
+        question["resolution_rule"]["threshold"] = 1.5
+    (store.root / "questions").mkdir(parents=True, exist_ok=True)
+    (store.root / "questions" / f"{question['id']}.json").write_text(
+        json.dumps(question, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    report = verify_all(store)
+    assert report["ok"] is False
+    assert any(check["name"] == "question_document" and not check["ok"] for check in report["reports"][0]["checks"])
+
+
+def test_runtime_resolution_without_evidence_join_fails(tmp_path):
+    target = tmp_path / "g1"
+    shutil.copytree(G1_DATA, target)
+    shutil.rmtree(target / "evidence")
+    report = verify_all(Store.open(target))
+    assert report["ok"] is False
+    assert any("evidence record" in error for error in report["reports"][0]["errors"])

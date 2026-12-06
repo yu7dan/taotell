@@ -131,6 +131,18 @@ def _question_document(raw: dict[str, Any]) -> dict[str, Any]:
         return raw
 
 
+def latest_score_records(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Latest score per miner, ordered by ``computed_at`` then record id."""
+    latest: dict[str, dict[str, Any]] = {}
+    for record in records:
+        hotkey = record["miner_hotkey"]
+        current = latest.get(hotkey)
+        key = (parse_utc(record["computed_at"]), record["id"])
+        if current is None or key > (parse_utc(current["computed_at"]), current["id"]):
+            latest[hotkey] = record
+    return sorted(latest.values(), key=lambda record: record["miner_hotkey"])
+
+
 @dataclass(frozen=True)
 class Store:
     root: Path
@@ -214,7 +226,33 @@ class Store:
 
     def load_scores(self, question_id: str) -> dict[str, Any] | None:
         path = self.scores_path(question_id)
-        return read_sealed(path) if path.exists() else None
+        if path.exists():
+            return read_sealed(path)
+        records = latest_score_records(self.records.records(question_id, {"score"}))
+        if not records:
+            return None
+        scores = records
+        return {
+            "schema": 2,
+            "question_id": question_id,
+            "resolution_id": scores[0].get("resolution_id"),
+            "outcome": scores[0].get("outcome"),
+            "void": False,
+            "computed_at": max(scores, key=lambda row: parse_utc(row["computed_at"]))["computed_at"],
+            "scores": scores,
+            "summary": {
+                "n_scores": len(scores),
+                "n_unrevealed": 0,
+                "mean_brier_bp": sum(int(row["brier_bp"]) for row in scores) // len(scores),
+                "mean_score_bp": sum(int(row["score_bp"]) for row in scores) // len(scores),
+            },
+            "eligibility": [],
+            "excluded": [],
+        }
+
+    def is_question_sealed(self, question_id: str) -> bool:
+        path = self.question_path(question_id)
+        return path.exists() and "sha256" in read_json(path)
 
     def save_record(self, question_id: str, payload: dict[str, Any]) -> str:
         return write_sealed(self.record_path(question_id), payload, overwrite=True)
