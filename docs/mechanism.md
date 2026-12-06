@@ -219,7 +219,10 @@ starts only when at least five miners carry at least 1 TAO each.
 files. Live smoke runs and signed demos write under `data/demo/` with the same
 relative layout (`questions/`, `records/`, `resolutions/`, `scores/`,
 `snapshots/`, `journal.jsonl`). Product/API defaults read only
-`data/questions`; the demo build reads `data/demo`.
+`data/questions`; the demo build reads `data/demo`. Derived evidence joins live
+in `data/evidence/` (and `data/demo/evidence/`), never inside `data/records/`:
+the shared `RecordStore.verify` treats any unjournaled file under `records/` as
+an orphan.
 
 ```sh
 PYTHONPATH=src uv run python -m taotell.mechanism.cli --data data/demo verify --all
