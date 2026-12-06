@@ -7,6 +7,7 @@ the HTTP intake is a real socket on 127.0.0.1.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import json
 import sys
 from dataclasses import dataclass, field
@@ -1269,6 +1270,15 @@ def test_scoring_identity_can_only_come_from_a_chain_port(tmp_path: Path) -> Non
     # frozen rows: mutation is rejected
     with pytest.raises(TypeError):
         identity.rows[0][1][0][1] = "tampered"  # type: ignore[index]
+
+    # dataclasses.replace must not be able to forge rows: _token is init=False,
+    # so the copy is built without it and __post_init__ raises TypeError
+    forged = (("5Hotkey", (("coldkey", "5Cold"), ("alpha_stake_rao", 1))),)
+    with pytest.raises(TypeError):
+        dataclasses.replace(identity, rows=forged)
+    # and the token itself is not an accepted replace() keyword
+    with pytest.raises(ValueError):
+        dataclasses.replace(identity, _token=object())
     # a port for another chain cannot be relabelled
     with pytest.raises(ValueError):
         asyncio.run(
