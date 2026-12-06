@@ -27,6 +27,7 @@ from taotell.subnet.protocol import (
     new_nonce,
     new_submission_id,
 )
+from taotell.subnet.snapshot import Snapshot
 
 T0 = datetime(2026, 12, 14, 12, 0, tzinfo=UTC)
 
@@ -1444,3 +1445,116 @@ def test_price_question_with_submissions_scores_and_joins_evidence(tmp_path: Pat
     joined = json.loads((tmp_path / "evidence" / f"{item['id']}.json").read_text())
     assert joined["resolution_status"] == "finalized"
     assert joined["n_scores"] == 1
+
+
+def test_miner_waits_for_opens_at_before_committing(tmp_path: Path) -> None:
+    """Wave-2 questions must not be committed before their opens_at."""
+    wave2 = question(0)
+    opens = T0 + timedelta(minutes=10)
+    closes = opens + timedelta(minutes=10)
+    wave2.update(
+        {
+            "opens_at": format_utc(opens),
+            "closes_at": format_utc(closes),
+            "reveal_ends_at": format_utc(closes + timedelta(minutes=5)),
+            "resolves_at": format_utc(closes + timedelta(minutes=10)),
+        }
+    )
+    wave2["resolution_anchor"]["at"] = wave2["resolves_at"]
+    write_questions(tmp_path, [wave2])
+    chain = FakeChain(hotkeys={})
+    miner = make_miner(1, tmp_path, "http://127.0.0.1:1", chain)
+
+    early = miner.tick(T0)
+    assert early["actions"] == []
+    assert early["committed"] == 0
+    still_early = miner.tick(opens - timedelta(seconds=1))
+    assert still_early["actions"] == []
+
+    server_chain = FakeChain(hotkeys={})
+    operator = Keypair.create_from_seed(bytes([85]) * 32)
+    validator = make_runtime(tmp_path, server_chain, operator)
+    server = runtime.RuntimeHTTPServer(validator, port=0).start()
+    try:
+        live_miner = make_miner(1, tmp_path, server.url, server_chain)
+        on_time = live_miner.tick(opens + timedelta(seconds=1))
+        assert [action["action"] for action in on_time["actions"]] == ["commit"]
+    finally:
+        server.shutdown()
+
+
+def test_miner_reveals_only_after_the_close(tmp_path: Path) -> None:
+    item = question(0)  # opens T0-5min, closes T0+60s, reveal ends T0+6min
+    write_questions(tmp_path, [item])
+    chain = FakeChain(hotkeys={})
+    operator = Keypair.create_from_seed(bytes([86]) * 32)
+    validator = make_runtime(tmp_path, chain, operator)
+    server = runtime.RuntimeHTTPServer(validator, port=0).start()
+    try:
+        miner = make_miner(1, tmp_path, server.url, chain)
+        assert [a["action"] for a in miner.tick(T0 + timedelta(seconds=10))["actions"]] == ["commit"]
+        # still inside the commit window: no reveal may be sent yet
+        assert miner.tick(T0 + timedelta(seconds=30))["actions"] == []
+        assert miner.tick(T0 + timedelta(seconds=59))["actions"] == []
+        assert [a["action"] for a in miner.tick(T0 + timedelta(seconds=61))["actions"]] == ["reveal"]
+    finally:
+        server.shutdown()
+
+
+def test_miner_ignores_a_price_question_whose_window_has_passed(tmp_path: Path) -> None:
+    item = price_question()  # windows in 2026-12-10..12, candle opens 12-14
+    write_questions(tmp_path, [item])
+    chain = FakeChain(hotkeys={})
+    miner = make_miner(1, tmp_path, "http://127.0.0.1:1", chain)
+    report = miner.tick(T0 + timedelta(days=1))  # after reveal_ends_at
+    assert report["actions"] == []
+    assert report["committed"] == 0
+
+
+def test_two_questions_in_the_same_block_keep_separate_snapshots(tmp_path: Path) -> None:
+    """The wave resolves several questions in one block; snapshots must not collide."""
+    first = question(0)
+    second = question(1)
+    write_questions(tmp_path, [first, second])
+    operator = Keypair.create_from_seed(bytes([87]) * 32)
+
+    class SameBlockChain(FakeChain):
+        async def block_at_or_after(self, moment: str) -> dict[str, Any]:
+            anchor_time = parse_utc(moment)
+            self.block = 900_500  # every question resolves on the same block
+            self.anchors[self.block] = anchor_time
+            return {
+                "chain_id": "test",
+                "block_number": self.block,
+                "block_hash": "0x" + "bd" * 32,
+                "timestamp": format_utc(anchor_time),
+            }
+
+    chain = SameBlockChain(hotkeys={})
+    validator = make_runtime(tmp_path, chain, operator)
+    server = runtime.RuntimeHTTPServer(validator, port=0).start()
+    try:
+        miner = make_miner(0, tmp_path, server.url, chain)
+        miner.tick(T0 + timedelta(seconds=10))
+        miner.tick(T0 + timedelta(seconds=70))
+        report = validator.tick(T0 + timedelta(minutes=30))
+    finally:
+        server.shutdown()
+    assert report["errors"] == [], report["errors"]
+    assert report["finalized"] == 2
+
+    paths = set()
+    for item in (first, second):
+        resolution = validator.services[item["id"]].finalized_resolution()
+        reference = resolution["source_snapshot"]
+        path = Path(reference["path"])
+        assert path.exists()
+        assert item["id"] in path.name  # per-question, not just the block number
+        snapshot = Snapshot.load(path)
+        snapshot.check(reference)  # the recorded sha256/state_hash still match
+        paths.add(reference["path"])
+    assert len(paths) == 2
+    assert validator.store.verify()["ok"] is True
+    # both questions scored the miner
+    assert len(validator.services[first["id"]].store.records(first["id"], {"score"})) == 1
+    assert len(validator.services[second["id"]].store.records(second["id"], {"score"})) == 1
