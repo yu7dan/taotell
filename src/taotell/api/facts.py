@@ -179,7 +179,14 @@ LIMITS: list[str] = [
 SOURCES: list[dict[str, str]] = [
     {"name": "Settlement", "detail": "A pinned chain block state, or a closed Gate.io daily candle."},
     {"name": "Scoring", "detail": "Brier score per question, 1 - Brier as the question score."},
-    {"name": "Weights", "detail": "Time-decayed score average; eligible from 5 finalized questions."},
+    {
+        "name": "Weights",
+        "detail": (
+            "Stake-weighted, time-decayed score; eligible from 5 finalized questions. "
+            "Raw weight = (decayed score - 5000 bp) x sqrt(stake): a zero-stake hotkey adds "
+            "no weight, and one coldkey is capped at 2000 bp."
+        ),
+    },
     {"name": "Records", "detail": "Every commit, reveal, resolution and score has a hash and is append-only."},
 ]
 
