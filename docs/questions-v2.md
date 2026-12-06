@@ -55,13 +55,14 @@ daily candle; nothing is copied from the old 12/04 scan.
 
 ### Settlement window for G3
 
-The contract default dispute window is 24 hours. The G3 settlement runs for
-wave 1 and wave 2 use `--dispute-window-hours 2`, so a chain question resolving
-at 2026-12-24T00:00:00Z is `finalized` by 02:00Z and G3 stays on 12/24; the
-same choice makes wave 2 finalized by 2026-12-31T02:00:00Z. This is a deliberate
-run parameter, not a claim that the default is 48 hours or that scores appear
-before finalization. If a dispute is expected, drop the override and wait the
-full 24 hours.
+The contract default dispute window is 24 hours. If the settlement run happens,
+wave 1 and wave 2 are planned to use `--dispute-window-hours 2`, which would
+finalize a chain question resolving at 2026-12-24T00:00:00Z by 02:00Z and keep
+G3 on 12/24; the same choice would finalize wave 2 by 2026-12-31T02:00:00Z.
+This is a planned run parameter, not a claim that the run has already happened,
+that the default is 48 hours, or that scores appear before finalization. As of
+this document no settlement artifact exists; if a dispute is expected, drop the
+override and wait the full 24 hours.
 
 
 
@@ -104,7 +105,7 @@ No floats are stored anywhere (v2 invariant 3).
 
 ## 4. Pinned blocks: baseline and settlement
 
-**Baseline block (one for all ten questions).** `9659014` on mainnet finney,
+**Baseline block (one for all twenty questions).** `9659014` on mainnet finney,
 hash `0x4d0d…fdbc`, captured 2026-12-05T23:15:59Z. The artifact stores
 integer-only selector values for all eight netuids, plus one closed Gate.io
 candle per price pair. Rebuild command (block pinned, so it is reproducible):
@@ -198,9 +199,9 @@ the Gate.io daily candle row (`["time", "quote_volume", "close", ...]`), and
 Worked example, TAO_USDT candle opening 2026-12-04T00:00:00Z: close `143.4` →
 `14_340_000_000` e8.
 
-## 6. The ten questions
+## 6. The twenty questions
 
-All ten share opens/closes/reveal times from §2. "Baseline" is the value at
+Wave 1 shares the §2 wave-1 times; wave 2 uses the §2 wave-2 times. "Baseline" is the value at
 block 9659014; "baseline result" is the v2 settler run against that block.
 
 | # | id | selector (pallet::item, netuid) | baseline block | rule | unit | threshold | baseline | baseline result |
@@ -405,7 +406,7 @@ btcusdt-close-48000-20270101        VOID exchange_candle_missing
 
 Question files are plain schema-2 JSON, not v1 sealed artifacts; they are
 validated and settled by `questions-v2`. The official registry directory has
-exactly ten files. Signed live/demo artifacts live under `data/demo/` and are
+exactly twenty files. Signed live/demo artifacts live under `data/demo/` and are
 verified separately with `--data data/demo verify --all`. The archived v1 demo
 under `data/archive/v1` still verifies with
 `--data data/archive/v1 verify --all`.
@@ -414,7 +415,7 @@ Tests:
 
 ```sh
 PYTHONPATH=src python -m pytest tests/mechanism/test_questions_v2.py tests/mechanism/test_baseline_v2.py -q
-# 162 passed: full suite
+# 292 passed, 1 skipped: full suite
 uv run pytest -q
 ```
 
@@ -456,7 +457,7 @@ implemented in `docs/interfaces.md` or the v1 pipeline yet.
 ## 9. Not in this change
 
 - No rewrite of the v1 commit/reveal/scoring pipeline to v2 fixed point,
-  signatures, or record envelopes. The ten questions are a registry + baseline
+  signatures, or record envelopes. The twenty questions are a registry + baseline
   + settlement-selector deliverable; v2 scoring is the next mechanism task.
 - No edits to `docs/interfaces.md`, `docs/questions.md`, `web/`, or
   `subnet/`.
