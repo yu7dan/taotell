@@ -1,0 +1,18 @@
+{
+  "created_at": "2026-12-06T05:36:43.010154Z",
+  "id": "sha256:d1f560b07a2cc7bab390dc1b74bd1ae5d6cc77779a6edc0c227cbbbc8a15277a",
+  "miner_hotkey": "5CXVTXATcbUEkD7qaAc7E5JhBPHDVftd8uYsDm3HzeUcWdfN",
+  "nonce": "f7d9b977a4b5dcb6ede728af5b34ea5c4048a0a231fb997e104a716cfcbbd913",
+  "probability_bp": 8000,
+  "question_id": "g1-netuid674-uids-20261206T053722Z",
+  "reason": "UID count grows with every registration",
+  "schema": 2,
+  "signature": {
+    "payload_sha256": "sha256:36da943979bb4ddccc74fa9e246d9de6a5d667d5488684afc04a6c548771d031",
+    "scheme": "sr25519",
+    "signature_hex": "0x5c98825f717acaf15cbbc80e5cccd49d27cbff2880a7129eccf07629a1bd7f53203df3b9b611ac1d670a59ce44ee865a8e072f40f130402000f5b2bf38c60481",
+    "signer_hotkey": "5CXVTXATcbUEkD7qaAc7E5JhBPHDVftd8uYsDm3HzeUcWdfN"
+  },
+  "submission_id": "de7852b144b94e00a45f06b6c2d0242f",
+  "type": "reveal"
+}

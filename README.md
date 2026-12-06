@@ -47,6 +47,23 @@ reviews/         independent review reports
 - [Demo script](docs/demo-script.md)
 - [Decisions](docs/decisions.md)
 
+## Quickstart
+
+```bash
+uv venv && source .venv/bin/activate
+uv pip install -e .           # bittensor 11.3.8 + python-socks (SOCKS proxy support)
+uv run pytest src/taotell/subnet/tests   # protocol, scoring, end-to-end records
+
+# read-only: current testnet head, wallet balance, registration costs
+uv run python scripts/g1/01-connect.py --network test --wallet-name taotell --hotkey validator
+```
+
+`python-socks[asyncio]` is a hard dependency here: bittensor connects through
+`websockets`, and a SOCKS system proxy (Clash and friends) fails with
+`connecting through a SOCKS proxy requires python-socks` without it.
+
 ## Development
 
-P0 contains docs and directory skeletons only. Code, dependencies, and commands are added by the core, mechanism, and product workstreams after P0 freeze.
+Specs are frozen in `docs/interfaces.md` (contract v2). The subnet runtime lives
+in `src/taotell/subnet/`; G1 evidence and its re-runnable scripts are in
+`docs/evidence/g1.md` and `scripts/g1/`.
