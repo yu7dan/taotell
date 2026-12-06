@@ -44,8 +44,13 @@ newest record time in the store, not the time of the request.
 
 `--static-api` is what writes `web/api/`. Without it the pages are still built and
 `web/api/` is left untouched. Build from the store you intend to publish; the
-committed `web/` in `product` is built from an empty `data/` and therefore shows
-the honest empty state.
+committed `web/` on `main` is pinned at `2026-12-06T00:00:00Z` and therefore
+shows the honest pre-open state (20 scheduled questions, zero records). Build
+without `--now` before a deploy so the lifecycle status follows the clock.
+
+The site is a snapshot, not a live view. During the live waves, rebuild and
+redeploy after every settlement (at least daily) so the board, question statuses
+and the frozen `web/api/` are current.
 
 For a labelled, non-production build (fixtures, screenshots) add
 `--label "SYNTHETIC FIXTURE"`; the banner is part of the page.
