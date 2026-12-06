@@ -1,0 +1,23 @@
+{
+  "brier_bp": 1936,
+  "chain_id": "mainnet",
+  "computed_at": "2026-12-06T09:06:23.200478Z",
+  "id": "sha256:8d6146e98efd5bb722c7f92127b8073eba59a831ab0a0c6145c78ac6ff008ad3",
+  "miner_hotkey": "5HNJ5LzMfrn4AyNmMLiuNQ6dQmGa9nSqBJpenrvzUPLUDxXG",
+  "outcome": 0,
+  "probability_bp": 4400,
+  "question_id": "g2-mainnet18-emission-20261206",
+  "resolution_id": "sha256:58dffc9bdb77ca71a816192a43ae717fb989a55ebee885400836f9a13d6e4b34",
+  "schema": 2,
+  "score_bp": 8064,
+  "signature": {
+    "payload_sha256": "sha256:0b7d04ca34b76dec60d0797da44d154581565dc548867ab691254b7fddcfd49f",
+    "scheme": "sr25519",
+    "signature_hex": "0x5e21564931e5ead98b76d3aec10017dfcba5e8b5d931ff70cb0853c391cd68474472c71a405e9d5fc79a2c6f3d1ab5ede1441a5618863fa8a55eaa07860ef786",
+    "signer_hotkey": "5GYZJnTTe9FikD9xnpARDhdJFGNeap3KaU5U4pjJvCTEjohn"
+  },
+  "stake_rao": "49200274560",
+  "supersedes": null,
+  "type": "score",
+  "weight_bp": 0
+}

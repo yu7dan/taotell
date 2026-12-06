@@ -1,0 +1,43 @@
+{
+  "id": "g2-netuid674-uids-5-20261206",
+  "schema": 2,
+  "title": "Will netuid 674 have at least 5 registered UIDs at 2026-12-06T09:04:40Z?",
+  "category": "subnet-growth",
+  "status": "open",
+  "opens_at": "2026-12-06T09:00:46Z",
+  "closes_at": "2026-12-06T09:02:16Z",
+  "reveal_ends_at": "2026-12-06T09:03:16Z",
+  "resolves_at": "2026-12-06T09:04:40Z",
+  "resolution_source": {
+    "kind": "chain",
+    "chain_id": "test",
+    "pallet": "SubtensorModule",
+    "item": "SubnetworkN",
+    "netuid": 674
+  },
+  "resolution_anchor": {
+    "kind": "block_time",
+    "chain_id": "test",
+    "at": "2026-12-06T09:04:40Z",
+    "selection": "first_block_at_or_after"
+  },
+  "resolution_rule": {
+    "kind": "threshold",
+    "unit": "uids",
+    "op": ">=",
+    "threshold": 5
+  },
+  "void_conditions": [
+    {
+      "kind": "netuid_missing",
+      "netuid": 674,
+      "at": "anchor"
+    },
+    {
+      "kind": "storage_item_missing",
+      "item": "SubnetworkN",
+      "netuid": 674,
+      "at": "anchor"
+    }
+  ]
+}

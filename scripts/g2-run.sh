@@ -34,6 +34,12 @@ done
 PY=".venv/bin/python"
 rm -rf "$DATA"
 mkdir -p "$DATA/questions"
+# the pinned mainnet baseline gives the bootstrap miners their prior; keep a
+# copy inside the run's data dir so the evidence is self-contained
+if [ -f data/baselines/mainnet/9659014.json ]; then
+  mkdir -p "$DATA/baselines/mainnet"
+  cp data/baselines/mainnet/9659014.json "$DATA/baselines/mainnet/9659014.json"
+fi
 
 G2_MAINNET_FORMULA="$MAINNET_FORMULA" "$PY" - "$DATA" "$NETUID" >/tmp/g2-question-ids.txt <<'PY'
 import json, os, sys

@@ -1,0 +1,21 @@
+{
+  "anchor": "validator_log",
+  "chain_id": "mainnet",
+  "commit": "sha256:ea2872af2a58da644f9a5b78bf7ad0b3b5ee27cda7f8043cc4312184ec26df6f",
+  "created_at": "2026-12-06T09:01:01.148633Z",
+  "id": "sha256:aed0bc910a0addf4caa3467d2ad704bad47997471f5178270e68bd3432813631",
+  "miner_hotkey": "5HNJ5LzMfrn4AyNmMLiuNQ6dQmGa9nSqBJpenrvzUPLUDxXG",
+  "question_id": "g2-mainnet18-emission-20261206",
+  "replaces_id": null,
+  "schema": 2,
+  "signature": {
+    "payload_sha256": "sha256:7991db62fdb586d20d7c5205e278339bb88457d76a1460f1afccf7a9e87556a4",
+    "scheme": "sr25519",
+    "signature_hex": "0xfe675c5eb40a4a5995fabe8edd4b92a8b3716590fc1edd2509ad6561c5d99e5be5e49efd9e68340effd39c3c636addff1af14851c48ef10cc0ab042afea8af8d",
+    "signer_hotkey": "5HNJ5LzMfrn4AyNmMLiuNQ6dQmGa9nSqBJpenrvzUPLUDxXG"
+  },
+  "submission_id": "11bf52e14cbaa8226a227be3892715fc",
+  "tx_hash": null,
+  "type": "commit",
+  "version": 1
+}

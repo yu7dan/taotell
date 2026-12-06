@@ -1,0 +1,18 @@
+{
+  "created_at": "2026-12-06T09:02:16.416871Z",
+  "id": "sha256:f799d376df40017249668fdffb5da200ff8d76b767996c99dfbfb730b3da1002",
+  "miner_hotkey": "5CXVTXATcbUEkD7qaAc7E5JhBPHDVftd8uYsDm3HzeUcWdfN",
+  "nonce": "39c065f430d833f16cb81ccc4c7f526f5c2b25a59d90d7cbbaa91419accd3b2f",
+  "probability_bp": 4000,
+  "question_id": "g2-mainnet18-emission-20261206",
+  "reason": "baseline logistic + seeded noise",
+  "schema": 2,
+  "signature": {
+    "payload_sha256": "sha256:7d366d1d66b661d6e2785914164ba8b1e54809d1b77b4a00782f578c2488b2a3",
+    "scheme": "sr25519",
+    "signature_hex": "0x5ae16c4a14a7a23e642c29086187e5a0c92584e8656d79879565c204ca80ba5265a80a9997dcaadd384a47a864f54ad77a63f80837ae5c1394c3eb6ccd497a84",
+    "signer_hotkey": "5CXVTXATcbUEkD7qaAc7E5JhBPHDVftd8uYsDm3HzeUcWdfN"
+  },
+  "submission_id": "eac83f267ad78889f304b2ae5d980ff7",
+  "type": "reveal"
+}
