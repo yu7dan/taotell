@@ -495,6 +495,7 @@ class ValidatorService:
         # Score rows are written with the weight that the frozen §6 rule assigns
         # once this question is included (aggregate over every finalized
         # question in the store, so eligibility is real, not per question).
+        rows = [row for row in rows if row[0]["miner_hotkey"] in metagraph]
         written: list[dict[str, Any]] = []
         for commit, _reveal, probability_bp, brier in rows:
             hotkey = commit["miner_hotkey"]

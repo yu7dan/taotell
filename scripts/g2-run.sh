@@ -150,21 +150,24 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "waiting for five finalized questions and one weight push"
+EXPECTED=$((5 + MAINNET_FORMULA))
+echo "waiting for $EXPECTED finalized questions and a settled weight push"
 for _ in $(seq 1 900); do
   sleep 2
-  if "$PY" - "$DATA" <<'PY'
+  if "$PY" - "$DATA" "$EXPECTED" <<'PYCHECK'
 import json, sys
 from pathlib import Path
-data = Path(sys.argv[1])
+data, expected = Path(sys.argv[1]), int(sys.argv[2])
 heartbeat = data / "runtime" / "validator.json"
-weights = data / "runtime" / "weights.json"
-if not heartbeat.exists() or not weights.exists():
+if not heartbeat.exists():
     raise SystemExit(1)
 payload = json.loads(heartbeat.read_text())
-pushed = json.loads(weights.read_text())
-raise SystemExit(0 if payload["questions"]["finalized"] >= 5 and pushed.get("result") else 1)
-PY
+weights = data / "runtime" / "weights.json"
+settled = weights.exists() and bool(json.loads(weights.read_text()).get("result"))
+reason = (payload.get("weights") or {}).get("reason")
+waiting = reason in {"pending_reveal", "already revealed on chain"}
+raise SystemExit(0 if payload["questions"]["finalized"] >= expected and (settled or waiting) else 1)
+PYCHECK
   then
     break
   fi
@@ -184,7 +187,8 @@ from taotell.subnet.chain import SubnetChain
 data = Path(sys.argv[1])
 netuid = int(sys.argv[2])
 wait = float(sys.argv[3])
-record = json.loads((data / "runtime" / "weights.json").read_text())
+weights_file = data / "runtime" / "weights.json"
+record = json.loads(weights_file.read_text()) if weights_file.exists() else {}
 
 deadline = time.time() + wait
 row = {}
