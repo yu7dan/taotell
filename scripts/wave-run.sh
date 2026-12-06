@@ -66,7 +66,11 @@ MINERS=(
 now_iso() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
 LOCK="$RUNTIME/.wave.lock"
-LOCK_STALE_SECONDS=120
+# A lock whose holder is provably gone may be reclaimed only after this grace;
+# a live holder is never reclaimed, no matter how old the lock is.
+LOCK_STALE_SECONDS=30
+GROUP_TERM_GRACE_SECONDS=30
+GROUP_KILL_GRACE_SECONDS=10
 
 lock_age_seconds() {
   # mtime of the lock directory; 0 when it cannot be read
@@ -81,24 +85,38 @@ lock_holder_pid() {
   cut -d'|' -f1 "$LOCK/holder" 2>/dev/null
 }
 
+lock_holder_lstart() {
+  cut -d'|' -f2- "$LOCK/holder" 2>/dev/null
+}
+
 lock_is_stale() {
-  # stale when the holder pid is gone, or the lock is older than the grace
-  # window (a start takes <10s and a stop at most ~40s)
-  local holder age
+  # A live holder always wins, even if the lock is old: a stop can legitimately
+  # hold the lock for a minute, and reclaiming it would let a second supervisor
+  # start. lstart guards against PID reuse. Only a provably dead/missing holder
+  # (or a reused PID) older than the short grace is reclaimed.
+  local holder holder_lstart current_lstart age
   holder="$(lock_holder_pid)"
+  holder_lstart="$(lock_holder_lstart)"
   age="$(lock_age_seconds)"
-  if [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null; then
+
+  if [ -n "$holder" ] && kill -0 "$holder" 2>/dev/null; then
+    current_lstart="$(lstart_of_pid "$holder")"
+    if [ -n "$holder_lstart" ] && [ "$holder_lstart" = "$current_lstart" ]; then
+      echo "lock is held by live process $holder (age ${age}s); respecting it" >&2
+      return 1
+    fi
+    echo "stale lock: pid $holder was reused (lstart mismatch)" >&2
+  elif [ -n "$holder" ]; then
     echo "stale lock: holder pid $holder is not running" >&2
-    return 0
+  else
+    echo "stale lock: no holder recorded" >&2
   fi
+
   if [ "${age:-0}" -gt "$LOCK_STALE_SECONDS" ]; then
-    echo "stale lock: age ${age}s > ${LOCK_STALE_SECONDS}s" >&2
+    echo "stale lock: age ${age}s > ${LOCK_STALE_SECONDS}s grace" >&2
     return 0
   fi
-  if [ -z "$holder" ] && [ "${age:-0}" -eq 0 ]; then
-    # a lock with no holder that we cannot age is treated as busy
-    return 1
-  fi
+  echo "lock without a live holder is fresh (age ${age}s); treating as in progress" >&2
   return 1
 }
 
@@ -201,10 +219,42 @@ marker_for() {
 }
 
 wait_gone() {
-  # wait up to 30s for a pid to disappear
+  # wait up to N seconds for a single pid to disappear
   local pid="$1" limit="${2:-30}"
   for _ in $(seq 1 "$limit"); do
     kill -0 "$pid" 2>/dev/null || return 0
+    sleep 1
+  done
+  return 1
+}
+
+group_alive() {
+  local pid="$1"
+  [ -n "$pid" ] || return 1
+  kill -0 -- "-$pid" 2>/dev/null
+}
+
+wait_group_gone() {
+  local pid="$1" limit="${2:-30}"
+  for _ in $(seq 1 "$limit"); do
+    group_alive "$pid" || return 0
+    sleep 1
+  done
+  return 1
+}
+
+# wait until none of the named components' process groups is alive
+wait_all_groups_gone() {
+  local limit="$1" name pid any
+  shift
+  local -a names=("$@")
+  for _ in $(seq 1 "$limit"); do
+    any=0
+    for name in "${names[@]}"; do
+      pid="$(pid_of "$PIDS/$name.pid")" || continue
+      if group_alive "$pid"; then any=1; break; fi
+    done
+    [ "$any" -eq 0 ] && return 0
     sleep 1
   done
   return 1
@@ -223,7 +273,11 @@ start_component() {
   esac
   rm -f "$pid_file" "$caff_file"
   component_argv "$name" "$wallet" "$hotkey" "$seed"
-  nohup "${CMD[@]}" >>"$log_file" 2>&1 &
+  # macOS has no setsid(1): a tiny python wrapper starts the component in a new
+  # session, so the recorded pid is the group leader and stop can signal the
+  # whole group (a shell stub's background children included).
+  nohup /usr/bin/python3 -c 'import os,sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' \
+    "${CMD[@]}" >>"$log_file" 2>&1 &
   local pid=$!
   write_pid_file "$pid_file" "$pid" "$(marker_for "$name")"
   if [ "$CAFFEINATE" = "1" ] && command -v caffeinate >/dev/null 2>&1; then
@@ -235,52 +289,44 @@ start_component() {
   echo "$name started (pid $pid, log $log_file)"
 }
 
-# Signal every component first, then wait for each: a component that ignores TERM
-# costs one grace period in total, not one per component.
-signal_component() {
-  local name="$1"
-  local pid
-  pid_identity "$PIDS/$name.pid"
-  [ $? -eq 0 ] || return 0
-  pid="$(pid_of "$PIDS/$name.pid")"
-  if kill -TERM "$pid" 2>/dev/null; then
-    # remember that we signalled it, so a fast exit is reported as stopped
+# Signal a whole component process group. Identity is checked by the caller
+# first, so a reused pid can never be signalled.
+signal_group() {
+  local name="$1" sig="$2" pid
+  pid="$(pid_of "$PIDS/$name.pid")" || return 0
+  if kill -"$sig" -- "-$pid" 2>/dev/null; then
     : >"$PIDS/$name.signalled"
+    return 0
   fi
+  # a leader without a group (older pid file / different launch) still gets it
+  kill -"$sig" "$pid" 2>/dev/null && : >"$PIDS/$name.signalled"
+  return 0
 }
 
-stop_component() {
+# Final bookkeeping for one component after the TERM/KILL phases: verify the
+# whole group is gone, stop its caffeinate watcher, drop the files, report.
+finish_component() {
   local name="$1"
   local pid_file="$PIDS/$name.pid"
   local caff_file="$PIDS/caffeinate-$name.pid"
-  local pid caff
+  local signalled=0 pid caff
+  [ -f "$PIDS/$name.signalled" ] && signalled=1
 
   pid_identity "$pid_file"
   local identity=$?
+  pid="$(pid_of "$pid_file")" || pid=""
+
   if [ "$identity" -eq 2 ]; then
-    pid="$(pid_of "$pid_file")"
     echo "$name: pid $pid is not the recorded process (lstart/command mismatch); refusing to kill, removing stale file" >&2
-    rm -f "$pid_file" "$caff_file"
+    rm -f "$pid_file" "$caff_file" "$PIDS/$name.signalled"
     return 1
   fi
-  if [ "$identity" -ne 0 ]; then
-    local signalled=0
-    [ -f "$PIDS/$name.signalled" ] && signalled=1
-    rm -f "$pid_file" "$caff_file" "$PIDS/$name.signalled"
-    if [ "$signalled" -eq 1 ]; then
-      echo "$name stopped"
-    else
-      echo "$name not running"
-    fi
-    return 0
-  fi
-  pid="$(pid_of "$pid_file")"
 
-  if kill -0 "$pid" 2>/dev/null; then
-    if ! wait_gone "$pid" 30; then
-      echo "$name did not exit on TERM, sending KILL" >&2
-      kill -KILL "$pid" 2>/dev/null
-      wait_gone "$pid" 10 || true
+  if [ -n "$pid" ] && group_alive "$pid"; then
+    kill -KILL -- "-$pid" 2>/dev/null
+    if ! wait_group_gone "$pid" 5; then
+      echo "$name FAILED to stop (process group $pid still alive)" >&2
+      return 1
     fi
   fi
 
@@ -293,11 +339,16 @@ stop_component() {
   fi
   rm -f "$pid_file" "$caff_file" "$PIDS/$name.signalled"
 
-  if kill -0 "$pid" 2>/dev/null; then
-    echo "$name FAILED to stop (pid $pid still alive)" >&2
+  if [ -n "$pid" ] && group_alive "$pid"; then
+    echo "$name FAILED to stop (process group $pid still alive)" >&2
     return 1
   fi
-  echo "$name stopped (pid $pid)"
+  if [ "$signalled" -eq 1 ] || [ "$identity" -eq 0 ]; then
+    echo "$name stopped"
+  else
+    echo "$name not running"
+  fi
+  return 0
 }
 
 status_component() {
@@ -338,11 +389,31 @@ case "$ACTION" in
     mkdir -p "$RUNTIME"
     acquire_lock || exit 1
     rc=0
-    for name in miner-3 miner-2 miner-1 validator; do
-      signal_component "$name"
+    names=(validator miner-1 miner-2 miner-3)
+    # identity first: never signal a pid that is not the recorded process
+    for name in "${names[@]}"; do
+      pid_identity "$PIDS/$name.pid"
+      if [ $? -eq 2 ]; then
+        echo "$name: pid $(pid_of "$PIDS/$name.pid") is not the recorded process; refusing to kill" >&2
+        rm -f "$PIDS/$name.pid" "$PIDS/caffeinate-$name.pid" "$PIDS/$name.signalled"
+        rc=1
+      fi
     done
-    for name in miner-3 miner-2 miner-1 validator; do
-      stop_component "$name" || rc=1
+    # TERM every group, wait once, then KILL whatever survives, wait once
+    for name in "${names[@]}"; do
+      pid_identity "$PIDS/$name.pid" && signal_group "$name" TERM
+    done
+    wait_all_groups_gone "$GROUP_TERM_GRACE_SECONDS" "${names[@]}" || true
+    for name in "${names[@]}"; do
+      pid="$(pid_of "$PIDS/$name.pid")" || continue
+      if group_alive "$pid"; then
+        echo "$name did not exit on TERM, sending KILL to its group" >&2
+        signal_group "$name" KILL
+      fi
+    done
+    wait_all_groups_gone "$GROUP_KILL_GRACE_SECONDS" "${names[@]}" || true
+    for name in "${names[@]}"; do
+      finish_component "$name" || rc=1
     done
     echo "[$(now_iso)] wave stop" >>"$LOGS/supervisor.log" 2>/dev/null || true
     # final check: no component pid files left behind

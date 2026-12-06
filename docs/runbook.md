@@ -175,9 +175,14 @@ weights).
   kill, removes the stale file and exits 1. Run `start` again.
 - Two supervisors at once: `start`/`stop` take an atomic mkdir lock
   (`data/runtime/.wave.lock`, holding `pid|lstart`); the second one exits 1
-  instead of double-running. A lock left by a killed process is recovered
-  automatically when its holder pid is dead or the lock is older than 120s
-  (start <10s, stop <40s); otherwise it is respected.
+  instead of double-running. A live holder always wins, however old the lock is
+  (a stop can hold it for ~40s); a lock is reclaimed only when the holder pid is
+  gone — or the pid was reused, detected via `lstart` — and the lock is older
+  than the 30s grace.
+- Components run in their own process group (a small `setsid` wrapper, since
+  macOS has no `setsid(1)`); `stop` signals the group, waits once for all four
+  groups (30s), then sends KILL to survivors and waits once more (10s). A stub
+  with a background child (`sleep & wait`) leaves nothing behind.
 - Weight commit pending: leave it; a new commit would reset the reveal. The
   runtime skips while pending.
 - NetUID deregistered or the subnet unreachable: stop and re-evaluate; do not
