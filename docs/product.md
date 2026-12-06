@@ -134,6 +134,8 @@ Exception: `resolving` longer than 2 hours → `void`, handled by `void_conditio
 - per-question Brier: `(p - outcome)^2`, `outcome ∈ {0,1}`
 - per-question score: `1 - Brier` (0 to 1)
 - total: time-decayed weighted average
+- weight = calibration × sqrt(stake): `raw_weight = max(0, (decayed_score_bp - 5000) × isqrt(stake_tao))`.
+  A zero-stake hotkey adds no weight (equal weights only if every eligible miner is at zero), and one coldkey is capped at 2000 bp.
 - leaderboard threshold: at least N questions (v1: 5)
 - versioned commits: each re-commit before `closes_at` is a new version; only the latest version is revealed and scored
 

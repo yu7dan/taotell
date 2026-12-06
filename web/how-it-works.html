@@ -40,7 +40,7 @@
 
     <div class="card">
       <h2>Where the numbers come from</h2>
-      <dl class="kv"><dt>Settlement</dt><dd>A pinned chain block state, or a closed Gate.io daily candle.</dd><dt>Scoring</dt><dd>Brier score per question, 1 - Brier as the question score.</dd><dt>Weights</dt><dd>Time-decayed score average; eligible from 5 finalized questions.</dd><dt>Records</dt><dd>Every commit, reveal, resolution and score has a hash and is append-only.</dd></dl>
+      <dl class="kv"><dt>Settlement</dt><dd>A pinned chain block state, or a closed Gate.io daily candle.</dd><dt>Scoring</dt><dd>Brier score per question, 1 - Brier as the question score.</dd><dt>Weights</dt><dd>Stake-weighted, time-decayed score; eligible from 5 finalized questions. Raw weight = (decayed score - 5000 bp) x sqrt(stake): a zero-stake hotkey adds no weight, and one coldkey is capped at 2000 bp.</dd><dt>Records</dt><dd>Every commit, reveal, resolution and score has a hash and is append-only.</dd></dl>
     </div>
   </div>
 

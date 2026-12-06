@@ -199,3 +199,22 @@ def test_committed_attack_results_are_published_and_honest() -> None:
     assert statuses["sybil"] == "pass"
     assert sum(1 for status in statuses.values() if status == "pass") == 6
     assert path.is_file()
+
+
+def test_weights_copy_names_stake_and_the_coldkey_cap() -> None:
+    """The Weights row must not read as calibration only."""
+    from taotell.api import render
+
+    view = views.mechanism_view(Dataset.load(REPO_ROOT / "data", now="2026-12-06T00:00:00Z"))
+    weights = next(source for source in view["sources"] if source["name"] == "Weights")
+    detail = weights["detail"]
+    assert "stake" in detail.lower()
+    assert "zero-stake hotkey adds no weight" in detail
+    assert "one coldkey is capped at 2000 bp" in detail
+    assert "sqrt(stake)" in detail
+    assert "Time-decayed score average" not in detail
+
+    html = render.render_how(view, generated="2026-12-06T00:00:00Z")
+    assert "zero-stake hotkey adds no weight" in html
+    assert "one coldkey is capped at 2000 bp" in html
+    assert "Raw weight = (decayed score - 5000 bp) x sqrt(stake)" in html
