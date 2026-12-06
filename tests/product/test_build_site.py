@@ -291,3 +291,49 @@ def test_hero_heading_is_a_headline(tmp_path: Path, settled_data: Path) -> None:
     assert "max-width: 900px" in hero
     # no smaller override may shrink the hero on narrow screens
     assert ".lead h1 { font-size" not in css
+
+
+def test_attack_results_are_rendered_when_published(tmp_path: Path, settled_data: Path) -> None:
+    from .conftest import write_json
+
+    write_json(
+        settled_data / "attacks" / "results.json",
+        {
+            "generated_at": "2026-12-06T00:52:03Z",
+            "checks": [
+                {
+                    "name": "honest",
+                    "status": "pass",
+                    "simulated": True,
+                    "summary": "3 bootstrap miners.",
+                    "evidence": "data/attacks/honest.json",
+                },
+                {
+                    "name": "sybil",
+                    "status": "pending_core_fix",
+                    "simulated": True,
+                    "summary": "10 hotkeys share one coldkey.",
+                    "evidence": "data/attacks/sybil.json",
+                },
+            ],
+        },
+    )
+    out = tmp_path / "web"
+    build_site.build(settled_data, out, now="2026-12-19T13:00:00Z")
+    how = (out / "how-it-works.html").read_text(encoding="utf-8")
+    assert 'pill pill-pass">Pass' in how
+    assert 'pill pill-pendingcorefix">Pending core fix' in how
+    assert "simulated" in how
+    assert "data/attacks/honest.json" in how
+    assert "Results read from" in how
+    assert "2026-12-06T00:52:03Z" in how
+    assert "not run" not in how
+
+
+def test_attack_checks_stay_not_run_without_results(tmp_path: Path, settled_data: Path) -> None:
+    out = tmp_path / "web"
+    build_site.build(settled_data, out, now="2026-12-19T13:00:00Z")
+    how = (out / "how-it-works.html").read_text(encoding="utf-8")
+    assert how.count('pill pill-notrun">not run') == 7
+    assert "results.json is absent" in how
+    assert "Pass<" not in how

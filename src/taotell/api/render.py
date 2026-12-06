@@ -120,18 +120,11 @@ def render_board(view: dict[str, Any], *, generated: str, banner: str | None = N
                 return "1 miner"
             return f"{row['participants']} miners"
 
-        def when_label(row: dict[str, Any]) -> str:
-            # A scheduled question has no activity yet; its open time is the
-            # useful fact, not the word "scheduled".
-            if row["status"] == "scheduled":
-                return row["status_label"]
-            return f"Closes {row['closes_at']}"
-
         body_rows = "".join(
             f"""<a class="qrow" href="{prefix}questions/{esc(row['id'])}.html">
   <div class="qrow-main">
     <div class="qrow-title">{esc(row['title'])}</div>
-    <div class="qrow-meta"><span class="chip">{esc(row['category_label'])}</span><span>{esc(when_label(row))}</span><span>{participants_label(row)}</span></div>
+    <div class="qrow-meta"><span class="chip">{esc(row['category_label'])}</span><span>Closes {esc(row['closes_at'])}</span><span>{participants_label(row)}</span></div>
   </div>
   <div class="qrow-prob"><span class="prob">{esc(row['consensus_pct'])}</span><span class="prob-cap">{'consensus' if row['participants'] else 'no consensus'}</span></div>
   <div class="qrow-status"><span class="status status-{esc(row['status'])}">{esc(row['status_label'])}</span></div>
@@ -594,19 +587,44 @@ def render_how(view: dict[str, Any], *, generated: str, banner: str | None = Non
         for step in view["steps"]
     )
 
+    def pill_slug(check: dict[str, Any]) -> str:
+        return str(check.get("status_label") or "not run").lower().replace(" ", "")
+
+    def evidence_note(check: dict[str, Any]) -> str:
+        if not check.get("evidence"):
+            return ""
+        return f'<br><span class="muted small">evidence {esc(check["evidence"])}</span>'
+
     check_rows = "".join(
-        f"<tr><td data-label=\"Check\">{esc(check['name'])}</td>"
-        f"<td data-label=\"Status\"><span class=\"pill pill-{esc(check.get('status', 'not run').replace(' ', ''))}\">"
-        f"{esc(check.get('status', 'not run'))}</span></td>"
-        f"<td data-label=\"What it means\">{esc(check.get('detail', ''))}</td></tr>"
+        f"<tr><td data-label=\"Check\">{esc(check['name'])}"
+        + (' <span class="muted small">simulated</span>' if check.get("simulated") else "")
+        + "</td>"
+        f"<td data-label=\"Status\"><span class=\"pill pill-{esc(pill_slug(check))}\">"
+        f"{esc(check.get('status_label') or 'not run')}</span></td>"
+        f"<td data-label=\"What it means\">{esc(check.get('summary') or '')}{evidence_note(check)}</td></tr>"
         for check in view["attack_checks"]
     )
+    if view.get("attacks_source"):
+        results_note = (
+            f'<p class="note">Results read from <code>{esc(view["attacks_source"])}</code>'
+            + (f' (generated {esc(view["attacks_generated_at"])})' if view.get("attacks_generated_at") else "")
+            + ". A Pass is a recorded harness result; Fail, Not implemented and Pending core fix are "
+            "published as they are. Checks marked simulated used synthetic keys.</p>"
+        )
+    else:
+        results_note = (
+            '<p class="note">"not run" means no harness result has been published for this branch '
+            "(data/attacks/results.json is absent). It is not a pass.</p>"
+        )
+    if view.get("attacks_error"):
+        results_note += (
+            f'<p class="note">The attack results file could not be read: {esc(view["attacks_error"])}.</p>'
+        )
     checks = f"""<table class="stack">
   <thead><tr><th>Check</th><th>Status</th><th>What it means here</th></tr></thead>
   <tbody>{check_rows}</tbody>
 </table>
-<p class="note">"not run" means no harness produced a result on this branch. It is not a pass.
-Simulated checks will be labelled simulated, and failures are published as failures.</p>"""
+{results_note}"""
 
     limits = "".join(f"<li>{esc(item)}</li>" for item in view["limits"])
     sources = "".join(
