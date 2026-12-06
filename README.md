@@ -14,6 +14,22 @@ labelled bootstrap miners are UID 1-3. Twenty official questions live in
 question) is in [`docs/evidence/g1.md`](docs/evidence/g1.md); current work is
 tracked in [`docs/status/`](docs/status/).
 
+## Hackathon submission
+
+TaoTell is built from scratch during the **2026 Bittensor Global Hackathon**
+(first commit 2026-12-06): no pre-existing code for this project, no prior
+awards, and no fork of another subnet. The subnet runs on testnet **NetUID 674**
+with twenty official questions, and the evidence is reproducible from this
+repository: G1 (registration, on-chain weights, one settled question) in
+[`docs/evidence/g1.md`](docs/evidence/g1.md) and G2 (six-question runtime run,
+18 scores, 6 evidence joins, weights revealed) in
+[`docs/evidence/g2.md`](docs/evidence/g2.md).
+
+Form fields, honest limits and owner decisions (LICENSE, project URL, video
+link, wallet) are in [`docs/submission.md`](docs/submission.md); the narrative
+is in [`docs/pitch.md`](docs/pitch.md); the recording plan is in
+[`docs/video-script.md`](docs/video-script.md).
+
 ## What it is
 
 - A Track 1 subnet: forecasts are the digital commodity; miner, validator,
@@ -151,6 +167,9 @@ Live-network tests are marked `live` and are opt-in:
 - [Interfaces (contract v2)](docs/interfaces.md)
 - [Questions v2](docs/questions-v2.md)
 - [Mechanism](docs/mechanism.md)
+- [Hackathon submission](docs/submission.md)
+- [Pitch](docs/pitch.md)
+- [Demo video script](docs/video-script.md)
 - [Demo script](docs/demo-script.md)
 - [Decisions](docs/decisions.md)
 - [Reviews](reviews/)
