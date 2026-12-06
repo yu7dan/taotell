@@ -14,12 +14,12 @@ from taotell.subnet.canonical import digest, format_utc, parse_utc
 from taotell.subnet.protocol import verify_record
 
 from .eligibility import annotate
+from .questions_v2 import state_from_snapshot
 from .records import load_question_document
 from .resolution import (
     latest_resolution,
     load_snapshot_artifact,
     snapshot_path_for,
-    state_from_snapshot,
     verify_attestations,
 )
 from .scoring import compute_question_scores

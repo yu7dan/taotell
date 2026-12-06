@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
 from taotell.mechanism.questions_v2 import (
@@ -10,6 +12,7 @@ from taotell.mechanism.questions_v2 import (
     validate_question,
 )
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
 NETUID = 18
 REGISTERED = 257
 MAX_UIDS = 257
@@ -67,14 +70,14 @@ def _document(*, include_queries: bool = True, include_incentive: bool = True) -
     }
 
 
-def _question(qid: str, item: str, rule: dict[str, Any]) -> dict[str, Any]:
+def _question(qid: str, item: str, rule: dict[str, Any], *, netuid: int = NETUID) -> dict[str, Any]:
     share = rule.get("name") in ("emission_top1_share_bp", "incentive_top1_share_bp")
     void = [
-        {"kind": "netuid_missing", "netuid": NETUID, "at": "anchor"},
-        {"kind": "storage_item_missing", "item": item, "netuid": NETUID, "at": "anchor"},
+        {"kind": "netuid_missing", "netuid": netuid, "at": "anchor"},
+        {"kind": "storage_item_missing", "item": item, "netuid": netuid, "at": "anchor"},
     ]
     if share:
-        void.append({"kind": "undefined_share", "item": item, "netuid": NETUID, "at": "anchor"})
+        void.append({"kind": "undefined_share", "item": item, "netuid": netuid, "at": "anchor"})
     return validate_question(
         {
             "id": qid,
@@ -90,7 +93,7 @@ def _question(qid: str, item: str, rule: dict[str, Any]) -> dict[str, Any]:
                 "chain_id": "mainnet",
                 "pallet": "SubtensorModule",
                 "item": item,
-                "netuid": NETUID,
+                "netuid": netuid,
             },
             "resolution_anchor": {
                 "kind": "block_time",
@@ -222,3 +225,64 @@ def test_zero_denominator_is_undefined_share():
     result = settle_from_snapshot(_four_questions()[4], document)
     assert result["void"] is True
     assert result["void_reason"] == "undefined_share"
+
+
+def test_length_mismatch_vectors_are_void_not_settled():
+    cases = [
+        ("ValidatorPermit", [True, False], _four_questions()[1]),
+        ("Emission", [10, 20], _four_questions()[2]),
+        ("Incentive", [10, 20], _four_questions()[4]),
+    ]
+    for item, vector, question in cases:
+        document = _document()
+        document["queries"][item] = [NETUID, vector]
+        result = settle_from_snapshot(question, document)
+        assert result["void"] is True, item
+        assert result["void_reason"] == "storage_item_missing", item
+        assert result["observed_value"] is None, item
+
+
+def test_real_core_snapshot_has_expected_values_and_missing_incentive():
+    path = REPO_ROOT / "docs" / "evidence" / "g1" / "data" / "snapshots" / "test" / "8599429.json"
+    document = json.loads(path.read_text(encoding="utf-8"))
+    subnet = state_from_snapshot(document)["netuids"]["674"]
+    assert subnet["registered_uids"] == 4
+    assert subnet["validators"] == 1
+    assert subnet["emission_sum_rao"] == 295_201_647_218
+    assert subnet["emission_top1_share_bp"] == 5000
+    assert subnet["incentive_sum"] is None
+    assert "Incentive_missing" in subnet["errors"]
+
+    question = _question(
+        "sn674-adapter-incentive-20261231",
+        "Incentive",
+        {"kind": "formula", "name": "incentive_top1_share_bp", "args": {}, "unit": "bp", "op": ">=", "threshold": 5000},
+        netuid=674,
+    )
+    result = settle_from_snapshot(question, document)
+    assert result["void"] is True
+    assert result["void_reason"] == "storage_item_missing"
+
+
+def test_prices_are_preserved_for_exchange_questions():
+    question = json.loads(
+        (REPO_ROOT / "data" / "questions" / "taousdt-close-160-20270101.json").read_text(encoding="utf-8")
+    )
+    document = {
+        "schema": 2,
+        "chain_id": "mainnet",
+        "queries": {},
+        "metagraph": [],
+        "prices": {
+            "TAO_USDT": {
+                "exchange": "gateio",
+                "candle_open": question["resolution_source"]["candle_open"],
+                "close_raw": "160.0",
+                "window_closed": True,
+            }
+        },
+    }
+    result = settle_from_snapshot(question, document)
+    assert result["void"] is False
+    assert result["observed_value"] == 16_000_000_000
+    assert result["outcome"] == 1

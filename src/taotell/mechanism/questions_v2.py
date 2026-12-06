@@ -508,6 +508,54 @@ def _top1(values: list[int] | None, total: int | None) -> tuple[int | None, int 
     return total, top_value, top_uid, _share_bp(top_value, total)
 
 
+def _prices_from_snapshot(document: dict[str, Any]) -> dict[str, Any]:
+    entries = document.get("prices") or {}
+    if not isinstance(entries, dict):
+        return {}
+    prices: dict[str, Any] = {}
+    for pair, entry in entries.items():
+        if not isinstance(entry, dict):
+            continue
+        candle_open = entry.get("candle_open") or entry.get("open_time_utc")
+        if candle_open is None and entry.get("date"):
+            candle_open = f"{entry['date']}T00:00:00Z"
+        close_e8 = entry.get("close_e8")
+        if close_e8 is None and entry.get("close_raw") is not None:
+            from decimal import Decimal
+
+            from .gate import price_e8
+
+            close_e8 = price_e8(Decimal(str(entry["close_raw"])))
+        prices[pair] = {
+            "exchange": entry.get("exchange", "gateio"),
+            "pair": pair,
+            "candle_open": candle_open,
+            "close_e8": int(close_e8) if close_e8 is not None else None,
+            "window_closed": bool(entry.get("window_closed")),
+        }
+    return prices
+
+
+def _legacy_state(document: dict[str, Any]) -> dict[str, Any]:
+    """Map the schema-1 daily snapshot (subnets/prices) through the same state."""
+    netuids: dict[str, Any] = {}
+    for netuid, subnet in (document.get("subnets") or {}).items():
+        errors = [subnet["error"]] if subnet.get("error") else []
+        netuids[netuid] = {
+            "netuid": int(netuid),
+            "exists": bool(subnet.get("exists")),
+            "errors": errors,
+            "registered_uids": subnet.get("registered_miners"),
+            "validators": subnet.get("validators"),
+            "emission_sum_rao": subnet.get("emission_total_rao"),
+            "emission_top1_rao": subnet.get("top1_emission_rao"),
+            "emission_top1_share_bp": _share_bp(
+                subnet.get("top1_emission_rao"), subnet.get("emission_total_rao")
+            ),
+        }
+    return {"netuids": netuids, "prices": _prices_from_snapshot(document)}
+
+
 def state_from_snapshot(document: dict[str, Any]) -> dict[str, Any]:
     """Map a runtime subnet snapshot to the state consumed by ``observed_value``.
 
@@ -515,15 +563,22 @@ def state_from_snapshot(document: dict[str, Any]) -> dict[str, Any]:
     ``metagraph`` rows. SubnetworkN and MaxAllowedUids come from queries;
     ValidatorPermit and Emission may come from queries or metagraph rows;
     Incentive requires its own query and is never inferred from Emission.
-    Values stay fixed point: rao for emission, bp for shares.
+    Values stay fixed point: rao for emission, bp for shares. Document
+    ``prices`` are also mapped, so exchange questions settle through the same
+    adapter; a schema-1 daily snapshot (``subnets``/``prices``) is accepted as
+    a legacy shape. An already-normalized state (``netuids``) is returned as is.
     """
+    if "netuids" in document:
+        return document
+    if "subnets" in document:
+        return _legacy_state(document)
     queries = document.get("queries") or {}
     netuid = _query_netuid(document)
     state: dict[str, Any] = {
         "chain_id": document.get("chain_id"),
         "anchor": document.get("anchor"),
         "netuids": {},
-        "prices": {},
+        "prices": _prices_from_snapshot(document),
     }
     if netuid is None:
         return state
@@ -552,6 +607,8 @@ def state_from_snapshot(document: dict[str, Any]) -> dict[str, Any]:
     validator_permits, validators = _permit_vector(permit_value)
     if validator_permits is not None and registered_uids is not None and len(validator_permits) != registered_uids:
         errors.append("ValidatorPermit_length_mismatch")
+        validator_permits = None
+        validators = None
     if validators is None:
         errors.append("ValidatorPermit_missing")
 
@@ -561,6 +618,8 @@ def state_from_snapshot(document: dict[str, Any]) -> dict[str, Any]:
     emission_values, emission_total_scalar = _emission_vector(emission_value)
     if emission_values is not None and registered_uids is not None and len(emission_values) != registered_uids:
         errors.append("Emission_length_mismatch")
+        emission_values = None
+        emission_total_scalar = None
     emission_sum, emission_top1, emission_top1_uid, emission_share = _top1(
         emission_values, emission_total_scalar
     )
@@ -571,6 +630,8 @@ def state_from_snapshot(document: dict[str, Any]) -> dict[str, Any]:
     incentive_values, incentive_total_scalar = _emission_vector(incentive_value)
     if incentive_values is not None and registered_uids is not None and len(incentive_values) != registered_uids:
         errors.append("Incentive_length_mismatch")
+        incentive_values = None
+        incentive_total_scalar = None
     incentive_sum, incentive_top1, incentive_top1_uid, incentive_share = _top1(
         incentive_values, incentive_total_scalar
     )
