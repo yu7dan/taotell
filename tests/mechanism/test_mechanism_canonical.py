@@ -16,10 +16,10 @@ from taotell.mechanism.canonical import (
 
 
 def test_canonical_json_is_stable_and_key_sorted():
-    left = {"b": 1, "a": [1, 2, {"z": "中", "y": None}]}
-    right = {"a": [1, 2, {"y": None, "z": "中"}], "b": 1}
+    left = {"b": 1, "a": [1, 2, {"z": "café", "y": None}]}
+    right = {"a": [1, 2, {"y": None, "z": "café"}], "b": 1}
     assert canonical_json(left) == canonical_json(right)
-    assert canonical_json(left) == '{"a":[1,2,{"y":null,"z":"中"}],"b":1}'
+    assert canonical_json(left) == '{"a":[1,2,{"y":null,"z":"café"}],"b":1}'
 
 
 def test_sha256_is_prefixed_and_deterministic():

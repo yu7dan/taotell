@@ -343,8 +343,14 @@ def load_question(path: str | Path) -> dict[str, Any]:
 
 
 def load_question_files(directory: str | Path) -> list[dict[str, Any]]:
+    """Load the raw registry questions; sealed operator questions are skipped."""
     directory = Path(directory)
-    questions = [load_question(path) for path in sorted(directory.glob("*.json"))]
+    questions = []
+    for path in sorted(directory.glob("*.json")):
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if "sha256" in raw:  # a stored/operator question, verified by `verify`
+            continue
+        questions.append(load_question(path))
     ids = [question["id"] for question in questions]
     if len(ids) != len(set(ids)):
         raise QuestionSchemaError([f"{directory}: duplicate question ids"])

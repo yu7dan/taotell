@@ -83,8 +83,29 @@ A question is immutable except for `status` from `open` onward. The v2 schema
 - exchange anchors are a closed daily candle (`candle_close`)
 
 A commit is accepted before `closes_at`. A reveal is accepted in
-`[closes_at, reveal_ends_at)`. A committed-but-unrevealed submission scores
-nothing and triggers the one-question cooldown in contract §3.
+`[closes_at, reveal_ends_at)`; an early reveal before `closes_at` is rejected,
+because it would let other miners copy the answer before the commit window
+closes. A committed-but-unrevealed submission scores nothing.
+
+### Next-round cooldown (precise definition)
+
+Questions are grouped into rounds by identical `closes_at`.
+
+1. For each question in a round, take the latest Commit per hotkey with
+   `created_at < closes_at`.
+2. If that hotkey has no Reveal with
+   `closes_at <= reveal.created_at < reveal_ends_at`, it missed the round.
+3. Every submission from that hotkey in the **next round** — the smallest
+   `closes_at` strictly greater than the missed round — is `eligible=false`.
+   It is excluded from consensus and produces no Score.
+4. The round after the next round is clean again.
+
+Example: round 1 closes at 22:00 and round 2 at 22:20. Alice commits in round 1
+and never reveals; her round-2 submissions are ineligible and score nothing.
+She commits and reveals normally in round 3 (22:40), so round 3 counts. The
+audit object on the score view is
+`{round, previous_round, cooldown: true, reason: "missed_reveal",
+question_id, submission_id}`, recomputed from the signed records.
 
 ## 4. Resolution finality
 
@@ -123,6 +144,10 @@ over `Emission` only. The `Incentive` vector is never used for a question
 baseline: at block 9659007 netuid 34 is 0.457122 under Emission and 0.850014
 under Incentive, which flips Q4. Question baselines are recomputed from the same
 pinned block as the selector (`sn34-top1-emission-5000-20261224`: 4571 bp).
+The baseline artifact is pinned at block 9659014 (sha256
+`5a5d3576…22bcf4`), recaptured through
+`wss://archive.chain.opentensor.ai:443` because the default entrypoint prunes
+that state. Q2 is netuid 58 at 600 UIDs: baseline 546, cap 1,024.
 
 ## 6. Scoring and weights
 
@@ -149,6 +174,22 @@ u16           = round(weight_bp * 65535 / 10000)
 
 Coldkeys are resolved from the metagraph at the anchor block; they are not a
 record field. Fewer than five finalized questions means `not_ranked`, not zero.
+
+### Consensus view
+
+`mechanism.aggregate.consensus` returns integer `bp` statistics for the board:
+`n, median_bp, mean_bp, p25_bp, p75_bp, stake_mode, cap_tao,
+total_stake_rao`.
+
+- `n < 5` or total stake `== 0`: unweighted median/mean/percentiles,
+  `stake_mode = "unweighted"`, `cap_tao = null`.
+- otherwise stake-weighted, with each miner capped at
+  `max(1 TAO, 3 * median(non-zero stakes))`; `cap_tao` is a decimal string.
+- rows with `eligible=false` are removed before any statistic.
+
+A single whale therefore cannot drag a three-miner median: three miners with
+1, 1 and 10,000 TAO are scored unweighted, so [1000, 1000, 9000] bp has median
+1000 bp.
 
 ## 7. CLI
 

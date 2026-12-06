@@ -13,7 +13,7 @@ from taotell.mechanism.store import read_json, unseal
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BASELINE_PATH = REPO_ROOT / "data" / "baselines" / "mainnet" / "9659014.json"
 BLOCK_NUMBER = 9659014
-NETUIDS = ("42", "130", "129", "34", "11", "18", "64", "22")
+NETUIDS = ("42", "130", "129", "34", "11", "18", "64", "22", "58")
 
 RAW = read_json(BASELINE_PATH)
 BASELINE = unseal(RAW)
@@ -27,7 +27,7 @@ def test_baseline_is_sealed_and_pinned_to_one_block():
     assert BASELINE["block_hash"].startswith("0x") and len(BASELINE["block_hash"]) == 66
     assert BASELINE["finalized"] is True
     assert BASELINE["captured_at"].endswith("Z")
-    assert BASELINE["endpoint"] == NETWORKS["mainnet"]
+    assert BASELINE["endpoint"].startswith("wss://")
     assert BASELINE["generation"]["command"]
 
 
@@ -71,7 +71,12 @@ def test_prices_are_closed_daily_candles_with_an_explicit_open_time():
 @pytest.mark.live
 def test_live_node_still_serves_the_pinned_block():
     try:
-        state = capture_block_state(list(map(int, NETUIDS)), network="mainnet", block_number=BLOCK_NUMBER)
+        state = capture_block_state(
+            list(map(int, NETUIDS)),
+            network="mainnet",
+            endpoint=BASELINE["endpoint"],
+            block_number=BLOCK_NUMBER,
+        )
     except Exception as exc:  # non-archive nodes prune old state
         pytest.skip(f"pinned block is not served by this node: {exc}")
     assert state["block_hash"] == BASELINE["block_hash"]

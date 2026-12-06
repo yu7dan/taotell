@@ -10,6 +10,7 @@ from taotell.subnet.canonical import digest, format_utc, parse_utc
 from taotell.subnet.protocol import seal
 from taotell.subnet.scoring import ScoreRow, aggregate_weights
 
+from .eligibility import annotate
 from .resolution import finalized_resolution, latest_resolution
 from .scoring import compute_question_scores
 from .store import AlreadyExists, Store, read_json, unseal
@@ -55,7 +56,7 @@ def score_question(
         raise RecordError(f"{question_id} is not finalized ({state}); scores are frozen until it is")
     computed_at = now or format_utc(datetime.now().astimezone())
     stakes = stakes_rao or {}
-    submissions = [
+    rows = [
         {
             "miner_hotkey": item["reveal"]["miner_hotkey"],
             "probability_bp": int(item["reveal"]["probability_bp"]),
@@ -63,7 +64,12 @@ def score_question(
         }
         for item in revealed_submissions(store, question)
     ]
-    payload = compute_question_scores(question, resolution, submissions, computed_at=computed_at)
+    audit = annotate(store, question, rows)
+    eligible = [row for row in audit if row["eligible"]]
+    excluded = [row for row in audit if not row["eligible"]]
+    payload = compute_question_scores(question, resolution, eligible, computed_at=computed_at)
+    payload["eligibility"] = audit
+    payload["excluded"] = excluded
     signed_rows = []
     for row in payload["scores"]:
         record = seal({**row, "type": "score", "schema": 2}, keypair)
@@ -103,6 +109,8 @@ def record_question(store: Store, question_id: str, *, now: str | None = None) -
         "observed": resolution["observed"],
         "n_scores": len(scores["scores"]),
         "summary": scores["summary"],
+        "eligibility": scores.get("eligibility", []),
+        "excluded": scores.get("excluded", []),
         "resolution": resolution,
         "scores": scores["scores"],
         "question": question,

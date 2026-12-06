@@ -4,11 +4,11 @@
   "captured_at": "2026-12-05T23:17:45Z",
   "chain": "Bittensor",
   "chain_id": "mainnet",
-  "endpoint": "wss://entrypoint-finney.opentensor.ai:443",
+  "endpoint": "wss://archive.chain.opentensor.ai:443",
   "finalized": true,
   "generation": {
     "candle_date": "2026-12-04",
-    "command": "PYTHONPATH=src python -m taotell.mechanism.cli baseline --network mainnet --netuids 42,130,129,34,11,18,64,22 --pairs TAO_USDT,BTC_USDT --candle-date 2026-12-04 --block 9659014",
+    "command": "PYTHONPATH=src python -m taotell.mechanism.cli baseline --network mainnet --endpoint wss://archive.chain.opentensor.ai:443 --block 9659014 --netuids 42,130,129,34,11,18,64,22,58 --pairs TAO_USDT,BTC_USDT --candle-date 2026-12-04",
     "network": "mainnet"
   },
   "kind": "baseline",
@@ -160,6 +160,27 @@
       },
       "validators": 1
     },
+    "58": {
+      "emission_sum_rao": 295201647226,
+      "emission_top1_rao": 86490181618,
+      "emission_top1_share_bp": 2930,
+      "emission_top1_uid": 0,
+      "errors": [],
+      "exists": true,
+      "incentive_sum": 65508,
+      "incentive_top1": 4587,
+      "incentive_top1_share_bp": 700,
+      "incentive_top1_uid": 517,
+      "max_uids": 1024,
+      "netuid": 58,
+      "registered_uids": 546,
+      "uid_counts": {
+        "emission": 546,
+        "incentive": 546,
+        "permits": 546
+      },
+      "validators": 1
+    },
     "64": {
       "emission_sum_rao": 295201646320,
       "emission_top1_rao": 41794703597,
@@ -225,5 +246,5 @@
     }
   },
   "schema": 2,
-  "sha256": "sha256:5684e2a3be6c1ec2ded86b1beeb4d5fc6b43c4960209dc1ab27182ed284b5b3d"
+  "sha256": "sha256:5a5d3576704cdcb1e0b9e5dea8d8b59e6f87e859b95728b564c704f59322bcf4"
 }

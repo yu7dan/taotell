@@ -3,26 +3,57 @@ from __future__ import annotations
 from taotell.mechanism.aggregate import consensus
 
 
-def test_consensus_is_a_stake_weighted_median():
-    rows = [
-        {"miner_hotkey": "A", "probability_bp": 1000, "stake_rao": 1},
-        {"miner_hotkey": "B", "probability_bp": 9000, "stake_rao": 1},
-        {"miner_hotkey": "C", "probability_bp": 9000, "stake_rao": 8},
+def _rows(probabilities, stakes):
+    return [
+        {"miner_hotkey": f"m{index}", "probability_bp": probability, "stake_rao": stake}
+        for index, (probability, stake) in enumerate(zip(probabilities, stakes, strict=True))
     ]
-    view = consensus("q-20261205", rows)
-    assert view["median_bp"] == 9000
-    assert view["n"] == 3
-
-
-def test_consensus_caps_a_whale_stake():
-    rows = [
-        {"miner_hotkey": "A", "probability_bp": 1000, "stake_rao": 1},
-        {"miner_hotkey": "B", "probability_bp": 1000, "stake_rao": 1},
-        {"miner_hotkey": "C", "probability_bp": 9000, "stake_rao": 10_000 * 10**9},
-    ]
-    view = consensus("q-20261205", rows, stake_cap_tao=2)
-    assert view["total_stake_rao"] == 2 * 10**9 + 2
 
 
 def test_empty_consensus():
-    assert consensus("q-20261205", [])["median_bp"] is None
+    view = consensus("q-20261205", [])
+    assert view["n"] == 0
+    assert view["median_bp"] is None
+    assert view["stake_mode"] == "unweighted"
+    assert view["total_stake_rao"] == 0
+    assert view["cap_tao"] is None
+
+
+def test_three_miners_one_whale_does_not_drag_the_median():
+    rows = _rows([1000, 1000, 9000], [1, 1, 10_000 * 10**9])
+    view = consensus("q-20261205", rows)
+    assert view["n"] == 3
+    assert view["median_bp"] == 1000
+    assert view["stake_mode"] == "unweighted"
+    assert view["total_stake_rao"] == 0
+
+
+def test_fewer_than_five_miners_ignores_stake_even_when_positive():
+    flat = _rows([1000, 3000, 9000, 5000], [1, 1, 1, 1])
+    skewed = _rows([1000, 3000, 9000, 5000], [1, 1, 1, 10**15])
+    assert consensus("q", flat) == consensus("q", skewed)
+    assert consensus("q", skewed)["stake_mode"] == "unweighted"
+
+
+def test_five_miners_are_weighted_with_a_median_stake_cap():
+    rows = _rows(
+        [1000, 1000, 1000, 1000, 9000],
+        [1 * 10**9, 1 * 10**9, 1 * 10**9, 1 * 10**9, 10_000 * 10**9],
+    )
+    view = consensus("q-20261205", rows)
+    assert view["stake_mode"] == "stake"
+    assert view["cap_tao"] == "3"
+    assert view["median_bp"] == 1000
+    assert view["mean_bp"] < 5000
+    assert view["total_stake_rao"] == 7 * 10**9
+    assert view["p25_bp"] == 1000
+    assert view["p75_bp"] == 9000
+
+
+def test_ineligible_rows_are_excluded_from_consensus():
+    rows = _rows([1000, 3000, 9000], [1, 1, 1])
+    rows[2]["eligible"] = False
+    rows[2]["eligibility"] = {"cooldown": True}
+    view = consensus("q", rows)
+    assert view["n"] == 2
+    assert view["median_bp"] == 2000

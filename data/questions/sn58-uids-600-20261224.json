@@ -1,7 +1,7 @@
 {
   "category": "subnet-growth",
   "closes_at": "2026-12-23T12:00:00Z",
-  "id": "sn130-uids-250-20261224",
+  "id": "sn58-uids-600-20261224",
   "opens_at": "2026-12-17T00:00:00Z",
   "resolution_anchor": {
     "at": "2026-12-24T00:00:00Z",
@@ -12,32 +12,32 @@
   "resolution_rule": {
     "kind": "threshold",
     "op": ">=",
-    "threshold": 250,
+    "threshold": 600,
     "unit": "uids"
   },
   "resolution_source": {
     "chain_id": "mainnet",
     "item": "SubnetworkN",
     "kind": "chain",
-    "netuid": 130,
+    "netuid": 58,
     "pallet": "SubtensorModule"
   },
   "resolves_at": "2026-12-24T00:00:00Z",
   "reveal_ends_at": "2026-12-23T18:00:00Z",
   "schema": 2,
   "status": "draft",
-  "title": "Will sha (netuid 130) still have at least 250 registered UIDs, below its 256 UID cap, at 2026-12-24T00:00:00Z?",
+  "title": "Will subnet 58 (netuid 58) reach 600 registered UIDs at 2026-12-24T00:00:00Z?",
   "void_conditions": [
     {
       "at": "anchor",
       "kind": "netuid_missing",
-      "netuid": 130
+      "netuid": 58
     },
     {
       "at": "anchor",
       "item": "SubnetworkN",
       "kind": "storage_item_missing",
-      "netuid": 130
+      "netuid": 58
     }
   ]
 }
