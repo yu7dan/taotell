@@ -45,7 +45,7 @@ netuid = int(sys.argv[2])
 now = datetime.now(UTC).replace(microsecond=0)
 for index, threshold in enumerate([3, 4, 5, 6, 7]):
     resolves = now + timedelta(seconds=200 + index * 12)
-    question_id = f"g2-netuid{netuid}-uids-{threshold}-{resolves.strftime('%Y%m%dT%H%M%S')}"
+    question_id = f"g2-netuid{netuid}-uids-{threshold}-{resolves.strftime('%Y%m%d')}"
     question = {
         "id": question_id,
         "schema": 2,
@@ -65,7 +65,10 @@ for index, threshold in enumerate([3, 4, 5, 6, 7]):
             "selection": "first_block_at_or_after",
         },
         "resolution_rule": {"kind": "threshold", "unit": "uids", "op": ">=", "threshold": threshold},
-        "void_conditions": [{"kind": "netuid_missing", "netuid": netuid, "at": "anchor"}],
+        "void_conditions": [
+            {"kind": "netuid_missing", "netuid": netuid, "at": "anchor"},
+            {"kind": "storage_item_missing", "item": "SubnetworkN", "netuid": netuid, "at": "anchor"},
+        ],
     }
     (data / "questions" / f"{question_id}.json").write_text(json.dumps(question, indent=2) + "\n")
     print(question_id)
