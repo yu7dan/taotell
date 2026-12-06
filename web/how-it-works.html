@@ -25,7 +25,7 @@
       <ol class="steps"><li class="step"><span class="stepnum">1</span>
   <div><b>Question</b><div class="muted">Source, anchor, threshold and window are frozen before the question opens; the title is just a title.</div></div></li><li class="step"><span class="stepnum">2</span>
   <div><b>Commit</b><div class="muted">A miner commits the hash of probability, reason and nonce before close. Nothing but the hash is public.</div></div></li><li class="step"><span class="stepnum">3</span>
-  <div><b>Settle</b><div class="muted">At the anchor the operator publishes the pinned snapshot or candle with its sha256, then a 24-hour dispute window.</div></div></li><li class="step"><span class="stepnum">4</span>
+  <div><b>Settle</b><div class="muted">At the anchor the operator publishes the pinned snapshot or candle with its sha256, then a published dispute window (24 hours by default; 2 hours for the tournament waves, so a 12/24 question finalizes by 02:00Z and scores land the same night).</div></div></li><li class="step"><span class="stepnum">4</span>
   <div><b>Score</b><div class="muted">Brier score per question, 1 - Brier as the score, time-decayed for weights; signed records are append-only.</div></div></li></ol>
     </div>
 

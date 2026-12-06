@@ -662,7 +662,12 @@ def mechanism_view(
         {
             "number": 3,
             "title": "Settle",
-            "detail": "At the anchor the operator publishes the pinned snapshot or candle with its sha256, then a 24-hour dispute window.",
+            "detail": (
+                "At the anchor the operator publishes the pinned snapshot or candle with its "
+                "sha256, then a published dispute window (24 hours by default; 2 hours for the "
+                "tournament waves, so a 12/24 question finalizes by 02:00Z and scores land the "
+                "same night)."
+            ),
         },
         {
             "number": 4,
