@@ -404,8 +404,8 @@ def test_weight_push_respects_interval(tmp_path: Path) -> None:
 def price_question(
     *,
     threshold_e8: int = 3_000_000_00,
-    resolves_at: datetime = T0 + timedelta(hours=1),
-    candle_open: str = "2026-12-13T00:00:00Z",
+    resolves_at: datetime = datetime(2026, 12, 15, 0, 0, tzinfo=UTC),
+    candle_open: str = "2026-12-14T00:00:00Z",
 ) -> dict[str, Any]:
     """A mechanism-valid price question (suffix must match resolves_at's date)."""
     resolves = resolves_at
@@ -416,9 +416,9 @@ def price_question(
         "title": "Will TAO/USDT close at or above 3.00 on the 2026-12-13 candle?",
         "category": "price",
         "status": "open",
-        "opens_at": format_utc(T0 - timedelta(hours=6)),
-        "closes_at": format_utc(T0 - timedelta(hours=2)),
-        "reveal_ends_at": format_utc(T0 - timedelta(hours=1)),
+        "opens_at": "2026-12-10T00:00:00Z",
+        "closes_at": "2026-12-11T00:00:00Z",
+        "reveal_ends_at": "2026-12-12T00:00:00Z",
         "resolves_at": format_utc(resolves),
         "resolution_source": {
             "kind": "exchange",
@@ -431,8 +431,6 @@ def price_question(
         },
         "resolution_anchor": {
             "kind": "candle",
-            "exchange": "gateio",
-            "pair": "TAO_USDT",
             "candle_open": candle_open,
             "must_be_closed": True,
         },
@@ -463,7 +461,7 @@ def candle(close_e8: int = 3_250_000_00, closed: bool = True) -> dict[str, Any]:
     return {
         "exchange": "gateio",
         "pair": "TAO_USDT",
-        "candle_open": "2026-12-13T00:00:00Z",
+        "candle_open": "2026-12-14T00:00:00Z",
         "close_e8": close_e8,
         "window_closed": closed,
     }
@@ -510,7 +508,7 @@ def test_price_question_resolves_from_closed_candle(tmp_path: Path, monkeypatch:
         reason="price baseline",
         nonce=nonce,
         submission_id=new_submission_id(),
-        created_at=T0 - timedelta(hours=3),
+        created_at=parse_utc("2026-12-10T12:00:00Z"),
         keypair=miner_key,
     )
     service.submit_commit(commit)
@@ -520,13 +518,13 @@ def test_price_question_resolves_from_closed_candle(tmp_path: Path, monkeypatch:
             probability_bp=7400,
             reason="price baseline",
             nonce=nonce,
-            created_at=T0 - timedelta(hours=1, minutes=30),
+            created_at=parse_utc("2026-12-11T12:00:00Z"),
             miner_hotkey=miner_key.ss58_address,
             keypair=miner_key,
         )
     )
 
-    report = validator.tick(T0 + timedelta(hours=2))
+    report = validator.tick(T0 + timedelta(days=1, hours=2))
     assert report["errors"] == [], report["errors"]
     assert report["proposed"] == 1 and report["finalized"] == 1
     assert called == [item["id"]]  # mechanism settle is the authority
@@ -550,19 +548,19 @@ def test_price_candle_still_open_waits(tmp_path: Path) -> None:
     operator = Keypair.create_from_seed(bytes([82]) * 32)
 
     def open_candle(source: dict[str, Any]) -> dict[str, Any]:
-        raise CandleError("TAO_USDT candle for 2026-12-13 is still open")
+        raise CandleError("TAO_USDT candle for 2026-12-14 is still open")
 
     validator = make_price_runtime(
         tmp_path, FakeChain(hotkeys={}), operator, open_candle
     )
-    report = validator.tick(T0 + timedelta(hours=2))
+    report = validator.tick(T0 + timedelta(days=1, hours=2))
     assert report["errors"] == []
     assert report["finalized"] == 0
     heartbeat = json.loads((tmp_path / "runtime" / "validator.json").read_text())
     assert heartbeat["price_waiting"] == [
         {"question_id": item["id"], "reason": "candle_not_closed"}
     ]
-    assert validator.tick(T0 + timedelta(hours=2, minutes=1))["finalized"] == 0
+    assert validator.tick(T0 + timedelta(days=1, hours=2, minutes=1))["finalized"] == 0
 
 
 def test_price_missing_candle_voids_when_a_void_condition_exists(tmp_path: Path) -> None:
@@ -571,10 +569,10 @@ def test_price_missing_candle_voids_when_a_void_condition_exists(tmp_path: Path)
     operator = Keypair.create_from_seed(bytes([83]) * 32)
 
     def missing_candle(source: dict[str, Any]) -> dict[str, Any]:
-        raise CandleError("TAO_USDT has no daily candle for 2026-12-13")
+        raise CandleError("TAO_USDT has no daily candle for 2026-12-14")
 
     validator = make_price_runtime(tmp_path, FakeChain(hotkeys={}), operator, missing_candle)
-    report = validator.tick(T0 + timedelta(hours=2))
+    report = validator.tick(T0 + timedelta(days=1, hours=2))
     assert report["errors"] == []
     assert report["finalized"] == 1
     resolution = validator.services[item["id"]].finalized_resolution()
@@ -1007,7 +1005,7 @@ def test_evidence_join_failure_is_reported_not_fatal(
     ]
 
 
-def test_anchor_newer_than_the_clock_is_retried_not_an_error(tmp_path: Path) -> None:
+def test_large_anchor_skew_waits_for_the_next_tick(tmp_path: Path) -> None:
     item = question(0)
     write_questions(tmp_path, [item])
     operator = Keypair.create_from_seed(bytes([91]) * 32)
@@ -1017,8 +1015,9 @@ def test_anchor_newer_than_the_clock_is_retried_not_an_error(tmp_path: Path) -> 
     class SkewedChain(FakeChain):
         async def block_at_or_after(self, moment: str) -> dict[str, Any]:
             anchor = await super().block_at_or_after(moment)
-            anchor["timestamp"] = format_utc(clock_skew + timedelta(seconds=2))
-            self.anchors[anchor["block_number"]] = clock_skew + timedelta(seconds=2)
+            ahead = clock_skew + timedelta(seconds=300)
+            anchor["timestamp"] = format_utc(ahead)
+            self.anchors[anchor["block_number"]] = ahead
             return anchor
 
     chain = SkewedChain(hotkeys={})
@@ -1026,9 +1025,27 @@ def test_anchor_newer_than_the_clock_is_retried_not_an_error(tmp_path: Path) -> 
     first = validator.tick(clock_skew)
     assert first["errors"] == [], first["errors"]
     assert first["proposed"] == 0 and first["finalized"] == 0
-    second = validator.tick(clock_skew + timedelta(seconds=4))
-    assert second["errors"] == [], second["errors"]
-    assert second["finalized"] == 1
+
+
+def test_small_anchor_skew_adopts_chain_time(tmp_path: Path) -> None:
+    """The chain's block time can run a few seconds ahead of the host clock."""
+    item = question(0)
+    write_questions(tmp_path, [item])
+    operator = Keypair.create_from_seed(bytes([98]) * 32)
+    resolves_at = parse_utc(item["resolves_at"])
+
+    class SlightlyAheadChain(FakeChain):
+        async def block_at_or_after(self, moment: str) -> dict[str, Any]:
+            anchor = await super().block_at_or_after(moment)
+            ahead = resolves_at + timedelta(seconds=6)
+            anchor["timestamp"] = format_utc(ahead)
+            self.anchors[anchor["block_number"]] = ahead
+            return anchor
+
+    validator = make_runtime(tmp_path, SlightlyAheadChain(hotkeys={}), operator)
+    report = validator.tick(resolves_at + timedelta(seconds=2))
+    assert report["errors"] == [], report["errors"]
+    assert report["finalized"] == 1
 
 
 def test_mainnet_question_is_scored_with_the_delivery_subnet_identity(tmp_path: Path) -> None:
@@ -1210,11 +1227,13 @@ def test_finalize_is_deferred_when_the_scoring_identity_is_unavailable(tmp_path:
         server.shutdown()
 
 
-def test_validator_service_rejects_a_raw_scoring_dict(tmp_path: Path) -> None:
+def test_scoring_identity_can_only_come_from_a_chain_port(tmp_path: Path) -> None:
     from taotell.subnet.validator import ScoringIdentity, ValidatorService
 
     item = question(0)
     operator = Keypair.create_from_seed(bytes([97]) * 32)
+
+    # a raw dict is rejected by the service
     with pytest.raises(TypeError):
         ValidatorService(
             question={**item, "chain_id": "test"},
@@ -1222,11 +1241,43 @@ def test_validator_service_rejects_a_raw_scoring_dict(tmp_path: Path) -> None:
             operator=operator,
             scoring_identity={"5Hotkey": {"coldkey": "5Cold", "alpha_stake_rao": 1}},
         )
-    identity = ScoringIdentity.from_chain_metagraph(
-        netuid=42,
-        network="test",
-        rows=[{"hotkey": "5Hotkey", "coldkey": "5Cold", "alpha_stake_rao": 1, "uid": 1}],
+
+    # and the identity itself cannot be hand-built
+    with pytest.raises(TypeError):
+        ScoringIdentity(
+            netuid=42,
+            network="test",
+            block_number=1,
+            block_hash="ab" * 32,
+            rows=(("5Hotkey", (("coldkey", "5Cold"), ("alpha_stake_rao", 1))),),
+        )
+
+    class Chain(FakeChain):
+        async def head(self) -> dict[str, Any]:
+            return {
+                "chain_id": "test",
+                "block_number": 900100,
+                "block_hash": "0x" + "cd" * 32,
+                "timestamp": format_utc(T0),
+            }
+
+    identity = asyncio.run(
+        ScoringIdentity.from_chain_port(Chain(hotkeys={}), netuid=42, network="test")
     )
+    assert identity.netuid == 42 and identity.network == "test"
+    assert identity.block_hash == "cd" * 32
+    # frozen rows: mutation is rejected
+    with pytest.raises(TypeError):
+        identity.rows[0][1][0][1] = "tampered"  # type: ignore[index]
+    # a port for another chain cannot be relabelled
+    with pytest.raises(ValueError):
+        asyncio.run(
+            ScoringIdentity.from_chain_port(Chain(hotkeys={}), netuid=42, network="mainnet")
+        )
+    # a fake object without head/metagraph is not a port
+    with pytest.raises(TypeError):
+        asyncio.run(ScoringIdentity.from_chain_port(object(), netuid=42))
+
     service = ValidatorService(
         question={**item, "chain_id": "test"},
         store=runtime.RecordStore(tmp_path),
@@ -1234,3 +1285,62 @@ def test_validator_service_rejects_a_raw_scoring_dict(tmp_path: Path) -> None:
         scoring_identity=identity,
     )
     assert service.scoring_identity.netuid == 42
+
+
+def test_miner_defaults_price_questions_to_its_network(tmp_path: Path) -> None:
+    item = price_question()
+    write_questions(tmp_path, [item])
+    miner = runtime.RuntimeMiner(
+        data_dir=tmp_path,
+        validator_url="http://127.0.0.1:1",
+        keypair=Keypair.create_from_seed(bytes([41]) * 32),
+        network="test",
+    )
+    # price questions carry no chain_id in resolution_source; the miner must not
+    # fall back to mainnet (the validator signs price records with --network)
+    assert miner.questions[item["id"]]["chain_id"] == "test"
+
+
+def test_price_question_with_submissions_scores_and_joins_evidence(tmp_path: Path) -> None:
+    """Full price path: candle settle -> score -> mechanism evidence join."""
+    item = price_question()
+    write_questions(tmp_path, [item])
+    operator = Keypair.create_from_seed(bytes([84]) * 32)
+    miner_key = Keypair.create_from_seed(bytes([32]) * 32)
+    chain = FakeChain(hotkeys={miner_key.ss58_address: {"coldkey": "5ColdkeyP", "stake_rao": 10 * 10**9}})
+    validator = make_price_runtime(tmp_path, chain, operator, lambda source: candle())
+    service = validator.services[item["id"]]
+
+    nonce = new_nonce()
+    commit = build_commit(
+        question=service.question,
+        miner_hotkey=miner_key.ss58_address,
+        probability_bp=7400,
+        reason="price baseline",
+        nonce=nonce,
+        submission_id=new_submission_id(),
+        created_at=parse_utc("2026-12-10T12:00:00Z"),
+        keypair=miner_key,
+    )
+    service.submit_commit(commit)
+    service.submit_reveal(
+        build_reveal(
+            commit_record=commit,
+            probability_bp=7400,
+            reason="price baseline",
+            nonce=nonce,
+            created_at=parse_utc("2026-12-11T12:00:00Z"),
+            miner_hotkey=miner_key.ss58_address,
+            keypair=miner_key,
+        )
+    )
+    report = validator.tick(T0 + timedelta(days=1, hours=2))
+    assert report["errors"] == [], report["errors"]
+    assert report["finalized"] == 1
+    scores = service.store.records(item["id"], {"score"})
+    assert scores and scores[-1]["brier_bp"] == 676
+    # the mechanism evidence join works on a price question with scores
+    assert (tmp_path / "evidence" / f"{item['id']}.json").exists()
+    joined = json.loads((tmp_path / "evidence" / f"{item['id']}.json").read_text())
+    assert joined["resolution_status"] == "finalized"
+    assert joined["n_scores"] == 1
