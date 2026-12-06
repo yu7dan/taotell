@@ -2,6 +2,10 @@
 
 Principle: write the shots first, then the code. Every shot has a "must be true" check; if it cannot be true, do not shoot it.
 
+Status: target script, not a claim about the current build. In particular, the
+seven attack checks in the 1:35–1:50 shot are `not run` until the harness in
+Phase 4 produces raw results; do not narrate them as completed before then.
+
 Narration: English for the submission. A Chinese-subtitled cut for the owner is a separate file and is not stored in this repo.
 
 ## 0:00–0:08 · Opening
