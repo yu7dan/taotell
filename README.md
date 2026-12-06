@@ -122,7 +122,10 @@ by 02:00Z and scores land the same night.
 - `data/archive/v1/` - the first demo run, kept for reference.
 - `docs/evidence/g1.md` - the G1 chain run, fixed-code settlement and verify
   output.
-- `docs/evidence/g2.md` - the five-question runtime run once it lands.
+- `docs/evidence/g2.md` - the G2 runtime run on six questions (five testnet
+  threshold questions on netuid 674 plus one mainnet `Emission` formula
+  question), 18 scores, 6 evidence joins, and the stake-weighted weights row
+  revealed on chain (`Weights[674][0] = {"2": 0.5, "3": 0.5}`).
 
 ## Deploying the read-only site
 
