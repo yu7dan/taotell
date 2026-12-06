@@ -149,7 +149,7 @@ Exception: `resolving` longer than 2 hours → `void`, handled by `void_conditio
 |---|---|
 | lazy (empty submission) | no valid submission, no score |
 | copy (copy a peer) | commit-reveal + submission similarity check |
-| collusion (ring) | homogeneous clusters are discounted |
+| collusion (ring) | not implemented in v1; disclosed as a gap (a homogeneous-cluster discount is planned) |
 | sybil (many keys) | per-UID cap + registration cost + stake weight cap |
 | stale (old answer) | close time + question version + timestamp |
 | noise (random) | calibration floor + minimum question count |
