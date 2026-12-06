@@ -11,7 +11,7 @@ import sys
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Self
+from typing import Any
 
 import pytest
 from bittensor.keyfiles import Keypair
@@ -21,11 +21,16 @@ from taotell.subnet.canonical import format_utc, parse_utc
 from taotell.subnet.protocol import (
     ProtocolError,
     build_commit,
+    build_reveal,
     new_nonce,
     new_submission_id,
 )
 
 T0 = datetime(2026, 12, 14, 12, 0, tzinfo=UTC)
+
+
+class CandleError(RuntimeError):
+    """Stands in for taotell.mechanism.gate.PriceUnavailable in offline tests."""
 
 
 @dataclass
@@ -330,56 +335,187 @@ def test_weight_push_respects_interval(tmp_path: Path) -> None:
         server.shutdown()
 
 
-def test_price_question_is_deferred_not_crashing(tmp_path: Path) -> None:
-    price_question = question(0)
-    price_question["resolution_source"] = {
-        "kind": "exchange",
+def price_question(
+    *,
+    threshold_e8: int = 3_000_000_00,
+    resolves_at: datetime = T0 + timedelta(hours=1),
+    candle_open: str = "2026-12-13T00:00:00Z",
+) -> dict[str, Any]:
+    """A mechanism-valid price question (suffix must match resolves_at's date)."""
+    resolves = resolves_at
+    question_id = f"taousdt-close-{threshold_e8}-{resolves.strftime('%Y%m%d')}"
+    return {
+        "id": question_id,
+        "schema": 2,
+        "title": "Will TAO/USDT close at or above 3.00 on the 2026-12-13 candle?",
+        "category": "price",
+        "status": "open",
+        "opens_at": format_utc(T0 - timedelta(hours=6)),
+        "closes_at": format_utc(T0 - timedelta(hours=2)),
+        "reveal_ends_at": format_utc(T0 - timedelta(hours=1)),
+        "resolves_at": format_utc(resolves),
+        "resolution_source": {
+            "kind": "exchange",
+            "exchange": "gateio",
+            "pair": "TAO_USDT",
+            "interval": "1d",
+            "candle_open": candle_open,
+            "field": "close",
+            "must_be_closed": True,
+        },
+        "resolution_anchor": {
+            "kind": "candle",
+            "exchange": "gateio",
+            "pair": "TAO_USDT",
+            "candle_open": candle_open,
+            "must_be_closed": True,
+        },
+        "resolution_rule": {
+            "kind": "threshold",
+            "unit": "price_e8",
+            "op": ">=",
+            "threshold": threshold_e8,
+        },
+        "void_conditions": [
+            {
+                "kind": "exchange_candle_missing",
+                "exchange": "gateio",
+                "pair": "TAO_USDT",
+                "candle_open": candle_open,
+            },
+            {
+                "kind": "exchange_candle_not_closed",
+                "exchange": "gateio",
+                "pair": "TAO_USDT",
+                "candle_open": candle_open,
+            },
+        ],
+    }
+
+
+def candle(close_e8: int = 3_250_000_00, closed: bool = True) -> dict[str, Any]:
+    return {
         "exchange": "gateio",
         "pair": "TAO_USDT",
-        "interval": "1d",
-        "candle_open": format_utc(T0),
-        "field": "close",
-        "must_be_closed": True,
+        "candle_open": "2026-12-13T00:00:00Z",
+        "close_e8": close_e8,
+        "window_closed": closed,
     }
-    price_question["chain_id"] = "test"
-    price_question["resolution_anchor"] = {
-        "kind": "candle_close",
-        "exchange": "gateio",
-        "pair": "TAO_USDT",
-        "candle_open": format_utc(T0),
-        "must_be_closed": True,
-    }
-    write_questions(tmp_path, [price_question])
-    operator = Keypair.create_from_seed(bytes([80]) * 32)
-    validator = make_runtime(tmp_path, FakeChain(hotkeys={}), operator)
-    report = validator.tick(T0 + timedelta(minutes=30))
+
+
+def make_price_runtime(tmp_path: Path, chain: FakeChain, operator: Keypair, fetcher) -> runtime.RuntimeValidator:
+    return runtime.RuntimeValidator(
+        data_dir=tmp_path,
+        network="test",
+        netuid=42,
+        wallet=object(),
+        operator=operator,
+        dispute_window=timedelta(0),
+        chain=chain,
+        candle_fetcher=fetcher,
+    )
+
+
+def test_price_question_resolves_from_closed_candle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    item = price_question()
+    write_questions(tmp_path, [item])
+    operator = Keypair.create_from_seed(bytes([81]) * 32)
+    called: list[str] = []
+    from taotell.mechanism import questions_v2
+
+    original_settle = questions_v2.settle
+
+    def fake_settle(question: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
+        called.append(question["id"])
+        return original_settle(question, state)
+
+    monkeypatch.setattr(questions_v2, "settle", fake_settle)
+
+    miner_key = Keypair.create_from_seed(bytes([31]) * 32)
+    chain = FakeChain(hotkeys={miner_key.ss58_address: {"coldkey": "5ColdkeyP", "stake_rao": 10 * 10**9}})
+    validator = make_price_runtime(tmp_path, chain, operator, lambda source: candle())
+    service = validator.services[item["id"]]
+
+    nonce = new_nonce()
+    commit = build_commit(
+        question=service.question,
+        miner_hotkey=miner_key.ss58_address,
+        probability_bp=7400,
+        reason="price baseline",
+        nonce=nonce,
+        submission_id=new_submission_id(),
+        created_at=T0 - timedelta(hours=3),
+        keypair=miner_key,
+    )
+    service.submit_commit(commit)
+    service.submit_reveal(
+        build_reveal(
+            commit_record=commit,
+            probability_bp=7400,
+            reason="price baseline",
+            nonce=nonce,
+            created_at=T0 - timedelta(hours=1, minutes=30),
+            miner_hotkey=miner_key.ss58_address,
+            keypair=miner_key,
+        )
+    )
+
+    report = validator.tick(T0 + timedelta(hours=2))
+    assert report["errors"] == [], report["errors"]
+    assert report["proposed"] == 1 and report["finalized"] == 1
+    assert called == [item["id"]]  # mechanism settle is the authority
+    resolution = service.finalized_resolution()
+    assert resolution["outcome"] == 1
+    assert resolution["void"] is False
+    assert resolution["observed"]["value"] == 3_250_000_00
+    snapshot = json.loads(
+        (tmp_path / "snapshots" / "test" / "price" / f"{item['id']}.json").read_text()
+    )
+    assert snapshot["queries"]["CandleClose"] == ["TAO_USDT", 3_250_000_00]
+    assert snapshot["queries"]["CandleWindowClosed"] == ["TAO_USDT", True]
+    scores = service.store.records(item["id"], {"score"})
+    assert scores and scores[-1]["probability_bp"] == 7400
+    assert scores[-1]["brier_bp"] == 676  # (7400-10000)^2/10000 = 676
+
+
+def test_price_candle_still_open_waits(tmp_path: Path) -> None:
+    item = price_question()
+    write_questions(tmp_path, [item])
+    operator = Keypair.create_from_seed(bytes([82]) * 32)
+
+    def open_candle(source: dict[str, Any]) -> dict[str, Any]:
+        raise CandleError("TAO_USDT candle for 2026-12-13 is still open")
+
+    validator = make_price_runtime(
+        tmp_path, FakeChain(hotkeys={}), operator, open_candle
+    )
+    report = validator.tick(T0 + timedelta(hours=2))
     assert report["errors"] == []
+    assert report["finalized"] == 0
     heartbeat = json.loads((tmp_path / "runtime" / "validator.json").read_text())
-    assert heartbeat["price_resolution_pending"] == [price_question["id"]]
-
-
-def test_gateio_source_parses_candles(monkeypatch: pytest.MonkeyPatch) -> None:
-    target = format_utc(T0)
-    rows = [
-        [str(int(parse_utc(target).timestamp())), "1", "3.25", "3.4", "3.1", "3.2"],
-        [str(int(parse_utc(target).timestamp()) + 86400), "1", "3.5", "3.6", "3.4", "3.45"],
+    assert heartbeat["price_waiting"] == [
+        {"question_id": item["id"], "reason": "candle_not_closed"}
     ]
+    assert validator.tick(T0 + timedelta(hours=2, minutes=1))["finalized"] == 0
 
-    class FakeResponse:
-        def __enter__(self) -> Self:
-            return self
 
-        def __exit__(self, *_exc: object) -> None:
-            return None
+def test_price_missing_candle_voids_when_a_void_condition_exists(tmp_path: Path) -> None:
+    item = price_question()
+    write_questions(tmp_path, [item])
+    operator = Keypair.create_from_seed(bytes([83]) * 32)
 
-        def read(self) -> bytes:
-            return json.dumps(rows).encode("utf-8")
+    def missing_candle(source: dict[str, Any]) -> dict[str, Any]:
+        raise CandleError("TAO_USDT has no daily candle for 2026-12-13")
 
-    monkeypatch.setattr(runtime, "urlopen", lambda *a, **k: FakeResponse())
-    source = runtime.GateioDailyCandle()
-    assert source.daily_close("gateio", "TAO_USDT", target) == 325_000_000
-    with pytest.raises(NotImplementedError):
-        source.daily_close("binance", "TAO_USDT", target)
+    validator = make_price_runtime(tmp_path, FakeChain(hotkeys={}), operator, missing_candle)
+    report = validator.tick(T0 + timedelta(hours=2))
+    assert report["errors"] == []
+    assert report["finalized"] == 1
+    resolution = validator.services[item["id"]].finalized_resolution()
+    assert resolution["void"] is True
+    assert resolution["outcome"] is None
+    assert resolution["void_reason"] == "exchange_candle_missing"
+    assert validator.services[item["id"]].store.records(item["id"], {"score"}) == []
 
 
 def test_probability_and_rule_helpers() -> None:

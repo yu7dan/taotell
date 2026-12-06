@@ -44,7 +44,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Protocol
 from urllib.parse import parse_qs, urlparse
-from urllib.request import urlopen
 
 import bittensor as bt
 
@@ -248,39 +247,6 @@ class SubnetChainPort:
 # --- price source -----------------------------------------------------------
 
 
-class PriceSource(Protocol):
-    """Candle source for ``exchange`` questions."""
-
-    def daily_close(self, exchange: str, pair: str, candle_open: str) -> int: ...
-
-
-class GateioDailyCandle:
-    """Gate.io daily candle close, integer ``price_e8``.
-
-    ``https://api.gateio.ws/api/v4/spot/candlesticks?currency_pair=TAO_USDT&interval=1d``
-    returns ascending ``[timestamp, quote_volume, close, high, low, open, ...]``.
-    ``must_be_closed`` is enforced by only accepting a candle whose open time is
-    before ``now - 1 day``.
-    """
-
-    url = "https://api.gateio.ws/api/v4/spot/candlesticks"
-
-    def __init__(self, timeout_seconds: float = 15.0) -> None:
-        self.timeout_seconds = timeout_seconds
-
-    def daily_close(self, exchange: str, pair: str, candle_open: str) -> int:
-        if exchange != "gateio":
-            raise NotImplementedError(f"price source {exchange!r} is not wired yet")
-        target = int(parse_utc(candle_open).timestamp())
-        query = f"?currency_pair={pair}&interval=1d"
-        with urlopen(self.url + query, timeout=self.timeout_seconds) as response:
-            rows = json.loads(response.read().decode("utf-8"))
-        for row in rows:
-            if int(row[0]) == target:
-                return round(float(row[2]) * 10**8)
-        raise LookupError(f"no candle at {candle_open} for {pair}")
-
-
 # --- validator runtime ------------------------------------------------------
 
 
@@ -301,14 +267,14 @@ class RuntimeValidator:
     poll_seconds: float = 30.0
     weight_interval_blocks: int = DEFAULT_WEIGHT_INTERVAL_BLOCKS
     chain: ChainPort | None = None
-    price_source: PriceSource | None = None
+    candle_fetcher: Callable[[dict[str, Any]], dict[str, Any]] | None = None
     clock: Callable[[], datetime] = _now
     store: RecordStore = field(init=False)
     questions: dict[str, dict[str, Any]] = field(default_factory=dict, init=False)
     services: dict[str, ValidatorService] = field(default_factory=dict, init=False)
     errors: list[dict[str, Any]] = field(default_factory=list, init=False)
     question_errors: list[dict[str, Any]] = field(default_factory=list, init=False)
-    price_pending: list[str] = field(default_factory=list, init=False)
+    price_pending: list[dict[str, Any]] = field(default_factory=list, init=False)
     _weights_pushed_at: str | None = field(default=None, init=False)
 
     def __post_init__(self) -> None:
@@ -316,8 +282,6 @@ class RuntimeValidator:
         self.store = RecordStore(self.data_dir)
         if self.chain is None:
             self.chain = SubnetChainPort(self.network)
-        if self.price_source is None:
-            self.price_source = GateioDailyCandle()
         self.reload_questions()
 
     def reload_questions(self) -> None:
@@ -326,9 +290,17 @@ class RuntimeValidator:
         self.questions = {}
         self.services = {}
         for question in questions:
+            # Registry questions carry chain_id inside resolution_source; the
+            # validator signs records with a top-level chain_id, so default it
+            # from the source and fall back to the --network the loop runs on.
+            effective = dict(question)
+            effective.setdefault(
+                "chain_id",
+                (question.get("resolution_source") or {}).get("chain_id") or self.network,
+            )
             try:
                 service = ValidatorService(
-                    question=question,
+                    question=effective,
                     store=self.store,
                     operator=self.operator,
                     dispute_window=self.dispute_window,
@@ -426,17 +398,158 @@ class RuntimeValidator:
             value = int(entry[1])
             observed = {"raw": str(value), "value": value}
         elif kind == "exchange":
-            # TODO(mechanism): price resolutions need taotell.mechanism.resolution
-            # (candle close + must_be_closed anchoring). The Gate.io source is
-            # implemented and injected; resolution itself stays pending until that
-            # module is merged, and the heartbeat names the question as pending.
-            if question["id"] not in self.price_pending:
-                self.price_pending.append(question["id"])
-            raise PriceResolutionPending(question["id"])
+            if not await self._propose_price(service, now):
+                raise PriceResolutionPending(question["id"])
+            return
         else:
             raise ProtocolError("invalid_question", f"resolution kind {kind!r} is not supported")
         outcome = outcome_from_rule(question["resolution_rule"], float(observed["value"]))
         service.propose_resolution(observed=observed, outcome=outcome, snapshot=snapshot, now=now)
+
+    def _fetch_candle(self, question: dict[str, Any]) -> dict[str, Any]:
+        """Daily candle for an exchange question, via the mechanism gate.
+
+        The import is lazy: ``taotell.mechanism`` imports ``taotell.subnet``
+        helpers, so importing it at module load would create a cycle.
+        """
+        source = question["resolution_source"]
+        if self.candle_fetcher is not None:
+            return self.candle_fetcher(source)
+        from decimal import Decimal
+
+        from taotell.mechanism.gate import daily_close, price_e8
+
+        candle = daily_close(source["pair"], source["candle_open"][:10])
+        close = candle.close if isinstance(candle.close, Decimal) else Decimal(str(candle.close))
+        return {
+            "exchange": source["exchange"],
+            "pair": source["pair"],
+            "candle_open": source["candle_open"],
+            "close_e8": price_e8(close),
+            "window_closed": bool(candle.window_closed),
+        }
+
+    def _settle_price(
+        self, question: dict[str, Any], candle: dict[str, Any]
+    ) -> tuple[int | None, bool, str | None, int | None]:
+        """Outcome/void for a price question; mechanism's settle is authoritative."""
+        source = question["resolution_source"]
+        state = {
+            "netuids": {},
+            "prices": {
+                source["pair"]: {
+                    "exchange": candle["exchange"],
+                    "pair": source["pair"],
+                    "candle_open": source["candle_open"],
+                    "close_e8": int(candle["close_e8"]),
+                    "window_closed": bool(candle["window_closed"]),
+                }
+            },
+        }
+        try:
+            from taotell.mechanism.questions_v2 import settle
+
+            settlement = settle(question, state)
+            return (
+                settlement["outcome"],
+                bool(settlement["void"]),
+                settlement["void_reason"],
+                settlement["observed_value"],
+            )
+        except Exception:  # noqa: BLE001 - fall back to the contract rule
+            value = int(candle["close_e8"])
+            if candle.get("window_closed") is not True:
+                return None, True, "exchange_candle_not_closed", None
+            return outcome_from_rule(question["resolution_rule"], float(value)), False, None, value
+
+    def _price_void_reason(self, question: dict[str, Any], code: str) -> str | None:
+        for condition in question.get("void_conditions") or []:
+            if condition.get("kind") == code:
+                return code
+        return None
+
+    def _mark_price_waiting(self, question: dict[str, Any], reason: str) -> None:
+        self.price_pending = [
+            item for item in self.price_pending if item.get("question_id") != question["id"]
+        ]
+        self.price_pending.append({"question_id": question["id"], "reason": reason})
+
+    async def _propose_price(self, service: ValidatorService, now: datetime) -> bool:
+        """Propose a real price resolution; returns False when it must wait."""
+        question = service.question
+        try:
+            candle = self._fetch_candle(question)
+        except Exception as error:
+            text = f"{error}".lower()
+            if "still open" in text or "not closed" in text:
+                self._mark_price_waiting(question, "candle_not_closed")
+                return False
+            if "no daily candle" in text or "has no" in text:
+                void_reason = self._price_void_reason(question, "exchange_candle_missing")
+                if void_reason is None:
+                    self._mark_price_waiting(question, "candle_missing")
+                    return False
+                anchor = await self.chain.head()
+                document = await self.chain.capture(int(self.netuid), int(anchor["block_number"]))
+                document["queries"].update(
+                    {
+                        "CandleClose": [question["resolution_source"]["pair"], None],
+                        "CandleOpen": [question["resolution_source"]["pair"], question["resolution_source"]["candle_open"]],
+                        "CandleWindowClosed": [question["resolution_source"]["pair"], False],
+                    }
+                )
+                snapshot = write_snapshot(
+                    self.store.root / "snapshots" / self.network / "price" / f"{question['id']}.json",
+                    document,
+                )
+                service.propose_resolution(
+                    observed={"raw": "missing", "value": None},
+                    outcome=None,
+                    snapshot=snapshot,
+                    now=now,
+                    void=True,
+                    void_reason=void_reason,
+                )
+                self.price_pending = [
+                    item for item in self.price_pending if item.get("question_id") != question["id"]
+                ]
+                return True
+            raise
+        if candle.get("window_closed") is not True:
+            self._mark_price_waiting(question, "candle_not_closed")
+            return False
+
+        anchor = await self.chain.head()
+        document = await self.chain.capture(int(self.netuid), int(anchor["block_number"]))
+        pair = question["resolution_source"]["pair"]
+        document["queries"].update(
+            {
+                "CandleClose": [pair, int(candle["close_e8"])],
+                "CandleOpen": [pair, question["resolution_source"]["candle_open"]],
+                "CandleWindowClosed": [pair, True],
+            }
+        )
+        document["market"] = candle
+        snapshot = write_snapshot(
+            self.store.root / "snapshots" / self.network / "price" / f"{question['id']}.json",
+            document,
+        )
+        outcome, void, void_reason, observed_value = self._settle_price(question, candle)
+        service.propose_resolution(
+            observed={
+                "raw": "missing" if observed_value is None else str(observed_value),
+                "value": observed_value,
+            },
+            outcome=None if void else int(outcome),
+            snapshot=snapshot,
+            now=now,
+            void=void,
+            void_reason=void_reason,
+        )
+        self.price_pending = [
+            item for item in self.price_pending if item.get("question_id") != question["id"]
+        ]
+        return True
 
     async def _push_weights(self, now: datetime, head: dict[str, Any]) -> dict[str, Any]:
         service = next(iter(self.services.values()), None)
@@ -515,7 +628,8 @@ class RuntimeValidator:
                 for question_id, service in self.services.items()
                 if (record := service.finalized_resolution()) is not None
             ],
-            "price_resolution_pending": list(self.price_pending),
+            "price_resolution_pending": [item["question_id"] for item in self.price_pending],
+            "price_waiting": list(self.price_pending),
             "weights": report.get("weights"),
             "errors": self.errors,
         }
@@ -968,8 +1082,6 @@ def miner_main(argv: list[str] | None = None) -> int:
 
 __all__ = [
     "ChainPort",
-    "GateioDailyCandle",
-    "PriceSource",
     "RuntimeHTTPServer",
     "RuntimeMiner",
     "RuntimeValidator",
