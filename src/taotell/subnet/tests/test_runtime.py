@@ -135,6 +135,19 @@ class FakeChain:
     async def revealed_weights(self, netuid: int) -> dict[int, dict[int, float]]:
         return {uid: dict(row) for uid, row in self.revealed.items()}
 
+    async def metagraph(self, netuid: int) -> list[dict[str, Any]]:
+        return [
+            {
+                "uid": index,
+                "hotkey": hotkey,
+                "coldkey": info["coldkey"],
+                "active": True,
+                "validator_permit": False,
+                "alpha_stake_rao": info["stake_rao"],
+            }
+            for index, (hotkey, info) in enumerate(self.hotkeys.items())
+        ]
+
     async def uids_for(self, netuid: int, hotkeys: list[str]) -> dict[str, int]:
         return {hotkey: self.ledger_uids[hotkey] for hotkey in hotkeys if hotkey in self.ledger_uids}
 
@@ -1007,20 +1020,17 @@ def test_anchor_newer_than_the_clock_is_retried_not_an_error(tmp_path: Path) -> 
     assert second["finalized"] == 1
 
 
-def test_submissions_from_miners_not_in_the_anchored_metagraph_are_not_scored(
-    tmp_path: Path,
-) -> None:
-    """A testnet miner on a mainnet question has no anchored stake/coldkey."""
+def test_mainnet_question_is_scored_with_the_delivery_subnet_identity(tmp_path: Path) -> None:
+    """The 674 metagraph scores a mainnet question; its snapshot only settles it."""
     testnet = question(0)
     mainnet = question(1)
     mainnet["resolution_source"]["chain_id"] = "mainnet"
     mainnet["resolution_anchor"]["chain_id"] = "mainnet"
     write_questions(tmp_path, [testnet, mainnet])
     operator = Keypair.create_from_seed(bytes([92]) * 32)
-    ports = {
-        "test": FakeChain(hotkeys={}),
-        "finney": FakeChain(hotkeys={}),  # no miner rows on the mainnet subnet
-    }
+    testnet_chain = FakeChain(hotkeys={})
+    mainnet_chain = FakeChain(hotkeys={})  # netuid 18 metagraph has no 674 miner
+    ports = {"test": testnet_chain, "finney": mainnet_chain}
     validator = runtime.RuntimeValidator(
         data_dir=tmp_path,
         network="test",
@@ -1028,22 +1038,105 @@ def test_submissions_from_miners_not_in_the_anchored_metagraph_are_not_scored(
         wallet=object(),
         operator=operator,
         dispute_window=timedelta(0),
-        chain=ports["test"],
+        chain=testnet_chain,
         chain_factory=lambda network: ports[network],
     )
     server = runtime.RuntimeHTTPServer(validator, port=0).start()
     try:
-        miner = make_miner(0, tmp_path, server.url, ports["test"])
+        miner = make_miner(0, tmp_path, server.url, testnet_chain)
         miner.tick(T0 + timedelta(seconds=10))
         miner.tick(T0 + timedelta(seconds=70))
         report = validator.tick(T0 + timedelta(minutes=30))
         assert report["errors"] == [], report["errors"]
         assert report["finalized"] == 2
-        assert report["questions"]["scored"] == 1  # only the testnet question
-        assert validator.services[testnet["id"]].store.records(testnet["id"], {"score"})
-        assert validator.services[mainnet["id"]].store.records(mainnet["id"], {"score"}) == []
-        # weight aggregation tolerates the unscored mainnet question
-        weights = validator.services[testnet["id"]].weights(now=T0 + timedelta(minutes=31))
-        assert weights.not_ranked  # one question per miner is still below five
+        assert report["questions"]["scored"] == 2
+        mainnet_scores = validator.services[mainnet["id"]].store.records(
+            mainnet["id"], {"score"}
+        )
+        assert mainnet_scores
+        assert mainnet_scores[-1]["stake_rao"] == str(10 * 10**9)  # from 674, not netuid 18
+        assert validator.services[mainnet["id"]].score_rows()[
+            0
+        ].coldkey == "5Coldkey0"
     finally:
         server.shutdown()
+
+
+def test_service_without_a_scoring_metagraph_excludes_unknown_miners(tmp_path: Path) -> None:
+    """Default behaviour stays: the resolution snapshot is the identity source."""
+    from taotell.subnet.snapshot import write_snapshot
+    from taotell.subnet.validator import ValidatorService
+
+    item = question(0)
+    write_questions(tmp_path, [item])
+    operator = Keypair.create_from_seed(bytes([93]) * 32)
+    miner = Keypair.create_from_seed(bytes([41]) * 32)
+    service = ValidatorService(
+        question={**item, "chain_id": "test"},
+        store=runtime.RecordStore(tmp_path),
+        operator=operator,
+        dispute_window=timedelta(0),
+    )
+    nonce = new_nonce()
+    commit = build_commit(
+        question=service.question,
+        miner_hotkey=miner.ss58_address,
+        probability_bp=6000,
+        reason="snapshot identity",
+        nonce=nonce,
+        submission_id=new_submission_id(),
+        created_at=T0 + timedelta(seconds=10),
+        keypair=miner,
+    )
+    service.submit_commit(commit)
+    service.submit_reveal(
+        build_reveal(
+            commit_record=commit,
+            probability_bp=6000,
+            reason="snapshot identity",
+            nonce=nonce,
+            created_at=T0 + timedelta(seconds=70),
+            miner_hotkey=miner.ss58_address,
+            keypair=miner,
+        )
+    )
+    document = {
+        "schema": 2,
+        "chain_id": "test",
+        "anchor": {
+            "block_number": 900010,
+            "block_hash": "0x" + "ab" * 32,
+            "timestamp": format_utc(T0 + timedelta(minutes=11, seconds=2)),
+        },
+        "previous_block": {
+            "block_number": 900009,
+            "block_hash": "0x" + "ac" * 32,
+            "timestamp": format_utc(T0 + timedelta(minutes=10, seconds=52)),
+        },
+        "captured_at": format_utc(T0 + timedelta(minutes=6)),
+        "queries": {"SubnetworkN": [42, 10], "MaxAllowedUids": [42, 256]},
+        "metagraph": [],  # the miner is not on this question's chain
+    }
+    snapshot = write_snapshot(tmp_path / "snapshots" / "test" / "900010.json", document)
+    service.finalize(
+        observed={"raw": "10", "value": 10}, outcome=1, snapshot=snapshot,
+        now=T0 + timedelta(minutes=30),
+    )
+    assert service.store.records(item["id"], {"score"}) == []
+
+
+def test_anchor_timestamp_with_offset_is_normalised(tmp_path: Path) -> None:
+    item = question(0)
+    write_questions(tmp_path, [item])
+    operator = Keypair.create_from_seed(bytes([94]) * 32)
+
+    class OffsetChain(FakeChain):
+        async def block_at_or_after(self, moment: str) -> dict[str, Any]:
+            anchor = await super().block_at_or_after(moment)
+            anchor["timestamp"] = anchor["timestamp"].replace("Z", "+00:00")
+            return anchor
+
+    validator = make_runtime(tmp_path, OffsetChain(hotkeys={}), operator)
+    report = validator.tick(T0 + timedelta(minutes=30))
+    assert report["errors"] == [], report["errors"]
+    assert report["finalized"] == 1

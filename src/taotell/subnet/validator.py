@@ -47,6 +47,10 @@ class ValidatorService:
     store: RecordStore
     operator: Any  # sr25519 Keypair of the operator/validator hotkey
     dispute_window: timedelta = DEFAULT_DISPUTE_WINDOW
+    # Identity for scoring/weights: the delivery subnet's metagraph
+    # (hotkey -> {coldkey, alpha_stake_rao}). The resolution snapshot only
+    # decides observed/outcome/void; it is not the miner identity.
+    scoring_metagraph: dict[str, dict[str, Any]] | None = None
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
     def __post_init__(self) -> None:
@@ -490,7 +494,9 @@ class ValidatorService:
             )
         snapshot = Snapshot.load(resolution["source_snapshot"]["path"])
         snapshot.check(resolution["source_snapshot"])
-        metagraph = snapshot.metagraph()
+        # Identity for scoring: the delivery subnet (674) when the runtime
+        # supplies it, otherwise the question's own anchored metagraph.
+        metagraph = self.scoring_metagraph or snapshot.metagraph()
         stakes = {hotkey: int(row.get("alpha_stake_rao", 0)) for hotkey, row in metagraph.items()}
         # Score rows are written with the weight that the frozen §6 rule assigns
         # once this question is included (aggregate over every finalized
@@ -583,7 +589,7 @@ class ValidatorService:
                 continue
             snapshot = Snapshot.load(resolution["source_snapshot"]["path"])
             snapshot.check(resolution["source_snapshot"])
-            metagraph = snapshot.metagraph()
+            metagraph = self.scoring_metagraph or snapshot.metagraph()
             latest_by_miner: dict[str, dict[str, Any]] = {}
             for record in self.store.records(question_id, {"score"}):
                 if record.get("resolution_id") != resolution["id"]:
