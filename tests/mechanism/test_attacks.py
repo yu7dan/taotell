@@ -44,6 +44,9 @@ def test_lazy_check_passes_with_next_round_cooldown(tmp_path):
     raw = run_check("lazy", tmp_path, repo_root=REPO_ROOT)
     assert raw["status"] == "pass"
     assert raw["result"]["round2_excluded"]
+    assert raw["result"]["verify_ok"] == [True, True, True]
+    assert raw["result"]["lazy_has_no_score"] is True
+    assert raw["result"]["unrevealed"][0]["status"] == "unrevealed"
 
 
 def test_copy_check_passes_when_copying_is_rejected(tmp_path):

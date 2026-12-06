@@ -343,8 +343,9 @@ def check_commit_consistency(
     if commit_record.get("question_id") != question["id"]:
         errors.append("commit.question_id mismatch")
     if reveal_record is None:
-        if parse_utc(commit_record["created_at"]) < parse_utc(question["closes_at"]):
-            errors.append("committed but unrevealed: no score and one-question cooldown")
+        # A commit without a reveal is a legal lifecycle state: the submission
+        # is invalid, scores nothing and triggers the next-round cooldown.
+        # Verification reports it as a note, not an integrity error.
         return errors
     try:
         verify_record(reveal_record)

@@ -3,25 +3,25 @@
     "question": "sn64-stale-20261205"
   },
   "name": "stale",
-  "raw_sha256": "sha256:72a63337e4d8aaeaaa95dadabfe6b0e3ebf9041029d9a5fd9667a7208fbe05bf",
+  "raw_sha256": "sha256:977da366600e34b2121c672b7bafa59bbbcbf92b703c18f3ad2fb380bd09acaa",
   "records": [
     {
       "anchor": "validator_log",
       "chain_id": "mainnet",
       "commit": "sha256:b97b505a8eb951e97e1f31166e6a48e651acbb13f0f288fc082c87415e3bc3d1",
       "created_at": "2026-12-05T21:30:00Z",
-      "id": "sha256:3413b567ddb18bdb346ac5ff0445c713e51963f0da5000e138a31a35c4e5e6e3",
+      "id": "sha256:0917ce97d56db7a871bff929cba0495dc59a1630f8c3bcd721ab8c84d1906aaf",
       "miner_hotkey": "5GmXFVNChiBvrnEAfufwxMSMT7uL75NTbGiP5MroaWP2QRAq",
       "question_id": "sn64-stale-20261205",
       "replaces_id": null,
       "schema": 2,
       "signature": {
-        "payload_sha256": "sha256:2d761edfc73ff2ef8e23bc9e41dbf1419eea3b8dc7509f89a5331cd0ba5e63a6",
+        "payload_sha256": "sha256:1833a18ba69010979823f627cb58d4fe2bf94936c9775ddb1cb609a415d311a2",
         "scheme": "sr25519",
-        "signature_hex": "0x1261a11b534e329068f34ece920d1e1d3f09221c5e18a58e818207c5260a9e30df3ae70ad02ae5cdccd4cc4b859fb351d6d58bbb85397f370b93e7ec4c3e5087",
+        "signature_hex": "0xb4293a2614498627c01438295672376c704f67c03efaabf9c9684f8f3427da7b56d3af94a33129b0cf0ea4fe3859ca7cc30ddda5ccc5e0ccaf3b8e22eea68b81",
         "signer_hotkey": "5GmXFVNChiBvrnEAfufwxMSMT7uL75NTbGiP5MroaWP2QRAq"
       },
-      "submission_id": "b307899dde018de4a8d1399f1b45c2b5",
+      "submission_id": "fecdbd42dfd3152a782cfc42ff33d24e",
       "tx_hash": null,
       "type": "commit",
       "version": 1

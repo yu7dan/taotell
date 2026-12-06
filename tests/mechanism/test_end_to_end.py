@@ -162,7 +162,7 @@ def test_demo_artifacts_are_separate_from_the_official_registry():
 
 
 def test_unrevealed_commit_scores_nothing(tmp_path):
-    from taotell.mechanism.records import score_question
+    from taotell.mechanism.records import record_question, score_question
     from taotell.mechanism.resolution import finalize, resolve
     from taotell.mechanism.submission import commit, reveal
     from helpers import CLOSE_NOW, DISPUTE_WINDOW, OPEN_NOW, OPERATOR, SNAPSHOT_PATH
@@ -175,3 +175,8 @@ def test_unrevealed_commit_scores_nothing(tmp_path):
     finalize(store, question["id"], OPERATOR, now=FINALIZE_NOW)
     scores = score_question(store, question["id"], OPERATOR, now=FINALIZE_NOW)
     assert scores["scores"] == []
+    record_question(store, question["id"], now=FINALIZE_NOW)
+    report = verify_question(store, question["id"], now=FINALIZE_NOW)
+    assert report["ok"], report["errors"]
+    assert [item["status"] for item in report["unrevealed"]] == ["unrevealed"]
+    assert any(check["name"] == "unrevealed_commits" and check["ok"] for check in report["checks"])

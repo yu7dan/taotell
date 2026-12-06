@@ -12,13 +12,13 @@ live chain is modified and no wallet is used. Raw evidence is written under
 
 | check | status | simulated | raw_sha256 | evidence |
 |---|---|---|---|---|
-| honest | pass | true | `sha256:1178f012faf52c5aac2c1595a8afdc6750a5c1fe764204adaa8178a1085033ac` | `data/attacks/honest.json` |
-| lazy | pass | true | `sha256:b711b78b9e8d7c6b41cb19b0379e3c0dcec28fcea8f8b02150d5184e6fbd8478` | `data/attacks/lazy.json` |
-| copy | pass | true | `sha256:8ec17446068b3d7356167d9c8f1d26a450926cdb34712a3ad07366e9ea6a2fe5` | `data/attacks/copy.json` |
+| honest | pass | true | `sha256:8d960d1970cb0ebdcdbb07ffe9a00e461f838fbdfb238f50309758a9b45efd01` | `data/attacks/honest.json` |
+| lazy | pass | true | `sha256:58ef7cdb06f0837950712f729b6c1afc17a66a40ee2b5f5656b4b1d391a3625c` | `data/attacks/lazy.json` |
+| copy | pass | true | `sha256:4704e32eeef0e534dcf396e7327c0dc2bff3238a3c38ddf8a4ca67df92df0232` | `data/attacks/copy.json` |
 | collusion | not_implemented | true | `sha256:047ab084181d3a16cb1fb2d9fc81975b91b937624abf52b2b91bc229e3acc716` | `data/attacks/collusion.json` |
 | sybil | pending_core_fix | true | `sha256:39a9abe106aff9ba917a610e5e2e52bc0b2a49f3b24f43217fc299139bd0732f` | `data/attacks/sybil.json` |
-| stale | pass | true | `sha256:72a63337e4d8aaeaaa95dadabfe6b0e3ebf9041029d9a5fd9667a7208fbe05bf` | `data/attacks/stale.json` |
-| noise | pass | true | `sha256:7873bc7afd551137c3d6a6567af30e796a8fec564cf6903a9e13eec71f6b2e60` | `data/attacks/noise.json` |
+| stale | pass | true | `sha256:977da366600e34b2121c672b7bafa59bbbcbf92b703c18f3ad2fb380bd09acaa` | `data/attacks/stale.json` |
+| noise | pass | true | `sha256:1abc8116b05b43c4b556d66dedb9baf5056be0a20932a713e0e84f55abd833d6` | `data/attacks/noise.json` |
 
 ## What each check does
 
