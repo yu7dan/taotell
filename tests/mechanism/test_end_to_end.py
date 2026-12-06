@@ -148,7 +148,7 @@ def test_resigned_commit_reveal_and_score_must_not_verify(tmp_path):
 def test_demo_artifacts_are_separate_from_the_official_registry():
     demo = Store.open(REPO_ROOT / "data" / "demo")
     official = REPO_ROOT / "data" / "questions"
-    assert len(list(official.glob("*.json"))) == 10
+    assert len(list(official.glob("*.json"))) == 20
     assert not any(path.name.startswith("sn58-live-") for path in official.glob("*.json"))
     report = verify_all(demo)
     assert report["ok"], report["errors"]
