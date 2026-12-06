@@ -158,10 +158,14 @@ class SubnetChainPort:
     """Default port: one short-lived :class:`SubnetChain` connection per call.
 
     The class is final: subclassing it would let a caller combine the capability
-    token with fabricated ``head``/``metagraph`` methods. Tests exercise fake
-    chain state by monkeypatching methods on a real instance instead. This is an
-    API boundary (final class + nominal type + token), not a sandbox against
-    someone editing this file.
+    token with fabricated ``head``/``metagraph`` methods.
+    ``ScoringIdentity.from_chain_port`` additionally requires ``type(port) is
+    SubnetChainPort`` (exact class, not ``isinstance``) and the private token.
+    Tests exercise fake chain state by monkeypatching methods on a real instance.
+
+    This is an API boundary (final class + exact type + token), not an in-process
+    sandbox: monkeypatching an instance, stamping the token with
+    ``object.__setattr__``, or editing this file are explicitly out of scope.
 
     ``block_at_or_after`` searches a bounded window below the head instead of the
     whole chain: public testnet endpoints rate-limit historical block reads, and

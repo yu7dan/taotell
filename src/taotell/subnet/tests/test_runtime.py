@@ -1321,6 +1321,36 @@ def test_scoring_identity_can_only_come_from_a_chain_port(tmp_path: Path) -> Non
                 object.__setattr__(self, "_port_token", _PORT_TOKEN)
 
     assert "final" in str(subclass_error.value)
+
+    # an object can fake isinstance() with a __class__ property; the factory
+    # requires the exact type, so this spoof is rejected even with the token
+    class Spoof:
+        __class__ = property(lambda self: runtime.SubnetChainPort)
+
+        def __init__(self) -> None:
+            object.__setattr__(self, "_port_token", _PORT_TOKEN)
+
+        async def head(self) -> dict[str, Any]:
+            return {
+                "chain_id": "test",
+                "block_number": 1,
+                "block_hash": "0x" + "12" * 32,
+                "timestamp": format_utc(T0),
+            }
+
+        async def metagraph(self, netuid: int) -> list[dict[str, Any]]:
+            return [{"hotkey": "5Spoof", "coldkey": "5Cold", "alpha_stake_rao": 1, "uid": 1}]
+
+    spoof = Spoof()
+    assert isinstance(spoof, runtime.SubnetChainPort)  # the spoof defeats isinstance
+    assert type(spoof) is not runtime.SubnetChainPort
+    with pytest.raises(TypeError) as spoof_error:
+        asyncio.run(ScoringIdentity.from_chain_port(spoof, netuid=42))
+    assert "real subnet.runtime.SubnetChainPort" in str(spoof_error.value)
+
+    # ...while a real instance with monkeypatched methods (tests' fake chain)
+    # is still accepted, because its exact type is unchanged
+    assert type(port) is runtime.SubnetChainPort
     # a fake object without head/metagraph is not a port
     with pytest.raises(TypeError):
         asyncio.run(ScoringIdentity.from_chain_port(object(), netuid=42))

@@ -94,19 +94,26 @@ class ScoringIdentity:
     ) -> ScoringIdentity:
         """Read the delivery metagraph through a real ``SubnetChainPort``.
 
-        The port type is checked nominally (lazy import avoids the
-        subnet.validator <-> subnet.runtime cycle): a duck-typed object that only
-        implements ``head``/``metagraph`` is rejected, so a caller cannot mint an
-        identity from rows it made up. This is an API boundary, not a sandbox
-        against someone editing this source.
+        The provenance boundary is: final class + **exact** type + capability
+        token. ``SubnetChainPort`` cannot be subclassed, ``type(port)`` must be
+        that exact class (an ``isinstance``-spoofing ``__class__`` property is
+        rejected), and the instance must carry the module-private ``_PORT_TOKEN``.
+        The lazy import avoids the subnet.validator <-> subnet.runtime cycle.
+
+        This is an API boundary, not an in-process sandbox: monkeypatching a real
+        instance's methods (how the tests build fake chain state), stamping the
+        token with ``object.__setattr__``, or editing this source are explicitly
+        outside the threat model.
         """
         from .runtime import _PORT_TOKEN, SubnetChainPort
 
-        if not isinstance(port, SubnetChainPort) or getattr(
+        # Exact type, not isinstance: an object can fake isinstance with a
+        # ``__class__`` property, but type() reads the real class slot.
+        if type(port) is not SubnetChainPort or getattr(
             port, "_port_token", None
         ) is not _PORT_TOKEN:
             raise TypeError(
-                "ScoringIdentity.from_chain_port needs a subnet.runtime.SubnetChainPort; "
+                "ScoringIdentity.from_chain_port needs a real subnet.runtime.SubnetChainPort; "
                 f"got {type(port).__name__}"
             )
         head = await port.head()
