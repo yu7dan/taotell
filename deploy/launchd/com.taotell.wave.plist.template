@@ -14,7 +14,10 @@
   a component that died; it never stacks a second validator or miner. Unload the
   agent (or run `scripts/wave-run.sh stop`) before a manual restart.
   KeepAlive is false because the supervisor script owns the loop processes; the
-  interval re-runs it and the PID files decide what is already alive.
+  interval re-runs it and the PID files decide what is already alive. launchd
+  opens the log paths before the script runs, so they point at /tmp rather than
+  data/runtime/logs (which the script creates itself); tail
+  /tmp/taotell-wave.err.log for launchd-level failures.
 -->
 <plist version="1.0">
 <dict>
@@ -38,10 +41,11 @@
   <true/>
   <key>StartInterval</key>
   <integer>300</integer>
+  <!-- /tmp: launchd opens these before the script can create data/runtime/logs -->
   <key>StandardOutPath</key>
-  <string>__ROOT__/data/runtime/logs/launchd.out.log</string>
+  <string>/tmp/taotell-wave.out.log</string>
   <key>StandardErrorPath</key>
-  <string>__ROOT__/data/runtime/logs/launchd.err.log</string>
+  <string>/tmp/taotell-wave.err.log</string>
   <key>EnvironmentVariables</key>
   <dict>
     <key>PATH</key>

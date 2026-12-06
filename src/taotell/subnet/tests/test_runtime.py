@@ -1513,8 +1513,16 @@ def test_miner_ignores_a_price_question_whose_window_has_passed(tmp_path: Path) 
 
 def test_two_questions_in_the_same_block_keep_separate_snapshots(tmp_path: Path) -> None:
     """The wave resolves several questions in one block; snapshots must not collide."""
-    first = question(0)
+    first = question(0)  # netuid 42, SubnetworkN
     second = question(1)
+    # a different subnet and therefore different snapshot content: with the old
+    # block-only path the second capture would overwrite the first, so this test
+    # fails on the pre-fix code even though both questions share one block
+    second["resolution_source"]["netuid"] = 43
+    second["void_conditions"] = [
+        {"kind": "netuid_missing", "netuid": 43, "at": "anchor"},
+        {"kind": "storage_item_missing", "item": "SubnetworkN", "netuid": 43, "at": "anchor"},
+    ]
     write_questions(tmp_path, [first, second])
     operator = Keypair.create_from_seed(bytes([87]) * 32)
 
@@ -1544,6 +1552,7 @@ def test_two_questions_in_the_same_block_keep_separate_snapshots(tmp_path: Path)
     assert report["finalized"] == 2
 
     paths = set()
+    netuids = set()
     for item in (first, second):
         resolution = validator.services[item["id"]].finalized_resolution()
         reference = resolution["source_snapshot"]
@@ -1552,9 +1561,19 @@ def test_two_questions_in_the_same_block_keep_separate_snapshots(tmp_path: Path)
         assert item["id"] in path.name  # per-question, not just the block number
         snapshot = Snapshot.load(path)
         snapshot.check(reference)  # the recorded sha256/state_hash still match
+        netuids.add(snapshot.query("SubnetworkN")[0])
         paths.add(reference["path"])
     assert len(paths) == 2
+    assert netuids == {42, 43}  # each snapshot holds its own subnet's read
     assert validator.store.verify()["ok"] is True
     # both questions scored the miner
     assert len(validator.services[first["id"]].store.records(first["id"], {"score"})) == 1
     assert len(validator.services[second["id"]].store.records(second["id"], {"score"})) == 1
+
+    # the independent verifier accepts both resolutions from their own snapshots
+    from taotell.mechanism.store import Store
+    from taotell.mechanism.verify import verify_all
+
+    report = verify_all(Store.open(tmp_path))
+    assert report["ok"] is True
+    assert len(report["reports"]) == 2

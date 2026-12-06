@@ -83,19 +83,62 @@ component_argv() {
   fi
 }
 
+# A pid file holds "pid|lstart|marker". The marker is a substring of the
+# expected command line (the data path, or the stub command); lstart pins the
+# process instance. A stale file whose pid now belongs to another process must
+# never be killed.
 pid_of() {
   local pid_file="$1"
   [ -f "$pid_file" ] || return 1
-  local pid
-  pid="$(cat "$pid_file" 2>/dev/null)"
+  cut -d'|' -f1 "$pid_file" 2>/dev/null
+}
+
+lstart_of_pid() {
+  ps -p "$1" -o lstart= 2>/dev/null | sed 's/^ *//; s/ *$//'
+}
+
+command_of_pid() {
+  ps -p "$1" -o command= 2>/dev/null
+}
+
+write_pid_file() {
+  local pid_file="$1" pid="$2" marker="$3"
+  printf '%s|%s|%s\n' "$pid" "$(lstart_of_pid "$pid")" "$marker" >"$pid_file"
+}
+
+# 0 = alive and identity matches; 1 = not running; 2 = pid exists but is a
+# different process (stale file, do not kill)
+pid_identity() {
+  local pid_file="$1"
+  [ -f "$pid_file" ] || return 1
+  local pid stored_lstart stored_marker current_lstart current_cmd
+  pid="$(cut -d'|' -f1 "$pid_file")"
+  stored_lstart="$(cut -d'|' -f2 "$pid_file")"
+  stored_marker="$(cut -d'|' -f3- "$pid_file")"
   [ -n "$pid" ] || return 1
-  echo "$pid"
+  kill -0 "$pid" 2>/dev/null || return 1
+  current_lstart="$(lstart_of_pid "$pid")"
+  current_cmd="$(command_of_pid "$pid")"
+  if [ -z "$stored_lstart" ] || [ -z "$stored_marker" ] \
+    || [ "$current_lstart" != "$stored_lstart" ] \
+    || [[ "$current_cmd" != *"$stored_marker"* ]]; then
+    return 2
+  fi
+  return 0
 }
 
 is_running() {
-  local pid
-  pid="$(pid_of "$1")" || return 1
-  kill -0 "$pid" 2>/dev/null
+  pid_identity "$1"
+  [ $? -eq 0 ]
+}
+
+marker_for() {
+  local name="$1"
+  if [ -n "$STUB" ]; then
+    echo "$STUB"
+  else
+    echo "--data $DATA"
+  fi
 }
 
 wait_gone() {
@@ -114,23 +157,37 @@ start_component() {
   local caff_file="$PIDS/caffeinate-$name.pid"
   local log_file="$LOGS/$name.log"
   local wallet="${2:-}" hotkey="${3:-}" seed="${4:-1}"
-  if is_running "$pid_file"; then
-    echo "$name already running (pid $(pid_of "$pid_file"))"
-    return 0
-  fi
-  # a stale pid file is harmless; drop it before recording the new pid
+  pid_identity "$pid_file"
+  case $? in
+    0) echo "$name already running (pid $(pid_of "$pid_file"))"; return 0 ;;
+    2) echo "$name: stale pid file points at an unrelated process; replacing it" >&2 ;;
+  esac
   rm -f "$pid_file" "$caff_file"
   component_argv "$name" "$wallet" "$hotkey" "$seed"
   nohup "${CMD[@]}" >>"$log_file" 2>&1 &
   local pid=$!
-  echo "$pid" >"$pid_file"
+  write_pid_file "$pid_file" "$pid" "$(marker_for "$name")"
   if [ "$CAFFEINATE" = "1" ] && command -v caffeinate >/dev/null 2>&1; then
     # -w waits for the component pid; the watcher exits by itself if the
     # component dies and is also stopped explicitly on `stop`
     caffeinate -s -w "$pid" >/dev/null 2>&1 &
-    echo "$!" >"$caff_file"
+    write_pid_file "$caff_file" "$!" "caffeinate -s -w $pid"
   fi
   echo "$name started (pid $pid, log $log_file)"
+}
+
+# Signal every component first, then wait for each: a component that ignores TERM
+# costs one grace period in total, not one per component.
+signal_component() {
+  local name="$1"
+  local pid
+  pid_identity "$PIDS/$name.pid"
+  [ $? -eq 0 ] || return 0
+  pid="$(pid_of "$PIDS/$name.pid")"
+  if kill -TERM "$pid" 2>/dev/null; then
+    # remember that we signalled it, so a fast exit is reported as stopped
+    : >"$PIDS/$name.signalled"
+  fi
 }
 
 stop_component() {
@@ -138,16 +195,29 @@ stop_component() {
   local pid_file="$PIDS/$name.pid"
   local caff_file="$PIDS/caffeinate-$name.pid"
   local pid caff
-  pid="$(pid_of "$pid_file")" || pid=""
 
-  if [ -z "$pid" ]; then
+  pid_identity "$pid_file"
+  local identity=$?
+  if [ "$identity" -eq 2 ]; then
+    pid="$(pid_of "$pid_file")"
+    echo "$name: pid $pid is not the recorded process (lstart/command mismatch); refusing to kill, removing stale file" >&2
     rm -f "$pid_file" "$caff_file"
-    echo "$name not running"
+    return 1
+  fi
+  if [ "$identity" -ne 0 ]; then
+    local signalled=0
+    [ -f "$PIDS/$name.signalled" ] && signalled=1
+    rm -f "$pid_file" "$caff_file" "$PIDS/$name.signalled"
+    if [ "$signalled" -eq 1 ]; then
+      echo "$name stopped"
+    else
+      echo "$name not running"
+    fi
     return 0
   fi
+  pid="$(pid_of "$pid_file")"
 
   if kill -0 "$pid" 2>/dev/null; then
-    kill -TERM "$pid" 2>/dev/null
     if ! wait_gone "$pid" 30; then
       echo "$name did not exit on TERM, sending KILL" >&2
       kill -KILL "$pid" 2>/dev/null
@@ -156,11 +226,13 @@ stop_component() {
   fi
 
   caff="$(pid_of "$caff_file")" || caff=""
-  if [ -n "$caff" ] && kill -0 "$caff" 2>/dev/null; then
-    kill -TERM "$caff" 2>/dev/null
-    wait_gone "$caff" 10 || true
+  if pid_identity "$caff_file"; then
+    if [ -n "$caff" ] && kill -0 "$caff" 2>/dev/null; then
+      kill -TERM "$caff" 2>/dev/null
+      wait_gone "$caff" 10 || true
+    fi
   fi
-  rm -f "$pid_file" "$caff_file"
+  rm -f "$pid_file" "$caff_file" "$PIDS/$name.signalled"
 
   if kill -0 "$pid" 2>/dev/null; then
     echo "$name FAILED to stop (pid $pid still alive)" >&2
@@ -173,20 +245,28 @@ status_component() {
   local name="$1"
   local pid_file="$PIDS/$name.pid"
   local caff_file="$PIDS/caffeinate-$name.pid"
-  if is_running "$pid_file"; then
-    local line="$name running (pid $(pid_of "$pid_file"))"
-    if is_running "$caff_file"; then
-      line="$line, caffeinate $(pid_of "$caff_file")"
-    fi
-    echo "$line"
-  else
-    echo "$name stopped"
-  fi
+  pid_identity "$pid_file"
+  case $? in
+    0)
+      local line="$name running (pid $(pid_of "$pid_file"))"
+      if is_running "$caff_file"; then
+        line="$line, caffeinate $(pid_of "$caff_file")"
+      fi
+      echo "$line"
+      ;;
+    2) echo "$name stale pid file (pid $(pid_of "$pid_file") is another process)" ;;
+    *) echo "$name stopped" ;;
+  esac
 }
 
 case "$ACTION" in
   start)
-    mkdir -p "$LOGS" "$PIDS"
+    mkdir -p "$LOGS" "$PIDS" "$RUNTIME"
+    if ! mkdir "$RUNTIME/.wave.lock" 2>/dev/null; then
+      echo "another wave-run start/stop is in progress ($RUNTIME/.wave.lock); refusing" >&2
+      exit 1
+    fi
+    trap 'rmdir "$RUNTIME/.wave.lock" 2>/dev/null' EXIT INT TERM
     echo "[$(now_iso)] wave start: data=$DATA port=$PORT netuid=$NETUID dispute=${DISPUTE_SECONDS}s stub=${STUB:-none}" >>"$LOGS/supervisor.log"
     if [ -z "$STUB" ] && ! ls "$DATA/questions"/*.json >/dev/null 2>&1; then
       echo "warning: no questions in $DATA/questions yet; the loops will idle until questions appear" >&2
@@ -200,11 +280,19 @@ case "$ACTION" in
     echo "validator heartbeat: $RUNTIME/validator.json; logs: $LOGS"
     ;;
   stop)
+    mkdir -p "$RUNTIME"
+    if ! mkdir "$RUNTIME/.wave.lock" 2>/dev/null; then
+      echo "another wave-run start/stop is in progress ($RUNTIME/.wave.lock); refusing" >&2
+      exit 1
+    fi
+    trap 'rmdir "$RUNTIME/.wave.lock" 2>/dev/null' EXIT INT TERM
     rc=0
-    for seed in 3 2 1; do
-      stop_component "miner-$seed" || rc=1
+    for name in miner-3 miner-2 miner-1 validator; do
+      signal_component "$name"
     done
-    stop_component validator || rc=1
+    for name in miner-3 miner-2 miner-1 validator; do
+      stop_component "$name" || rc=1
+    done
     echo "[$(now_iso)] wave stop" >>"$LOGS/supervisor.log" 2>/dev/null || true
     # final check: no component pid files left behind
     if ls "$PIDS"/*.pid >/dev/null 2>&1; then

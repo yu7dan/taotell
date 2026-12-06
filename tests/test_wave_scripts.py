@@ -1,0 +1,171 @@
+"""Tests for the wave operations shell scripts.
+
+These drive the real scripts as subprocesses: a stub command replaces the taotell
+argv for the supervisor, and a bad chain endpoint forces the health check's
+``--chain`` branch to fail.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+WAVE_RUN = ROOT / "scripts" / "wave-run.sh"
+WAVE_STATUS = ROOT / "scripts" / "wave-status.sh"
+
+
+def _write_heartbeat(data: Path, *, age_seconds: int = 0) -> None:
+    runtime = data / "runtime"
+    runtime.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(UTC).timestamp() - age_seconds
+    iso = datetime.fromtimestamp(stamp, tz=UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    (runtime / "validator.json").write_text(
+        json.dumps(
+            {
+                "schema": 2,
+                "ok": True,
+                "network": "test",
+                "netuid": 674,
+                "validator_hotkey": "5TestHotkey",
+                "updated_at": iso,
+                "last_poll_at": iso,
+                "head": {"chain_id": "test", "block_number": 1},
+                "questions": {"total": 0, "open": 0, "pending": 0, "finalized": 0, "scored": 0},
+                "price_waiting": [],
+                "errors": [],
+                "evidence_errors": [],
+                "weights": {"pushed": False, "reason": "no eligible miner yet"},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+
+def _processes(marker: str) -> list[int]:
+    result = subprocess.run(["pgrep", "-f", marker], capture_output=True, text=True, check=False)
+    return [int(line) for line in result.stdout.split() if line.strip()]
+
+
+def _kill_matching(marker: str) -> None:
+    for pid in _processes(marker):
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+
+
+def test_wave_status_chain_error_exits_nonzero(tmp_path: Path) -> None:
+    _write_heartbeat(tmp_path)
+    result = subprocess.run(
+        [
+            "bash",
+            str(WAVE_STATUS),
+            "--data",
+            str(tmp_path),
+            "--max-age",
+            "600",
+            "--chain",
+            "--network",
+            "ws://127.0.0.1:1",
+        ],
+        capture_output=True,
+        text=True,
+        cwd=ROOT,
+        timeout=120,
+        check=False,
+    )
+    assert result.returncode == 1, (result.stdout, result.stderr)
+    combined = result.stdout + result.stderr
+    assert "chain" in combined.lower()
+    assert "PROBLEMS" in result.stdout
+
+
+def test_wave_status_healthy_offline_exits_zero(tmp_path: Path) -> None:
+    _write_heartbeat(tmp_path)
+    result = subprocess.run(
+        ["bash", str(WAVE_STATUS), "--data", str(tmp_path), "--max-age", "600"],
+        capture_output=True,
+        text=True,
+        cwd=ROOT,
+        timeout=60,
+        check=False,
+    )
+    assert result.returncode == 0, (result.stdout, result.stderr)
+    assert "heartbeat:" in result.stdout
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="wave-run is the macOS supervisor")
+def test_wave_run_start_stop_is_idempotent_and_leaves_no_residue(tmp_path: Path) -> None:
+    marker = "sleep 137"
+    try:
+        start = subprocess.run(
+            ["bash", str(WAVE_RUN), "start", "--data", str(tmp_path), "--no-caffeinate",
+             "--stub-command", marker],
+            capture_output=True, text=True, cwd=ROOT, timeout=60, check=False,
+        )
+        assert start.returncode == 0, (start.stdout, start.stderr)
+        assert len(_processes(marker)) == 4
+
+        again = subprocess.run(
+            ["bash", str(WAVE_RUN), "start", "--data", str(tmp_path), "--no-caffeinate",
+             "--stub-command", marker],
+            capture_output=True, text=True, cwd=ROOT, timeout=60, check=False,
+        )
+        assert again.returncode == 0
+        assert again.stdout.count("already running") == 4
+        assert len(_processes(marker)) == 4  # no duplicate processes
+
+        stop = subprocess.run(
+            ["bash", str(WAVE_RUN), "stop", "--data", str(tmp_path)],
+            capture_output=True, text=True, cwd=ROOT, timeout=120, check=False,
+        )
+        assert stop.returncode == 0, (stop.stdout, stop.stderr)
+        time.sleep(0.5)
+        assert _processes(marker) == []
+        assert list((tmp_path / "runtime" / "pids").glob("*.pid")) == []
+    finally:
+        subprocess.run(["bash", str(WAVE_RUN), "stop", "--data", str(tmp_path)], cwd=ROOT,
+                       capture_output=True, check=False)
+        _kill_matching(marker)
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="wave-run is the macOS supervisor")
+def test_wave_run_stop_refuses_a_mismatched_pid(tmp_path: Path) -> None:
+    """A stale pid file that now belongs to another process must not be killed."""
+    stub = "sleep 137"
+    decoy = subprocess.Popen(["sleep", "60"])
+    try:
+        start = subprocess.run(
+            ["bash", str(WAVE_RUN), "start", "--data", str(tmp_path), "--no-caffeinate",
+             "--stub-command", stub],
+            capture_output=True, text=True, cwd=ROOT, timeout=60, check=False,
+        )
+        assert start.returncode == 0, (start.stdout, start.stderr)
+        # point the validator pid file at the decoy with a wrong lstart/marker
+        (tmp_path / "runtime" / "pids" / "validator.pid").write_text(
+            f"{decoy.pid}|Thu Jan  1 00:00:00 1970|{stub}\n", encoding="utf-8"
+        )
+
+        stop = subprocess.run(
+            ["bash", str(WAVE_RUN), "stop", "--data", str(tmp_path)],
+            capture_output=True, text=True, cwd=ROOT, timeout=120, check=False,
+        )
+        assert stop.returncode == 1, (stop.stdout, stop.stderr)
+        assert "refusing to kill" in stop.stderr
+        assert decoy.poll() is None  # the unrelated process is still alive
+        assert not (tmp_path / "runtime" / "pids" / "validator.pid").exists()
+    finally:
+        subprocess.run(["bash", str(WAVE_RUN), "stop", "--data", str(tmp_path)], cwd=ROOT,
+                       capture_output=True, check=False)
+        decoy.kill()
+        decoy.wait(timeout=10)
+        _kill_matching(stub)
