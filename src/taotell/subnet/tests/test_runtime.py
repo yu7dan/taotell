@@ -981,3 +981,69 @@ def test_evidence_join_failure_is_reported_not_fatal(
     assert heartbeat["evidence_errors"] == [
         {"question_id": item["id"], "error": "RuntimeError: no scores artifact yet"}
     ]
+
+
+def test_anchor_newer_than_the_clock_is_retried_not_an_error(tmp_path: Path) -> None:
+    item = question(0)
+    write_questions(tmp_path, [item])
+    operator = Keypair.create_from_seed(bytes([91]) * 32)
+
+    clock_skew = parse_utc(item["resolves_at"]) + timedelta(seconds=2)
+
+    class SkewedChain(FakeChain):
+        async def block_at_or_after(self, moment: str) -> dict[str, Any]:
+            anchor = await super().block_at_or_after(moment)
+            anchor["timestamp"] = format_utc(clock_skew + timedelta(seconds=2))
+            self.anchors[anchor["block_number"]] = clock_skew + timedelta(seconds=2)
+            return anchor
+
+    chain = SkewedChain(hotkeys={})
+    validator = make_runtime(tmp_path, chain, operator)
+    first = validator.tick(clock_skew)
+    assert first["errors"] == [], first["errors"]
+    assert first["proposed"] == 0 and first["finalized"] == 0
+    second = validator.tick(clock_skew + timedelta(seconds=4))
+    assert second["errors"] == [], second["errors"]
+    assert second["finalized"] == 1
+
+
+def test_submissions_from_miners_not_in_the_anchored_metagraph_are_not_scored(
+    tmp_path: Path,
+) -> None:
+    """A testnet miner on a mainnet question has no anchored stake/coldkey."""
+    testnet = question(0)
+    mainnet = question(1)
+    mainnet["resolution_source"]["chain_id"] = "mainnet"
+    mainnet["resolution_anchor"]["chain_id"] = "mainnet"
+    write_questions(tmp_path, [testnet, mainnet])
+    operator = Keypair.create_from_seed(bytes([92]) * 32)
+    ports = {
+        "test": FakeChain(hotkeys={}),
+        "finney": FakeChain(hotkeys={}),  # no miner rows on the mainnet subnet
+    }
+    validator = runtime.RuntimeValidator(
+        data_dir=tmp_path,
+        network="test",
+        netuid=42,
+        wallet=object(),
+        operator=operator,
+        dispute_window=timedelta(0),
+        chain=ports["test"],
+        chain_factory=lambda network: ports[network],
+    )
+    server = runtime.RuntimeHTTPServer(validator, port=0).start()
+    try:
+        miner = make_miner(0, tmp_path, server.url, ports["test"])
+        miner.tick(T0 + timedelta(seconds=10))
+        miner.tick(T0 + timedelta(seconds=70))
+        report = validator.tick(T0 + timedelta(minutes=30))
+        assert report["errors"] == [], report["errors"]
+        assert report["finalized"] == 2
+        assert report["questions"]["scored"] == 1  # only the testnet question
+        assert validator.services[testnet["id"]].store.records(testnet["id"], {"score"})
+        assert validator.services[mainnet["id"]].store.records(mainnet["id"], {"score"}) == []
+        # weight aggregation tolerates the unscored mainnet question
+        weights = validator.services[testnet["id"]].weights(now=T0 + timedelta(minutes=31))
+        assert weights.not_ranked  # one question per miner is still below five
+    finally:
+        server.shutdown()

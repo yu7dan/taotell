@@ -460,7 +460,8 @@ class RuntimeValidator:
         if pending is None:
             if now < parse_utc(question["resolves_at"]):
                 return changed
-            await self._propose(service, now)
+            if not await self._propose(service, now):
+                return changed
             changed["proposed"] = True
             pending = service.proposed_resolution()
         if pending is not None and now >= parse_utc(pending["dispute_window_ends_at"]):
@@ -491,7 +492,7 @@ class RuntimeValidator:
                 }
             )
 
-    async def _propose(self, service: ValidatorService, now: datetime) -> None:
+    async def _propose(self, service: ValidatorService, now: datetime) -> bool:
         question = service.question
         source = question.get("resolution_source") or {}
         kind = source.get("kind")
@@ -500,6 +501,10 @@ class RuntimeValidator:
             netuid = int(source.get("netuid", self.netuid))
             port = self.port_for(chain_id)
             anchor = await port.block_at_or_after(question["resolves_at"])
+            if now < parse_utc(anchor["timestamp"]):
+                # the anchor block can be a few seconds younger than our clock;
+                # this is transient, retry on the next poll instead of erroring
+                return False
             document = await port.capture(netuid, int(anchor["block_number"]))
             document["chain_id"] = chain_id
             document["network"] = CHAIN_NETWORKS.get(chain_id, chain_id)
@@ -529,15 +534,12 @@ class RuntimeValidator:
                 void=bool(settlement["void"]),
                 void_reason=settlement["void_reason"],
             )
-            return
+            return True
         elif kind == "exchange":
             if not await self._propose_price(service, now):
                 raise PriceResolutionPending(question["id"])
-            return
-        else:
-            raise ProtocolError("invalid_question", f"resolution kind {kind!r} is not supported")
-        outcome = outcome_from_rule(question["resolution_rule"], float(observed["value"]))
-        service.propose_resolution(observed=observed, outcome=outcome, snapshot=snapshot, now=now)
+            return True
+        raise ProtocolError("invalid_question", f"resolution kind {kind!r} is not supported")
 
     def _fetch_candle(self, question: dict[str, Any]) -> dict[str, Any]:
         """Daily candle for an exchange question, via the mechanism gate.
