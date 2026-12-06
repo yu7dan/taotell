@@ -1,0 +1,45 @@
+{
+  "category": "price",
+  "closes_at": "2026-12-23T12:00:00Z",
+  "id": "btcusdt-close-45000-20261225",
+  "opens_at": "2026-12-17T00:00:00Z",
+  "resolution_anchor": {
+    "candle_open": "2026-12-24T00:00:00Z",
+    "kind": "candle",
+    "must_be_closed": true
+  },
+  "resolution_rule": {
+    "kind": "threshold",
+    "op": ">=",
+    "threshold": 4500000000000,
+    "unit": "price_e8"
+  },
+  "resolution_source": {
+    "candle_open": "2026-12-24T00:00:00Z",
+    "exchange": "gateio",
+    "field": "close",
+    "interval": "1d",
+    "kind": "exchange",
+    "must_be_closed": true,
+    "pair": "BTC_USDT"
+  },
+  "resolves_at": "2026-12-25T00:05:00Z",
+  "reveal_ends_at": "2026-12-23T18:00:00Z",
+  "schema": 2,
+  "status": "draft",
+  "title": "Will BTC/USDT close at or above 45,000.00 on the Gate.io daily candle that opens 2026-12-24T00:00:00Z?",
+  "void_conditions": [
+    {
+      "candle_open": "2026-12-24T00:00:00Z",
+      "exchange": "gateio",
+      "kind": "exchange_candle_missing",
+      "pair": "BTC_USDT"
+    },
+    {
+      "candle_open": "2026-12-24T00:00:00Z",
+      "exchange": "gateio",
+      "kind": "exchange_candle_not_closed",
+      "pair": "BTC_USDT"
+    }
+  ]
+}
