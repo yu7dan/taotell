@@ -5,10 +5,18 @@ deterministic test**, because the mechanism's own schema makes a live
 commit/reveal window and an already-closed candle mutually exclusive (see
 "Constraint" below). Date: 2026-12-06, testnet validator + Gate.io public API.
 
+The record store for this run is committed in `docs/evidence/price-live/`, so the
+hashes below can be re-derived from the repository (nothing points at a scratch
+directory):
+
+```bash
+uv run python -m taotell.cli verify --all --data docs/evidence/price-live
+```
+
 Run command (from the repository root):
 
 ```bash
-scripts/price-live.sh --data data/local/price-live --wait 240
+scripts/price-live.sh --data docs/evidence/price-live --wait 150
 ```
 
 The question is a mechanism-valid single price question on Gate.io
@@ -34,7 +42,7 @@ $ uv run python -c "from taotell.mechanism.gate import daily_close, price_e8; \
 ```
 
 Snapshot written by the runtime
-(`data/local/price-live/snapshots/test/price/tao-usdt-close-14-20261206.json`):
+(`docs/evidence/price-live/snapshots/test/price/tao-usdt-close-14-20261206.json`):
 
 ```
 CandleOpen          ["TAO_USDT", "2026-12-04T00:00:00Z"]
@@ -42,37 +50,43 @@ CandleClose         ["TAO_USDT", 14340000000]
 CandleWindowClosed  ["TAO_USDT", true]
 prices.TAO_USDT     {candle_open: 2026-12-04T00:00:00Z, close_e8: 14340000000,
                      window_closed: true, exchange: gateio, pair: TAO_USDT}
-sha256       sha256:49a09bac49b2a36783e4d35403c63bd4b48f638807a2565e4a1e21f92b81b60f
-state_hash   sha256:960ec0211ccffed2e02a8334d50823f292b5de4209e97dca8b463b3c8be23b58
+sha256       sha256:bb0cff6e5c933ef16f6d85815e901fa5b7de0b038f59c06508543e5f00b3ebae
+state_hash   sha256:b7fc8d64f18986f81ed1f4097775c072e202c52d53e4e456552ddd9263d9010c
 ```
 
 ## Live resolution
 
 ```
-proposed_at   2026-12-06T09:58:12Z
-finalized_at  2026-12-06T09:58:32Z   (5s demo dispute window)
-resolution    sha256:239ea12a6c020b89cf8e3d56bc35de007367cbb780fca28e8773a6aa8a16cfb1
+proposed_at   2026-12-06T10:28:24.001Z
+finalized_at  2026-12-06T10:28:43.348212Z   (5s demo dispute window)
+resolution    sha256:37a7befe7e12338991145a19653d23aa26387a2845fca4d2b93f259f67347295
+anchor        block 8600884, hash 0x7f9b257a…, timestamp 2026-12-06T10:28:24.001Z (test)
 observed      {"raw": "14340000000", "value": 14340000000}   (matches the Gate.io close)
 outcome       1   (14.34 >= 14.00 TAO)
 void          false
-store.verify  {"ok": true, "problems": [], "journal_lines": 5,
-               "journal_head": "sha256:48d87b10bfa7df1e021d01c8db4b18a80243c8c643482a523f194bcdfc26569f"}
+store.verify  {"ok": true, "problems": [], "journal_lines": 2,
+               "journal_head": "sha256:b96a0d1a6eb2d4338a7a38cf67e1fc2453daf70b4663014b6dcd12c05de400ab"}
 ```
 
-Independent verifier on that data root:
+Independent verifier on the committed store:
 
 ```
-$ uv run python -m taotell.cli verify --all --data data/local/price-live
+$ uv run python -m taotell.cli verify --all --data docs/evidence/price-live
 n_questions=1, ok=false
-failing checks: scores_present ("no scores"), evidence_record_present
-                ("runtime store has no evidence join")
+passing: record_store_and_journal, question_document,
+         commit_and_reveal_signatures, unrevealed_commits, resolution_present,
+         resolution_signature, resolution_attestation,
+         resolution_only_after_resolves_at, snapshot_integrity,
+         snapshot_state_hash, resolution_recomputes,
+         resolution_has_finalized_at
+failing: scores_present ("no scores"), evidence_record_present
+         ("runtime store has no evidence join")
 ```
 
 `resolution_recomputes` **passes**: mechanism re-settles the question from the
 committed snapshot (`prices.TAO_USDT.close_e8 = 14340000000`) and gets the same
-observed value and outcome, and `resolution_signature` / `resolution_attestation`
-pass. The two failing checks are an artefact of this rehearsal having no
-submissions, explained next.
+observed value and outcome. The two failing checks are an artefact of this
+rehearsal having no submissions, explained next.
 
 ## Constraint (why this rehearsal has no score)
 

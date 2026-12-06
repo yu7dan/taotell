@@ -92,10 +92,23 @@ class ScoringIdentity:
     async def from_chain_port(
         cls, port: Any, *, netuid: int, network: str | None = None
     ) -> ScoringIdentity:
-        """Read the delivery metagraph through the chain port and freeze it."""
-        for method in ("head", "metagraph"):
-            if not callable(getattr(port, method, None)):
-                raise TypeError(f"ScoringIdentity needs a chain port with {method}()")
+        """Read the delivery metagraph through a real ``SubnetChainPort``.
+
+        The port type is checked nominally (lazy import avoids the
+        subnet.validator <-> subnet.runtime cycle): a duck-typed object that only
+        implements ``head``/``metagraph`` is rejected, so a caller cannot mint an
+        identity from rows it made up. This is an API boundary, not a sandbox
+        against someone editing this source.
+        """
+        from .runtime import _PORT_TOKEN, SubnetChainPort
+
+        if not isinstance(port, SubnetChainPort) or getattr(
+            port, "_port_token", None
+        ) is not _PORT_TOKEN:
+            raise TypeError(
+                "ScoringIdentity.from_chain_port needs a subnet.runtime.SubnetChainPort; "
+                f"got {type(port).__name__}"
+            )
         head = await port.head()
         chain_id = str(head.get("chain_id") or "")
         if network is not None and network != chain_id:

@@ -36,8 +36,15 @@ class CandleError(RuntimeError):
 
 
 @dataclass
-class FakeChain:
-    """Chain port with pinned fake state; records weight pushes."""
+class FakeChain(runtime.SubnetChainPort):
+    """Chain port with pinned fake state; records weight pushes.
+
+    It subclasses the real port (and calls its initialiser) so the nominal
+    provenance check in ScoringIdentity.from_chain_port sees a real port type.
+    """
+
+    def __post_init__(self) -> None:
+        runtime.SubnetChainPort.__init__(self, "test")
 
     hotkeys: dict[str, dict[str, Any]]
     block: int = 900_000
@@ -1287,6 +1294,29 @@ def test_scoring_identity_can_only_come_from_a_chain_port(tmp_path: Path) -> Non
     # a fake object without head/metagraph is not a port
     with pytest.raises(TypeError):
         asyncio.run(ScoringIdentity.from_chain_port(object(), netuid=42))
+
+    # a duck-typed port that only implements head/metagraph is rejected: the
+    # identity factory requires the nominal SubnetChainPort capability
+    class DuckPort:
+        async def head(self) -> dict[str, Any]:
+            return {
+                "chain_id": "test",
+                "block_number": 1,
+                "block_hash": "0x" + "ef" * 32,
+                "timestamp": format_utc(T0),
+            }
+
+        async def metagraph(self, netuid: int) -> list[dict[str, Any]]:
+            return [{"hotkey": "5Duck", "coldkey": "5Cold", "alpha_stake_rao": 1, "uid": 1}]
+
+    with pytest.raises(TypeError) as duck_error:
+        asyncio.run(ScoringIdentity.from_chain_port(DuckPort(), netuid=42))
+    assert "SubnetChainPort" in str(duck_error.value)
+
+    # a SubnetChainPort built without __init__ has no capability token either
+    bypass = object.__new__(runtime.SubnetChainPort)
+    with pytest.raises(TypeError):
+        asyncio.run(ScoringIdentity.from_chain_port(bypass, netuid=42))
 
     service = ValidatorService(
         question={**item, "chain_id": "test"},
