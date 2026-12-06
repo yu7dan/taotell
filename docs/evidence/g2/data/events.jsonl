@@ -1,0 +1,6 @@
+{"at": "2026-12-06T09:08:00.231104Z", "data": {"record_sha256": "sha256:dc58be51ed9f5f45f01299b95c8b73c7e576c2679d132452db0f5904796a9331"}, "event": "recorded", "question_id": "g2-mainnet18-emission-20261206"}
+{"at": "2026-12-06T09:08:00.238449Z", "data": {"record_sha256": "sha256:2b4a08493be7c18911e96c5c0a602cc3e02ee602f722409353e4283c83d5b247"}, "event": "recorded", "question_id": "g2-netuid674-uids-3-20261206"}
+{"at": "2026-12-06T09:08:00.244127Z", "data": {"record_sha256": "sha256:0bf3ab962d2839003ef685831c086d50e757b762c831d179b0029e2c3349c069"}, "event": "recorded", "question_id": "g2-netuid674-uids-4-20261206"}
+{"at": "2026-12-06T09:08:13.150897Z", "data": {"record_sha256": "sha256:61062e0edea8eb631737427cb294c4350228c42075fe59d490005f56c501e5d9"}, "event": "recorded", "question_id": "g2-netuid674-uids-5-20261206"}
+{"at": "2026-12-06T09:08:13.152565Z", "data": {"record_sha256": "sha256:ad83168d1418e0900be48f2a526c0ad527f63ebf2184af7ca65d8892650f15db"}, "event": "recorded", "question_id": "g2-netuid674-uids-6-20261206"}
+{"at": "2026-12-06T09:08:13.154159Z", "data": {"record_sha256": "sha256:c1a3d38b5c6fba19d2d28b692d92011d207767d4668d8bf171618b9d1380dac6"}, "event": "recorded", "question_id": "g2-netuid674-uids-7-20261206"}

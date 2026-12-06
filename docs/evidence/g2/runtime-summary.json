@@ -1,0 +1,138 @@
+{
+  "finished_at": "2026-12-06T09:11:28.103204Z",
+  "miner_priors": {
+    "5CPt43vSNQH5BE3WFWA72Z5jY7eV2idSmp2kxjmzwwhD2Ua8": {
+      "mainnet_question_prior": [
+        {
+          "source": "baseline:9659014",
+          "value": 1476008230302.0
+        }
+      ]
+    },
+    "5CXVTXATcbUEkD7qaAc7E5JhBPHDVftd8uYsDm3HzeUcWdfN": {
+      "mainnet_question_prior": [
+        {
+          "source": "baseline:9659014",
+          "value": 1476008230302.0
+        }
+      ]
+    },
+    "5HNJ5LzMfrn4AyNmMLiuNQ6dQmGa9nSqBJpenrvzUPLUDxXG": {
+      "mainnet_question_prior": [
+        {
+          "source": "baseline:9659014",
+          "value": 1476008230302.0
+        }
+      ]
+    }
+  },
+  "run_command": "scripts/g2-run.sh --data docs/evidence/g2/data --netuid 674 --mainnet-formula --reveal-wait 600",
+  "validator_heartbeat": {
+    "errors": [],
+    "evidence_errors": [],
+    "finalized": [
+      {
+        "question_id": "g2-mainnet18-emission-20261206",
+        "resolution_id": "sha256:58dffc9bdb77ca71a816192a43ae717fb989a55ebee885400836f9a13d6e4b34"
+      },
+      {
+        "question_id": "g2-netuid674-uids-3-20261206",
+        "resolution_id": "sha256:e97d0453a45ed2438b5d6278984dc74b9b9af0f12fc1b7c01f7242f9a30ba290"
+      },
+      {
+        "question_id": "g2-netuid674-uids-4-20261206",
+        "resolution_id": "sha256:b7b0339035a001b75d2a0b1a3e423465eaef39612732c67ef51e8d1856b2c9ef"
+      },
+      {
+        "question_id": "g2-netuid674-uids-5-20261206",
+        "resolution_id": "sha256:d6907e0efd8e1b7d3aa602037299015541d5bcdc9e2a3e7ba482e7d254b74ee4"
+      },
+      {
+        "question_id": "g2-netuid674-uids-6-20261206",
+        "resolution_id": "sha256:c3ef65e02e4989532ba32842824554017cc97cc7fa973ea52b3c89e3ae4ec6bb"
+      },
+      {
+        "question_id": "g2-netuid674-uids-7-20261206",
+        "resolution_id": "sha256:3bce05488431357ed23055f48c73bd28227d16aa45391e9517d3973eb3aba10c"
+      }
+    ],
+    "head": {
+      "block_hash": "0x7191301060266cf228fda05908849bfc41023bcebeb730c156cfbf5f8ed70635",
+      "block_number": 8600499,
+      "chain_id": "test",
+      "timestamp": "2026-12-06T09:11:24+00:00"
+    },
+    "last_poll_at": "2026-12-06T09:11:28.103204Z",
+    "netuid": 674,
+    "network": "test",
+    "ok": true,
+    "pending_resolutions": [],
+    "price_resolution_pending": [],
+    "price_waiting": [],
+    "questions": {
+      "finalized": 6,
+      "open": 0,
+      "pending": 0,
+      "scored": 18,
+      "total": 6
+    },
+    "schema": 2,
+    "updated_at": "2026-12-06T09:11:28.103204Z",
+    "validator_hotkey": "5GYZJnTTe9FikD9xnpARDhdJFGNeap3KaU5U4pjJvCTEjohn",
+    "weights": {
+      "pushed": false,
+      "reason": "pending_reveal",
+      "u16": {
+        "5CPt43vSNQH5BE3WFWA72Z5jY7eV2idSmp2kxjmzwwhD2Ua8": 13107,
+        "5CXVTXATcbUEkD7qaAc7E5JhBPHDVftd8uYsDm3HzeUcWdfN": 0,
+        "5HNJ5LzMfrn4AyNmMLiuNQ6dQmGa9nSqBJpenrvzUPLUDxXG": 13107
+      }
+    }
+  },
+  "weights_push": {
+    "block_hash": "0x37e32a7e8a0a2ee3ab210c043974ba7742aa4c6852b3210ec34a45e9f39a6908",
+    "block_number": 8600482,
+    "eligible": [
+      "5CXVTXATcbUEkD7qaAc7E5JhBPHDVftd8uYsDm3HzeUcWdfN",
+      "5HNJ5LzMfrn4AyNmMLiuNQ6dQmGa9nSqBJpenrvzUPLUDxXG",
+      "5CPt43vSNQH5BE3WFWA72Z5jY7eV2idSmp2kxjmzwwhD2Ua8"
+    ],
+    "netuid": 674,
+    "pushed_at": "2026-12-06T09:08:05.276249Z",
+    "result": {
+      "block_hash": "0xefa233864fcb13f65f3632a0cd5ffd32b0c763cf50f5ea562ae5d9f8a663784c",
+      "data": {
+        "reveal_round": 34582949
+      },
+      "error": null,
+      "explorer_url": null,
+      "extrinsic_id": "8600485-0006",
+      "message": "Success",
+      "recorded_at": "2026-12-06T09:09:02.89146Z",
+      "schema": 2,
+      "skipped_not_registered": [],
+      "success": true,
+      "uids": [
+        1,
+        2,
+        3
+      ],
+      "weights": [
+        0,
+        13107,
+        13107
+      ]
+    },
+    "schema": 2,
+    "u16": {
+      "5CPt43vSNQH5BE3WFWA72Z5jY7eV2idSmp2kxjmzwwhD2Ua8": 13107,
+      "5CXVTXATcbUEkD7qaAc7E5JhBPHDVftd8uYsDm3HzeUcWdfN": 0,
+      "5HNJ5LzMfrn4AyNmMLiuNQ6dQmGa9nSqBJpenrvzUPLUDxXG": 13107
+    },
+    "weights_bp": {
+      "5CPt43vSNQH5BE3WFWA72Z5jY7eV2idSmp2kxjmzwwhD2Ua8": 2000,
+      "5CXVTXATcbUEkD7qaAc7E5JhBPHDVftd8uYsDm3HzeUcWdfN": 0,
+      "5HNJ5LzMfrn4AyNmMLiuNQ6dQmGa9nSqBJpenrvzUPLUDxXG": 2000
+    }
+  }
+}

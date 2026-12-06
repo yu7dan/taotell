@@ -1,0 +1,45 @@
+{
+  "id": "g2-mainnet18-emission-20261206",
+  "schema": 2,
+  "title": "Will netuid 18 emission sum stay at or above 1500 TAO on mainnet?",
+  "category": "concentration",
+  "status": "open",
+  "opens_at": "2026-12-06T09:00:46Z",
+  "closes_at": "2026-12-06T09:02:16Z",
+  "reveal_ends_at": "2026-12-06T09:03:16Z",
+  "resolves_at": "2026-12-06T09:04:26Z",
+  "resolution_source": {
+    "kind": "chain",
+    "chain_id": "mainnet",
+    "pallet": "SubtensorModule",
+    "item": "Emission",
+    "netuid": 18
+  },
+  "resolution_anchor": {
+    "kind": "block_time",
+    "chain_id": "mainnet",
+    "at": "2026-12-06T09:04:26Z",
+    "selection": "first_block_at_or_after"
+  },
+  "resolution_rule": {
+    "kind": "formula",
+    "name": "emission_sum_rao",
+    "args": {},
+    "unit": "rao",
+    "op": ">=",
+    "threshold": 1500000000000
+  },
+  "void_conditions": [
+    {
+      "kind": "netuid_missing",
+      "netuid": 18,
+      "at": "anchor"
+    },
+    {
+      "kind": "storage_item_missing",
+      "item": "Emission",
+      "netuid": 18,
+      "at": "anchor"
+    }
+  ]
+}

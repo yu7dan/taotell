@@ -1,0 +1,44 @@
+{
+  "anchor": {
+    "block_hash": "0x9e7b899e800a23d292c157d567de6ef47d143e4a70fba4b2fa6c3f22d5eb1cf4",
+    "block_number": 8600468,
+    "chain_id": "test",
+    "timestamp": "2026-12-06T09:05:12Z"
+  },
+  "attestations": [
+    {
+      "payload_sha256": "sha256:43fe7fa60719260998fdfd3a31bc7341fd156e3506480d929feb44fc8aa45de1",
+      "scheme": "sr25519",
+      "signature_hex": "0x36aae179c95aac2494fa8a554d31a9b4911536e1bc067cc3b0992f06a21dbc70ffdd8dda33bb387c8c1aeb37a05ef71c6551c77b10955f5068734f72e9cb0981",
+      "validator_hotkey": "5GYZJnTTe9FikD9xnpARDhdJFGNeap3KaU5U4pjJvCTEjohn"
+    }
+  ],
+  "chain_id": "test",
+  "dispute_window_ends_at": "2026-12-06T09:07:23.200478Z",
+  "finalized_at": null,
+  "id": "sha256:0464ce6f2f56b7ba5b4f8bf2522ffa848c705d2e8abf9f8b9495f517350bcdb2",
+  "observed": {
+    "raw": "4",
+    "value": 4
+  },
+  "outcome": 0,
+  "proposed_at": "2026-12-06T09:06:23.200478Z",
+  "question_id": "g2-netuid674-uids-7-20261206",
+  "schema": 2,
+  "signature": {
+    "payload_sha256": "sha256:8a70f531287bda4c5e1dcf5804bfea35c09c875f6fd767402b415d6fb114ad02",
+    "scheme": "sr25519",
+    "signature_hex": "0x84d752bdf02607e06c706790bb6632022e0a9de25a493e4d52ea3758a4c1146c0492043a17accfa292470dfd3200130a66b3a96bb8b06ab9b15d5414068f7c84",
+    "signer_hotkey": "5GYZJnTTe9FikD9xnpARDhdJFGNeap3KaU5U4pjJvCTEjohn"
+  },
+  "source_snapshot": {
+    "path": "docs/evidence/g2/data/snapshots/test/8600468.json",
+    "sha256": "sha256:6161147e75f214e4d2327be1c0d6e6c1aa19e97c81969111af87a688e3367088",
+    "state_hash": "sha256:a0e174083cee6e59e63ed6d02660deaac53898a449a94a59330a3621b2e3da3b"
+  },
+  "status": "proposed",
+  "supersedes": null,
+  "type": "resolution",
+  "void": false,
+  "void_reason": null
+}

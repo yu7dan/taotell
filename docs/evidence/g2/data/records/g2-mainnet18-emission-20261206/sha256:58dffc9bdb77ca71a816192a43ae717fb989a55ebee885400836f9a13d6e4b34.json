@@ -1,0 +1,44 @@
+{
+  "anchor": {
+    "block_hash": "0xbb55161fd59218db1370a103d56b97806aceef071474301cc005000c4bdd09f5",
+    "block_number": 9661974,
+    "chain_id": "mainnet",
+    "timestamp": "2026-12-06T09:04:36Z"
+  },
+  "attestations": [
+    {
+      "payload_sha256": "sha256:5d523edcdbb26fe107c1d41be88367562f7420405f02ab172345315a4ad6f455",
+      "scheme": "sr25519",
+      "signature_hex": "0xf860e9c02f2531b41e8dd0e0c0734abe19bc408ab2c30604076888242282d058124411a4c09a243e5665a31433f32469dd6a0995266205c3d8064915da51c98b",
+      "validator_hotkey": "5GYZJnTTe9FikD9xnpARDhdJFGNeap3KaU5U4pjJvCTEjohn"
+    }
+  ],
+  "chain_id": "mainnet",
+  "dispute_window_ends_at": "2026-12-06T09:05:38.083913Z",
+  "finalized_at": "2026-12-06T09:06:23.200478Z",
+  "id": "sha256:58dffc9bdb77ca71a816192a43ae717fb989a55ebee885400836f9a13d6e4b34",
+  "observed": {
+    "raw": "1476008230300",
+    "value": 1476008230300
+  },
+  "outcome": 0,
+  "proposed_at": "2026-12-06T09:04:38.083913Z",
+  "question_id": "g2-mainnet18-emission-20261206",
+  "schema": 2,
+  "signature": {
+    "payload_sha256": "sha256:e217c57c242e3f2fe11dd2b7234a89adfd5aed1ec9b4c8669d9ae79a12a54c9c",
+    "scheme": "sr25519",
+    "signature_hex": "0x52be11905ed0e24b8ee6d8dc4eee072ce27b00f1473bad911d69dc5d79323d127185edb9d6c3b9035bc3c99d1f153e800723a01833a1914d59d78ec31f2f8585",
+    "signer_hotkey": "5GYZJnTTe9FikD9xnpARDhdJFGNeap3KaU5U4pjJvCTEjohn"
+  },
+  "source_snapshot": {
+    "path": "docs/evidence/g2/data/snapshots/mainnet/9661974.json",
+    "sha256": "sha256:d21d8115663b5d923eabc01c0b5854d990806d1c59cada00c18ed3e4683c5e8a",
+    "state_hash": "sha256:bf9fb31dd6f6993e05ca8e5335678f0da4ded045aff4e23a4b32f29f125ebd9c"
+  },
+  "status": "finalized",
+  "supersedes": "sha256:429525625b8fbdf5c01695c92176dd6d40b07a96d8aecdea2711f22fc161e3a5",
+  "type": "resolution",
+  "void": false,
+  "void_reason": null
+}
