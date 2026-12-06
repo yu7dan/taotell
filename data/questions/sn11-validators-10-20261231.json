@@ -1,0 +1,45 @@
+{
+  "category": "validators",
+  "closes_at": "2026-12-30T12:00:00Z",
+  "id": "sn11-validators-10-20261231",
+  "opens_at": "2026-12-24T00:00:00Z",
+  "resolution_anchor": {
+    "at": "2026-12-31T00:00:00Z",
+    "chain_id": "mainnet",
+    "kind": "block_time",
+    "selection": "first_block_at_or_after"
+  },
+  "resolution_rule": {
+    "args": {},
+    "kind": "formula",
+    "name": "validator_permit_true_count",
+    "op": ">=",
+    "threshold": 10,
+    "unit": "uids"
+  },
+  "resolution_source": {
+    "chain_id": "mainnet",
+    "item": "ValidatorPermit",
+    "kind": "chain",
+    "netuid": 11,
+    "pallet": "SubtensorModule"
+  },
+  "resolves_at": "2026-12-31T00:00:00Z",
+  "reveal_ends_at": "2026-12-30T18:00:00Z",
+  "schema": 2,
+  "status": "draft",
+  "title": "Will TrajectoryRL (netuid 11) reach 10 validator permits at 2026-12-31T00:00:00Z?",
+  "void_conditions": [
+    {
+      "at": "anchor",
+      "kind": "netuid_missing",
+      "netuid": 11
+    },
+    {
+      "at": "anchor",
+      "item": "ValidatorPermit",
+      "kind": "storage_item_missing",
+      "netuid": 11
+    }
+  ]
+}

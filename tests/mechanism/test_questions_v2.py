@@ -34,6 +34,14 @@ EXPECTED_CHAIN_OUTCOMES = {
     "sn18-top1-emission-4000-20261224": 1,  # 3375 bp <= 4000
     "sn64-validators-21-20261224": 0,  # 20 permits
     "sn22-emission-295-20261224": 0,  # 294.529544828 TAO
+    "sn42-uids-700-20261231": 0,  # 414 < 700, cap 2500
+    "sn58-uids-800-20261231": 0,  # 546 < 800, cap 1024
+    "sn64-validators-25-20261231": 0,  # 20 permits
+    "sn11-validators-10-20261231": 0,  # 8 permits
+    "sn18-emission-1500tao-20261231": 0,  # 1476.008 TAO < 1500
+    "sn34-emission-295p5tao-20261231": 0,  # 295.2016 TAO < 295.5
+    "sn42-top1-emission-2500-20261231": 0,  # 2313 bp < 2500
+    "sn18-top1-incentive-5500-20261231": 1,  # 5895 bp >= 5500
 }
 
 
@@ -44,7 +52,7 @@ def by_id(question_id: str) -> dict:
     raise KeyError(question_id)
 
 
-def test_ten_questions_load_and_validate():
+def test_twenty_questions_load_and_validate():
     expected_ids = {
         "sn42-uids-450-20261224",
         "sn58-uids-600-20261224",
@@ -56,6 +64,16 @@ def test_ten_questions_load_and_validate():
         "sn22-emission-295-20261224",
         "taousdt-close-150-20261225",
         "btcusdt-close-45000-20261225",
+        "sn42-uids-700-20261231",
+        "sn58-uids-800-20261231",
+        "sn64-validators-25-20261231",
+        "sn11-validators-10-20261231",
+        "sn18-emission-1500tao-20261231",
+        "sn34-emission-295p5tao-20261231",
+        "sn42-top1-emission-2500-20261231",
+        "sn18-top1-incentive-5500-20261231",
+        "taousdt-close-160-20270101",
+        "btcusdt-close-48000-20270101",
     }
     assert {question["id"] for question in QUESTIONS} == expected_ids
     for path in sorted(QUESTIONS_DIR.glob("*.json")):
@@ -65,8 +83,8 @@ def test_ten_questions_load_and_validate():
         assert path.stem in expected_ids, path.name
     assert all(question["schema"] == 2 for question in QUESTIONS)
     assert all(question["status"] == "draft" for question in QUESTIONS)
-    # The official registry is exactly ten files; live/demo runs live in data/demo.
-    assert len(list(QUESTIONS_DIR.glob("*.json"))) == 10
+    # The official registry is exactly twenty files; live/demo runs live in data/demo.
+    assert len(list(QUESTIONS_DIR.glob("*.json"))) == 20
 
 
 def test_no_floats_in_questions_or_baseline():
@@ -115,6 +133,15 @@ def test_q2_threshold_fits_the_uid_cap():
     assert question["resolution_source"]["netuid"] == 58
 
 
+def test_wave2_growth_question_has_headroom_below_the_uid_cap():
+    question = by_id("sn42-uids-700-20261231")
+    subnet = BASELINE["netuids"]["42"]
+    threshold = question["resolution_rule"]["threshold"]
+    assert subnet["registered_uids"] == 414
+    assert subnet["max_uids"] == 2500
+    assert subnet["registered_uids"] < threshold < subnet["max_uids"]
+
+
 def test_q7_is_a_validator_permit_true_count():
     question = by_id("sn64-validators-21-20261224")
     assert question["resolution_source"]["item"] == "ValidatorPermit"
@@ -144,7 +171,12 @@ def test_chain_settlement_uses_the_documented_units():
 
 
 def test_price_questions_void_until_their_candle_exists():
-    for question_id in ("taousdt-close-150-20261225", "btcusdt-close-45000-20261225"):
+    for question_id in (
+        "taousdt-close-150-20261225",
+        "btcusdt-close-45000-20261225",
+        "taousdt-close-160-20270101",
+        "btcusdt-close-48000-20270101",
+    ):
         result = settle(by_id(question_id), BASELINE)
         assert result["void"] is True
         assert result["void_reason"] == "exchange_candle_missing"
@@ -252,5 +284,10 @@ def test_schema_rejects_a_price_candle_before_reveal_ends():
 
 def test_formula_registry_matches_the_question_files():
     used = {question["resolution_rule"]["name"] for question in QUESTIONS if question["resolution_rule"]["kind"] == "formula"}
-    assert used == {"emission_top1_share_bp", "validator_permit_true_count", "emission_sum_rao"}
+    assert used == {
+        "emission_top1_share_bp",
+        "incentive_top1_share_bp",
+        "validator_permit_true_count",
+        "emission_sum_rao",
+    }
     assert used <= set(FORMULAS)
