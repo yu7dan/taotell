@@ -27,7 +27,7 @@ from taotell.subnet.store import RecordStore
 from .canonical import canonical_bytes, format_utc, now_utc, parse_utc, sha256_tag
 
 _HOTKEY_RE = re.compile(r"^[A-Za-z0-9]{16,64}$")
-_ID_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*-\d{8}$")
+_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,200}$")
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
@@ -51,7 +51,7 @@ def safe_hotkey(hotkey: str) -> str:
 
 def safe_question_id(question_id: str) -> str:
     if not isinstance(question_id, str) or not _ID_RE.match(question_id):
-        raise StoreError(f"invalid question id {question_id!r}")
+        raise StoreError(f"unsafe question id for a file path: {question_id!r}")
     return question_id
 
 
@@ -107,6 +107,30 @@ def read_sealed(path: str | Path) -> dict[str, Any]:
     return unseal(read_json(path))
 
 
+def _question_document(raw: dict[str, Any]) -> dict[str, Any]:
+    """Accept sealed mechanism questions and plain schema-2 runtime questions."""
+    if "sha256" in raw:
+        return unseal(raw)
+    if raw.get("schema") != 2:
+        raise StoreError(f"plain question schema must be 2, got {raw.get('schema')!r}")
+    try:
+        from .questions_v2 import validate_question
+
+        return validate_question(raw)
+    except Exception:  # noqa: BLE001 - narrow fallback below checks required keys
+        # Core runtime questions can carry a timestamp id and a top-level
+        # chain_id, which the registry schema deliberately rejects. They still
+        # need enough shape for verification, so check the shared keys only.
+        required = {
+            "id", "schema", "opens_at", "closes_at", "reveal_ends_at", "resolves_at",
+            "resolution_source", "resolution_anchor", "resolution_rule",
+        }
+        missing = required - set(raw)
+        if missing:
+            raise StoreError(f"plain question misses {sorted(missing)}") from None
+        return raw
+
+
 @dataclass(frozen=True)
 class Store:
     root: Path
@@ -159,16 +183,13 @@ class Store:
         path = self.question_path(question_id)
         if not path.exists():
             raise StoreError(f"unknown question {question_id}")
-        return read_sealed(path)
+        return _question_document(read_json(path))
 
     def list_questions(self) -> list[dict[str, Any]]:
-        out = []
-        for path in sorted((self.root / "questions").glob("*.json")):
-            raw = read_json(path)
-            if "sha256" not in raw:
-                continue
-            out.append(unseal(raw))
-        return out
+        return [
+            _question_document(read_json(path))
+            for path in sorted((self.root / "questions").glob("*.json"))
+        ]
 
     def count_question_files(self) -> int:
         return len(list((self.root / "questions").glob("*.json")))

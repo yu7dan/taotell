@@ -20,6 +20,7 @@ from typing import Any
 from taotell.subnet.canonical import digest, format_utc, parse_utc
 from taotell.subnet.protocol import seal, sign_body, verify_record
 
+from .canonical import sha256_file
 from .questions_v2 import settle, state_from_snapshot
 from .store import AlreadyExists, Store, read_json, unseal
 
@@ -65,12 +66,30 @@ def validate_snapshot(payload: dict[str, Any]) -> None:
             raise InvalidSnapshot(f"unsupported exchange for {pair}: {price.get('exchange')!r}")
 
 
-def load_snapshot_artifact(path: str | Path) -> tuple[dict[str, Any], str]:
-    sealed = read_json(path)
-    payload = unseal(sealed)
-    if "netuids" not in payload:
+def load_snapshot_artifact(path: str | Path) -> tuple[dict[str, Any], str, str]:
+    """Return ``(document, file_sha256, state_hash)`` for sealed or plain files.
+
+    Sealed mechanism artifacts keep the historical ``digest(state)`` state
+    hash. A plain schema-2 runtime snapshot uses the core snapshot convention:
+    ``chain_id`` + ``anchor`` + ``queries`` + uid-sorted ``metagraph``.
+    """
+    raw = read_json(path)
+    if "sha256" in raw:
+        payload = unseal(raw)
+        if "netuids" not in payload:
+            validate_snapshot(payload)
+        return payload, raw["sha256"], digest(state_from_snapshot(payload))
+
+    payload = raw
+    file_sha = sha256_file(path)
+    if payload.get("schema") == 2 and {"queries", "metagraph", "anchor"} <= set(payload):
+        from taotell.subnet.snapshot import Snapshot
+
+        snapshot = Snapshot.load(path)
+        return payload, file_sha, snapshot.state_hash
+    if "subnets" in payload:
         validate_snapshot(payload)
-    return payload, sealed["sha256"]
+    return payload, file_sha, digest(state_from_snapshot(payload))
 
 
 def snapshot_path_for(store: Store, source_path: str) -> Path:
@@ -182,7 +201,7 @@ def resolve(
     if previous is not None and not supersede:
         raise AlreadyExists(f"{question['id']} already has a resolution; use supersede for a correction")
 
-    snapshot, snapshot_sha = load_snapshot_artifact(snapshot_file)
+    snapshot, snapshot_sha, snapshot_state_hash = load_snapshot_artifact(snapshot_file)
     captured_at = parse_utc(snapshot["captured_at"])
     if captured_at < resolves_at:
         raise SnapshotTooEarly(
@@ -201,7 +220,7 @@ def resolve(
         "source_snapshot": {
             "path": str(snapshot_file),
             "sha256": snapshot_sha,
-            "state_hash": digest(state),
+            "state_hash": snapshot_state_hash,
         },
         "observed": {
             "raw": settlement["observed_raw"],
