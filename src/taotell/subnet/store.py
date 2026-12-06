@@ -14,8 +14,9 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -28,8 +29,8 @@ GENESIS_HASH = "sha256:" + "0" * 64
 
 def record_time(record: dict[str, Any]) -> str:
     """Creation time of a record; short-lived records use their own field name."""
-    for field in ("created_at", "proposed_at", "computed_at", "finalized_at"):
-        value = record.get(field)
+    for name in ("created_at", "proposed_at", "computed_at", "finalized_at"):
+        value = record.get(name)
         if isinstance(value, str):
             return value
     return ""
@@ -38,6 +39,9 @@ def record_time(record: dict[str, Any]) -> str:
 @dataclass
 class RecordStore:
     root: Path
+    # Appends from the HTTP intake thread and the resolution loop must not
+    # interleave their read-modify-write of the journal hash chain.
+    _append_lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
     def __post_init__(self) -> None:
         self.root = Path(self.root)
@@ -64,23 +68,24 @@ class RecordStore:
         verify_record(record)
         question_id = record["question_id"]
         path = self._record_path(question_id, record["id"])
-        if path.exists():
-            return record
-        _write_json_atomic(path, record)
-        previous = self._last_journal_hash()
-        entry = {
-            "index": self._journal_count(),
-            "record_id": record["id"],
-            "question_id": question_id,
-            "type": record["type"],
-            "created_at": record_time(record),
-            "prev_hash": previous,
-        }
-        entry["line_hash"] = digest(entry)
-        with self.journal_path.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps(entry, sort_keys=True, separators=(",", ":")) + "\n")
-            handle.flush()
-            os.fsync(handle.fileno())
+        with self._append_lock:
+            if path.exists():
+                return record
+            _write_json_atomic(path, record)
+            previous = self._last_journal_hash()
+            entry = {
+                "index": self._journal_count(),
+                "record_id": record["id"],
+                "question_id": question_id,
+                "type": record["type"],
+                "created_at": record_time(record),
+                "prev_hash": previous,
+            }
+            entry["line_hash"] = digest(entry)
+            with self.journal_path.open("a", encoding="utf-8") as handle:
+                handle.write(json.dumps(entry, sort_keys=True, separators=(",", ":")) + "\n")
+                handle.flush()
+                os.fsync(handle.fileno())
         return record
 
     # --- reads ------------------------------------------------------------
