@@ -81,6 +81,10 @@ def snapshot_path_for(store: Store, source_path: str) -> Path:
     for base in (Path.cwd(), store.root.parent, store.root):
         if (base / candidate).exists():
             return base / candidate
+    # Demo data can be relocated without rewriting sealed resolution paths.
+    relocated = store.root / "snapshots" / candidate.name
+    if relocated.exists():
+        return relocated
     raise InvalidSnapshot(f"snapshot file not found for recorded path {source_path!r}")
 
 

@@ -126,11 +126,65 @@ def test_wrong_reveal_value_is_rejected(tmp_path):
 
 
 def test_reveal_must_be_signed_by_the_committer(tmp_path):
+    from taotell.mechanism.submission import NoSubmission
+
     store = new_store(tmp_path)
     question = chain_question()
     record = commit_forecast(store, question, MINER_A, 3000)
-    with pytest.raises(ProtocolError):
+    with pytest.raises(NoSubmission):
         reveal(store, question, MINER_B, record["submission_id"], 3000, REASON_A, NONCE, now=CLOSE_NOW)
+
+
+def test_v2_commit_cannot_pair_with_a_v1_reveal(tmp_path):
+    from taotell.subnet.protocol import seal
+
+    store = new_store(tmp_path)
+    question = chain_question()
+    commit_record = commit_forecast(store, question, MINER_A, 3000)
+    v1_reveal = seal(
+        {
+            "type": "reveal",
+            "schema": 1,
+            "question_id": question["id"],
+            "submission_id": commit_record["submission_id"],
+            "miner_hotkey": HOTKEY_A,
+            "probability_bp": 3000,
+            "reason": REASON_A,
+            "nonce": NONCE,
+            "created_at": CLOSE_NOW,
+        },
+        MINER_A,
+    )
+    store.records.append(v1_reveal)
+    assert revealed_submissions(store, question) == []
+    problems = check_commit_consistency(question, commit_record, v1_reveal)
+    assert any("schema mismatch" in problem for problem in problems)
+
+
+def test_a_reveal_for_an_old_commit_version_does_not_pair_with_the_latest(tmp_path):
+    from taotell.subnet.protocol import seal
+
+    store = new_store(tmp_path)
+    question = chain_question()
+    first = commit_forecast(store, question, MINER_A, 3000)
+    second = commit(store, question, MINER_A, 9000, REASON_A, "b" * 64, now=OPEN_NOW)
+    assert first["submission_id"] == second["submission_id"]
+    old_reveal = seal(
+        {
+            "type": "reveal",
+            "schema": 2,
+            "question_id": question["id"],
+            "submission_id": first["submission_id"],
+            "miner_hotkey": HOTKEY_A,
+            "probability_bp": 3000,
+            "reason": REASON_A,
+            "nonce": NONCE,
+            "created_at": CLOSE_NOW,
+        },
+        MINER_A,
+    )
+    store.records.append(old_reveal)
+    assert revealed_submissions(store, question) == []
 
 
 def test_unrevealed_and_revealed_views(tmp_path):

@@ -7,7 +7,8 @@ implementation purposes. It is written against `docs/interfaces.md` v2 and the
 plan's re-dated first wave (open 12/17, close 12/23 12:00, reveals 12:00–18:00,
 settle 12/24).
 
-- Question files: `data/questions/*.json` (10 files, schema 2)
+- Question files: `data/questions/*.json` (exactly 10 files, schema 2)
+- Live smoke/demo artifacts: `data/demo/` (never in `data/questions`)
 - Baseline artifact: `data/baselines/mainnet/9659014.json`,
   sha256 `sha256:5a5d3576704cdcb1e0b9e5dea8d8b59e6f87e859b95728b564c704f59322bcf4`,
   block `9659014`, hash `0x4d0de1a3e6695d10538a9f7c2a1c6e385d1c91e267602c2874625191bdcbfdbc`
@@ -290,17 +291,18 @@ taousdt-close-150-20261225          VOID exchange_candle_missing
 btcusdt-close-45000-20261225        VOID exchange_candle_missing
 ```
 
-Question files are plain schema-2 JSON, not v1 sealed artifacts. The v1
-`verify --all` scan therefore reports `skipped_unsealed: 10` and validates
-nothing; `questions-v2` is the validator for this registry. The archived v1
-demo under `data/archive/v1` still verifies with
+Question files are plain schema-2 JSON, not v1 sealed artifacts; they are
+validated and settled by `questions-v2`. The official registry directory has
+exactly ten files. Signed live/demo artifacts live under `data/demo/` and are
+verified separately with `--data data/demo verify --all`. The archived v1 demo
+under `data/archive/v1` still verifies with
 `--data data/archive/v1 verify --all`.
 
 Tests:
 
 ```sh
 PYTHONPATH=src python -m pytest tests/mechanism/test_questions_v2.py tests/mechanism/test_baseline_v2.py -q
-# 140 passed: the full mechanism suite
+# 144 passed, 1 xfailed: full mechanism suite
 uv run pytest -q
 ```
 

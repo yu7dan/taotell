@@ -50,6 +50,19 @@ def test_five_miners_are_weighted_with_a_median_stake_cap():
     assert view["p75_bp"] == 9000
 
 
+def test_five_miners_with_one_nonzero_stake_stay_unweighted():
+    rows = _rows(
+        [9000, 1000, 1000, 1000, 1000],
+        [10_000 * 10**9, 0, 0, 0, 0],
+    )
+    view = consensus("q-20261205", rows)
+    assert view["n"] == 5
+    assert view["stake_mode"] == "unweighted"
+    assert view["median_bp"] == 1000
+    assert view["cap_tao"] is None
+    assert view["total_stake_rao"] == 0
+
+
 def test_ineligible_rows_are_excluded_from_consensus():
     rows = _rows([1000, 3000, 9000], [1, 1, 1])
     rows[2]["eligible"] = False

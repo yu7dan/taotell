@@ -66,6 +66,19 @@ commit preimage, and a `signature` block:
 `verify` re-checks every signature and the record journal. Rewriting an artifact
 in `data/` is detected; it is no longer enough to recompute a self-made hash.
 
+### Commit/reveal pairing
+
+A reveal is valid only for the commit it names and only if all of these hold:
+
+- the same `submission_id`, `question_id` and `miner_hotkey`;
+- the same `version` (when the reveal carries one) and the same `schema`;
+- the reveal recomputes `commit` from `probability_bp`, `reason` and `nonce`;
+- the commit is the latest version before `closes_at`.
+
+Consequently a schema-1 reveal cannot score a schema-2 commit, and a reveal
+that matches an older commit version is ignored rather than paired with the
+newest one.
+
 ## 3. Question lifecycle
 
 ```text
@@ -181,17 +194,36 @@ record field. Fewer than five finalized questions means `not_ranked`, not zero.
 `n, median_bp, mean_bp, p25_bp, p75_bp, stake_mode, cap_tao,
 total_stake_rao`.
 
-- `n < 5` or total stake `== 0`: unweighted median/mean/percentiles,
-  `stake_mode = "unweighted"`, `cap_tao = null`.
+- `nonzero_stake_n < 5` (miners with `stake_rao > 0`): unweighted
+  median/mean/percentiles, `stake_mode = "unweighted"`, `cap_tao = null`.
+  This includes the all-zero-stake case and a five-key round where only one
+  key is funded.
 - otherwise stake-weighted, with each miner capped at
   `max(1 TAO, 3 * median(non-zero stakes))`; `cap_tao` is a decimal string.
 - rows with `eligible=false` are removed before any statistic.
 
-A single whale therefore cannot drag a three-miner median: three miners with
-1, 1 and 10,000 TAO are scored unweighted, so [1000, 1000, 9000] bp has median
-1000 bp.
+A single whale therefore cannot drag the median at MVP size: three miners with
+stakes 1, 1 and 10,000 TAO are unweighted, and five miners where four have zero
+stake and one has 10,000 TAO are also unweighted. Weighted mode starts only
+when at least five miners actually carry a non-zero stake.
 
-## 7. CLI
+## 7. Data layout: official vs demo
+
+`data/questions/` is the official registry and contains exactly ten schema-2
+files. Live smoke runs and signed demos write under `data/demo/` with the same
+relative layout (`questions/`, `records/`, `resolutions/`, `scores/`,
+`snapshots/`, `journal.jsonl`). Product/API defaults read only
+`data/questions`; the demo build reads `data/demo`.
+
+```sh
+PYTHONPATH=src uv run python -m taotell.mechanism.cli --data data/demo verify --all
+```
+
+Moving demo data does not rewrite sealed contents; the verifier resolves a
+recorded snapshot path against the active data root's `snapshots/` directory
+when the original path is not present.
+
+## 8. CLI
 
 ```sh
 PYTHONPATH=src uv run python -m taotell.mechanism.cli questions-v2 \
@@ -208,6 +240,10 @@ PYTHONPATH=src uv run python -m taotell.mechanism.cli score    --question <id> -
   --stakes stakes.json
 PYTHONPATH=src uv run python -m taotell.mechanism.cli record   --question <id>
 PYTHONPATH=src uv run python -m taotell.mechanism.cli verify   --question <id>
+
+# live signed demo: writes data/demo, not the official registry
+PYTHONPATH=src uv run python -m taotell.mechanism.cli --data data loop \
+  --netuid 58 --field registered_miners --op '>=' --threshold 500
 ```
 
 Every command prints one JSON object. The operator keys are sr25519 URIs; no

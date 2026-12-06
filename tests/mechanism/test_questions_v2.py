@@ -65,6 +65,8 @@ def test_ten_questions_load_and_validate():
         assert path.stem in expected_ids, path.name
     assert all(question["schema"] == 2 for question in QUESTIONS)
     assert all(question["status"] == "draft" for question in QUESTIONS)
+    # The official registry is exactly ten files; live/demo runs live in data/demo.
+    assert len(list(QUESTIONS_DIR.glob("*.json"))) == 10
 
 
 def test_no_floats_in_questions_or_baseline():
