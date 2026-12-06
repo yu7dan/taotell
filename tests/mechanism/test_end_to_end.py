@@ -13,6 +13,7 @@ from helpers import (
     HOTKEY_A,
     HOTKEY_B,
     MINER_A,
+    OPERATOR,
     RESOLVE_NOW,
     chain_question,
     new_store,
@@ -94,7 +95,7 @@ def test_verify_detects_a_tampered_snapshot(tmp_path):
 
 @pytest.mark.xfail(
     reason="needs core RecordStore.verify record_id binding; re-test after rebase",
-    strict=False,
+    strict=True,
 )
 def test_resigned_commit_reveal_and_score_must_not_verify(tmp_path):
     from taotell.subnet.protocol import commit_hash, seal
