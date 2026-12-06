@@ -140,10 +140,25 @@ class ChainPort(Protocol):
 
 
 class SubnetChainPort:
-    """Default port: one short-lived :class:`SubnetChain` connection per call."""
+    """Default port: one short-lived :class:`SubnetChain` connection per call.
 
-    def __init__(self, network: str) -> None:
+    ``block_at_or_after`` searches a bounded window below the head instead of the
+    whole chain: public testnet endpoints rate-limit historical block reads, and
+    questions always resolve within days of the head anyway. If a question is
+    older than the window, it falls back to the full search.
+    """
+
+    def __init__(
+        self,
+        network: str,
+        search_window_blocks: int = 30_000,
+        retry_attempts: int = 3,
+        retry_delay_seconds: float = 2.0,
+    ) -> None:
         self.network = network
+        self.search_window_blocks = search_window_blocks
+        self.retry_attempts = retry_attempts
+        self.retry_delay_seconds = retry_delay_seconds
 
     async def _with_chain(self, fn: Callable[[Any], Any]) -> Any:
         from .chain import SubnetChain
@@ -151,14 +166,75 @@ class SubnetChainPort:
         async with SubnetChain(self.network) as chain:
             return await fn(chain)
 
+    async def _retry(self, call: Callable[[], Any]) -> Any:
+        last: Exception | None = None
+        for attempt in range(self.retry_attempts):
+            try:
+                return await call()
+            except Exception as error:
+                last = error
+                message = f"{type(error).__name__}: {error}".lower()
+                if "rate limit" not in message and "rpcpolicy" not in message:
+                    raise
+                await asyncio.sleep(self.retry_delay_seconds * (attempt + 1))
+        raise last if last is not None else RuntimeError("retry failed")
+
     async def head(self) -> dict[str, Any]:
-        return await self._with_chain(lambda chain: chain.head())
+        return await self._retry(lambda: self._with_chain(lambda chain: chain.head()))
 
     async def block_at_or_after(self, moment: str) -> dict[str, Any]:
-        return await self._with_chain(lambda chain: chain.block_at_or_after(moment))
+        async def search() -> dict[str, Any]:
+            from .canonical import parse_utc
+            from .chain import SubnetChain
+
+            target = parse_utc(moment)
+            async with SubnetChain(self.network) as chain:
+                head = await chain.head()
+                head_time = parse_utc(head["timestamp"] if head["timestamp"].endswith("Z")
+                                      else format_utc(datetime.fromisoformat(head["timestamp"]).astimezone(UTC)))
+                if head_time >= target:
+                    # The head often *is* the first block at/after resolves_at when
+                    # the loop resolves within one poll; one read at head-1 proves
+                    # it and avoids a historical binary search.
+                    previous = await chain.client.chain.block_info(block=int(head["block_number"]) - 1)
+                    previous_time = parse_utc(
+                        previous["timestamp"] if previous["timestamp"].endswith("Z")
+                        else format_utc(datetime.fromisoformat(previous["timestamp"]).astimezone(UTC))
+                    )
+                    if previous_time < target:
+                        return {**head, "timestamp": format_utc(head_time)}
+                low = max(1, int(head["block_number"]) - self.search_window_blocks)
+                high = int(head["block_number"])
+                found: dict[str, Any] | None = None
+                while low <= high:
+                    middle = (low + high) // 2
+                    info = await chain.client.chain.block_info(block=middle)
+                    stamp = parse_utc(
+                        info["timestamp"] if info["timestamp"].endswith("Z")
+                        else format_utc(datetime.fromisoformat(info["timestamp"]).astimezone(UTC))
+                    )
+                    if stamp >= target:
+                        found = {
+                            "chain_id": self.network,
+                            "block_number": int(info["number"]),
+                            "block_hash": info["hash"],
+                            "timestamp": format_utc(stamp),
+                        }
+                        high = middle - 1
+                    else:
+                        low = middle + 1
+                if found is None:
+                    if parse_utc(head["timestamp"]) < target:
+                        raise LookupError(f"chain head is before {moment}")
+                    return await chain.block_at_or_after(moment)
+                return found
+
+        return await self._retry(search)
 
     async def capture(self, netuid: int, block: int) -> dict[str, Any]:
-        return await self._with_chain(lambda chain: capture_chain_snapshot(chain, netuid, block))
+        return await self._retry(
+            lambda: self._with_chain(lambda chain: capture_chain_snapshot(chain, netuid, block))
+        )
 
     async def uid_of(self, netuid: int, hotkey: str) -> int | None:
         return await self._with_chain(lambda chain: chain.uid_of(netuid, hotkey))
