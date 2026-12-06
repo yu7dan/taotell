@@ -211,13 +211,19 @@ def _lazy(root: Path, repo_root: Path) -> dict[str, Any]:
             reveal(store, question, keypair, record["submission_id"], probability, "round forecast", "c" * 64, now=reveal_now)
 
     round_scores = []
+    round_reports = []
     for question in questions:
         _settle(store, question, snapshot)
         round_scores.append(score_question(store, question["id"], _operator(), now=FINAL_AT))
         record_question(store, question["id"], now=FINAL_AT)
+        round_reports.append(verify_question(store, question["id"], now=FINAL_AT))
     lazy_hotkey = miner_a.ss58_address
+    verify_ok = [report["ok"] for report in round_reports]
+    no_lazy_score = lazy_hotkey not in {row["miner_hotkey"] for row in round_scores[0]["scores"]}
     ok = (
-        {row["miner_hotkey"] for row in round_scores[0]["scores"]} == {miner_b.ss58_address}
+        all(verify_ok)
+        and no_lazy_score
+        and {row["miner_hotkey"] for row in round_scores[0]["scores"]} == {miner_b.ss58_address}
         and {row["miner_hotkey"] for row in round_scores[1]["scores"]} == {miner_b.ss58_address}
         and any(row["miner_hotkey"] == lazy_hotkey for row in round_scores[1]["excluded"])
         and {row["miner_hotkey"] for row in round_scores[2]["scores"]} == {miner_a.ss58_address, miner_b.ss58_address}
@@ -232,6 +238,9 @@ def _lazy(root: Path, repo_root: Path) -> dict[str, Any]:
         result={
             "round_scores": [len(payload["scores"]) for payload in round_scores],
             "round2_excluded": [row["miner_hotkey"] for row in round_scores[1]["excluded"]],
+            "verify_ok": verify_ok,
+            "unrevealed": round_reports[0]["unrevealed"],
+            "lazy_has_no_score": no_lazy_score,
         },
     )
 

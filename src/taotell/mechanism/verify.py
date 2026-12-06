@@ -24,7 +24,7 @@ from .resolution import (
 from .eligibility import annotate
 from .scoring import compute_question_scores
 from .store import Store
-from .submission import check_commit_consistency, revealed_submissions
+from .submission import check_commit_consistency, revealed_submissions, unrevealed_submissions
 
 
 class _Checks:
@@ -70,6 +70,20 @@ def _verify_question(store: Store, question_id: str, *, checked_at: str) -> dict
         record_errors.extend(f"{commit['miner_hotkey']}: {problem}" for problem in problems)
     checks.add("commit_and_reveal_signatures", not record_errors, "; ".join(record_errors[:3]))
     errors.extend(record_errors)
+
+    unrevealed = [
+        {
+            "miner_hotkey": record["miner_hotkey"],
+            "commit_id": record["id"],
+            "status": "unrevealed",
+        }
+        for record in unrevealed_submissions(store, question)
+    ]
+    checks.add(
+        "unrevealed_commits",
+        True,
+        f"{len(unrevealed)} invalid/unrevealed commit(s); no score, next-round cooldown",
+    )
 
     resolution = latest_resolution(store, question_id)
     snapshot = None
@@ -205,6 +219,7 @@ def _verify_question(store: Store, question_id: str, *, checked_at: str) -> dict
         "ok": not errors,
         "checks": checks.items,
         "errors": errors,
+        "unrevealed": unrevealed,
     }
 
 
