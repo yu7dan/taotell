@@ -36,15 +36,8 @@ class CandleError(RuntimeError):
 
 
 @dataclass
-class FakeChain(runtime.SubnetChainPort):
-    """Chain port with pinned fake state; records weight pushes.
-
-    It subclasses the real port (and calls its initialiser) so the nominal
-    provenance check in ScoringIdentity.from_chain_port sees a real port type.
-    """
-
-    def __post_init__(self) -> None:
-        runtime.SubnetChainPort.__init__(self, "test")
+class FakeChain:
+    """Pinned fake chain state; wrapped in a real port with as_port() for runtime use."""
 
     hotkeys: dict[str, dict[str, Any]]
     block: int = 900_000
@@ -218,6 +211,25 @@ def question(index: int, *, open_at: datetime = T0, close_after: int = 60) -> di
     }
 
 
+def as_port(fake: FakeChain) -> runtime.SubnetChainPort:
+    """A real (final) SubnetChainPort whose methods are monkeypatched to the fake.
+
+    SubnetChainPort cannot be subclassed, so tests patch the methods on a real
+    instance; ScoringIdentity.from_chain_port's nominal check then sees a genuine
+    port, exactly like production.
+    """
+    port = runtime.SubnetChainPort("test")
+    port.head = fake.head  # type: ignore[method-assign]
+    port.metagraph = fake.metagraph  # type: ignore[method-assign]
+    port.block_at_or_after = fake.block_at_or_after  # type: ignore[method-assign]
+    port.capture = fake.capture  # type: ignore[method-assign]
+    port.set_weights = fake.set_weights  # type: ignore[method-assign]
+    port.pending_weight_commit = fake.pending_weight_commit  # type: ignore[method-assign]
+    port.revealed_weights = fake.revealed_weights  # type: ignore[method-assign]
+    port.uids_for = fake.uids_for  # type: ignore[method-assign]
+    return port
+
+
 def write_questions(data_dir: Path, questions: list[dict[str, Any]]) -> None:
     directory = data_dir / "questions"
     directory.mkdir(parents=True, exist_ok=True)
@@ -250,7 +262,7 @@ def make_runtime(
         wallet=object(),
         operator=operator,
         dispute_window=timedelta(0),
-        chain=chain,
+        chain=as_port(chain),
     )
 
 
@@ -483,7 +495,7 @@ def make_price_runtime(tmp_path: Path, chain: FakeChain, operator: Keypair, fetc
         wallet=object(),
         operator=operator,
         dispute_window=timedelta(0),
-        chain=chain,
+        chain=as_port(chain),
         candle_fetcher=fetcher,
     )
 
@@ -646,8 +658,8 @@ def test_mainnet_and_test_questions_use_their_own_chain_ports(tmp_path: Path) ->
         wallet=object(),
         operator=operator,
         dispute_window=timedelta(0),
-        chain=ports["test"],
-        chain_factory=lambda network: ports[network],
+        chain=as_port(ports["test"]),
+        chain_factory=lambda network: as_port(ports[network]),
     )
     report = validator.tick(T0 + timedelta(minutes=30))
     assert report["errors"] == [], report["errors"]
@@ -1074,8 +1086,8 @@ def test_mainnet_question_is_scored_with_the_delivery_subnet_identity(tmp_path: 
         wallet=object(),
         operator=operator,
         dispute_window=timedelta(0),
-        chain=testnet_chain,
-        chain_factory=lambda network: ports[network],
+        chain=as_port(testnet_chain),
+        chain_factory=lambda network: as_port(ports[network]),
     )
     server = runtime.RuntimeHTTPServer(validator, port=0).start()
     try:
@@ -1260,17 +1272,25 @@ def test_scoring_identity_can_only_come_from_a_chain_port(tmp_path: Path) -> Non
             rows=(("5Hotkey", (("coldkey", "5Cold"), ("alpha_stake_rao", 1))),),
         )
 
-    class Chain(FakeChain):
-        async def head(self) -> dict[str, Any]:
-            return {
-                "chain_id": "test",
-                "block_number": 900100,
-                "block_hash": "0x" + "cd" * 32,
-                "timestamp": format_utc(T0),
-            }
+    # a real port with monkeypatched methods is the only accepted construction
+    port = runtime.SubnetChainPort("test")
+
+    async def port_head() -> dict[str, Any]:
+        return {
+            "chain_id": "test",
+            "block_number": 900100,
+            "block_hash": "0x" + "cd" * 32,
+            "timestamp": format_utc(T0),
+        }
+
+    async def port_metagraph(netuid: int) -> list[dict[str, Any]]:
+        return [{"hotkey": "5H", "coldkey": "5C", "alpha_stake_rao": 1, "uid": 1}]
+
+    port.head = port_head  # type: ignore[method-assign]
+    port.metagraph = port_metagraph  # type: ignore[method-assign]
 
     identity = asyncio.run(
-        ScoringIdentity.from_chain_port(Chain(hotkeys={}), netuid=42, network="test")
+        ScoringIdentity.from_chain_port(port, netuid=42, network="test")
     )
     assert identity.netuid == 42 and identity.network == "test"
     assert identity.block_hash == "cd" * 32
@@ -1288,9 +1308,19 @@ def test_scoring_identity_can_only_come_from_a_chain_port(tmp_path: Path) -> Non
         dataclasses.replace(identity, _token=object())
     # a port for another chain cannot be relabelled
     with pytest.raises(ValueError):
-        asyncio.run(
-            ScoringIdentity.from_chain_port(Chain(hotkeys={}), netuid=42, network="mainnet")
-        )
+        asyncio.run(ScoringIdentity.from_chain_port(port, netuid=42, network="mainnet"))
+
+    # SubnetChainPort is final: a subclass cannot be defined at all, even if the
+    # caller imports the capability token
+    from taotell.subnet.runtime import _PORT_TOKEN
+
+    with pytest.raises(TypeError) as subclass_error:
+
+        class Forged(runtime.SubnetChainPort):
+            def __init__(self) -> None:
+                object.__setattr__(self, "_port_token", _PORT_TOKEN)
+
+    assert "final" in str(subclass_error.value)
     # a fake object without head/metagraph is not a port
     with pytest.raises(TypeError):
         asyncio.run(ScoringIdentity.from_chain_port(object(), netuid=42))

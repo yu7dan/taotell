@@ -157,11 +157,20 @@ _PORT_TOKEN = object()
 class SubnetChainPort:
     """Default port: one short-lived :class:`SubnetChain` connection per call.
 
+    The class is final: subclassing it would let a caller combine the capability
+    token with fabricated ``head``/``metagraph`` methods. Tests exercise fake
+    chain state by monkeypatching methods on a real instance instead. This is an
+    API boundary (final class + nominal type + token), not a sandbox against
+    someone editing this file.
+
     ``block_at_or_after`` searches a bounded window below the head instead of the
     whole chain: public testnet endpoints rate-limit historical block reads, and
     questions always resolve within days of the head anyway. If a question is
     older than the window, it falls back to the full search.
     """
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        raise TypeError("SubnetChainPort is final; use the real chain port")
 
     def __init__(
         self,
