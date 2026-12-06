@@ -153,20 +153,20 @@ record field. Fewer than five finalized questions means `not_ranked`, not zero.
 ## 7. CLI
 
 ```sh
-uv run python -m taotell.mechanism.cli questions-v2 \
+PYTHONPATH=src uv run python -m taotell.mechanism.cli questions-v2 \
   --dir data/questions --baseline data/baselines/mainnet/9659014.json
 
-uv run python -m taotell.mechanism.cli commit   --question <id> --keypair-uri //Alice \
+PYTHONPATH=src uv run python -m taotell.mechanism.cli commit   --question <id> --keypair-uri //Alice \
   --probability-bp 7200 --reason "..." --nonce <64 hex>
-uv run python -m taotell.mechanism.cli reveal   --question <id> --keypair-uri //Alice \
+PYTHONPATH=src uv run python -m taotell.mechanism.cli reveal   --question <id> --keypair-uri //Alice \
   --submission-id <32 hex> --probability-bp 7200 --reason "..." --nonce <64 hex>
-uv run python -m taotell.mechanism.cli resolve  --question <id> --snapshot <file> \
+PYTHONPATH=src uv run python -m taotell.mechanism.cli resolve  --question <id> --snapshot <file> \
   --operator-uri //Dave --dispute-window-hours 24
-uv run python -m taotell.mechanism.cli finalize --question <id> --operator-uri //Dave
-uv run python -m taotell.mechanism.cli score    --question <id> --operator-uri //Dave \
+PYTHONPATH=src uv run python -m taotell.mechanism.cli finalize --question <id> --operator-uri //Dave
+PYTHONPATH=src uv run python -m taotell.mechanism.cli score    --question <id> --operator-uri //Dave \
   --stakes stakes.json
-uv run python -m taotell.mechanism.cli record   --question <id>
-uv run python -m taotell.mechanism.cli verify   --question <id>
+PYTHONPATH=src uv run python -m taotell.mechanism.cli record   --question <id>
+PYTHONPATH=src uv run python -m taotell.mechanism.cli verify   --question <id>
 ```
 
 Every command prints one JSON object. The operator keys are sr25519 URIs; no
