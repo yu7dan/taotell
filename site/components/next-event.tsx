@@ -1,6 +1,7 @@
 import type { NextEvent } from "@/lib/types";
-import { plural, stamp } from "@/lib/format";
+import { plural } from "@/lib/format";
 import { Callout } from "./callout";
+import { Day, Time } from "./time";
 
 /** The pre-open / open / settled sentence on the first screen. Never a countdown. */
 export function NextEventCallout({ event }: { event: NextEvent | null }) {
@@ -10,8 +11,8 @@ export function NextEventCallout({ event }: { event: NextEvent | null }) {
       <Callout tone="info" title={`Pre-open · ${event.label ?? "next wave"}`}>
         <p>
           Nothing has been forecast or settled yet. {event.label ?? "The next wave"} opens{" "}
-          {stamp(event.opens_at)} with {plural(event.questions, "question")}; the earliest
-          settlement is {event.settles ?? "not scheduled"}.
+          <Time value={event.opens_at} /> with {plural(event.questions, "question")}; the
+          earliest settlement is <Day value={event.settles} />.
         </p>
       </Callout>
     );
@@ -21,7 +22,7 @@ export function NextEventCallout({ event }: { event: NextEvent | null }) {
       <Callout tone="info" title={`Open now · ${event.label ?? "current wave"}`}>
         <p>
           {plural(event.questions, "question")} are taking commits; the wave settles{" "}
-          {event.settles ?? "soon"}. Each row carries its own close time.
+          <Day value={event.settles} />. Each row carries its own close time.
         </p>
       </Callout>
     );

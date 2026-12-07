@@ -94,6 +94,29 @@ def test_first_screen_states_the_boundaries() -> None:
 
 
 @pytest.mark.skipif(not (SITE / "out" / "index.html").is_file(), reason="site has not been built")
+def test_human_times_with_machine_value() -> None:
+    """Reader-facing dates are human; the exact ISO value lives in <time datetime>."""
+    for relative in ("index.html", "board/index.html"):
+        html = (SITE / "out" / relative).read_text(encoding="utf-8")
+        times = re.findall(r"<time ([^>]*)>([^<]*)</time>", html, re.IGNORECASE)
+        assert times, relative
+        for attrs, text in times:
+            assert re.search(r'datetime="', attrs, re.IGNORECASE), (relative, attrs)
+            assert "T00:00" not in text, (relative, text)
+        # the pre-open callout names the opening in words, not as a bare ISO string
+        assert re.search(r"\d{1,2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2} UTC", html), relative
+
+
+@pytest.mark.skipif(not (SITE / "out" / "index.html").is_file(), reason="site has not been built")
+def test_no_internal_milestone_jargon_on_pages() -> None:
+    """M1/M3 are planning labels; a reader must never see them on a page."""
+    for path in sorted((SITE / "out").rglob("*.html")):
+        html = path.read_text(encoding="utf-8")
+        text = re.sub(r"<[^>]+>", " ", re.sub(r"<script.*?</script>", " ", html, flags=re.DOTALL))
+        assert not re.search(r"\bM[0-9]\b", text), path
+
+
+@pytest.mark.skipif(not (SITE / "out" / "index.html").is_file(), reason="site has not been built")
 def test_every_page_has_one_h1_and_a_sentence() -> None:
     pages = sorted((SITE / "out").rglob("*.html"))
     assert len(pages) >= 28

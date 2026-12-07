@@ -33,7 +33,7 @@ export default function QuickstartPage() {
           <Pill tone="accent">Path A · CLI · works today</Pill>
           <Pill tone="quiet">
             Path B · browser signing ·{" "}
-            <Link href="/mine">M3 surface, described here</Link>
+            <Link href="/mine">coming next, described here</Link>
           </Pill>
           <Pill tone="warn">Testnet · no funds at stake</Pill>
         </div>
@@ -178,8 +178,8 @@ export default function QuickstartPage() {
             Without the <span className="mono">submission_id</span> and{" "}
             <span className="mono">nonce</span> the reveal is impossible: the forecast scores
             nothing and the hotkey sits out the next-round cooldown. Save them outside the shell
-            history — the M3 console exports exactly this receipt as a file and requires the
-            download before it will continue.
+            history — the browser console will export exactly this receipt as a file and require
+            the download before it continues.
           </p>
         </Callout>
       </Card>
@@ -224,13 +224,14 @@ export default function QuickstartPage() {
         </Card>
       </div>
 
-      <Card title="Path B: browser signing (M3)" meta="not live in this build">
+      <Card title="Path B: browser signing (coming next)" meta="not live in this build">
         <p>
           <Link href="/mine">The miner console</Link> will build the same canonical Commit/Reveal
           record in the page, have your Polkadot.js extension sign it with the hotkey, show the
           decoded payload first, and export a signed receipt file. You then submit that file with{" "}
-          <code className="code--inline">taotell miner submit --file receipt.json</code> — an M3
-          command that does not exist in this build. Nothing is signed or submitted by the site.
+          <code className="code--inline">taotell miner submit --file receipt.json</code> — a command
+          that ships with the console and does not exist in this build. Nothing is signed or
+          submitted by the site.
         </p>
         <Table
           head={["Surface", "Status", "What it proves"]}
@@ -250,7 +251,7 @@ export default function QuickstartPage() {
               cells: [
                 "Browser signing console",
                 <Pill key="p" tone="warn">
-                  M3
+                  coming next
                 </Pill>,
                 "Same records, signed in your extension, receipt exported locally",
               ],

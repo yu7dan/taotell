@@ -30,8 +30,8 @@ export default function MinePage() {
           file. No keys reach this site and no transaction leaves it.
         </p>
         <div className="cluster">
-          <Pill tone="warn">Not live in this M1 build</Pill>
-          <Pill tone="quiet">Planned for M3</Pill>
+          <Pill tone="warn">Not live in this build</Pill>
+          <Pill tone="quiet">Coming next</Pill>
           <Pill tone="accent">Hotkey only · coldkey stays away</Pill>
         </div>
       </section>
@@ -39,7 +39,7 @@ export default function MinePage() {
       <Callout tone="warn" title="Use the CLI today">
         <p>
           The console is not implemented yet: this page describes it so the miner entry point has
-          no dead button. Until M3, the working route is{" "}
+          no dead button. Until it ships, the working route is{" "}
           <Link href="/docs/quickstart">the quickstart</Link>, which goes from install to a revealed
           forecast.
         </p>
@@ -164,11 +164,12 @@ export default function MinePage() {
             </Card>
           </li>
           <li>
-            <Card title="6 · Submit with the CLI" meta="M3 command">
+            <Card title="6 · Submit with the CLI" meta="ships with the console">
               <p>
                 You hand the receipt to the CLI —{" "}
                 <code className="code--inline">taotell miner submit --file receipt.json</code> — which
-                stores it and prints where it landed. That command is part of M3, not this build.
+                stores it and prints where it landed. That command ships with the console, not in
+                this build.
               </p>
             </Card>
           </li>

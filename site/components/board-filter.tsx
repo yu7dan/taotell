@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { count, plural, stamp } from "@/lib/format";
+import { count, plural } from "@/lib/format";
 import type { QuestionRow } from "@/lib/types";
 import { EmptyState } from "./empty-state";
 import { Pill, statusTone } from "./pill";
 import { Table, type TableRow } from "./table";
+import { Day, Time } from "./time";
 
 export type BoardGroup = {
   label: string;
@@ -97,8 +98,8 @@ export function BoardFilter({ groups, total }: { groups: BoardGroup[]; total: nu
               <div className="split">
                 <h2>{group.label}</h2>
                 <span className="small muted">
-                  opens {stamp(group.opens_at)} · settles {group.settles ?? "—"} ·{" "}
-                  {plural(group.questions.length, "question")}
+                  opens <Time value={group.opens_at} /> · settles{" "}
+                  <Day value={group.settles} /> · {plural(group.questions.length, "question")}
                 </span>
               </div>
               <Table

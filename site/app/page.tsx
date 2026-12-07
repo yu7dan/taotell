@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/empty-state";
 import { NextEventCallout } from "@/components/next-event";
 import { Pill } from "@/components/pill";
 import { Stat } from "@/components/stat";
+import { Day, Time } from "@/components/time";
 import { getStatus } from "@/lib/data";
 import { count, fixed, plural, shortHash, stamp } from "@/lib/format";
 import { HOME_CTAS, REPO_URL } from "@/lib/routes";
@@ -60,10 +61,13 @@ export default function HomePage() {
               <div className="stack">
                 <Stat
                   label="Opens"
-                  value={stamp(status.next_event.opens_at)}
-                  detail={`${plural(status.next_event.questions, "question")} · earliest settlement ${
-                    status.next_event.settles ?? "not scheduled"
-                  }`}
+                  value={<Time value={status.next_event.opens_at} />}
+                  detail={
+                    <>
+                      {plural(status.next_event.questions, "question")} · earliest settlement{" "}
+                      <Day value={status.next_event.settles} />
+                    </>
+                  }
                 />
                 <p className="small muted">
                   Waves open on a fixed date and close before the anchor. A pre-open question has

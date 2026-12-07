@@ -611,6 +611,30 @@ kbd {
   color: var(--muted);
 }
 
+/* 390 gate: the five nav labels must fit on one row under the brand. */
+@media (max-width: 480px) {
+  :root {
+    --gutter: 0.75rem;
+  }
+
+  .site-header__inner {
+    gap: var(--sp-2) var(--sp-3);
+  }
+
+  .brand {
+    font-size: var(--fs-3);
+  }
+
+  .nav {
+    gap: var(--sp-1) var(--sp-3);
+    font-size: var(--fs-1);
+  }
+
+  .networks {
+    font-size: 0.75rem;
+  }
+}
+
 @media (max-width: 640px) {
   .table,
   .table tbody,
