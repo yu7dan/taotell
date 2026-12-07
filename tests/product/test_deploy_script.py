@@ -1,0 +1,113 @@
+"""The deploy script's guards and its npx fallback, without deploying anything."""
+
+from __future__ import annotations
+
+import os
+import stat
+import subprocess
+from pathlib import Path
+
+from .conftest import REPO_ROOT
+
+SCRIPT = REPO_ROOT / "scripts" / "deploy-vercel.sh"
+
+
+def write_executable(path: Path, body: str) -> Path:
+    path.write_text(body, encoding="utf-8")
+    path.chmod(path.stat().st_mode | stat.S_IXUSR)
+    return path
+
+
+def make_bin(tmp_path: Path, *, vercel: bool, npx: bool, logged_in: bool = True) -> Path:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    log = tmp_path / "calls.log"
+    if vercel:
+        result = "exit 0" if logged_in else "exit 1"
+        write_executable(
+            bin_dir / "vercel",
+            f"""#!/usr/bin/env bash
+printf 'vercel %s\\n' "$*" >> "{log}"
+case "$1" in whoami) {result} ;; esac
+exit 0
+""",
+        )
+    if npx:
+        write_executable(
+            bin_dir / "npx",
+            f"""#!/usr/bin/env bash
+printf 'npx %s\\n' "$*" >> "{log}"
+case "$3" in whoami) {("exit 0" if logged_in else "exit 1")} ;; esac
+exit 0
+""",
+        )
+    return bin_dir
+
+
+def run_script(bin_dir: Path, tmp_path: Path) -> subprocess.CompletedProcess[str]:
+    env = {
+        "PATH": f"{bin_dir}:/usr/bin:/bin",
+        "HOME": os.environ.get("HOME", "/tmp"),
+        "TMPDIR": str(tmp_path),
+    }
+    return subprocess.run(
+        ["bash", str(SCRIPT)],
+        cwd=str(REPO_ROOT),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+
+
+def calls(tmp_path: Path) -> list[str]:
+    log = tmp_path / "calls.log"
+    return log.read_text(encoding="utf-8").splitlines() if log.exists() else []
+
+
+def test_uses_the_global_vercel_when_present(tmp_path: Path) -> None:
+    bin_dir = make_bin(tmp_path, vercel=True, npx=False)
+    result = run_script(bin_dir, tmp_path)
+    assert result.returncode == 0, result.stderr
+    log = calls(tmp_path)
+    assert log[0] == "vercel whoami"
+    assert log[1] == "vercel --prod --yes --name taotell-site"
+    assert "via vercel" in result.stdout
+
+
+def test_falls_back_to_npx_without_a_global_cli(tmp_path: Path) -> None:
+    bin_dir = make_bin(tmp_path, vercel=False, npx=True)
+    result = run_script(bin_dir, tmp_path)
+    assert result.returncode == 0, result.stderr
+    log = calls(tmp_path)
+    assert log[0] == "npx --yes vercel whoami"
+    assert log[1] == "npx --yes vercel --prod --yes --name taotell-site"
+    assert "via npx --yes vercel" in result.stdout
+
+
+def test_stops_when_not_logged_in(tmp_path: Path) -> None:
+    bin_dir = make_bin(tmp_path, vercel=True, npx=False, logged_in=False)
+    result = run_script(bin_dir, tmp_path)
+    assert result.returncode == 1
+    assert "not logged in" in result.stderr
+    assert calls(tmp_path) == ["vercel whoami"]
+
+
+def test_stops_without_a_cli(tmp_path: Path) -> None:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    result = run_script(bin_dir, tmp_path)
+    assert result.returncode == 1
+    assert "Vercel CLI not found" in result.stderr
+
+
+def test_script_never_prints_a_token() -> None:
+    source = SCRIPT.read_text(encoding="utf-8")
+    assert "printenv" not in source
+    assert "env |" not in source
+    # VERCEL_TOKEN may be mentioned in comments/messages, but no output line echoes it
+    for line in source.splitlines():
+        stripped = line.strip()
+        if stripped.startswith(("echo", "printf")):
+            assert "TOKEN" not in stripped, line

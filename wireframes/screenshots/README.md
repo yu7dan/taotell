@@ -15,12 +15,14 @@ Two datasets are shown, and the difference matters:
 
 | file | width | build source |
 |---|---|---|
-| `board-1280.png` | 1280 | `data` observed at 2026-12-06: 20 `scheduled` questions, two wave lines |
+| `board-1280.png` | 1280 | `data` observed at 2026-12-06: 20 `scheduled` questions grouped into two waves, pre-open callout and Commit → Reveal → Settle strip |
 | `board-390.png` | 390 | same |
-| `question-1280.png` | 1280 | wave-2 question `sn58-uids-800-20261231` from `data`; scheduled, empty consensus, four rules, timeline |
+| `question-1280.png` | 1280 | wave-2 question `sn58-uids-800-20261231` from `data`; scheduled, pre-open panel instead of an empty number, four rules, timeline |
 | `question-390.png` | 390 | same |
 | `track-record-1280.png` | 1280 | `data`; honest empty state (no settled question yet) |
+| `track-record-390.png` | 390 | same |
 | `how-it-works-1280.png` | 1280 | `data` + `data/attacks/results.json`: 6 Pass, 1 Not implemented (collusion), all simulated; weights block 8597956 and evidence run anchor 8599429 |
+| `how-it-works-390.png` | 390 | same |
 | `demo-board-1280.png` | 1280 | `data/demo`: 1 settled question, 3 bootstrap miners, 40% unweighted median, `DEMO DATASET` banner |
 | `demo-board-390.png` | 390 | same |
 | `demo-question-1280.png` | 1280 | `data/demo` question page: 40% median, histogram of 3 forecasts, settlement YES (observed 546 UIDs), per-miner Brier |
@@ -59,8 +61,11 @@ Two datasets are shown, and the difference matters:
 
 Every page was measured at 1280 px and 390 px with
 `document.documentElement.scrollWidth == window.innerWidth`, no element crossing
-the right edge, and no `overflow: hidden` element clipping its content. Tables
-restack into labelled rows below 520 px.
+the right edge, and no `overflow: hidden` element clipping its content. Below
+720 px the board rows become stacked cards (title, then consensus and state) and
+the wave headers wrap; below 520 px tables restack into labelled rows. Long
+question ids wrap inside their cell. The design system and the full measurement
+table are in [`docs/site-design.md`](../../docs/site-design.md).
 
 The 390 px demo track record used to fail this gate: the 43-character question id
 inherited `white-space: nowrap` from `td code` and pushed

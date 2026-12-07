@@ -25,8 +25,8 @@ from .dataset import (
 )
 
 POSITIONING = (
-    "TaoTell is a prediction subnet on Bittensor: miners submit one probability per question, "
-    "and each question is settled at expiry against on-chain data or a named exchange candle."
+    "A prediction subnet on Bittensor: one probability per question, settled at expiry "
+    "against on-chain data or a named exchange candle."
 )
 
 MIN_RANKED_QUESTIONS = 5
@@ -40,13 +40,35 @@ CATEGORY_LABELS = {
     "price": "Price",
 }
 
+STATUS_LABELS = {
+    "scheduled": "Scheduled",
+    "open": "Open",
+    "locked": "Locked",
+    "resolving": "Resolving",
+    "resolved": "Resolved",
+    "void": "Void",
+    "awaiting": "Awaiting",
+}
+
+
 def status_label(question: dict[str, Any]) -> str:
-    """What a reader sees: a scheduled question says when it opens, not "draft"."""
+    """The lifecycle state as one word; the wave header carries the open time."""
     status = str(question.get("display_status") or "awaiting")
-    if status == "scheduled":
-        opens = short_utc(question.get("opens_at"))
-        return f"Opens {opens}" if opens else "scheduled"
-    return status
+    return STATUS_LABELS.get(status, status)
+
+
+CATEGORY_SLUGS = {
+    "subnet-growth": "growth",
+    "concentration": "concentration",
+    "validators": "validators",
+    "emission": "emission",
+    "price": "price",
+}
+
+
+def category_slug(category: str) -> str:
+    """Short class name for the category chip; unknown categories stay neutral."""
+    return CATEGORY_SLUGS.get(category, "other")
 
 def category_label(category: str) -> str:
     return CATEGORY_LABELS.get(category, category or "uncategorized")
@@ -365,6 +387,11 @@ def question_view(dataset: Dataset, question_id: str) -> dict[str, Any] | None:
         "status_label": status_label(question),
         "raw_status": question["raw_status"],
         "category_label": category_label(question.get("category", "")),
+        "category_slug": category_slug(question.get("category", "")),
+        "closes_at_short": short_utc(question.get("closes_at")),
+        "reveal_ends_at_short": short_utc(question.get("reveal_ends_at")),
+        "resolves_at_short": short_utc(question.get("resolves_at")),
+        "settlement_date": (short_utc(question.get("resolves_at")) or "")[:10],
         "consensus": aggregate,
         "forecasts_total": len(forecasts),
         "revealed_total": len(revealed),
@@ -436,6 +463,53 @@ def waves(dataset: Dataset) -> list[dict[str, Any]]:
     return result
 
 
+def next_event(dataset: Dataset, waves_list: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """What the first screen should say next: upcoming wave, open wave, or settled.
+
+    Derived from the wave opening instants and the observation clock, so a
+    pre-open build and an in-wave build tell the truth instead of showing a
+    countdown or a hardcoded date.
+    """
+    observed = dataset.observed_at
+    if not waves_list or observed is None:
+        return None
+    for wave in waves_list:
+        opens = parse_utc(wave.get("opens_at"))
+        if opens is not None and observed < opens:
+            return {
+                "kind": "upcoming",
+                "label": wave["label"],
+                "opens_at": wave.get("opens_at"),
+                "settles": wave.get("settles"),
+                "questions": wave["questions"],
+                "text": (
+                    f"Next: {wave['label'].lower()} opens {wave.get('opens_at')} · "
+                    f"{wave['questions']} question{'s' if wave['questions'] != 1 else ''}"
+                ),
+            }
+        settles = parse_utc(f"{wave['settles']}T23:59:59Z") if wave.get("settles") else None
+        if settles is not None and observed <= settles:
+            return {
+                "kind": "open",
+                "label": wave["label"],
+                "opens_at": wave.get("opens_at"),
+                "settles": wave.get("settles"),
+                "questions": wave["questions"],
+                "text": (
+                    f"Open now: {wave['label'].lower()} · {wave['questions']} "
+                    f"question{'s' if wave['questions'] != 1 else ''} · settles {wave.get('settles')}"
+                ),
+            }
+    return {
+        "kind": "settled",
+        "label": None,
+        "opens_at": None,
+        "settles": None,
+        "questions": 0,
+        "text": "Every wave has reached its settlement date; the track record has the results.",
+    }
+
+
 def board(dataset: Dataset, *, now: str | None = None) -> dict[str, Any]:
     rows = []
     for question_id in dataset.question_ids():
@@ -448,7 +522,9 @@ def board(dataset: Dataset, *, now: str | None = None) -> dict[str, Any]:
                 "title": question["title"],
                 "category": question["category"],
                 "category_label": category_label(question["category"]),
+                "category_slug": category_slug(question["category"]),
                 "closes_at": question.get("closes_at"),
+                "closes_at_short": short_utc(question.get("closes_at")),
                 "opens_at": question.get("opens_at"),
                 "status": question["display_status"],
                 "status_label": status_label(question),
@@ -469,11 +545,25 @@ def board(dataset: Dataset, *, now: str | None = None) -> dict[str, Any]:
     counts["settled"] = len(dataset.settled())
     counts["forecasts"] = sum(row["participants"] for row in rows)
     counts["miners"] = len(dataset.miners())
+
+    waves_list = waves(dataset)
+    groups: list[dict[str, Any]] = []
+    for wave in waves_list:
+        opening = wave.get("opens_at")
+        groups.append(
+            {
+                **wave,
+                "rows": [row for row in rows if row["opens_at"] and short_utc(row["opens_at"]) == opening],
+            }
+        )
+
     return {
         "rows": rows,
+        "groups": groups,
         "counts": counts,
         "positioning": POSITIONING,
-        "waves": waves(dataset),
+        "waves": waves_list,
+        "next_event": next_event(dataset, waves_list),
         "updated_at": dataset.updated_at(),
         "now": now,
     }

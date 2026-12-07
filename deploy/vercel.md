@@ -103,7 +103,8 @@ The same steps are scripted:
 scripts/deploy-vercel.sh
 ```
 
-The script refuses to run without the Vercel CLI and a logged-in session, copies
+The script uses a global `vercel` when it is installed and falls back to
+`npx --yes vercel` otherwise, refuses to run without a logged-in session, copies
 only `web/` (never `data/` or `docs/`), deploys to `taotell-site`, and does not
 print any token. A `VERCEL_TOKEN` in the environment is used by the CLI as usual
 and is never echoed.

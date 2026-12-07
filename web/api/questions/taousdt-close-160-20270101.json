@@ -1,6 +1,8 @@
 {
   "data": {
     "category_label": "Price",
+    "category_slug": "price",
+    "closes_at_short": "2026-12-30T12:00Z",
     "consensus": {
       "cap_tao": null,
       "iqr": null,
@@ -138,6 +140,8 @@
       ]
     },
     "raw_status": "draft",
+    "resolves_at_short": "2027-01-01T00:05Z",
+    "reveal_ends_at_short": "2026-12-30T18:00Z",
     "revealed_total": 0,
     "rules": [
       {
@@ -159,8 +163,9 @@
     ],
     "scores": [],
     "settlement": null,
+    "settlement_date": "2027-01-01",
     "status": "scheduled",
-    "status_label": "Opens 2026-12-24T00:00Z",
+    "status_label": "Scheduled",
     "timeline": [
       {
         "at": "2026-12-24T00:00:00Z",

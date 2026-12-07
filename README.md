@@ -182,6 +182,7 @@ The runtime dependencies keep their own licenses: `bittensor` 11.3.8 and
 - [Pitch](docs/pitch.md)
 - [Demo video script](docs/video-script.md)
 - [Demo script](docs/demo-script.md)
+- [Site design](docs/site-design.md)
 - [Evidence (G1, G2, price, attacks)](docs/evidence/)
 
 ## Layout

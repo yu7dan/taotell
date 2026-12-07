@@ -1,0 +1,121 @@
+# Site design
+
+The site is the read-only window into the subnet, not the subnet itself. This note
+records the design system, the pre-open states, the logo and the measurements the
+page must keep passing. It is intentionally short: one page, no component library,
+no client script.
+
+## Principles
+
+1. **Honest first.** Every number comes from the record store; a scheduled
+   question shows *Scheduled* and *pre-open*, never a placeholder probability or a
+   fake countdown. There is no "live", "safer" or "adopted" claim anywhere.
+2. **One sentence, then the next action.** The first screen says what TaoTell is,
+   what happens next (the next wave) and the three steps of a question
+   (Commit → Reveal → Settle & score), each linking to How it works.
+3. **No dependencies.** No CDN, no web font, no analytics, no JavaScript: HTML,
+   one local stylesheet, inline SVG charts and one SVG logo. The deployed site is
+   a static directory.
+4. **Quiet chrome.** 1 px borders, a 10 px radius, no shadows. Colour is spent on
+   category chips and status pills, not on decoration.
+
+## Tokens
+
+| token | value | used for |
+|---|---|---|
+| `--bg` / `--fg` | `#fbfbf9` / `#161614` | page background, body text (17.5:1) |
+| `--muted` | `#5f5f58` | secondary text (5.9:1 on `--bg`) |
+| `--line` / `--line-strong` | `#e3e3dd` / `#cfcfc7` | borders, empty-state dashes |
+| `--accent` | `#1f5fbf` | links, primary button, scheduled state (5.7:1 on white) |
+| `--good` / `--bad` / `--warn` | `#0b6b4a` / `#a8281c` / `#7a5200` | pass, fail/void, pending |
+| `--text-xs … --text-2xl` | 11.5 / 12.5 / 15 / 16 / 20 / 22 px | one size per role |
+| `--hero` | `clamp(26px, 2.9vw, 32px)` | the page's single `<h1>` |
+| `--s1 … --s7` | 4 / 8 / 12 / 16 / 24 / 32 / 48 px | spacing; no ad-hoc margins |
+
+Body copy is 15 px / 1.55. Card padding is 16 px, card gap 16 px, section gap 32 px.
+Focus rings are always visible: `:focus-visible` gets a 2 px accent outline with
+2 px offset.
+
+## Components
+
+- **Header** — logo mark (`assets/logo.svg`, 28 px) + wordmark, three tabs, a
+  `testnet · NetUID 674` badge; wraps at 390 px without squeezing the tabs.
+- **Hero** — one `<h1>` sentence (two lines at 1280 px), then the pre-open callout.
+- **Callout** — the next real event, derived from the question data:
+  `Pre-open · Next: wave 1 opens 2026-12-17T00:00Z · 10 questions`. When the wave
+  is open it says `Wave open · Open now: wave 1 · 10 questions · settles …`; when
+  every wave has passed it says `Settled`. No countdown, no guessed date.
+- **Flow strip** — Commit → Reveal → Settle & score, three links into the
+  `#mechanism` section of How it works.
+- **Stats** — Scheduled / Open / Locked / Settled / Miners / Forecasts, straight
+  from the dataset.
+- **Wave groups** — one section per `opens_at` value. The header carries the count,
+  opening time, settle date and any later settle date:
+  `Wave 1 · 10 questions · opens 2026-12-17T00:00Z · settles 2026-12-24 · 2 later on 2026-12-25`.
+  Rows carry only category chip, title, close time, consensus and state, so the
+  opening time is not repeated twenty times.
+- **Category chips** — one tinted class per category, dark text on a light tint:
+  `cat-growth`, `cat-emission`, `cat-concentration`, `cat-validators`, `cat-price`.
+- **Status pills** — `Scheduled`, `Open`, `Locked`, `Resolving`, `Resolved`,
+  `Void`, `Awaiting`.
+- **Pre-open panels** — where a settled question would show a probability, a
+  scheduled one explains what happens next: commit window, reveal deadline, first
+  settlement date (from `resolves_at`), the exact CLI command and a link to the
+  mechanism. No empty big number, no black bar.
+- **Footer** — GitHub, Evidence, Vercel and the `Read-only testnet` provenance
+  line, then build time and generator.
+
+## Pre-open and empty states
+
+The shipped build is the pre-open state: **20 questions, all `scheduled`, 0
+records, 0 miners**. The board therefore shows the wave headers and `pre-open`
+captions, the track record shows its honest "no settled questions yet" cards, and
+each question page shows the pre-open panel. If `data/questions` is empty the board
+renders a pre-open card (what happens next, how miners commit with the CLI, how a
+question settles) with the How it works / GitHub / Evidence links — never a fake
+example question.
+
+## Logo
+
+- Source: `src/taotell/api/assets/logo.svg` — 64 × 64 viewBox, rounded square in
+  `#1f5fbf`, a 45° calibration line and a probability point. No text, no gradient.
+- Raster: `src/taotell/api/assets/logo.png` — 512 × 512, transparent background,
+  generated from the same SVG.
+- `scripts/build_site.py` copies both into `web/assets/`, where the pages load them:
+  - header mark: `<img class="brand-mark" src="assets/logo.svg" width="28" height="28">`
+  - favicon: `<link rel="icon" type="image/svg+xml" href="assets/logo.svg">` plus a
+    512 px PNG fallback.
+- Legibility was checked at 32 px (the shape keeps its line and point).
+- HackQuest logo URL after the next deploy:
+  `https://taotell-site.vercel.app/assets/logo.png` (512 × 512 PNG).
+
+## Responsive gate
+
+Measured with headless Edge over CDP on the built site; every page must report
+`document.documentElement.scrollWidth == window.innerWidth`, no element past the
+right edge and no `overflow: hidden` element clipping content:
+
+| page | 1280 | 390 |
+|---|---|---|
+| board | 1280 / 1280 | 390 / 390 |
+| question (wave 2, pre-open) | 1280 / 1280 | 390 / 390 |
+| track record | 1280 / 1280 | 390 / 390 |
+| how it works | 1280 / 1280 | 390 / 390 |
+| demo board / track record / question | pass | pass |
+| fixture settled question / track record | pass | pass |
+
+Below 720 px the board rows become stacked cards: title full width, then the
+consensus and state on one line. Tables restack into labelled rows below 520 px.
+Long question ids wrap inside their cell (`overflow-wrap: anywhere`), which keeps
+the 390 px gate green.
+
+## Rebuild
+
+```sh
+uv run python scripts/build_site.py --data data --out web --now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --static-api
+```
+
+The `--now` stamp keeps the lifecycle states consistent with the build instant;
+without `--static-api` the frozen JSON under `web/api/` is left untouched. The
+demo and fixture captures in `wireframes/screenshots/` are built the same way with
+`--label "DEMO DATASET"` / `--label "SYNTHETIC FIXTURE"`.

@@ -78,6 +78,7 @@ The manual steps, the reasons, the pre-deploy checks and what is *not* deployed
 | `track-record.html` | Calibration, Brier per settled question, hit rate by category, miner leaderboard |
 | `how-it-works.html` | Four steps, seven attack checks with honest status, runtime facts, read-only API list |
 | `assets/style.css` | The only stylesheet; responsive down to 390 px with no horizontal scroll |
+| `assets/logo.svg`, `assets/logo.png` | The mark: header wordmark (28 px) and favicon; the 512 × 512 PNG is the HackQuest logo |
 
 Every page has one `<h1>` and a `<main>` landmark; the leading sentence of the
 board, track record and mechanism pages is that `<h1>`.
