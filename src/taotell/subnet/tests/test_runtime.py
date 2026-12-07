@@ -1388,7 +1388,7 @@ def test_scoring_identity_can_only_come_from_a_chain_port(tmp_path: Path) -> Non
     assert service.scoring_identity.netuid == 42
 
 
-def test_miner_defaults_price_questions_to_its_network(tmp_path: Path) -> None:
+def test_miner_defaults_runtime_built_price_questions_to_its_network(tmp_path: Path) -> None:
     item = price_question()
     write_questions(tmp_path, [item])
     miner = runtime.RuntimeMiner(
@@ -1397,9 +1397,36 @@ def test_miner_defaults_price_questions_to_its_network(tmp_path: Path) -> None:
         keypair=Keypair.create_from_seed(bytes([41]) * 32),
         network="test",
     )
-    # price questions carry no chain_id in resolution_source; the miner must not
-    # fall back to mainnet (the validator signs price records with --network)
+    # A question built at runtime carries no chain_id; the --network injection is
+    # the temporary shim for it (contract v2 §1 makes the field optional for
+    # runtime-built questions only).
     assert miner.questions[item["id"]]["chain_id"] == "test"
+
+
+def test_miner_keeps_a_declared_price_question_chain_id(tmp_path: Path) -> None:
+    """A registry price question declares its record domain; --network cannot win."""
+    item = {**price_question(), "chain_id": "mainnet"}
+    write_questions(tmp_path, [item])
+    miner = runtime.RuntimeMiner(
+        data_dir=tmp_path,
+        validator_url="http://127.0.0.1:1",
+        keypair=Keypair.create_from_seed(bytes([42]) * 32),
+        network="test",
+    )
+    assert miner.questions[item["id"]]["chain_id"] == "mainnet"
+
+
+def test_validator_keeps_a_declared_price_question_chain_id(tmp_path: Path) -> None:
+    """The validator reads the same frozen field; it does not re-derive it."""
+    item = {**price_question(), "chain_id": "mainnet"}
+    write_questions(tmp_path, [item])
+    validator = make_price_runtime(
+        tmp_path,
+        FakeChain(hotkeys={}),
+        Keypair.create_from_seed(bytes([85]) * 32),
+        lambda source: candle(),
+    )
+    assert validator.services[item["id"]].question["chain_id"] == "mainnet"
 
 
 def test_price_question_with_submissions_scores_and_joins_evidence(tmp_path: Path) -> None:

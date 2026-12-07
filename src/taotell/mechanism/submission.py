@@ -58,12 +58,26 @@ class AlreadyRevealed(SubmissionError):
 
 
 def question_chain_id(question: dict[str, Any]) -> str:
-    chain_id = question.get("chain_id")
-    if chain_id:
-        return str(chain_id)
+    """The replay domain frozen in the question document (contract v2 §1/§7).
+
+    Only fields of the question are read: the top-level ``chain_id`` a registry
+    question declares, or — for a chain-sourced question that omits it —
+    ``resolution_source.chain_id``. Nothing is derived from a venue name and no
+    network is assumed: a question that declares no domain is refused. See
+    ``reviews/001-price-question-chain-id.md``.
+    """
+    declared = question.get("chain_id")
     source = question.get("resolution_source") or {}
-    if isinstance(source, dict) and source.get("chain_id"):
-        return str(source["chain_id"])
+    source_chain = source.get("chain_id") if isinstance(source, dict) else None
+    if declared:
+        if source_chain and str(source_chain) != str(declared):
+            raise SubmissionError(
+                f"question chain_id {declared!r} disagrees with "
+                f"resolution_source.chain_id {source_chain!r}"
+            )
+        return str(declared)
+    if source_chain:
+        return str(source_chain)
     raise SubmissionError("question has no chain_id; contract v2 needs one in every signature")
 
 

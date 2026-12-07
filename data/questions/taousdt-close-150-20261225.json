@@ -1,5 +1,6 @@
 {
   "category": "price",
+  "chain_id": "mainnet",
   "closes_at": "2026-12-23T12:00:00Z",
   "id": "taousdt-close-150-20261225",
   "opens_at": "2026-12-17T00:00:00Z",

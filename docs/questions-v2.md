@@ -438,7 +438,10 @@ implemented in `docs/interfaces.md` or the v1 pipeline yet.
    matching v2's exchange anchor prose. v2 §1 only shows the chain anchor.
 3. **`chain_id = "mainnet"`.** These questions are about real mainnet subnets;
    v2's example uses `"test"`. `chain_id` remains a string and is inside the
-   signed payloads.
+   signed payloads. The four price questions also declare the top-level
+   `chain_id: "mainnet"` (contract v2 §1, record domain) so their signed records
+   name a network even though the value comes from Gate.io; the field was added
+   while the questions were still `draft`, before `open`.
 4. **Price questions settle one day after the chain questions** so the candle
    opens after reveals end. If the maintainers want a single settle date, the price
    questions must move to a candle that opens after `reveal_ends_at` on the

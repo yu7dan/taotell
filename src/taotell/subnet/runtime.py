@@ -467,9 +467,12 @@ class RuntimeValidator:
                     }
                 )
                 continue
-            # Registry questions carry chain_id inside resolution_source; the
-            # validator signs records with a top-level chain_id, so default it
-            # from the source and fall back to the --network the loop runs on.
+            # Temporary shim for questions constructed at runtime (demo/local
+            # questions, which predate the frozen top-level ``chain_id``):
+            # default the record domain from the source chain, then the
+            # ``--network`` this loop runs on. Registry questions now declare
+            # their own ``chain_id`` (contract v2 §1), and ``setdefault`` keeps
+            # that declared value.
             effective = dict(question)
             effective.setdefault(
                 "chain_id",
@@ -1186,6 +1189,9 @@ class RuntimeMiner:
         questions, errors = load_questions(self.data_dir)
         self.questions = {}
         for question in questions:
+            # Same temporary shim as the validator: a runtime-built question may
+            # not declare a ``chain_id``; a registry question keeps its frozen
+            # one (contract v2 §1).
             effective = dict(question)
             effective.setdefault(
                 "chain_id",

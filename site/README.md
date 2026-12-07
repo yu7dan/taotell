@@ -71,8 +71,11 @@ disagree. Fields worth knowing:
 
 - `status.chains.scoring` and `status.chains.data` are two different networks
   (testnet NetUID 674 vs the question's `chain_id`), each with its genesis hash.
-- `question.network.signable` is `false` when the question has no `chain_id`;
-  contract v2 needs one before a signed commit can be built. The page says so.
+- `question.network.signable` is `false` when the question declares no
+  `chain_id`; contract v2 needs one before a signed commit can be built. The
+  page says so. Price questions declare `chain_id` as their record domain, so
+  the card shows the venue as the value source and the network as the signature
+  domain, separately.
 - `status.last_settlement` is `null` until a resolution is final.
   `status.sample_settlement` is the published G1 evidence run and is labelled as
   a sample, never promoted to an official settlement.

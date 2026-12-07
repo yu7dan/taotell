@@ -282,6 +282,34 @@ def test_schema_rejects_a_price_candle_before_reveal_ends():
     assert any("partially observable" in error for error in errors), errors
 
 
+def test_every_registry_question_declares_a_record_domain():
+    """``chain_id`` is a frozen field: chain questions inherit the source chain,
+    the four venue questions declare the registry's network explicitly."""
+    price_ids = {
+        question["id"] for question in QUESTIONS if question["resolution_source"]["kind"] == "exchange"
+    }
+    assert len(price_ids) == 4
+    for question in QUESTIONS:
+        assert check_question(question) == []
+        if question["id"] in price_ids:
+            assert question["chain_id"] == "mainnet"
+            assert "chain_id" not in question["resolution_source"]
+        else:
+            assert question.get("chain_id") in (None, question["resolution_source"]["chain_id"])
+
+
+def test_schema_rejects_an_unknown_or_mismatched_chain_id():
+    price = copy.deepcopy(by_id("taousdt-close-150-20261225"))
+    price["chain_id"] = "gateio"
+    errors = check_question(price)
+    assert any("question.chain_id: unknown" in error for error in errors), errors
+
+    chain = copy.deepcopy(by_id("sn42-uids-450-20261224"))
+    chain["chain_id"] = "test"
+    errors = check_question(chain)
+    assert any("must equal resolution_source.chain_id" in error for error in errors), errors
+
+
 def test_formula_registry_matches_the_question_files():
     used = {question["resolution_rule"]["name"] for question in QUESTIONS if question["resolution_rule"]["kind"] == "formula"}
     assert used == {

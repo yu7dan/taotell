@@ -2,6 +2,11 @@
 
 Status: P0 fix draft, addresses review blockers S1–S8 / C1–C5 · 2026-12-06
 
+Amended 2026-12-07: §1 makes `chain_id` a frozen record-domain field and the
+four price questions declare it; §7 and §11 say the same thing in one sentence.
+This defines a value that was previously missing for venue questions; it does
+not change any signed preimage, and the cross-network replay rule is unchanged.
+
 All times are UTC, RFC3339 with `Z`. No floating point is stored. All integers are fixed point:
 
 - probability: basis points, `0..10000`
@@ -28,6 +33,7 @@ Display layers may format; storage and hashing use the fixed-point values.
   "schema": 2,
   "title": "Will CADmind reach 450 registered UIDs at 2026-12-13T00:00:00Z?",
   "category": "subnet-growth",
+  "chain_id": "test",
   "opens_at": "2026-12-07T00:00:00Z",
   "closes_at": "2026-12-12T12:00:00Z",
   "reveal_ends_at": "2026-12-12T18:00:00Z",
@@ -67,6 +73,14 @@ Source kinds:
 
 - `chain`: `{chain_id, pallet, item, netuid}`; the item must be a real Subtensor storage function.
 - `exchange`: `{exchange, pair, interval, candle_open, field, must_be_closed}`.
+
+### `chain_id` is the record domain
+
+The optional top-level `chain_id` names the **network this question's signed records belong to** — the value inside every Commit, Reveal, Resolution and Score payload (§2, §7). It is not the observation source: the source is fixed by `resolution_source`, which either names a chain storage item or an exchange candle, and `chain_id` never names a venue.
+
+- A chain question may omit it, in which case it must equal `resolution_source.chain_id`. If both are present they must match.
+- An exchange question must declare it, because its source has no chain of its own. The twenty-question registry declares `"chain_id": "mainnet"` on its four price questions; the value says which network the record belongs to, while `resolution_source` says the value came from Gate.io.
+- It is a frozen field like every other question field. The four price questions received it while they were still `draft`, before `open`; from `open` on, no field except `status` changes (Invariants below). Adding it later would be a new question, not an edit.
 
 Anchor:
 
@@ -294,7 +308,7 @@ weight_bp     = normalize(raw_weight to sum 10000)
 
 - Miner commit and reveal are signed by the miner hotkey over `canonical_json` of the payload.
 - Validator attestations are signed by the validator hotkey; a resolution needs at least one attestation in v1.
-- `chain_id` is inside every signed payload to prevent cross-network replay.
+- `chain_id` is inside every signed payload to prevent cross-network replay. For a question whose source is off-chain, the question itself declares that domain (§1); it is not derived from the venue name.
 - v1 is operator-validator authoritative: independent validators can reproduce scores from records, but the operator's attestation is the one used for weights. This limitation is stated in the mechanism page; it is not presented as a fully decentralized validator set.
 - `set_weights` is called after `resolution.finalized`; the tx hash is recorded in `docs/evidence/weights/<question_id>.json`.
 
@@ -409,7 +423,7 @@ data/
 ## 11. Global invariants
 
 1. `closes_at < reveal_ends_at < resolves_at`; the outcome must be unobservable at reveal time.
-2. Chain resolutions pin `chain_id`, `block_number`, `block_hash`; price resolutions pin exchange, pair, candle open time, and `must_be_closed=true`.
+2. Chain resolutions pin `chain_id`, `block_number`, `block_hash`; price resolutions pin exchange, pair, candle open time, and `must_be_closed=true`. Every record carries the question's frozen `chain_id` (§1) as its record domain, including price resolutions.
 3. No floats in storage; all values are fixed point.
 4. Every record is signed and content-addressed.
 5. Scores are written only after a resolution is `finalized`.

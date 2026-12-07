@@ -177,21 +177,41 @@ def sample_settlement(sample_data: Path | None, warnings: list[str] | None = Non
 
 
 def question_network(question: dict[str, Any]) -> dict[str, Any]:
-    """Where a question's data comes from, and the chain a signature names.
+    """Where a question's data comes from, and the network its signatures name.
 
     Two different networks appear on the site and they are never merged:
 
     * the scoring subnet — Bittensor testnet, NetUID 674;
-    * the question data source — ``question.chain_id`` for chain questions
-      (``mainnet``), or a named exchange candle for price questions.
+    * the question's record domain — ``question.chain_id`` (contract v2 §1),
+      shown with that chain's genesis hash.
 
-    A signed Commit/Reveal preimage names the data chain, so the chain id and its
-    genesis hash are shown together. A question with no ``chain_id`` cannot be
-    signed under contract v2; that is reported, not papered over.
+    The observation source is always ``resolution_source``: a storage item on the
+    chain, or a named exchange candle. A price question declares the network its
+    signed records belong to but still reads its value from the venue, so the
+    card shows both. A question that declares no ``chain_id`` cannot be signed
+    under contract v2; that is reported, not papered over.
     """
     source = question.get("resolution_source") or {}
     chain_id = question.get("chain_id") or (source.get("chain_id") if isinstance(source, dict) else None)
     chain = facts_module.chain_facts(chain_id)
+    if isinstance(source, dict) and source.get("kind") == "exchange":
+        network: dict[str, Any] = {
+            "kind": "exchange",
+            "chain_id": chain["chain_id"] if chain else None,
+            "label": f"{source.get('exchange', 'exchange')} {source.get('pair', '')} "
+            f"{source.get('interval', '')} candle".replace("  ", " ").strip(),
+            "genesis_hash": chain["genesis_hash"] if chain else None,
+            "explorer": chain.get("explorer") if chain else None,
+            "rpc": chain.get("rpc") if chain else None,
+            "source": "exchange candle close",
+            "signable": chain is not None,
+        }
+        if chain is None:
+            network["signable_note"] = (
+                "No chain_id on this question: contract v2 requires one before a signed "
+                "commit can be built."
+            )
+        return network
     if chain is not None:
         return {
             "kind": "chain",
@@ -203,22 +223,6 @@ def question_network(question: dict[str, Any]) -> dict[str, Any]:
             "source": f"{source.get('pallet', 'chain')}.{source.get('item', 'state')}"
             + (f" · netuid {source['netuid']}" if source.get("netuid") is not None else ""),
             "signable": True,
-        }
-    if isinstance(source, dict) and source.get("kind") == "exchange":
-        return {
-            "kind": "exchange",
-            "chain_id": None,
-            "label": f"{source.get('exchange', 'exchange')} {source.get('pair', '')} "
-            f"{source.get('interval', '')} candle".replace("  ", " ").strip(),
-            "genesis_hash": None,
-            "explorer": None,
-            "rpc": None,
-            "source": "exchange candle close",
-            "signable": False,
-            "signable_note": (
-                "No chain_id on this question: contract v2 requires one before a signed "
-                "commit can be built."
-            ),
         }
     return {
         "kind": "unknown",

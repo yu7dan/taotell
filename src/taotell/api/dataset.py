@@ -155,6 +155,7 @@ def normalize_question(raw: dict[str, Any]) -> dict[str, Any]:
         "id": raw["id"],
         "title": str(raw.get("title", "")),
         "category": str(raw.get("category", "")),
+        "chain_id": raw.get("chain_id"),
         "raw_status": str(raw.get("status", "draft")),
         "display_status": "awaiting",
         "opens_at": raw.get("opens_at"),

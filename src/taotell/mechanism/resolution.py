@@ -23,6 +23,7 @@ from taotell.subnet.protocol import seal, sign_body, verify_record
 from .canonical import sha256_file
 from .questions_v2 import settle, state_from_snapshot, validate_question_document
 from .store import AlreadyExists, Store, read_json, unseal
+from .submission import question_chain_id
 
 DISPUTE_WINDOW = timedelta(hours=24)
 MAX_SNAPSHOT_DELAY = timedelta(hours=2)
@@ -215,12 +216,15 @@ def resolve(
     state = state_from_snapshot(snapshot)
     settlement = settle(question, state, validate=False)
 
-    source = question["resolution_source"]
+    # The record domain is the question's frozen ``chain_id``; there is no
+    # fallback to a network here. An exchange question declares the network its
+    # records belong to, just like a chain question (contract v2 §1/§7).
+    chain_id = question_chain_id(question)
     body = {
         "type": "resolution",
         "schema": 2,
         "question_id": question["id"],
-        "chain_id": source.get("chain_id", "mainnet"),
+        "chain_id": chain_id,
         "anchor": _anchor_for(question, snapshot),
         "source_snapshot": {
             "path": str(snapshot_file),
