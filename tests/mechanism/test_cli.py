@@ -116,6 +116,52 @@ def test_cli_closed_loop(tmp_path, capsys):
     assert code == 0 and out["n_scores"] == 1 and out["records"]
 
 
+def test_cli_commit_refuses_a_domainless_exchange_question(tmp_path, capsys):
+    """A venue question with no declared domain exits 2 with a clear error."""
+    data = tmp_path / "data"
+    question_id = "taousdt-close-150-20261225"
+    question = {
+        "id": question_id,
+        "schema": 2,
+        "resolution_source": {
+            "kind": "exchange",
+            "exchange": "gateio",
+            "pair": "TAO_USDT",
+            "interval": "1d",
+            "candle_open": "2026-12-05T00:00:00Z",
+            "field": "close",
+            "must_be_closed": True,
+        },
+        "opens_at": OPEN_NOW,
+        "closes_at": CLOSE_NOW,
+        "reveal_ends_at": "2026-12-05T22:44:00Z",
+        "resolves_at": "2026-12-05T22:48:00Z",
+        "status": "open",
+    }
+    (data / "questions").mkdir(parents=True)
+    (data / "questions" / f"{question_id}.json").write_text(
+        json.dumps(question), encoding="utf-8"
+    )
+
+    code, out = run(
+        capsys,
+        [
+            "--data", str(data), "commit",
+            "--question", question_id,
+            "--keypair-uri", "//Alice",
+            "--probability-bp", "6000",
+            "--reason", REASON_A,
+            "--nonce", NONCE,
+            "--now", OPEN_NOW,
+        ],
+    )
+    assert code == 2
+    assert out == {
+        "ok": False,
+        "error": "SubmissionError: question has no chain_id; refusing to sign (exchange source)",
+    }
+
+
 def test_cli_commit_generates_and_prints_a_usable_nonce(tmp_path, capsys):
     data = str(tmp_path / "data")
     question_id = _add_question(tmp_path, capsys, data)

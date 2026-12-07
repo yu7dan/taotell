@@ -30,6 +30,7 @@ from taotell.subnet.protocol import (
     build_reveal,
     commit_hash,
     new_nonce,
+    question_domain,
     verify_record,
     verify_reveal,
 )
@@ -60,25 +61,15 @@ class AlreadyRevealed(SubmissionError):
 def question_chain_id(question: dict[str, Any]) -> str:
     """The replay domain frozen in the question document (contract v2 §1/§7).
 
-    Only fields of the question are read: the top-level ``chain_id`` a registry
-    question declares, or — for a chain-sourced question that omits it —
-    ``resolution_source.chain_id``. Nothing is derived from a venue name and no
-    network is assumed: a question that declares no domain is refused. See
+    Delegates to the one rule in :func:`taotell.subnet.protocol.question_domain`
+    so the commit preimage and every verifier cannot drift apart; the mechanism
+    layer only maps the protocol error to its own exception type. See
     ``reviews/001-price-question-chain-id.md``.
     """
-    declared = question.get("chain_id")
-    source = question.get("resolution_source") or {}
-    source_chain = source.get("chain_id") if isinstance(source, dict) else None
-    if declared:
-        if source_chain and str(source_chain) != str(declared):
-            raise SubmissionError(
-                f"question chain_id {declared!r} disagrees with "
-                f"resolution_source.chain_id {source_chain!r}"
-            )
-        return str(declared)
-    if source_chain:
-        return str(source_chain)
-    raise SubmissionError("question has no chain_id; contract v2 needs one in every signature")
+    try:
+        return question_domain(question)
+    except ProtocolError as error:
+        raise SubmissionError(error.message) from error
 
 
 def protocol_question(question: dict[str, Any]) -> dict[str, Any]:
