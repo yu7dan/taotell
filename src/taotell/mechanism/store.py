@@ -118,9 +118,10 @@ def _question_document(raw: dict[str, Any]) -> dict[str, Any]:
 
         return validate_question(raw)
     except Exception:  # noqa: BLE001 - narrow fallback below checks required keys
-        # Core runtime questions can carry a timestamp id and a top-level
-        # chain_id, which the registry schema deliberately rejects. They still
-        # need enough shape for verification, so check the shared keys only.
+        # Core runtime questions can carry a timestamp id and a shorter void
+        # list; they still need enough shape for verification, so check the
+        # shared keys only. ``chain_id`` is a legal registry field (contract v2
+        # §1) and is covered by the fallback because it is not required here.
         required = {
             "id", "schema", "opens_at", "closes_at", "reveal_ends_at", "resolves_at",
             "resolution_source", "resolution_anchor", "resolution_rule",

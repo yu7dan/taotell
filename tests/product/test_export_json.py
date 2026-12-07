@@ -120,13 +120,43 @@ def test_question_network_marks_a_chain_question_signable(exported: dict) -> Non
 
 
 def test_question_network_reports_a_missing_chain_id(exported: dict) -> None:
-    """A price question has no chain_id in the store; that is reported, not hidden."""
+    """A runtime-built price question without a declared domain stays unsignable."""
     payload = read_export(exported["out"], f"questions/{PRICE_QUESTION['id']}.json")
     network = payload["network"]
     assert network["kind"] == "exchange"
     assert network["chain_id"] is None
     assert network["signable"] is False
     assert network["signable_note"]
+
+
+def test_question_network_shows_a_price_question_record_domain() -> None:
+    """The venue is the value source; ``chain_id`` is the record's network."""
+    network = export.question_network({**PRICE_QUESTION, "chain_id": "mainnet"})
+    assert network["kind"] == "exchange"
+    assert network["chain_id"] == "mainnet"
+    assert network["genesis_hash"].startswith("0x")
+    assert network["source"] == "exchange candle close"
+    assert "gateio" in network["label"]
+    assert network["signable"] is True
+    assert "signable_note" not in network
+
+
+def test_registry_price_questions_are_signable_in_the_export(tmp_path: Path) -> None:
+    """End to end: the four published price files now carry a domain."""
+    out = tmp_path / "build"
+    export.write_export(REPO_ROOT / "data", out, now=OBSERVED_AT)
+    for question_id in (
+        "btcusdt-close-45000-20261225",
+        "btcusdt-close-48000-20270101",
+        "taousdt-close-150-20261225",
+        "taousdt-close-160-20270101",
+    ):
+        payload = read_export(out, f"questions/{question_id}.json")
+        network = payload["network"]
+        assert network["kind"] == "exchange"
+        assert network["chain_id"] == "mainnet"
+        assert network["signable"] is True
+        assert "signable_note" not in network
 
 
 def test_export_is_deterministic(settled_data: Path, tmp_path: Path) -> None:

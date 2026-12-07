@@ -217,12 +217,11 @@ def test_probability_helpers_are_fixed_point():
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_registry_questions_have_a_signature_domain_or_refuse_one():
-    """The frozen registry: chain questions name a chain, venue questions none.
+def test_registry_questions_declare_a_signature_domain():
+    """All twenty questions name the network their signed records belong to.
 
-    ``reviews/001-price-question-chain-id.md`` recommends declaring the domain
-    in the question file. Until that is approved, the mechanism must keep
-    refusing rather than invent a chain id for a Gate.io candle.
+    ``reviews/001-price-question-chain-id.md``: a venue question declares the
+    domain in its frozen document instead of the mechanism inventing one.
     """
     paths = sorted((REPO_ROOT / "data" / "questions").glob("*.json"))
     assert len(paths) == 20
@@ -234,6 +233,61 @@ def test_registry_questions_have_a_signature_domain_or_refuse_one():
             assert question_chain_id(question) == source["chain_id"]
             continue
         venue_questions += 1
-        with pytest.raises(SubmissionError, match="no chain_id"):
-            question_chain_id(question)
+        assert question["chain_id"] == "mainnet"
+        assert question_chain_id(question) == "mainnet"
+        assert "chain_id" not in source
     assert venue_questions == 4
+
+
+def test_venue_question_without_a_declared_domain_is_refused():
+    """The pre-approval shape: no frozen domain means no signature."""
+    question = {
+        "id": "taousdt-close-150-20261225",
+        "resolution_source": {
+            "kind": "exchange",
+            "exchange": "gateio",
+            "pair": "TAO_USDT",
+            "interval": "1d",
+            "candle_open": "2026-12-24T00:00:00Z",
+            "field": "close",
+            "must_be_closed": True,
+        },
+    }
+    with pytest.raises(SubmissionError, match="no chain_id"):
+        question_chain_id(question)
+
+
+def test_price_question_commit_and_reveal_are_signed_for_its_domain(tmp_path):
+    """A Gate.io question signs the domain its frozen file declares."""
+    question = json.loads(
+        (REPO_ROOT / "data" / "questions" / "taousdt-close-150-20261225.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    store = new_store(tmp_path)
+    record = commit_forecast(
+        store, question, MINER_A, 6500, commit_now="2026-12-20T00:00:00Z"
+    )
+    assert record["chain_id"] == "mainnet"
+    assert question_chain_id(question) == record["chain_id"]
+    verify_record(record)
+    assert record["commit"] == commit_hash(
+        chain_id="mainnet",
+        question_id=question["id"],
+        miner_hotkey=HOTKEY_A,
+        probability_bp=6500,
+        reason=REASON_A,
+        nonce=NONCE,
+    )
+
+    reveal_record = reveal_forecast(
+        store,
+        question,
+        record,
+        MINER_A,
+        6500,
+        reveal_now="2026-12-23T12:30:00Z",
+    )
+    verify_record(reveal_record)
+    assert check_commit_consistency(question, record, reveal_record) == []
+    assert [item["commit"]["id"] for item in revealed_submissions(store, question)] == [record["id"]]

@@ -89,6 +89,12 @@ _QUESTION_KEYS = {
     "status",
 }
 
+# Optional frozen fields (contract v2 §1). ``chain_id`` names the network this
+# question's signed records belong to; it is required for questions whose
+# source has no chain of its own (exchange candles). It was added to the draft
+# registry before the questions opened, so it is immutable from ``open`` on.
+_QUESTION_OPTIONAL_KEYS = {"chain_id"}
+
 _CHAIN_SOURCE_KEYS = {"kind", "chain_id", "pallet", "item", "netuid"}
 _EXCHANGE_SOURCE_KEYS = {"kind", "exchange", "pair", "interval", "candle_open", "field", "must_be_closed"}
 _BLOCK_TIME_ANCHOR_KEYS = {"kind", "chain_id", "at", "selection"}
@@ -148,7 +154,16 @@ def _check_threshold_value(unit: str, value: Any, where: str, errors: list[str])
 def check_question(raw: dict[str, Any]) -> list[str]:
     """Return every schema error; empty means valid."""
     errors: list[str] = []
-    if not _check_keys(raw, _QUESTION_KEYS, "question", errors):
+    if not isinstance(raw, dict):
+        errors.append("question: must be an object")
+        return errors
+    missing = _QUESTION_KEYS - set(raw)
+    extra = set(raw) - _QUESTION_KEYS - _QUESTION_OPTIONAL_KEYS
+    if missing:
+        errors.append(f"question: missing {sorted(missing)}")
+    if extra:
+        errors.append(f"question: unknown keys {sorted(extra)}")
+    if missing or extra:
         return errors
     if raw["schema"] != SCHEMA:
         errors.append(f"question.schema: must be {SCHEMA}")
@@ -199,6 +214,13 @@ def check_question(raw: dict[str, Any]) -> list[str]:
             errors.append("resolution_source.must_be_closed: must be true")
     else:
         errors.append("resolution_source.kind: must be chain or exchange")
+
+    declared_chain = raw.get("chain_id")
+    if declared_chain is not None:
+        if declared_chain not in CHAIN_IDS:
+            errors.append(f"question.chain_id: unknown {declared_chain!r}")
+        elif source_kind == "chain" and declared_chain != source.get("chain_id"):
+            errors.append("question.chain_id: must equal resolution_source.chain_id")
 
     anchor = raw["resolution_anchor"]
     if source_kind == "chain":
@@ -340,9 +362,12 @@ def validate_question_document(question: dict[str, Any]) -> dict[str, Any]:
     """Validate a registry question or a core runtime question.
 
     Registry questions must pass :func:`validate_question` unchanged. Core
-    runtime questions may carry a top-level ``chain_id``, a timestamp id and a
-    shorter void list; those are normalized for validation, but rule units,
-    ops, formulas, thresholds, times and anchor shape are still fully checked.
+    runtime questions may carry a timestamp id and a shorter void list; those
+    are normalized for validation, but rule units, ops, formulas, thresholds,
+    times and anchor shape are still fully checked. Runtime-built questions may
+    also rely on the runtime to inject a top-level ``chain_id``; that injection
+    is a shim for questions constructed at runtime, not part of the registry
+    schema.
     """
     try:
         return validate_question(question)

@@ -1,6 +1,6 @@
 # 001 — Price questions have no signature domain (`chain_id`)
 
-Status: decision note, **not implemented** · 2026-12-07 · branch `data-integrity`
+Status: **approved (option c) and implemented** · 2026-12-07 · branch `data-integrity`
 
 ## What is wrong
 
@@ -140,20 +140,48 @@ Code that follows: delete the `"mainnet"` default in `resolution.py`, read the
 field in `question_chain_id`, drop the runtime fallback for these files, flip
 site v2's `signable`, and add a price-question commit test vector.
 
-## Why this branch stops here
+## Implementation (approved 2026-12-07)
 
-Implementing (c) requires two things this task explicitly withholds:
+Option (c) is implemented on `data-integrity`:
 
-1. editing four official question files (`data/questions/*.json`);
-2. a contract note, because it makes a field that was optional/derived into a
-   required frozen field of §1.
+- `data/questions/{btcusdt,taousdt}-close-*.json` (four files) gain exactly one
+  line, `"chain_id": "mainnet"`. They were `draft` before `open`, so the
+  immutable-after-open rule is not bent. The other sixteen files are
+  byte-identical.
+- `questions_v2.check_question` accepts `chain_id` as an optional frozen field;
+  it must be one of `mainnet`/`testnet`/`test`, and on a chain question it must
+  equal `resolution_source.chain_id`.
+- `submission.question_chain_id` reads only the frozen document: the top-level
+  field, else `resolution_source.chain_id` for a chain question that omits it;
+  a mismatch is an error and a question with neither is refused. Nothing is
+  derived from the venue.
+- `resolution.resolve` no longer hard-codes a `"mainnet"` default; it uses the
+  same `question_chain_id`.
+- `subnet/runtime.py` still injects `--network` for runtime-built questions and
+  now says so in a comment; a declared registry value wins (`setdefault`).
+- `api.export.question_network` reports a price question as `kind: "exchange"`
+  (venue is the value source) with the declared domain and its genesis hash, and
+  `signable: true`; only a question with no declared domain stays unsignable.
+- `docs/interfaces.md` §1/§7/§11 records the semantics: `chain_id` is the record
+  domain, `resolution_source` remains the observation source, and the
+  cross-network replay rule is unchanged.
 
-Both need maintainer approval, so the recommendation is recorded and **no data
-or signing code changed in this branch**. The interim state is safe: the
-mechanism refuses to sign (no invented domain), the resolver path's `mainnet`
-default is left untouched because it is part of the same approval package, and
-the M1 site says `signable: false` instead of hiding the gap.
+Tests: `uv run pytest -q` gives 468 passed, 7 skipped (eight new tests in this
+change); `uv run ruff check .` is clean. The price question's commit and reveal
+are verified against `commit_hash(chain_id="mainnet", ...)`, so the vector pins
+both the preimage and the domain.
 
-If maintainers read `chain_id` strictly as "observation source" rather than
-"record network", option (b) is the fallback; it needs the runtime price-anchor
-change described above in addition to the contract note.
+Migration: no published evidence needs re-signing. No signed record in `data/`,
+`docs/evidence/` or the G1 store refers to a price question; the baseline seal
+covers the pinned block/candle state, not the question files. The frozen
+`web/api/` price payloads are stale until that legacy API is regenerated (they
+carry no signatures or hashes, so nothing is re-signed).
+
+Consequence to be aware of: a runtime whose `--network` is not the declared
+domain now refuses that question instead of silently relabelling it. That is
+intended for the mainnet registry on a testnet rehearsal — the sixteen chain
+questions are settled from mainnet through `port_for`, but a price resolution
+anchors on the delivery chain, so a testnet run must not write a mainnet-domain
+price record. If testnet rehearsals of the four price questions are wanted, the
+follow-up is to anchor their snapshots on the declared chain (a delivery-path
+change, not made here).

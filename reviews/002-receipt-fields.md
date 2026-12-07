@@ -1,7 +1,8 @@
 # 002 — Receipt fields on the normalized submission, and the exporter follow-up
 
-Status: dataset fix on this branch; exporter follow-up verified but not committed
-here · 2026-12-07 · branch `data-integrity`
+Status: dataset fix landed on this branch; exporter follow-up verified and deferred
+to the M2 follow-up, per coordinator instruction · 2026-12-07 · branch
+`data-integrity`
 
 ## What changed in this branch
 
