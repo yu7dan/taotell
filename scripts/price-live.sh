@@ -1,7 +1,8 @@
 #!/bin/bash
 # Live price settlement rehearsal: one Gate.io candle question, 1 validator, 1 miner.
 #
-#   scripts/price-live.sh [--data DIR] [--wait N] [--reset|--reset-evidence] [--prepare-only]
+#   scripts/price-live.sh [--data DIR] [--wait N] [--chain-id ID]
+#                         [--reset|--reset-evidence] [--prepare-only]
 #
 # --data may live under data/local/ (cleared with --reset) or docs/evidence/
 # (cleared with --reset-evidence); anything else, including data/ and docs/, is
@@ -11,6 +12,10 @@
 # (already closed), runs the loops with a 5s dispute window, and waits for the
 # resolution + score + evidence join. The candle itself is fetched by
 # taotell.mechanism.gate at resolution time (no fixture).
+#
+# --chain-id sets the question's record domain (contract v2 §1). With
+# --chain-id mainnet the validator still runs on testnet 674, but the price
+# anchor block is read from mainnet, which is the registry's real path.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -19,6 +24,7 @@ cd "$ROOT"
 DATA="data/local/price-live"
 WAIT=420
 PORT=8094
+CHAIN_ID=""
 RESET_LOCAL=0
 RESET_EVIDENCE=0
 PREPARE_ONLY=0
@@ -26,6 +32,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --data) DATA="$2"; shift 2 ;;
     --wait) WAIT="$2"; shift 2 ;;
+    --chain-id) CHAIN_ID="$2"; shift 2 ;;
     --reset) RESET_LOCAL=1; shift ;;
     --reset-evidence) RESET_EVIDENCE=1; shift ;;
     --prepare-only) PREPARE_ONLY=1; shift ;;
@@ -41,7 +48,7 @@ KIND="$(guard_kind "$(path_realpath "$ROOT")" "$DATA")"
 if [ "$KIND" = "evidence" ]; then RESET="$RESET_EVIDENCE"; else RESET="$RESET_LOCAL"; fi
 prepare_data_dir "$DATA" "$KIND" "$RESET" "price-live" || exit 2
 
-QUESTION_ID=$("$PY" - "$DATA" <<'PYQ'
+QUESTION_ID=$("$PY" - "$DATA" "$CHAIN_ID" <<'PYQ'
 import json, sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -49,6 +56,7 @@ sys.path.insert(0, "src")
 from taotell.subnet.canonical import format_utc
 
 data = Path(sys.argv[1])
+chain_id = sys.argv[2]
 now = datetime.now(UTC).replace(microsecond=0)
 # A mechanism-valid price question: the candle must open at or after
 # reveal_ends_at, so a candle that is already closed implies the reveal window
@@ -80,6 +88,8 @@ question = {
         {"kind": "exchange_candle_not_closed", "exchange": "gateio", "pair": "TAO_USDT", "candle_open": candle_open},
     ],
 }
+if chain_id:
+    question["chain_id"] = chain_id
 (data / "questions" / f"{question_id}.json").write_text(json.dumps(question, indent=2) + "\n")
 print(question_id)
 PYQ

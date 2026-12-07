@@ -177,11 +177,13 @@ covers the pinned block/candle state, not the question files. The frozen
 `web/api/` price payloads are stale until that legacy API is regenerated (they
 carry no signatures or hashes, so nothing is re-signed).
 
-Consequence to be aware of: a runtime whose `--network` is not the declared
-domain now refuses that question instead of silently relabelling it. That is
-intended for the mainnet registry on a testnet rehearsal — the sixteen chain
-questions are settled from mainnet through `port_for`, but a price resolution
-anchors on the delivery chain, so a testnet run must not write a mainnet-domain
-price record. If testnet rehearsals of the four price questions are wanted, the
-follow-up is to anchor their snapshots on the declared chain (a delivery-path
-change, not made here).
+Price settlement follows the same rule: the validator registers, scores and
+pushes weights on its delivery network (`--network test`, NetUID 674), but the
+price question's anchor block is read from the question's declared `chain_id`
+(`mainnet` -> `finney`) and the snapshot is written under
+`snapshots/<chain>/price/`. If that RPC is unreachable, or answers with another
+chain id, the settlement aborts with `price anchor unavailable on <chain>` and
+is reported; it never falls back to the delivery chain and never relabels the
+record. `scripts/price-live.sh --chain-id mainnet` is the live rehearsal for
+that path, and `tests/.../test_runtime.py::test_price_question_anchors_on_its_declared_mainnet`
+is the deterministic end-to-end test (resolution -> score -> verify).

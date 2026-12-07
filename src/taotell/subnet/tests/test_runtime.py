@@ -41,6 +41,7 @@ class FakeChain:
     """Pinned fake chain state; wrapped in a real port with as_port() for runtime use."""
 
     hotkeys: dict[str, dict[str, Any]]
+    chain_id: str = "test"
     block: int = 900_000
     value: int = 10
     pushes: list[dict[str, Any]] = field(default_factory=list)
@@ -56,7 +57,7 @@ class FakeChain:
 
     async def head(self) -> dict[str, Any]:
         return {
-            "chain_id": "test",
+            "chain_id": self.chain_id,
             "block_number": self.block,
             "block_hash": "0x" + "aa" * 32,
             "timestamp": format_utc(T0 + timedelta(minutes=30)),
@@ -68,7 +69,7 @@ class FakeChain:
         self.block += 1
         self.anchors[self.block] = anchor_time
         return {
-            "chain_id": "test",
+            "chain_id": self.chain_id,
             "block_number": self.block,
             "block_hash": "0x" + "bb" * 32,
             "timestamp": format_utc(anchor_time),
@@ -99,7 +100,7 @@ class FakeChain:
                 queries[key] = [entry[0], padding]
         return {
             "schema": 2,
-            "chain_id": "test",
+            "chain_id": self.chain_id,
             "anchor": {
                 "block_number": block,
                 "block_hash": "0x" + "bb" * 32,
@@ -501,6 +502,30 @@ def make_price_runtime(tmp_path: Path, chain: FakeChain, operator: Keypair, fetc
     )
 
 
+def make_price_runtime_with_ports(
+    tmp_path: Path,
+    delivery: FakeChain,
+    mainnet: FakeChain,
+    fetcher,
+    *,
+    operator_seed: int = 88,
+) -> runtime.RuntimeValidator:
+    """A --network test runtime whose mainnet RPC is a separate fake port."""
+    return runtime.RuntimeValidator(
+        data_dir=tmp_path,
+        network="test",
+        netuid=42,
+        wallet=object(),
+        operator=Keypair.create_from_seed(bytes([operator_seed]) * 32),
+        dispute_window=timedelta(0),
+        chain=as_port(delivery),
+        chain_factory=lambda network: as_port(mainnet)
+        if network == "finney"
+        else as_port(delivery),
+        candle_fetcher=fetcher,
+    )
+
+
 def test_price_question_resolves_from_closed_candle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     item = price_question()
     write_questions(tmp_path, [item])
@@ -601,6 +626,122 @@ def test_price_missing_candle_voids_when_a_void_condition_exists(tmp_path: Path)
     assert resolution["outcome"] is None
     assert resolution["void_reason"] == "exchange_candle_missing"
     assert validator.services[item["id"]].store.records(item["id"], {"score"}) == []
+
+
+def test_price_question_anchors_on_its_declared_mainnet(tmp_path: Path) -> None:
+    """--network test registers and scores; the anchor block is mainnet's."""
+    item = {**price_question(), "chain_id": "mainnet"}
+    write_questions(tmp_path, [item])
+    miner_key = Keypair.create_from_seed(bytes([37]) * 32)
+    delivery = FakeChain(
+        hotkeys={miner_key.ss58_address: {"coldkey": "5ColdkeyM", "stake_rao": 10 * 10**9}}
+    )
+    # the port reports its endpoint name, exactly like SubnetChainPort("finney")
+    mainnet = FakeChain(hotkeys={}, chain_id="finney", block=970_000)
+    validator = make_price_runtime_with_ports(tmp_path, delivery, mainnet, lambda source: candle())
+    service = validator.services[item["id"]]
+
+    nonce = new_nonce()
+    commit = build_commit(
+        question=service.question,
+        miner_hotkey=miner_key.ss58_address,
+        probability_bp=7400,
+        reason="price baseline",
+        nonce=nonce,
+        submission_id=new_submission_id(),
+        created_at=parse_utc("2026-12-10T12:00:00Z"),
+        keypair=miner_key,
+    )
+    service.submit_commit(commit)
+    service.submit_reveal(
+        build_reveal(
+            commit_record=commit,
+            probability_bp=7400,
+            reason="price baseline",
+            nonce=nonce,
+            created_at=parse_utc("2026-12-11T12:00:00Z"),
+            miner_hotkey=miner_key.ss58_address,
+            keypair=miner_key,
+        )
+    )
+    report = validator.tick(T0 + timedelta(days=1, hours=2))
+    assert report["errors"] == [], report["errors"]
+    assert report["finalized"] == 1
+
+    resolution = service.finalized_resolution()
+    assert resolution["chain_id"] == "mainnet"
+    assert resolution["anchor"]["chain_id"] == "mainnet"
+    assert resolution["anchor"]["block_number"] == 970_000
+    assert resolution["anchor"]["block_hash"] == "0x" + "aa" * 32
+    # neither chain was captured: the price anchor is a head read on mainnet only
+    assert delivery.captures == []
+    assert mainnet.captures == []
+
+    snapshot_file = tmp_path / "snapshots" / "mainnet" / "price" / f"{item['id']}.json"
+    assert snapshot_file.is_file()
+    snapshot = json.loads(snapshot_file.read_text(encoding="utf-8"))
+    assert snapshot["chain_id"] == "mainnet"
+    assert snapshot["anchor"] == {
+        "block_number": resolution["anchor"]["block_number"],
+        "block_hash": resolution["anchor"]["block_hash"],
+        "timestamp": resolution["anchor"]["timestamp"],
+    }
+    assert not (tmp_path / "snapshots" / "test" / "price").exists()
+
+    scores = service.store.records(item["id"], {"score"})
+    assert scores and scores[-1]["brier_bp"] == 676
+
+    from taotell.mechanism.store import Store
+    from taotell.mechanism.verify import verify_question
+
+    verified = verify_question(Store.open(tmp_path), item["id"])
+    assert verified["ok"], verified["errors"]
+    checks = {check["name"]: check for check in verified["checks"]}
+    assert checks["snapshot_state_hash"]["ok"]
+    assert checks["resolution_recomputes"]["ok"]
+
+
+def test_price_anchor_failure_names_the_declared_chain(tmp_path: Path) -> None:
+    """An unreachable mainnet RPC stops settlement; no delivery-chain fallback."""
+    item = {**price_question(), "chain_id": "mainnet"}
+    write_questions(tmp_path, [item])
+    delivery = FakeChain(hotkeys={})
+    mainnet = FakeChain(hotkeys={}, chain_id="finney")
+
+    async def unreachable() -> dict[str, Any]:
+        raise ConnectionError("rpc down")
+
+    mainnet.head = unreachable  # type: ignore[method-assign]
+    validator = make_price_runtime_with_ports(tmp_path, delivery, mainnet, lambda source: candle())
+
+    report = validator.tick(T0 + timedelta(days=1, hours=2))
+    assert report["proposed"] == 0
+    assert report["finalized"] == 0
+    assert any(
+        "price anchor unavailable on mainnet" in str(entry.get("error"))
+        for entry in report["errors"]
+    ), report["errors"]
+    assert validator.services[item["id"]].finalized_resolution() is None
+    assert not list((tmp_path / "snapshots").rglob("*.json"))
+    assert delivery.captures == [] and mainnet.captures == []
+
+
+def test_price_anchor_rejects_a_wrong_chain_answer(tmp_path: Path) -> None:
+    """A mainnet port that answers with another chain id is not relabelled."""
+    item = {**price_question(), "chain_id": "mainnet"}
+    write_questions(tmp_path, [item])
+    delivery = FakeChain(hotkeys={})
+    wrong = FakeChain(hotkeys={}, chain_id="test")
+    validator = make_price_runtime_with_ports(tmp_path, delivery, wrong, lambda source: candle())
+
+    report = validator.tick(T0 + timedelta(days=1, hours=2))
+    assert report["finalized"] == 0
+    assert any(
+        "price anchor unavailable on mainnet" in str(entry.get("error"))
+        for entry in report["errors"]
+    ), report["errors"]
+    assert validator.services[item["id"]].finalized_resolution() is None
+    assert not list((tmp_path / "snapshots").rglob("*.json"))
 
 
 def test_probability_and_rule_helpers() -> None:
