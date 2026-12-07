@@ -83,7 +83,8 @@ def test_board_groups_rows_by_wave_and_drops_the_per_row_open_time(tmp_path: Pat
     assert html.count('class="qrow"') == 20
     assert html.count("Closes 2026-12-17T00:00Z") == 10
     assert html.count('class="status status-scheduled"') == 20
-    assert html.count("pre-open") == 20
+    assert "pre-open" not in html
+    assert html.count('class="prob prob-empty"') == 20
 
 
 def test_preopen_callout_names_the_next_wave(tmp_path: Path) -> None:
@@ -202,3 +203,67 @@ def test_logo_source_lives_in_the_package_assets() -> None:
     assert (assets / "logo.svg").is_file()
     assert (assets / "logo.png").is_file()
     assert not re.search(r"<text|gradient", (assets / "logo.svg").read_text(encoding="utf-8"))
+
+
+def test_hero_has_a_plain_title_and_a_subhead(tmp_path: Path) -> None:
+    dataset = wave_store(tmp_path / "data")
+    html = render.render_board(views.board(dataset), generated=NOW)
+    assert '<h1>The open forecast record for Bittensor.</h1>' in html
+    assert 'class="hero-sub"' in html
+    assert (
+        "Miners submit one probability per question. The subnet settles against pinned chain data "
+        "or a named exchange candle. The board is read-only." in html
+    )
+
+    how = render.render_how(views.mechanism_view(dataset, now=NOW), generated=NOW)
+    assert '<h1>The open forecast record for Bittensor.</h1>' in how
+    assert 'class="hero-sub"' in how
+    # the precise mechanism sentence stays in the body, not the headline
+    assert "At the anchor the operator publishes" in how
+
+
+def test_board_shows_the_evidence_strip() -> None:
+    # the shipped labels come from the committed data/ (attacks results included)
+    dataset = Dataset.load(REPO_ROOT / "data", now=NOW)
+    html = render.render_board(views.board(dataset), generated=NOW)
+    assert 'class="evidence-strip"' in html
+    assert html.count('class="ev-label"') == 5
+    assert "Testnet NetUID 674" in html
+    assert "G1 on-chain" in html
+    assert "G2 six questions · 18 scores" in html
+    assert "Attacks 6 pass · collusion not implemented" in html
+    assert "Read-only · no wallet, no funds, no order book" in html
+    # evidence links point at the published files, not a dead local path
+    assert html.count("https://github.com/yu7dan/taotell/blob/main/docs/evidence/g1.md") == 2
+    assert "https://github.com/yu7dan/taotell/blob/main/docs/evidence/g2.md" in html
+    assert "https://github.com/yu7dan/taotell/blob/main/docs/evidence/attacks.md" in html
+
+
+def test_scoreboard_empty_state_is_factual(tmp_path: Path) -> None:
+    dataset = wave_store(tmp_path / "data")
+    view = views.track_record(dataset)
+    assert view["hero_title"] == "The public scoreboard for TaoTell forecasts."
+    assert view["first_settlement"] == "24 Dec"
+    html = render.render_track(view, generated=NOW)
+    assert "<h1>The public scoreboard for TaoTell forecasts.</h1>" in html
+    assert "No settled questions yet — wave 1 settles 24 Dec." in html
+    assert "Calibration, Brier and hit rate will appear here from signed records." in html
+    assert "reason to read the board" not in html
+
+
+def test_390_chrome_rules_are_in_the_stylesheet() -> None:
+    css = (REPO_ROOT / "src" / "taotell" / "api" / "assets" / "style.css").read_text(
+        encoding="utf-8"
+    )
+    mobile = css.split("@media (max-width: 720px)")[1]
+    assert "grid-template-columns: minmax(0, 1fr) auto" in mobile  # brand + badge row
+    assert "nav.tabs { grid-column: 1 / -1; grid-row: 2" in mobile  # tabs on their own row
+    assert "grid-template-columns: repeat(3, minmax(0, 1fr))" in mobile  # stats 3 x 2
+
+
+def test_evidence_strip_is_honest_without_published_attacks(tmp_path: Path) -> None:
+    dataset = wave_store(tmp_path / "data")
+    html = render.render_board(views.board(dataset), generated=NOW)
+    # no data/attacks/results.json in this store: the strip must not claim passes
+    assert "Attacks 0 pass · checks not run" in html
+    assert "not implemented" not in html.split("Attacks", 1)[1].split("<", 1)[0]

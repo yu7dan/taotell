@@ -169,6 +169,52 @@ nav.tabs a[aria-current="page"] { background: var(--accent-soft); color: var(--a
   color: var(--fg);
 }
 
+.hero-sub {
+  margin: var(--s3) 0 0;
+  max-width: 78ch;
+  font-size: var(--text-lg);
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+/* compact evidence strip: boundary facts on the board, not only in the footer */
+.evidence-strip {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(196px, 1fr));
+  gap: var(--s2);
+  margin: var(--s4) 0 0;
+  padding: 0;
+}
+.evidence-strip li {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  padding: var(--s2) var(--s3);
+}
+.evidence-strip a {
+  display: block;
+  color: inherit;
+  height: 100%;
+}
+.evidence-strip a:hover { text-decoration: none; }
+.evidence-strip a:hover .ev-label { color: var(--accent); }
+.ev-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+.ev-detail {
+  display: block;
+  margin-top: 1px;
+  font-size: var(--text-xs);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
 .callout {
   display: flex;
   flex-wrap: wrap;
@@ -540,6 +586,28 @@ footer.site .foot-links a { font-weight: 500; }
   .wrap { padding: var(--s3) var(--s3) var(--s7); }
   .hero { margin-top: var(--s4); }
   .hero h1 { font-size: clamp(24px, 6.4vw, 30px); }
+  .hero-sub { font-size: var(--text-base); }
+
+  header.site {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--s2) var(--s3);
+    align-items: center;
+    padding-bottom: var(--s3);
+  }
+  header.site .brand { grid-column: 1; grid-row: 1; }
+  header.site .badge { grid-column: 2; grid-row: 1; justify-self: end; }
+  nav.tabs { grid-column: 1 / -1; grid-row: 2; display: flex; gap: var(--s1); }
+  nav.tabs a { flex: 1 1 0; text-align: center; padding: 7px 6px; }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--s3) var(--s2);
+  }
+  .evidence-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .evidence-strip li { padding: var(--s2); }
+  .evidence-strip li:last-child:nth-child(odd) { grid-column: 1 / -1; }
 
   .qrow {
     grid-template-columns: minmax(0, 1fr) auto;

@@ -24,10 +24,20 @@ from .dataset import (
     short_utc,
 )
 
-POSITIONING = (
-    "A prediction subnet on Bittensor: one probability per question, settled at expiry "
-    "against on-chain data or a named exchange candle."
+HERO_TITLE = "The open forecast record for Bittensor."
+HERO_SUBHEAD = (
+    "Miners submit one probability per question. The subnet settles against pinned chain data "
+    "or a named exchange candle. The board is read-only."
 )
+
+SCOREBOARD_TITLE = "The public scoreboard for TaoTell forecasts."
+SCOREBOARD_SUBHEAD = (
+    "Calibration, Brier and hit rate, computed from the same signed records anyone can recompute."
+)
+
+G1_URL = "https://github.com/yu7dan/taotell/blob/main/docs/evidence/g1.md"
+G2_URL = "https://github.com/yu7dan/taotell/blob/main/docs/evidence/g2.md"
+ATTACKS_URL = "https://github.com/yu7dan/taotell/blob/main/docs/evidence/attacks.md"
 
 MIN_RANKED_QUESTIONS = 5
 HISTOGRAM_BINS = 10
@@ -510,6 +520,76 @@ def next_event(dataset: Dataset, waves_list: list[dict[str, Any]]) -> dict[str, 
     }
 
 
+def evidence_strip(dataset: Dataset) -> list[dict[str, str | None]]:
+    """The boundary facts, visible on the board instead of only in the footer.
+
+    NetUID and the weights state come from ``facts.py``; the attack counts come
+    from the published ``data/attacks/results.json``; the G2 counts are the
+    published run quoted in ``facts.G2_RUN``.
+    """
+    published = facts_module.load_facts(dataset.root)
+    network = published["network"]
+    checks = published["attack_checks"]
+    passing = sum(1 for check in checks if check.get("status") == "pass")
+    weights = (
+        "weights revealed on chain"
+        if network.get("weights_state") == "revealed"
+        else "registration recorded"
+    )
+    groups: dict[str, list[str]] = {}
+    for check in checks:
+        status = str(check.get("status") or "not run")
+        if status == "pass":
+            continue
+        groups.setdefault(status, []).append(str(check.get("name")))
+    gap_parts: list[str] = []
+    for status, names in groups.items():
+        joined = ", ".join(names)
+        if status == "not_implemented":
+            gap_parts.append(f"{joined} not implemented")
+        elif status == "not run":
+            gap_parts.append("checks not run")
+        elif status == "fail":
+            gap_parts.append(f"{joined} failed")
+        elif status == "pending_core_fix":
+            gap_parts.append(f"{joined} pending core fix")
+        else:
+            gap_parts.append(f"{joined} {status.replace('_', ' ')}")
+    attacks = f"{passing} pass"
+    if gap_parts:
+        attacks += " · " + " · ".join(gap_parts)
+    g2 = facts_module.G2_RUN
+    words = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine", 10: "ten"}
+    question_word = words.get(int(g2["questions"]), str(g2["questions"]))
+    return [
+        {
+            "label": f"Testnet NetUID {network.get('netuid')}",
+            "detail": f"{network.get('network')} · network=test",
+            "href": G1_URL,
+        },
+        {
+            "label": "G1 on-chain",
+            "detail": str(weights),
+            "href": G1_URL,
+        },
+        {
+            "label": f"G2 {question_word} questions · {g2['scores']} scores",
+            "detail": "five testnet thresholds + one mainnet formula",
+            "href": G2_URL,
+        },
+        {
+            "label": f"Attacks {attacks}",
+            "detail": "all simulated; failures published as failures",
+            "href": ATTACKS_URL,
+        },
+        {
+            "label": "Read-only · no wallet, no funds, no order book",
+            "detail": "the web cannot submit or sign",
+            "href": None,
+        },
+    ]
+
+
 def board(dataset: Dataset, *, now: str | None = None) -> dict[str, Any]:
     rows = []
     for question_id in dataset.question_ids():
@@ -561,7 +641,9 @@ def board(dataset: Dataset, *, now: str | None = None) -> dict[str, Any]:
         "rows": rows,
         "groups": groups,
         "counts": counts,
-        "positioning": POSITIONING,
+        "hero_title": HERO_TITLE,
+        "hero_subhead": HERO_SUBHEAD,
+        "evidence": evidence_strip(dataset),
         "waves": waves_list,
         "next_event": next_event(dataset, waves_list),
         "updated_at": dataset.updated_at(),
@@ -663,7 +745,23 @@ def track_record(dataset: Dataset, *, now: str | None = None) -> dict[str, Any]:
         )
     leaderboard.sort(key=lambda row: (-(row["mean_score"] or 0.0), row["miner_hotkey"]))
 
+    # The next real settlement, so the empty state can name a date from the data
+    # instead of a guess: the earliest resolves_at among the loaded questions.
+    resolve_dates = sorted(
+        format_utc(parse_utc(question.get("resolves_at")))
+        for question in dataset.questions.values()
+        if parse_utc(question.get("resolves_at")) is not None
+    )
+    first_settlement = None
+    if resolve_dates:
+        first = parse_utc(resolve_dates[0])
+        if first is not None:
+            first_settlement = f"{first.day} {first.strftime('%b')}"
+
     return {
+        "hero_title": SCOREBOARD_TITLE,
+        "hero_subhead": SCOREBOARD_SUBHEAD,
+        "first_settlement": first_settlement,
         "settled_questions": len(per_question),
         "scores": len(scored_rows),
         "min_ranked_questions": MIN_RANKED_QUESTIONS,
@@ -766,7 +864,8 @@ def mechanism_view(
         },
     ]
     return {
-        "positioning": POSITIONING,
+        "hero_title": HERO_TITLE,
+        "hero_subhead": HERO_SUBHEAD,
         "steps": steps,
         "network": published["network"],
         "weights": weights_state(published["network"]),
