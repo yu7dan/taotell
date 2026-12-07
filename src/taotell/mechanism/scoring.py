@@ -79,6 +79,7 @@ def compute_question_scores(
                 "type": "score",
                 "schema": 2,
                 "question_id": question["id"],
+                "chain_id": resolution["chain_id"],
                 "miner_hotkey": submission["miner_hotkey"],
                 "probability_bp": probability_bp,
                 "outcome": int(outcome),

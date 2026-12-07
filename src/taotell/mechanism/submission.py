@@ -282,6 +282,12 @@ def pair_problem(
     """
     if commit_record.get("schema") != 2 or reveal_record.get("schema") != 2:
         return "commit/reveal schema mismatch"
+    try:
+        expected_domain = question_chain_id(question)
+    except SubmissionError:
+        return "question has no chain_id"
+    if commit_record.get("chain_id") != expected_domain:
+        return "commit signed for another chain"
     for field in ("question_id", "submission_id", "miner_hotkey"):
         if reveal_record.get(field) != commit_record.get(field):
             return f"reveal {field} does not match the commit"
@@ -355,6 +361,16 @@ def check_commit_consistency(
         errors.append(f"commit record: {exc}")
     if commit_record.get("question_id") != question["id"]:
         errors.append("commit.question_id mismatch")
+    try:
+        expected_domain = question_chain_id(question)
+    except SubmissionError as exc:
+        errors.append(str(exc))
+        expected_domain = None
+    if expected_domain is not None and commit_record.get("chain_id") != expected_domain:
+        errors.append(
+            "commit signed for another chain: "
+            f"{commit_record.get('chain_id')!r} != {expected_domain!r}"
+        )
     if reveal_record is None:
         # A commit without a reveal is a legal lifecycle state: the submission
         # is invalid, scores nothing and triggers the next-round cooldown.

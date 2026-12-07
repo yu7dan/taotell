@@ -274,6 +274,7 @@ States: `proposed → finalized | disputed → finalized | void`.
   "schema": 2,
   "id": "sha256:...",
   "question_id": "...",
+  "chain_id": "mainnet",
   "miner_hotkey": "5F3a...",
   "probability_bp": 7200,
   "outcome": 1,

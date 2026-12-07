@@ -216,6 +216,10 @@ def check_question(raw: dict[str, Any]) -> list[str]:
         errors.append("resolution_source.kind: must be chain or exchange")
 
     declared_chain = raw.get("chain_id")
+    if source_kind == "exchange" and not declared_chain:
+        errors.append(
+            "question.chain_id: exchange questions must declare their record domain"
+        )
     if declared_chain is not None:
         if declared_chain not in CHAIN_IDS:
             errors.append(f"question.chain_id: unknown {declared_chain!r}")

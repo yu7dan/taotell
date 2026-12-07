@@ -106,6 +106,31 @@ def load_questions(data_dir: Path) -> tuple[list[dict[str, Any]], list[dict[str,
     return questions, errors
 
 
+def runtime_question(question: dict[str, Any], network: str) -> dict[str, Any]:
+    """Attach the record domain to a question that was built in-process.
+
+    Registry questions declare their own top-level ``chain_id`` (contract v2
+    §1), so this only fills in questions constructed at runtime (demo/local
+    questions). An exchange question must declare its domain: this helper never
+    invents one from ``--network`` for a venue source, so a domainless price
+    question fails at validation/commit instead of being silently signed for
+    the delivery network.
+    """
+    effective = dict(question)
+    if effective.get("chain_id"):
+        return effective
+    source = effective.get("resolution_source")
+    if not isinstance(source, dict):
+        return effective
+    if source.get("chain_id"):
+        effective["chain_id"] = source["chain_id"]
+        return effective
+    if source.get("kind") == "exchange":
+        return effective
+    effective["chain_id"] = network
+    return effective
+
+
 def outcome_from_rule(rule: dict[str, Any], value: float) -> int:
     threshold = float(rule["threshold"])
     op = rule["op"]
@@ -475,17 +500,10 @@ class RuntimeValidator:
                     }
                 )
                 continue
-            # Temporary shim for questions constructed at runtime (demo/local
-            # questions, which predate the frozen top-level ``chain_id``):
-            # default the record domain from the source chain, then the
-            # ``--network`` this loop runs on. Registry questions now declare
-            # their own ``chain_id`` (contract v2 §1), and ``setdefault`` keeps
-            # that declared value.
-            effective = dict(question)
-            effective.setdefault(
-                "chain_id",
-                (question.get("resolution_source") or {}).get("chain_id") or self.network,
-            )
+            # A runtime-built question may omit the domain; the shim only fills
+            # a chain-sourced one from --network (an exchange question must
+            # declare its own domain, see runtime_question).
+            effective = runtime_question(question, self.network)
             try:
                 service = ValidatorService(
                     question=effective,
@@ -1269,15 +1287,10 @@ class RuntimeMiner:
         questions, errors = load_questions(self.data_dir)
         self.questions = {}
         for question in questions:
-            # Same temporary shim as the validator: a runtime-built question may
-            # not declare a ``chain_id``; a registry question keeps its frozen
-            # one (contract v2 §1).
-            effective = dict(question)
-            effective.setdefault(
-                "chain_id",
-                (question.get("resolution_source") or {}).get("chain_id") or self.network,
-            )
-            self.questions[question["id"]] = effective
+            # Same shim as the validator: chain-sourced runtime questions fall
+            # back to --network; an exchange question must declare its own
+            # domain and is never given one here.
+            self.questions[question["id"]] = runtime_question(question, self.network)
         self.questions_errors = errors
 
     def run_forever(self, once: bool = False) -> int:

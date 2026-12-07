@@ -29,7 +29,13 @@ def test_decimal_helpers_are_views_of_the_same_integers():
 
 def test_question_scores_are_integer_rows():
     question = {"id": "q-20261205"}
-    resolution = {"question_id": "q-20261205", "id": "sha256:x", "void": False, "outcome": 1}
+    resolution = {
+        "question_id": "q-20261205",
+        "id": "sha256:x",
+        "chain_id": "mainnet",
+        "void": False,
+        "outcome": 1,
+    }
     payload = compute_question_scores(
         question,
         resolution,
@@ -47,10 +53,27 @@ def test_question_scores_are_integer_rows():
     assert all(isinstance(row["score_bp"], int) for row in payload["scores"])
 
 
+def test_mechanism_score_rows_carry_the_question_domain():
+    """A Score record names the network it belongs to (contract v2 §6/§11)."""
+    payload = compute_question_scores(
+        {"id": "q-20261205"},
+        {
+            "question_id": "q-20261205",
+            "id": "sha256:x",
+            "chain_id": "mainnet",
+            "void": False,
+            "outcome": 1,
+        },
+        [{"miner_hotkey": "A", "probability_bp": 7200, "stake_rao": 10}],
+        computed_at="2026-12-05T23:50:00Z",
+    )
+    assert [row["chain_id"] for row in payload["scores"]] == ["mainnet"]
+
+
 def test_void_produces_no_scores():
     payload = compute_question_scores(
         {"id": "q-20261205"},
-        {"question_id": "q-20261205", "void": True, "outcome": None},
+        {"question_id": "q-20261205", "chain_id": "mainnet", "void": True, "outcome": None},
         [{"miner_hotkey": "A", "probability_bp": 7200, "stake_rao": 1}],
         computed_at="2026-12-05T23:50:00Z",
     )

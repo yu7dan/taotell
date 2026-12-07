@@ -29,6 +29,8 @@ The question is a mechanism-valid single price question on Gate.io
 
 ```
 question_id  tao-usdt-close-14-20261206
+domain       chain_id=test (declared in the question file; the signed records
+             already carried this domain)
 source       exchange=gateio pair=TAO_USDT interval=1d field=close must_be_closed=true
 windows      opens 2026-11-20T00:00:00Z, closes 2026-11-28T00:00:00Z,
              reveal_ends 2026-11-30T00:00:00Z, resolves 2026-12-06T00:00:00Z

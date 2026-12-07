@@ -298,6 +298,16 @@ def test_every_registry_question_declares_a_record_domain():
             assert question.get("chain_id") in (None, question["resolution_source"]["chain_id"])
 
 
+def test_schema_rejects_an_exchange_question_without_a_chain_id():
+    """A venue question must declare its record domain (contract v2 §1)."""
+    price = copy.deepcopy(by_id("taousdt-close-150-20261225"))
+    price.pop("chain_id")
+    errors = check_question(price)
+    assert any("exchange questions must declare" in error for error in errors), errors
+    with pytest.raises(QuestionSchemaError):
+        validate_question(price)
+
+
 def test_schema_rejects_an_unknown_or_mismatched_chain_id():
     price = copy.deepcopy(by_id("taousdt-close-150-20261225"))
     price["chain_id"] = "gateio"

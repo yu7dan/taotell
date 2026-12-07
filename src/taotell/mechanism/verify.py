@@ -29,7 +29,9 @@ from .resolution import (
 from .scoring import compute_question_scores
 from .store import Store, latest_score_records
 from .submission import (
+    SubmissionError,
     check_commit_consistency,
+    question_chain_id,
     revealed_submissions,
     unrevealed_submissions,
 )
@@ -72,9 +74,13 @@ def _verify_question(store: Store, question_id: str, *, checked_at: str) -> dict
     errors.extend(journal["problems"])
 
     question = load_question_document(store, question_id)
+    # A sealed question is published evidence signed under an earlier revision;
+    # it is immutable, so a field the current schema requires is not an error in
+    # the record set. Runtime (plain) stores must satisfy the current schema.
+    sealed_evidence = store.is_question_sealed(question_id)
+    domain_problems: list[str] = []
     try:
         validate_question_document(question)
-        checks.add("question_document", True, f"chain_id={question.get('resolution_source', {}).get('chain_id')}")
     except QuestionSchemaError as exc:
         checks.add("question_document", False, "; ".join(exc.errors[:3]))
         errors.extend(exc.errors)
@@ -88,6 +94,13 @@ def _verify_question(store: Store, question_id: str, *, checked_at: str) -> dict
             "errors": errors,
             "unrevealed": [],
         }
+    try:
+        question_domain = question_chain_id(question)
+    except SubmissionError as exc:
+        question_domain = None
+        if not sealed_evidence:
+            domain_problems.append(str(exc))
+    checks.add("question_document", True, f"chain_id={question_domain}")
 
     commits = store.records.records(question_id, {"commit"})
     reveals = {record["submission_id"]: record for record in store.records.records(question_id, {"reveal"})}
@@ -128,6 +141,11 @@ def _verify_question(store: Store, question_id: str, *, checked_at: str) -> dict
             errors.append("no resolution")
     else:
         checks.add("resolution_present", True, f"status={resolution.get('status')}")
+        if question_domain is not None and resolution.get("chain_id") != question_domain:
+            domain_problems.append(
+                f"resolution chain_id {resolution.get('chain_id')!r} != "
+                f"question domain {question_domain!r}"
+            )
         try:
             verify_record(resolution)
             checks.add("resolution_signature", True, resolution["id"])
@@ -147,6 +165,11 @@ def _verify_question(store: Store, question_id: str, *, checked_at: str) -> dict
         try:
             snapshot_path = snapshot_path_for(store, resolution["source_snapshot"]["path"])
             snapshot, snapshot_sha, snapshot_state_hash = load_snapshot_artifact(snapshot_path)
+            snapshot_domain = snapshot.get("chain_id") or snapshot.get("network")
+            if question_domain is not None and str(snapshot_domain) != question_domain:
+                domain_problems.append(
+                    f"snapshot chain_id {snapshot_domain!r} != question domain {question_domain!r}"
+                )
             state = state_from_snapshot(snapshot)
             source_ok = snapshot_sha == resolution["source_snapshot"]["sha256"]
             checks.add("snapshot_integrity", source_ok, snapshot_sha if source_ok else "sha256 mismatch")
@@ -259,6 +282,35 @@ def _verify_question(store: Store, question_id: str, *, checked_at: str) -> dict
                     verify_record(record)
                 except Exception as exc:  # noqa: BLE001
                     errors.append(f"score signature {record.get('id')}: {exc}")
+                recorded_domain = record.get("chain_id")
+                if recorded_domain is None:
+                    if not sealed_evidence:
+                        domain_problems.append(
+                            f"score {record.get('id')} has no chain_id"
+                        )
+                elif question_domain is not None and str(recorded_domain) != question_domain:
+                    domain_problems.append(
+                        f"score {record.get('id')} chain_id {recorded_domain!r} != "
+                        f"question domain {question_domain!r}"
+                    )
+
+    legacy_missing = (
+        sealed_evidence
+        and not domain_problems
+        and any(record.get("chain_id") is None for record in score_records_all)
+    )
+    checks.add(
+        "record_domain",
+        not domain_problems,
+        "; ".join(domain_problems[:3])
+        if domain_problems
+        else (
+            "legacy sealed evidence: score records predate chain_id"
+            if legacy_missing
+            else ""
+        ),
+    )
+    errors.extend(domain_problems)
 
     record = store.load_record(question_id)
     if record is None:
