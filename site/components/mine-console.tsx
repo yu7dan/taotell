@@ -410,7 +410,11 @@ export function MineConsole({
     }
   }, [extension, account, question, preview, scoring]);
 
-  const signButtonLabel = signing ? "Waiting for the extension…" : "Sign and download the receipt";
+  const signButtonLabel = signing
+    ? "Waiting for the extension…"
+    : exported
+      ? "Receipt exported"
+      : "Sign and download the receipt";
 
   return (
     <div className="sign" data-signing-console data-phase={signWindow.phase}>
@@ -423,9 +427,11 @@ export function MineConsole({
           </span>
         </div>
         <p>
-          The page asks the Polkadot.js extension for the accounts it already holds. It never asks
-          for a seed, a mnemonic or the coldkey, and no key material is stored by this site: the
-          extension signs, the browser forgets.
+          This page needs the <strong>Polkadot.js extension</strong>: it asks the extension for the
+          accounts it already holds, and nothing else. Without the extension there is no signer
+          here — use the CLI, which signs the same records from a wallet on disk. The page never
+          asks for a seed, a mnemonic or the coldkey, and no key material is stored by this site:
+          the extension signs, the browser forgets.
         </p>
         {accounts === null ? (
           <div className="cluster">
@@ -580,7 +586,10 @@ export function MineConsole({
               id="sign-probability"
               inputMode="decimal"
               value={probability}
-              onChange={(event) => setProbability(event.target.value)}
+              onChange={(event) => {
+                setProbability(event.target.value);
+                setExported(null);
+              }}
               aria-describedby="sign-probability-hint"
             />
             <span className="field__hint" id="sign-probability-hint">
@@ -593,7 +602,10 @@ export function MineConsole({
             <textarea
               id="sign-reason"
               value={reason}
-              onChange={(event) => setReason(event.target.value)}
+              onChange={(event) => {
+                setReason(event.target.value);
+                setExported(null);
+              }}
               maxLength={500}
               rows={3}
             />
@@ -652,7 +664,10 @@ export function MineConsole({
               <input
                 id="sign-submission-id"
                 value={submissionId}
-                onChange={(event) => setSubmissionId(event.target.value)}
+                onChange={(event) => {
+                  setSubmissionId(event.target.value);
+                  setExported(null);
+                }}
                 className="mono"
                 placeholder="32 lowercase hex characters"
               />
@@ -662,7 +677,10 @@ export function MineConsole({
               <input
                 id="sign-reveal-nonce"
                 value={nonce}
-                onChange={(event) => setNonce(event.target.value)}
+                onChange={(event) => {
+                  setNonce(event.target.value);
+                  setExported(null);
+                }}
                 className="mono"
                 placeholder="64 lowercase hex characters"
               />
@@ -777,7 +795,7 @@ export function MineConsole({
             type="button"
             className="button button--primary"
             onClick={() => void sign()}
-            disabled={!canSign}
+            disabled={!canSign || exported !== null}
             data-sign-button
           >
             {signButtonLabel}
@@ -792,6 +810,13 @@ export function MineConsole({
             </button>
           ) : null}
         </div>
+        {exported ? (
+          <p className="small muted">
+            The receipt is exported, so the sign button is done. To sign a corrected forecast,
+            change a field or mint a new nonce and submission id: a second receipt for the same
+            submission id is a different record, and the CLI would refuse it as a duplicate.
+          </p>
+        ) : null}
         {signError ? (
           <p className="callout callout--danger" role="alert">
             {signError}
