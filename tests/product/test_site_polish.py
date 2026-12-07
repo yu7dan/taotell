@@ -216,7 +216,7 @@ def test_footer_links_and_read_only_note(tmp_path: Path) -> None:
     assert 'href="https://github.com/yu7dan/taotell"' in html
     assert 'href="https://github.com/yu7dan/taotell/tree/main/docs/evidence"' in html
     assert 'href="https://taotell-site.vercel.app"' in html
-    assert "Read-only testnet" in html
+    assert "Read-only board · testnet · no funds, no custody, no order book." in html
 
 
 def test_empty_board_is_an_intentional_preopen_card(tmp_path: Path) -> None:
@@ -290,7 +290,7 @@ def test_board_shows_the_evidence_strip() -> None:
     assert "G1 on-chain" in html
     assert "G2 six questions · 18 scores" in html
     assert "Attacks 6 pass · collusion not implemented" in html
-    assert "Read-only · no wallet, no funds, no order book" in html
+    assert "Board read-only · no custody, no funds" in html
     # evidence links point at the published files, not a dead local path
     assert html.count("https://github.com/yu7dan/taotell/blob/main/docs/evidence/g1.md") == 2
     assert "https://github.com/yu7dan/taotell/blob/main/docs/evidence/g2.md" in html

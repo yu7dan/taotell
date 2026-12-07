@@ -35,8 +35,11 @@ repository.
 - A Track 1 subnet: forecasts are the digital commodity; miner, validator,
   weights and emissions are the core.
 - A public board and API: questions, consensus probabilities, settlements and
-  track record.
-- A miner entry point: CLI only. The web is read-only in v1.
+  track record. The board is read-only and the API is GET-only.
+- A miner entry point in two paths: the CLI (always works) and a browser signing
+  console that signs canonical Commit/Reveal records with the hotkey in the
+  Polkadot.js extension and exports a receipt — no custody, no server-side
+  signing, no seed phrase in the browser.
 - A reproducible evidence system: every question, submission and score is a
   signed record with a hash, and the store verifies as a journal.
 
@@ -45,7 +48,8 @@ repository.
 - Not a betting platform. No user funds, no outcome tokens, no order book.
 - No self-built wallet, staking or trading. Bittensor primitives only.
 - Not a market dashboard, chat app or TUI.
-- No browser wallet connect or browser signing in v1.
+- No custody anywhere: the browser console holds no key material, signs only
+  with the hotkey the user connects, and never submits on the user's behalf.
 
 ## Quickstart
 
@@ -74,15 +78,29 @@ and `/health` return the contract envelopes; generated HTML pages are served
 under `/questions/<id>.html`. The same read-only API can be frozen as JSON
 under `web/api/` for a static deploy.
 
-Rebuild the site from the record store:
+Export the JSON the site is built from, then build the site:
+
+```bash
+uv run taotell build-site --data data --out build --format json
+cd site && npm install && npm run build   # static output in site/out
+npm test                                  # pages vs build/*.json, no dead links
+```
+
+`build/questions.json`, `build/questions/<id>.json`, `build/scores.json` and
+`build/status.json` are the publish contract; `site/` (Next.js App Router, static
+export) renders them at build time. `--now 2026-12-06T00:00:00Z` pins the
+observation instant so a build is reproducible; without it the current clock is
+used.
+
+The old plain-HTML site still builds for the legacy deploy:
 
 ```bash
 uv run python scripts/build_site.py --data data --out web \
   --now 2026-12-06T00:00:00Z --static-api
 ```
 
-`--now` pins the observation instant used for display status, which makes the
-build reproducible; without it the current clock is used.
+It is no longer the primary artifact: the deploy stays on `web/` until site v2
+reaches M4, so nothing switches over by surprise.
 
 ### Miner CLI
 
@@ -192,8 +210,10 @@ docs/            product, interfaces, mechanism, questions, evidence
 src/taotell/
   subnet/        protocol, chain I/O, validator, miner, runtime
   mechanism/     questions, commit-reveal, Brier, settlement, records, attacks
-  api/           read-only API and HTML renderer
-web/             static board and frozen API
+  api/           read-only API, JSON exporter and legacy HTML renderer
+build/           exported build/*.json (generated, not committed)
+site/            Next.js site v2 (static export from build/*.json)
+web/             legacy static board and frozen API
 wireframes/      screenshots and mockups
 scripts/         build, evidence and dev/ops scripts
 deploy/          deployment notes

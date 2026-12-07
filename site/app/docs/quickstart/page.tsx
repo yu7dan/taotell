@@ -1,0 +1,263 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+
+import { Callout } from "@/components/callout";
+import { Card } from "@/components/card";
+import { Code } from "@/components/code";
+import { Pill } from "@/components/pill";
+import { Table } from "@/components/table";
+import { getStatus } from "@/lib/data";
+import { count, shortHash, stamp } from "@/lib/format";
+
+export const metadata: Metadata = {
+  title: "Miner quickstart",
+  description:
+    "Zero to a submitted forecast on TaoTell testnet: install, wallet, testnet TAO, register a UID, commit, reveal — with the preflight that stops you before you burn TAO.",
+};
+
+export default function QuickstartPage() {
+  const status = getStatus();
+  const network = status.network;
+  const netuid = network.netuid ?? 674;
+
+  return (
+    <div className="stack-lg" data-page="quickstart">
+      <section className="stack">
+        <span className="eyebrow">Docs · quickstart</span>
+        <h1>Zero to a submitted forecast</h1>
+        <p className="lede">
+          The CLI path from a clean checkout to a revealed forecast on testnet NetUID {netuid}, in
+          order, with the preflight that stops you before you spend TAO.
+        </p>
+        <div className="cluster">
+          <Pill tone="accent">Path A · CLI · works today</Pill>
+          <Pill tone="quiet">
+            Path B · browser signing ·{" "}
+            <Link href="/mine">M3 surface, described here</Link>
+          </Pill>
+          <Pill tone="warn">Testnet · no funds at stake</Pill>
+        </div>
+      </section>
+
+      <Callout tone="warn" title="Read this before you start">
+        <p>
+          Two different networks are involved and they are not interchangeable. Your wallet lives
+          on <strong>Bittensor testnet</strong> (scoring subnet NetUID {netuid}); the questions
+          resolve against <strong>mainnet chain state</strong> or a Gate.io candle. Your commit
+          payload names the question&apos;s chain, not the subnet&apos;s.
+        </p>
+        <p>
+          Testnet TAO has no market value, but registering a UID burns some, and there is{" "}
+          <strong>no working public faucet</strong> — see step 3.
+        </p>
+      </Callout>
+
+      <Card title="1 · Install and check what your machine sees">
+        <Code
+          label="Shell"
+          blocks={[
+            "git clone https://github.com/yu7dan/taotell && cd taotell\nuv sync\nuv run taotell doctor --network test",
+          ]}
+        />
+        <p>
+          <code className="code--inline">doctor</code> prints one JSON object: the taotell version,
+          the Python it runs on, the bittensor version, the record store it can read (question
+          count, record count) and the endpoint for <code className="code--inline">--network test</code>.
+          If bittensor is null, the install is incomplete — stop here.
+        </p>
+        <p className="small muted">
+          <code className="code--inline">python-socks[asyncio]</code> is a hard dependency:
+          bittensor reaches the chain over websockets, and a SOCKS system proxy fails without it.
+        </p>
+      </Card>
+
+      <Card title="2 · Wallet: coldkey holds TAO, hotkey signs forecasts">
+        <Code
+          label="Shell"
+          blocks={[
+            "uv run btcli wallet create --wallet <wallet-name> --wallet-hotkey miner\nuv run btcli wallet balance --wallet <wallet-name>",
+          ]}
+        />
+        <dl className="deflist">
+          <dt>Coldkey</dt>
+          <dd>
+            Holds TAO and pays the registration burn. It stays in your wallet directory and, in the
+            browser console, never enters the page.
+          </dd>
+          <dt>Hotkey</dt>
+          <dd>
+            Signs commit and reveal records. This is the key the miner console will ask the
+            Polkadot.js extension for — hotkey only.
+          </dd>
+        </dl>
+      </Card>
+
+      <Card title="3 · Testnet TAO: a funded transfer, not a faucet">
+        <p>
+          The public testnet faucet returns 404 and the testnet explorer has no faucet form; the
+          faucet extrinsic is only compiled into local chains. Recorded with raw output in{" "}
+          <span className="mono">docs/evidence/g1.md</span> §3. The only route is a transfer from
+          an account that already holds testnet TAO.
+        </p>
+        <Code
+          label="Ask for a transfer to your coldkey address (shown by `btcli wallet list`)"
+          blocks={[
+            "uv run btcli wallet list --wallet <wallet-name>\nuv run btcli wallet balance --wallet <wallet-name>",
+          ]}
+        />
+        <p>
+          For this hackathon, ask the TaoTell team for a testnet transfer — the operator funded the
+          G1 run this way with 2 TAO, and every later step was fee-only.
+        </p>
+        <Callout tone="warn" title="Budget for the burn, not the forecast">
+          <p>
+            Registering a UID burns testnet TAO (it floats — check it before you commit to it). The
+            G1 miner hotkey was registered for 855,594,986 rao (≈0.856 TAO) at block 8,597,617, and
+            the run started from 2 TAO. A forecast commit itself costs no stake: a zero-stake hotkey
+            can submit, it just earns no weight.
+          </p>
+        </Callout>
+      </Card>
+
+      <Card title="4 · Preflight the registration before you burn anything">
+        <Code
+          label="Cost and a dry run (no --confirm means nothing is submitted)"
+          blocks={[
+            "uv run btcli subnets burn-cost 674 --network test\nuv run python scripts/g1/03-register-neurons.py --network test --netuid 674 --hotkeys miner",
+          ]}
+        />
+        <p>
+          The dry run prints the cost, your coldkey balance and the hotkey ss58; it submits nothing.
+          Continue only if `coldkey_balance_rao` covers the burn plus fees.
+        </p>
+        <Code
+          label="Register the hotkey as a UID on NetUID 674"
+          blocks={[
+            "uv run python scripts/g1/03-register-neurons.py --network test --netuid 674 --hotkeys miner --confirm",
+          ]}
+        />
+        <p className="small muted">
+          The result shows <span className="mono">uid_after</span> and an extrinsic id. No UID, no
+          score — an unregistered hotkey&apos;s commit is still recorded but can never be scored.
+        </p>
+      </Card>
+
+      <Card title="5 · Pick a question inside its window">
+        <Code
+          label="Board and CLI show the same question set"
+          blocks={["uv run taotell question list --data data"]}
+        />
+        <p>
+          Each question has <span className="mono">opens_at</span>,{" "}
+          <span className="mono">closes_at</span>, <span className="mono">reveal_ends_at</span> and{" "}
+          <span className="mono">resolves_at</span>. Commit only before{" "}
+          <span className="mono">closes_at</span>; reveal after the close and before{" "}
+          <span className="mono">reveal_ends_at</span>. Miss either window and the forecast scores
+          nothing.
+        </p>
+        <p>
+          <Link href="/board">The board</Link> is the same data, grouped by wave.
+        </p>
+      </Card>
+
+      <Card title="6 · Commit, and keep the receipt">
+        <Code
+          label="Commit (before closes_at)"
+          blocks={[
+            'uv run taotell miner commit --question <question-id> \\\n  --keypair-uri <sr25519-uri> --probability-bp 7200 \\\n  --reason "<one sentence>" --nonce <your-nonce>',
+          ]}
+        />
+        <p>
+          The command prints the record id and the commit hash, plus a{" "}
+          <span className="mono">submission_id</span> and the{" "}
+          <span className="mono">nonce</span>. Those two values are the receipt: the reveal is a
+          hash check against them.
+        </p>
+        <Callout tone="danger" title="Losing the receipt loses the forecast">
+          <p>
+            Without the <span className="mono">submission_id</span> and{" "}
+            <span className="mono">nonce</span> the reveal is impossible: the forecast scores
+            nothing and the hotkey sits out the next-round cooldown. Save them outside the shell
+            history — the M3 console exports exactly this receipt as a file and requires the
+            download before it will continue.
+          </p>
+        </Callout>
+      </Card>
+
+      <Card title="7 · Reveal, then check your own record">
+        <Code
+          label="Reveal (after the close, before reveal_ends_at)"
+          blocks={[
+            'uv run taotell miner reveal --question <question-id> \\\n  --keypair-uri <sr25519-uri> --submission-id <submission-id> \\\n  --probability-bp 7200 --reason "<same reason>" --nonce <your-nonce>',
+          ]}
+        />
+        <Code
+          label="Status: your forecasts, reveals and scores"
+          blocks={["uv run taotell miner status --hotkey <hotkey> --data data"]}
+        />
+        <p>
+          Re-commits are versioned: a second commit before the close replaces the first, and the
+          latest pre-close version is what gets scored. A warning after the close means the window
+          is gone, not that you did something wrong.
+        </p>
+      </Card>
+
+      <div className="grid grid-2">
+        <Card title="What you earn on testnet" meta="no monetary value">
+          <p>
+            Weights are relative and emissions on testnet have no market value. Eligibility starts
+            at five finalized questions, and raw weight = (decayed score − 5000 bp) × √stake, with
+            one coldkey capped at 2000 bp.
+          </p>
+          <p className="small muted">
+            Registration is a burn (a cost), forecast submission is free (a signal). Those are
+            different steps and different risks.
+          </p>
+        </Card>
+        <Card title="Verify before you trust">
+          <Code label="Repository record store" blocks={[status.verify.record_store]} />
+          <p className="small muted">
+            The same command runs in CI. Build {stamp(status.generated_at)} · questions{" "}
+            {count(status.counts.questions)} · settled {count(status.counts.settled)} · genesis{" "}
+            {shortHash(status.chains.scoring.genesis_hash)}.
+          </p>
+        </Card>
+      </div>
+
+      <Card title="Path B: browser signing (M3)" meta="not live in this build">
+        <p>
+          <Link href="/mine">The miner console</Link> will build the same canonical Commit/Reveal
+          record in the page, have your Polkadot.js extension sign it with the hotkey, show the
+          decoded payload first, and export a signed receipt file. You then submit that file with{" "}
+          <code className="code--inline">taotell miner submit --file receipt.json</code> — an M3
+          command that does not exist in this build. Nothing is signed or submitted by the site.
+        </p>
+        <Table
+          head={["Surface", "Status", "What it proves"]}
+          rows={[
+            {
+              key: "cli",
+              cells: [
+                "CLI (this page)",
+                <Pill key="p" tone="accent">
+                  live
+                </Pill>,
+                "The complete path, end to end, recorded as signed JSON",
+              ],
+            },
+            {
+              key: "browser",
+              cells: [
+                "Browser signing console",
+                <Pill key="p" tone="warn">
+                  M3
+                </Pill>,
+                "Same records, signed in your extension, receipt exported locally",
+              ],
+            },
+          ]}
+        />
+      </Card>
+    </div>
+  );
+}

@@ -1,11 +1,18 @@
 #!/usr/bin/env python3
-"""Build the static read-only site from the record store.
+"""Build-time data for the site: JSON export (primary) or the old HTML (legacy).
 
-    python scripts/build_site.py --data data --out web
+    python scripts/build_site.py --data data --out build --format json
+    python scripts/build_site.py --data data --out web            # legacy HTML
 
-Reads the same JSON the API serves (``src/taotell/api``), writes plain HTML with
-one local stylesheet. Nothing is fetched at page load: no CDN, no client-side
-data call, no fake numbers. With an empty ``data/`` the site says so.
+``--format json`` is the primary publish path: it writes ``build/questions.json``,
+``build/questions/<id>.json``, ``build/scores.json`` and ``build/status.json``,
+which ``site/`` (Next.js) renders at build time. ``--format html`` still writes
+the old plain-HTML pages so an existing deploy cannot break; it is no longer the
+primary artifact and gets no new features.
+
+Reads the same JSON the API serves (``src/taotell/api``). Nothing is fetched at
+page load: no CDN, no client-side data call, no fake numbers. With an empty
+``data/`` the site says so.
 """
 
 from __future__ import annotations
@@ -26,7 +33,12 @@ from taotell.api import (
     site_pages,
     views,
 )
+from taotell.api import export as export_module
 from taotell.api.static_api import API_DIRECTORY, API_README, static_api_files
+
+# The published G1 store is the worked settlement example on /how-it-works. It is
+# evidence, not production data: reads only, and the page labels its source.
+SAMPLE_DATA = REPO_ROOT / "docs" / "evidence" / "g1" / "data"
 
 
 def _write_static_api(dataset: Dataset, out_dir: Path) -> int:
@@ -103,10 +115,34 @@ def build(
     }
 
 
+def export_json(
+    data_dir: Path,
+    out_dir: Path,
+    *,
+    now: str | None = None,
+    label: str | None = None,
+    sample_data: Path | None = SAMPLE_DATA,
+) -> dict[str, object]:
+    """Write ``build/*.json`` for the Next.js site and return a summary."""
+    return export_module.write_export(
+        data_dir, out_dir, now=now, label=label, sample_data=sample_data
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Build the static TaoTell site")
+    parser = argparse.ArgumentParser(description="Build the site data or the legacy static site")
     parser.add_argument("--data", default=str(REPO_ROOT / "data"), help="record store root")
-    parser.add_argument("--out", default=str(REPO_ROOT / "web"), help="output directory")
+    parser.add_argument(
+        "--out",
+        default=None,
+        help="output directory (default: build/ for --format json, web/ for --format html)",
+    )
+    parser.add_argument(
+        "--format",
+        choices=("html", "json"),
+        default="html",
+        help="json exports build/*.json for site/ (primary); html is the legacy static site",
+    )
     parser.add_argument("--now", default=None, help="UTC timestamp to stamp the build with (RFC3339)")
     parser.add_argument(
         "--label",
@@ -120,8 +156,25 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
+    if args.format == "json":
+        out_dir = Path(args.out) if args.out else REPO_ROOT / "build"
+        summary = export_json(Path(args.data), out_dir, now=args.now, label=args.label)
+        print(f"exported {summary['out']}")
+        for relative in summary["files"]:
+            print(f"  {relative}")
+        print(
+            f"questions={summary['questions']} settled={summary['settled']} "
+            f"records={summary['records']} skipped_files={summary['skipped_files']} "
+            f"removed_files={summary['removed_files']} sample_settlement={summary['sample_settlement']} "
+            f"generated_at={summary['generated_at']} label={summary['label'] or '-'}"
+        )
+        for warning in summary["warnings"]:
+            print(f"warning: {warning}", file=sys.stderr)
+        return 0
+
+    out_dir = Path(args.out) if args.out else REPO_ROOT / "web"
     summary = build(
-        Path(args.data), Path(args.out), now=args.now, label=args.label, static_api=args.static_api
+        Path(args.data), out_dir, now=args.now, label=args.label, static_api=args.static_api
     )
     print(f"built {args.out}")
     for page in summary["pages"]:

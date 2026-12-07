@@ -414,8 +414,9 @@ def question_view(dataset: Dataset, question_id: str) -> dict[str, Any] | None:
         "scores": scores,
         "miner_entry": {
             "note": (
-                "The web is read-only in v1. Forecasts are committed and revealed with the taotell CLI; "
-                "the web form does not exist by design."
+                "The board is read-only. Commit and Reveal are signed JSON records: the taotell CLI "
+                "writes them today, and the browser console signs the same records with the hotkey in "
+                "the Polkadot.js extension and exports a receipt. No custody, no server-side signing."
             ),
             "commit": (
                 f"taotell miner commit --question {question_id} "
@@ -588,8 +589,8 @@ def evidence_strip(dataset: Dataset) -> list[dict[str, str | None]]:
         },
         {
             "kind": "readonly",
-            "label": "Read-only · no wallet, no funds, no order book",
-            "detail": "the web cannot submit or sign",
+            "label": "Board read-only · no custody, no funds",
+            "detail": "the board cannot submit or sign; miner records are signed client-side",
             "href": None,
         },
     ]
@@ -912,8 +913,11 @@ def mechanism_view(
             {"method": "GET", "path": "/health", "note": "Dataset counts and updated_at"},
         ],
         "miner_entry": (
-            "The web is read-only. Miners use the CLI: `taotell miner commit`, `taotell miner reveal`, "
-            "`taotell miner status`. Operators use `taotell resolve`, `taotell score`, `taotell verify`."
+            "The board is read-only and the API is GET-only. Miners sign Commit/Reveal records with the "
+            "CLI today (`taotell miner commit`, `taotell miner reveal`, `taotell miner status`); the "
+            "browser console signs the same records with the extension and exports a receipt, with no "
+            "custody and no server-side signing. Operators use `taotell resolve`, `taotell score`, "
+            "`taotell verify`."
         ),
         "static_api": static_api,
         "now": now,
