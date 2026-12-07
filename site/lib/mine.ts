@@ -9,6 +9,7 @@
  */
 
 import { humanTime } from "./format";
+import type { QuestionRow } from "./types";
 
 export type ConsoleNetwork = {
   role: "scoring" | "data";
@@ -26,7 +27,11 @@ export type ConsoleQuestion = {
   signable: boolean;
   note: string;
   chainId: string | null;
+  /** The network the signature names. Never the venue: a price question signs
+   * for its declared chain and reads its value from the exchange. */
   chainLabel: string;
+  /** Where the observed value comes from: a storage item, or a named candle. */
+  sourceLabel: string;
   genesisHash: string | null;
   explorer: string | null;
   opensAt: string | null;
@@ -34,6 +39,53 @@ export type ConsoleQuestion = {
   revealEndsAt: string | null;
   statusLabel: string;
 };
+
+/** The chain facts block for a ``chain_id``, if the export carries it. */
+function chainFor(chainId: string | null, chains: { scoring: ConsoleNetwork; data: ConsoleNetwork }) {
+  if (!chainId) return null;
+  return (
+    [chains.data, chains.scoring].find((chain) => chain.chainId === chainId) ?? null
+  );
+}
+
+/** Build the console's view of one exported question.
+ *
+ * The export already resolved the record domain with the Python
+ * ``protocol.question_domain`` rule; this function only decides how to *show*
+ * it: the network label comes from the chain facts, the venue or storage item
+ * is labelled as the value source, and a question the protocol refuses stays
+ * unsignable with the protocol's own reason.
+ */
+export function toConsoleQuestion(
+  row: QuestionRow,
+  revealEndsAt: string | null,
+  chains: { scoring: ConsoleNetwork; data: ConsoleNetwork },
+): ConsoleQuestion {
+  const chain = chainFor(row.network.chain_id, chains);
+  const signable = row.network.signable && Boolean(row.network.chain_id);
+  const sourceLabel =
+    row.network.kind === "exchange"
+      ? `${row.network.label} · ${row.network.source}`
+      : row.network.source;
+  return {
+    id: row.id,
+    title: row.title,
+    signable,
+    note: signable
+      ? ""
+      : (row.network.signable_note ??
+        `This question declares no record domain, so there is no chain to sign for.`),
+    chainId: row.network.chain_id,
+    chainLabel: chain?.label ?? row.network.label,
+    sourceLabel,
+    genesisHash: row.network.genesis_hash,
+    explorer: row.network.explorer,
+    opensAt: row.opens_at,
+    closesAt: row.closes_at,
+    revealEndsAt,
+    statusLabel: row.status_label,
+  };
+}
 
 export type WindowPhase = "unsignable" | "unknown" | "waiting" | "commit" | "reveal" | "closed";
 

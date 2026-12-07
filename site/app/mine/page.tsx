@@ -9,7 +9,7 @@ import { Pill } from "@/components/pill";
 import { Table } from "@/components/table";
 import { getQuestion, getQuestions, getStatus } from "@/lib/data";
 import { shortHash, stamp } from "@/lib/format";
-import type { ConsoleNetwork, ConsoleQuestion } from "@/lib/mine";
+import { toConsoleQuestion, type ConsoleNetwork } from "@/lib/mine";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
@@ -41,25 +41,13 @@ export default function MinePage() {
     note: "Where official questions get their answer, by each question's own chain_id.",
   };
 
-  const questions: ConsoleQuestion[] = payload.questions.map((row) => {
-    const detail = getQuestion(row.id);
-    return {
-      id: row.id,
-      title: row.title,
-      signable: row.network.signable && Boolean(row.network.chain_id),
-      note:
-        row.network.signable_note ??
-        `This question resolves from ${row.network.source}, so there is no chain to sign for.`,
-      chainId: row.network.chain_id,
-      chainLabel: row.network.label,
-      genesisHash: row.network.genesis_hash,
-      explorer: row.network.explorer,
-      opensAt: row.opens_at,
-      closesAt: row.closes_at,
-      revealEndsAt: detail.question.reveal_ends_at ?? null,
-      statusLabel: row.status_label,
-    };
-  });
+  const questions = payload.questions.map((row) =>
+    toConsoleQuestion(
+      row,
+      getQuestion(row.id).question.reveal_ends_at ?? null,
+      { scoring, data: dataChain },
+    ),
+  );
   const signable = questions.filter((question) => question.signable).length;
 
   return (
@@ -110,7 +98,11 @@ export default function MinePage() {
             <ol className="link-list">
               <li>The receipt kind, schema and content address — a file edited after signing fails here.</li>
               <li>The record id and the sr25519 signature over the canonical payload, keyed to the hotkey inside the record.</li>
-              <li>The question exists in the store you point at, and its frozen chain_id matches the record.</li>
+              <li>
+                The question exists in the store you point at, and its declared record domain — the
+                top-level <span className="mono">chain_id</span>, else{" "}
+                <span className="mono">resolution_source.chain_id</span> — matches the signed record.
+              </li>
               <li>The timestamp inside the signed record is inside the commit or reveal window.</li>
               <li>The submission is not already in the store, and a reveal pairs with its stored commit.</li>
               <li>Only then is the record appended, with a journal line, to the store you named.</li>

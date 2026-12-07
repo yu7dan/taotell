@@ -430,3 +430,112 @@ def test_cli_reports_a_bad_receipt_as_json(tmp_path: Path, capsys):
     assert code == 2
     assert out["ok"] is False
     assert "not JSON" in out["error"]
+
+
+# --- the record domain: one rule, from protocol.question_domain() ----------
+#
+# ``submit`` must not carry its own precedence. The four cases below pin the
+# order the mechanism uses: a top-level ``chain_id`` wins, a chain-sourced
+# question may fall back to ``resolution_source.chain_id``, a question that
+# declares two different domains is refused, and a question that declares none
+# is refused before anything is written.
+
+PRICE_QUESTION_PATH = (
+    Path(__file__).resolve().parents[2] / "data" / "questions" / "btcusdt-close-45000-20261225.json"
+)
+PRICE_NOW = "2026-12-17T12:00:00Z"
+
+
+def store_with(tmp_path: Path, question: dict) -> Store:
+    store = Store.open(tmp_path / "domain-store")
+    store.save_question(question)
+    return store
+
+
+def test_a_question_with_only_resolution_source_chain_id_still_signs(store: Store):
+    """The fixture question has no top-level chain_id; the source declares mainnet."""
+    question = dict(QUESTION)
+    assert "chain_id" not in question
+    assert question["resolution_source"]["chain_id"] == "mainnet"
+    summary = submit_receipt(store, receipt_for(commit_body()))
+    assert summary["chain_id"] == "mainnet"
+    stored = store.records.read(QUESTION["id"], summary["record_id"])
+    assert stored["chain_id"] == "mainnet"
+
+
+def test_top_level_chain_id_wins_over_the_source(tmp_path: Path):
+    question = {
+        **QUESTION,
+        "id": "sn64-top-level-domain-20261205",
+        "chain_id": "test",
+        "resolution_source": {**QUESTION["resolution_source"], "chain_id": "test"},
+    }
+    store = store_with(tmp_path, question)
+    body = commit_body(question_id=question["id"], chain_id="test")
+    network = {**NETWORK, "question_chain_id": "test"}
+    summary = submit_receipt(store, receipt_for(body, network=network))
+    assert summary["chain_id"] == "test"
+
+    wrong = commit_body(question_id=question["id"], chain_id="mainnet")
+    with pytest.raises(ReceiptError) as caught:
+        submit_receipt(store, receipt_for(wrong, network={**NETWORK, "question_chain_id": "mainnet"}))
+    assert caught.value.code == "wrong_chain_domain"
+
+
+def test_a_question_that_declares_two_domains_is_refused(tmp_path: Path):
+    question = {**QUESTION, "id": "sn64-conflicting-domain-20261205", "chain_id": "test"}
+    store = store_with(tmp_path, question)
+    body = commit_body(question_id=question["id"], chain_id="test")
+    with pytest.raises(ReceiptError) as caught:
+        submit_receipt(
+            store, receipt_for(body, network={**NETWORK, "question_chain_id": "test"})
+        )
+    assert caught.value.code == "no_question_domain"
+    assert "disagrees" in caught.value.message
+    assert store.records.records(question["id"]) == []
+
+
+def test_a_domainless_exchange_question_is_refused(tmp_path: Path):
+    question = {
+        **QUESTION,
+        "id": "btcusdt-without-domain-20261205",
+        "category": "price",
+        "resolution_source": {
+            "kind": "exchange",
+            "exchange": "gateio",
+            "pair": "BTC_USDT",
+            "interval": "1d",
+            "field": "close",
+        },
+    }
+    question.pop("chain_id", None)
+    store = store_with(tmp_path, question)
+    body = commit_body(question_id=question["id"], chain_id="mainnet")
+    with pytest.raises(ReceiptError) as caught:
+        submit_receipt(store, receipt_for(body))
+    assert caught.value.code == "no_question_domain"
+    assert "no chain_id" in caught.value.message
+    assert store.records.records(question["id"]) == []
+
+
+def test_the_real_price_question_signs_its_declared_mainnet_domain(tmp_path: Path):
+    """The four price questions declare chain_id mainnet (data-integrity merge)."""
+    sealed = json.loads(PRICE_QUESTION_PATH.read_text(encoding="utf-8"))
+    question = {key: value for key, value in sealed.items() if key != "sha256"}
+    assert question["resolution_source"]["kind"] == "exchange"
+    assert question["chain_id"] == "mainnet"
+
+    store = Store.open(tmp_path / "price-store")
+    store.question_path(question["id"]).write_text(
+        json.dumps(sealed, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    body = commit_body(question_id=question["id"], chain_id="mainnet", created_at=PRICE_NOW)
+    summary = submit_receipt(store, receipt_for(body))
+    assert summary["chain_id"] == "mainnet"
+    assert summary["question_id"] == question["id"]
+
+    venue_domain = commit_body(question_id=question["id"], chain_id="gateio", created_at=PRICE_NOW)
+    with pytest.raises(ReceiptError) as caught:
+        submit_receipt(store, receipt_for(venue_domain))
+    assert caught.value.code == "wrong_chain_domain"
+    assert "gateio" in caught.value.message
