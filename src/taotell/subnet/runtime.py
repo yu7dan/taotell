@@ -57,7 +57,7 @@ from .protocol import (
     new_nonce,
     new_submission_id,
 )
-from .snapshot import capture_chain_snapshot, write_snapshot
+from .snapshot import SNAPSHOT_SCHEMA, Snapshot, capture_chain_snapshot, write_snapshot
 from .store import RecordStore
 from .validator import ERROR_STATUS, ScoringIdentity, ValidatorService
 
@@ -356,6 +356,14 @@ class SubnetChainPort:
 
 class PriceResolutionPending(RuntimeError):
     """Price question reached resolves_at but the mechanism resolver is not merged."""
+
+
+class PriceAnchorUnavailable(RuntimeError):
+    """The price question's declared chain could not supply an anchor block.
+
+    Settlement stops for that question and the runtime reports the message. It
+    never anchors on the delivery network and never relabels the record.
+    """
 
 
 def utc_z(value: str) -> str:
@@ -752,8 +760,110 @@ class RuntimeValidator:
         ]
         self.price_pending.append({"question_id": question["id"], "reason": reason})
 
+    async def _price_anchor(self, question: dict[str, Any]) -> dict[str, Any]:
+        """The price question's anchor block, read from its declared chain.
+
+        A price question is registered and scored on ``--network`` (the delivery
+        subnet, testnet), but its observation anchor is the question's own record
+        domain — ``chain_id``, ``mainnet`` for the registry — read over that
+        chain's RPC. There is no fallback to the delivery chain.
+
+        The port reports the endpoint it talks to (``finney`` for ``mainnet``);
+        the record keeps the question's declared ``chain_id``. Any other chain
+        id is refused rather than relabelled.
+        """
+        chain_id = str(question.get("chain_id") or "")
+        if not chain_id:
+            raise PriceAnchorUnavailable(
+                "price anchor unavailable: question declares no chain_id"
+            )
+        try:
+            port = self.port_for(chain_id)
+            head = await port.head()
+        except Exception as error:  # any transport failure is the same answer here
+            raise PriceAnchorUnavailable(
+                f"price anchor unavailable on {chain_id}: {type(error).__name__}: {error}"
+            ) from error
+        if not isinstance(head, dict) or str(head.get("chain_id")) not in {
+            chain_id,
+            CHAIN_NETWORKS.get(chain_id, chain_id),
+        }:
+            answered = head.get("chain_id") if isinstance(head, dict) else head
+            raise PriceAnchorUnavailable(
+                f"price anchor unavailable on {chain_id}: chain answered {answered!r}"
+            )
+        try:
+            return {
+                "chain_id": chain_id,
+                "block_number": int(head["block_number"]),
+                "block_hash": str(head["block_hash"]),
+                "timestamp": utc_z(str(head["timestamp"])),
+            }
+        except (KeyError, TypeError, ValueError) as error:
+            raise PriceAnchorUnavailable(
+                f"price anchor unavailable on {chain_id}: incomplete block {head!r}"
+            ) from error
+
+    def _price_snapshot(
+        self,
+        question: dict[str, Any],
+        anchor: dict[str, Any],
+        *,
+        close_e8: int | None,
+        window_closed: bool,
+        candle: dict[str, Any] | None = None,
+    ) -> Snapshot:
+        """Write the schema-2 snapshot a price resolution points at."""
+        source = question["resolution_source"]
+        pair = source["pair"]
+        document: dict[str, Any] = {
+            "schema": SNAPSHOT_SCHEMA,
+            "chain_id": anchor["chain_id"],
+            "network": CHAIN_NETWORKS.get(anchor["chain_id"], anchor["chain_id"]),
+            "anchor": {
+                "block_number": anchor["block_number"],
+                "block_hash": anchor["block_hash"],
+                "timestamp": anchor["timestamp"],
+            },
+            "captured_at": utc_now(),
+            "queries": {
+                "CandleClose": [pair, close_e8],
+                "CandleOpen": [pair, source["candle_open"]],
+                "CandleWindowClosed": [pair, window_closed],
+            },
+            "netuids": {},
+            "metagraph": [],
+            "subnets": {},
+        }
+        if close_e8 is not None and window_closed:
+            document["prices"] = {
+                pair: {
+                    "exchange": (candle or {}).get("exchange", source["exchange"]),
+                    "pair": pair,
+                    "candle_open": source["candle_open"],
+                    "date": source["candle_open"][:10],
+                    "close_e8": close_e8,
+                    "window_closed": True,
+                }
+            }
+        if candle is not None:
+            document["market"] = candle
+        return write_snapshot(
+            self.store.root
+            / "snapshots"
+            / anchor["chain_id"]
+            / "price"
+            / f"{question['id']}.json",
+            document,
+        )
+
     async def _propose_price(self, service: ValidatorService, now: datetime) -> bool:
-        """Propose a real price resolution; returns False when it must wait."""
+        """Propose a real price resolution; returns False when it must wait.
+
+        The candle comes from the venue; the anchor block comes from the
+        question's declared chain (``_price_anchor``), never from the delivery
+        network.
+        """
         question = service.question
         try:
             candle = self._fetch_candle(question)
@@ -767,24 +877,15 @@ class RuntimeValidator:
                 if void_reason is None:
                     self._mark_price_waiting(question, "candle_missing")
                     return False
-                anchor = await self.chain.head()
-                document = await self.chain.capture(int(self.netuid), int(anchor["block_number"]))
-                document["queries"].update(
-                    {
-                        "CandleClose": [question["resolution_source"]["pair"], None],
-                        "CandleOpen": [question["resolution_source"]["pair"], question["resolution_source"]["candle_open"]],
-                        "CandleWindowClosed": [question["resolution_source"]["pair"], False],
-                    }
-                )
-                snapshot = write_snapshot(
-                    self.store.root / "snapshots" / self.network / "price" / f"{question['id']}.json",
-                    document,
+                anchor = await self._price_anchor(question)
+                snapshot = self._price_snapshot(
+                    question, anchor, close_e8=None, window_closed=False
                 )
                 service.propose_resolution(
                     observed={"raw": "missing", "value": None},
                     outcome=None,
                     snapshot=snapshot,
-                    now=now,
+                    now=max(now, parse_utc(anchor["timestamp"])),
                     void=True,
                     void_reason=void_reason,
                 )
@@ -797,36 +898,15 @@ class RuntimeValidator:
             self._mark_price_waiting(question, "candle_not_closed")
             return False
 
-        anchor = await self.chain.head()
-        document = await self.chain.capture(int(self.netuid), int(anchor["block_number"]))
-        pair = question["resolution_source"]["pair"]
-        document["queries"].update(
-            {
-                "CandleClose": [pair, int(candle["close_e8"])],
-                "CandleOpen": [pair, question["resolution_source"]["candle_open"]],
-                "CandleWindowClosed": [pair, True],
-            }
+        anchor = await self._price_anchor(question)
+        snapshot = self._price_snapshot(
+            question,
+            anchor,
+            close_e8=int(candle["close_e8"]),
+            window_closed=True,
+            candle=candle,
         )
-        document["market"] = candle
-        # The independent verifier rebuilds the settlement state with mechanism's
-        # state_from_snapshot: it needs a ``prices`` entry (and the v2 marker
-        # ``netuids``) next to the raw queries.
-        document["netuids"] = {}
-        document["prices"] = {
-            pair: {
-                "exchange": candle.get("exchange", question["resolution_source"]["exchange"]),
-                "pair": pair,
-                "candle_open": question["resolution_source"]["candle_open"],
-                "date": question["resolution_source"]["candle_open"][:10],
-                "close_e8": int(candle["close_e8"]),
-                "window_closed": True,
-            }
-        }
-        snapshot = write_snapshot(
-            self.store.root / "snapshots" / self.network / "price" / f"{question['id']}.json",
-            document,
-        )
-        now = max(now, parse_utc(document["anchor"]["timestamp"]))
+        now = max(now, parse_utc(anchor["timestamp"]))
         outcome, void, void_reason, observed_value = self._settle_price(question, candle)
         service.propose_resolution(
             observed={

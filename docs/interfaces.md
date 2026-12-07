@@ -243,13 +243,21 @@ covers that same body plus `id`. Corrections are new records with a top-level
 ```
 
 An attestation signs `canonical_json({...resolution without id, signature,
-attestations, "attestations": []})`. A price question anchors on the exchange
-candle instead of a chain block:
+attestations, "attestations": []})`. A price question's value is the exchange
+candle, pinned in `source_snapshot`; its anchor block is read from the
+question's declared `chain_id` (§1) so the capture is timestamped on the network
+the record belongs to, not on the scoring subnet. The mechanism resolver records
+the candle anchor when it settles a stored snapshot:
 
 ```json
 { "kind": "candle_close", "exchange": "gateio", "pair": "TAO_USDT",
   "candle_open": "2026-12-24T00:00:00Z", "must_be_closed": true }
 ```
+
+The live runtime proposes the same question with `anchor.chain_id` equal to the
+declared `chain_id` (for example `mainnet`, read over `finney`) and the candle
+pinned in the snapshot; settlement therefore needs RPC access to the declared
+chain, not only to the delivery subnet.
 
 States: `proposed → finalized | disputed → finalized | void`.
 

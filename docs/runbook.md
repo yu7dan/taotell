@@ -17,8 +17,10 @@ processes. This runbook is for the operator during 12/17-01/09.
 
 The validator reads chain questions on the chain named in the question
 (`mainnet` -> `finney`, `test` -> `test`) and pushes weights on testnet 674.
-The three miners are bootstrap identities, clearly labelled; they are not
-external users.
+Price questions are the same: their value comes from the Gate.io candle, but
+their anchor block is read from the question's declared `chain_id` (`mainnet`
+-> `finney`), never from the delivery network. The three miners are bootstrap
+identities, clearly labelled; they are not external users.
 
 The process must stay awake. Wrap the group in `caffeinate -s` (or a launchd
 agent with KeepAlive) so the host does not sleep through a close or a
@@ -39,6 +41,31 @@ uv run taotell question list --data data | head
 - The proxy environment is set for the process (`https_proxy`/`all_proxy`);
   bittensor needs `python-socks` for a SOCKS proxy.
 - Testnet balance is enough for weight fees (the current wallet has ~2 TAO).
+- **Mainnet RPC works from this host.** Price questions are registered and
+  scored on testnet 674, but their settlement anchor is a `mainnet` block, so
+  the validator needs mainnet access on 12/25 and 01/01. Probe the same read the
+  runtime uses:
+
+  ```sh
+  uv run python - <<'PY'
+  import asyncio
+  from taotell.subnet.runtime import SubnetChainPort
+
+  async def main():
+      port = SubnetChainPort("finney")
+      try:
+          head = await port.head()
+          print({k: head.get(k) for k in ("chain_id", "block_number", "block_hash", "timestamp")})
+      finally:
+          await port.close()
+
+  asyncio.run(main())
+  PY
+  ```
+
+  Expect `chain_id: 'finney'` (the endpoint name for the question's declared
+  `mainnet`) and a current block number. A failure here is the failure the price
+  settlement will report; fix access before the settlement window.
 
 ## Start and stop
 
@@ -170,6 +197,12 @@ weights).
   validator against the same store.
 - Price candle still open or missing: the runtime waits and retries; a missing
   candle with a declared VOID condition becomes VOID, not a crash.
+- `price anchor unavailable on mainnet`: the declared-chain RPC could not give
+  an anchor block (unreachable, rate limited, or the endpoint answered with a
+  different chain id). Settlement for that price question stops and the error
+  appears in `wave-status`/the runtime report; there is deliberately no fallback
+  to the delivery chain and no relabelled record. Fix mainnet access and the
+  next tick retries.
 - Stale pid file or PID reuse: `wave-run.sh stop` verifies the recorded pid's
   start time and command line before signalling; on a mismatch it refuses to
   kill, removes the stale file and exits 1. Run `start` again.
