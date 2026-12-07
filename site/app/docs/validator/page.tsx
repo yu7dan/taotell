@@ -234,9 +234,12 @@ export default function ValidatorDocsPage() {
       <Card title="Check the store" meta={`build ${status.generated_at}`}>
         <p>
           The independent verifier re-checks signatures, the journal, the attestation, the snapshot
-          hashes and the resolution arithmetic. Run it after every settlement.
+          hashes and the resolution arithmetic. Run it after every settlement. Before a question
+          reaches <span className="mono">resolves_at</span> it is reported as{" "}
+          <span className="mono">pending</span> with <span className="mono">n_pending</span>; an
+          overdue question with no resolution is the failure case.
         </p>
-        <Code label="Verify everything in the official store" blocks={[status.verify.record_store]} />
+        <Code label="Verify the official store (pending until a question resolves)" blocks={[status.verify.record_store]} />
         <Code
           label="Verify the G2 evidence store"
           blocks={["uv run python -m taotell.cli verify --all --data docs/evidence/g2/data"]}

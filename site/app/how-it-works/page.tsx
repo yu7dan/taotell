@@ -209,11 +209,10 @@ export default function HowItWorksPage() {
               />
               <Callout tone="warn" title="What this sample does and does not prove">
                 <p>
-                  The store ends at a <strong>proposed</strong> resolution (
-                  {settlement.status ?? "unknown"}) with a computed score; the G1 evidence log
-                  records finalization at 2026-12-06T05:56:01Z. This page shows the store&apos;s own
-                  status instead of upgrading it, and the sample is a testnet evidence run, not an
-                  official wave.
+                  This sample is the <strong>finalized</strong> G1 §12 record set (
+                  {settlement.status ?? "unknown"}, finalized {stamp(settlement.finalized_at)}). The
+                  proposal it superseded remains in the store as history; the page shows the
+                  finalized record, and the sample is a testnet evidence run, not an official wave.
                 </p>
                 <p className="small">
                   Recompute it: <code className="code--inline">{status.verify.g1_sample}</code>

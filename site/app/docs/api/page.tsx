@@ -37,7 +37,7 @@ export default function ApiDocsPage() {
         <div className="cluster">
           <span className="pill pill--accent">GET only</span>
           <span className="pill">One envelope for every response</span>
-          <span className="pill pill--warn">Rate limit exists; no numeric limit is committed</span>
+          <span className="pill pill--warn">429 code reserved; no limiter implemented</span>
         </div>
       </section>
 
@@ -190,10 +190,12 @@ export default function ApiDocsPage() {
           </Card>
           <Card title="Caching and polling">
             <p>
-              The contract defines <span className="mono">updated_at</span> and a{" "}
-              <span className="mono">rate_limited</span> (429) code, but no numeric rate limit and
-              no cache headers. This page does not invent one. The static build is the stable
-              publication path for this site.
+              The server sends <span className="mono">Cache-Control: no-store</span> on JSON
+              responses; the contract defines no caching policy beyond{" "}
+              <span className="mono">updated_at</span>. The{" "}
+              <span className="mono">rate_limited</span> (429) code is reserved, but no limiter is
+              implemented, so this page does not state a numeric limit. The static build is the
+              stable publication path for this site.
             </p>
           </Card>
         </div>

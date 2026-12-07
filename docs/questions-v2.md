@@ -106,7 +106,7 @@ No floats are stored anywhere (v2 invariant 3).
 ## 4. Pinned blocks: baseline and settlement
 
 **Baseline block (one for all twenty questions).** `9659014` on mainnet finney,
-hash `0x4d0d…fdbc`, captured 2026-12-05T23:15:59Z. The artifact stores
+hash `0x4d0d…fdbc`, captured 2026-12-05T23:17:45Z. The artifact stores
 integer-only selector values for all eight netuids, plus one closed Gate.io
 candle per price pair. Rebuild command (block pinned, so it is reproducible):
 

@@ -53,14 +53,14 @@ const PRODUCT: { command: string; flags: string; what: string }[] = [
   {
     command: "taotell miner commit",
     flags:
-      "--question <id> · --keypair-uri <uri> · --probability-bp <0..10000> or --probability <0..1> · --reason <text> · --nonce <64 hex> · --submission-id <32 hex> · --anchor validator_log|chain · --tx-hash <hash>",
-    what: "Sign and write a commit record before closes_at. --anchor chain requires --tx-hash; the demo may claim on-chain anchoring only when a tx hash exists.",
+      "--question <id> · --keypair-uri <uri> OR --wallet-name <name> --hotkey <name> · --probability-bp <0..10000> or --probability <0..1> · --reason <text> · --nonce <64 hex> · --submission-id <32 hex> · --anchor validator_log|chain · --tx-hash <hash>",
+    what: "Sign and write a commit record before closes_at. The key comes from --keypair-uri, or from a bittensor wallet on disk with --wallet-name/--hotkey (no mnemonic in the shell). If --nonce is omitted the CLI generates one and prints it with submission_id and commit_hash. --anchor chain requires --tx-hash.",
   },
   {
     command: "taotell miner reveal",
     flags:
-      "--question <id> · --keypair-uri <uri> · --submission-id <id> · --probability-bp or --probability · --reason <text> · --nonce <64 hex>",
-    what: "Sign and write a reveal in [closes_at, reveal_ends_at). The reveal must recompute the commit from the same probability, reason and nonce.",
+      "--question <id> · --keypair-uri <uri> OR --wallet-name <name> --hotkey <name> · --submission-id <id> · --probability-bp or --probability · --reason <text> · --nonce <64 hex>",
+    what: "Sign and write a reveal in [closes_at, reveal_ends_at). The reveal must recompute the commit from the same probability, reason and nonce, so keep the nonce the commit printed.",
   },
   {
     command: "taotell miner status",
@@ -179,10 +179,10 @@ export default function CliDocsPage() {
         <span className="eyebrow">Docs · CLI</span>
         <h1>Command reference</h1>
         <p className="lede">
-          One entry point, <span className="mono">taotell</span>. It prints one JSON object per
-          command (except <span className="mono">--help</span> and{" "}
-          <span className="mono">--version</span>), never prompts, and exits non-zero when a check
-          fails.
+          One entry point, <span className="mono">taotell</span>. One-shot commands print one JSON
+          object and never prompt; <span className="mono">serve</span> and the{" "}
+          <span className="mono">miner run</span>/<span className="mono">validator run</span> loops
+          print operational output instead. A failed check exits non-zero.
         </p>
         <div className="cluster">
           <span className="pill pill--accent">0 success</span>
@@ -261,7 +261,7 @@ export default function CliDocsPage() {
         <Code
           label="Shell"
           blocks={[
-            "uv sync\nuv run taotell doctor --network test\n\nuv run taotell question list --data data\n\nuv run taotell miner commit --question <id> \\\n  --keypair-uri <sr25519-uri> --probability-bp 7200 \\\n  --reason \"one sentence\" --nonce <64 hex>\n\nuv run taotell miner reveal --question <id> \\\n  --keypair-uri <sr25519-uri> --submission-id <id> \\\n  --probability-bp 7200 --reason \"one sentence\" --nonce <64 hex>\n\nuv run taotell miner status --hotkey <hotkey> --data data",
+            "uv sync\nuv run taotell doctor --network test\n\nuv run taotell question list --data data\n\nuv run taotell miner commit --question <id> \\\n  --wallet-name <wallet-name> --hotkey miner \\\n  --probability-bp 7200 --reason \"one sentence\"\n\nuv run taotell miner reveal --question <id> \\\n  --wallet-name <wallet-name> --hotkey miner \\\n  --submission-id <printed-id> --probability-bp 7200 \\\n  --reason \"one sentence\" --nonce <printed-nonce>\n\nuv run taotell miner status --hotkey <hotkey> --data data",
           ]}
         />
         <p>

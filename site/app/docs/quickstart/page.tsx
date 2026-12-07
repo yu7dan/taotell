@@ -34,8 +34,7 @@ export default function QuickstartPage() {
         <div className="cluster">
           <Pill tone="accent">Path A · CLI · works today</Pill>
           <Pill tone="quiet">
-            Path B · browser signing ·{" "}
-            <Link href="/mine">coming next, described here</Link>
+            Path B · browser signing <Link href="/mine">coming next</Link>
           </Pill>
           <Pill tone="warn">Testnet · no funds at stake</Pill>
         </div>
@@ -92,6 +91,16 @@ export default function QuickstartPage() {
             Polkadot.js extension for — hotkey only.
           </dd>
         </dl>
+        <p>
+          The miner commands below read the signing key straight from this wallet with{" "}
+          <span className="mono">--wallet-name &lt;wallet-name&gt; --hotkey miner</span>. That keeps
+          the mnemonic out of the shell history: the CLI loads the keypair object from{" "}
+          <span className="mono">~/.bittensor/wallets/</span> and never prints or asks for the seed.
+          The alternative{" "}
+          <span className="mono">--keypair-uri &lt;sr25519-uri&gt;</span> is for a development URI
+          such as <span className="mono">//Alice</span>; never paste a real mnemonic into a command
+          line or a shell history file.
+        </p>
       </Card>
 
       <Card title="3 · Testnet TAO: a funded transfer, not a faucet">
@@ -126,7 +135,7 @@ export default function QuickstartPage() {
         <Code
           label="Cost and a dry run (no --confirm means nothing is submitted)"
           blocks={[
-            "uv run btcli subnets burn-cost 674 --network test\nuv run python scripts/g1/03-register-neurons.py --network test --netuid 674 --hotkeys miner",
+            "uv run btcli subnets burn-cost 674 --network test\nuv run python scripts/g1/03-register-neurons.py --network test --netuid 674 \\\n  --wallet-name <wallet-name> --hotkeys miner",
           ]}
         />
         <p>
@@ -136,7 +145,7 @@ export default function QuickstartPage() {
         <Code
           label="Register the hotkey as a UID on NetUID 674"
           blocks={[
-            "uv run python scripts/g1/03-register-neurons.py --network test --netuid 674 --hotkeys miner --confirm",
+            "uv run python scripts/g1/03-register-neurons.py --network test --netuid 674 \\\n  --wallet-name <wallet-name> --hotkeys miner --confirm",
           ]}
         />
         <p className="small muted">
@@ -167,22 +176,24 @@ export default function QuickstartPage() {
         <Code
           label="Commit (before closes_at)"
           blocks={[
-            'uv run taotell miner commit --question <question-id> \\\n  --keypair-uri <sr25519-uri> --probability-bp 7200 \\\n  --reason "<one sentence>" --nonce <your-nonce>',
+            'uv run taotell miner commit --question <question-id> \\\n  --wallet-name <wallet-name> --hotkey miner \\\n  --probability-bp 7200 --reason "<one sentence>"',
           ]}
         />
         <p>
-          The command prints the record id and the commit hash, plus a{" "}
-          <span className="mono">submission_id</span> and the{" "}
-          <span className="mono">nonce</span>. Those two values are the receipt: the reveal is a
-          hash check against them.
+          The command prints <span className="mono">submission_id</span>,{" "}
+          <span className="mono">commit_hash</span> and <span className="mono">nonce</span>. If you
+          omit <span className="mono">--nonce</span>, the CLI generates one and prints it; it is
+          never written into the commit record, which stores only the hash. Save the printed{" "}
+          <span className="mono">submission_id</span> and <span className="mono">nonce</span> — they
+          are the receipt, and the reveal is a hash check against them.
         </p>
         <Callout tone="danger" title="Losing the receipt loses the forecast">
           <p>
             Without the <span className="mono">submission_id</span> and{" "}
             <span className="mono">nonce</span> the reveal is impossible: the forecast scores
-            nothing and the hotkey sits out the next-round cooldown. Save them outside the shell
-            history — the browser console will export exactly this receipt as a file and require
-            the download before it continues.
+            nothing and the hotkey is ineligible for every question in the next round. Save both
+            values outside the shell history before you close the terminal. The browser console will
+            export exactly this receipt as a file and require the download before it continues.
           </p>
         </Callout>
       </Card>
@@ -191,7 +202,7 @@ export default function QuickstartPage() {
         <Code
           label="Reveal (after the close, before reveal_ends_at)"
           blocks={[
-            'uv run taotell miner reveal --question <question-id> \\\n  --keypair-uri <sr25519-uri> --submission-id <submission-id> \\\n  --probability-bp 7200 --reason "<same reason>" --nonce <your-nonce>',
+            'uv run taotell miner reveal --question <question-id> \\\n  --wallet-name <wallet-name> --hotkey miner \\\n  --submission-id <submission-id> --probability-bp 7200 \\\n  --reason "<same reason>" --nonce <printed-nonce>',
           ]}
         />
         <Code
@@ -220,7 +231,10 @@ export default function QuickstartPage() {
         <Card title="Verify before you trust">
           <Code label="Repository record store" blocks={[status.verify.record_store]} />
           <p className="small muted">
-            The same command runs in CI. Build {stamp(status.generated_at)} · questions{" "}
+            Run it from the repository root. Before the first resolution it prints{" "}
+            <span className="mono">ok=true</span> with <span className="mono">n_pending=20</span>,
+            not a failure; a question past its <span className="mono">resolves_at</span> with no
+            resolution is the failure case. Build {stamp(status.generated_at)} · questions{" "}
             {count(status.counts.questions)} · settled {count(status.counts.settled)} · genesis{" "}
             {shortHash(status.chains.scoring.genesis_hash)}.
           </p>

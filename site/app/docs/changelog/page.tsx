@@ -52,8 +52,16 @@ const ENTRIES: Entry[] = [
     shown: "5 Dec 2026",
     version: "NetUID 674",
     change:
-      "Subnet 674 registered on public Bittensor testnet (block 8597537, extrinsic 8597537-0008), activated (8597584-0006), miner hotkey registered as UID 1 (8597620-0008), and the first weights revealed at block 8597956.",
-    source: "docs/evidence/g1.md §4–§6, §10",
+      "Subnet 674 registered on public Bittensor testnet (block 8597537, extrinsic 8597537-0008), activated (8597584-0006), and the miner hotkey registered as UID 1 (8597620-0008).",
+    source: "docs/evidence/g1.md §4–§6",
+  },
+  {
+    date: "2026-12-06",
+    shown: "6 Dec 2026",
+    version: "G1 weights row",
+    change:
+      "The G1 §10 live lifecycle run pushed its weight commit (extrinsic 8597707-0005) and the row revealed at block 8597956 as Weights[674][0] = {1: 1.0}. This is a separate run from the §12 record set below.",
+    source: "docs/evidence/g1.md §10",
   },
   {
     date: "2026-12-06",
@@ -86,6 +94,14 @@ const ENTRIES: Entry[] = [
     change:
       "Seven simulated checks with raw results: honest, lazy, copy, sybil, stale and noise pass; collusion is reported not_implemented because v1 has no homogeneous-cluster discount. Simulated results are labelled as such.",
     source: "docs/evidence/attacks.md",
+  },
+  {
+    date: "2026-12-07",
+    shown: "7 Dec 2026",
+    version: "Verification and receipts",
+    change:
+      "verify now reports a question before resolves_at as pending (ok=true with n_pending) instead of failing it; a question past resolves_at with no resolution still fails. The export prefers a finalized resolution over a proposed one with the same timestamp, and the commit CLI prints submission_id, commit_hash and the nonce it generated (or was given) so the reveal is reproducible.",
+    source: "src/taotell/mechanism/verify.py, src/taotell/api/dataset.py, src/taotell/mechanism/cli.py",
   },
   {
     date: "2026-12-06",

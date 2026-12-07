@@ -420,12 +420,13 @@ def question_view(dataset: Dataset, question_id: str) -> dict[str, Any] | None:
             ),
             "commit": (
                 f"taotell miner commit --question {question_id} "
-                '--keypair-uri <sr25519-uri> --probability-bp 7200 --reason "<one sentence>" --nonce <nonce>'
+                '--wallet-name <wallet-name> --hotkey miner --probability-bp 7200 '
+                '--reason "<one sentence>"'
             ),
             "reveal": (
                 f"taotell miner reveal --question {question_id} "
-                "--keypair-uri <sr25519-uri> --submission-id <id> --probability-bp 7200 "
-                '--reason "<one sentence>" --nonce <nonce>'
+                "--wallet-name <wallet-name> --hotkey miner --submission-id <printed-id> "
+                '--probability-bp 7200 --reason "<one sentence>" --nonce <printed-nonce>'
             ),
             "status": "taotell miner status --hotkey <hotkey>",
         },

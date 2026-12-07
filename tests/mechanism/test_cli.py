@@ -116,6 +116,41 @@ def test_cli_closed_loop(tmp_path, capsys):
     assert code == 0 and out["n_scores"] == 1 and out["records"]
 
 
+def test_cli_commit_generates_and_prints_a_usable_nonce(tmp_path, capsys):
+    data = str(tmp_path / "data")
+    question_id = _add_question(tmp_path, capsys, data)
+    code, out = run(
+        capsys,
+        [
+            "--data", data, "commit",
+            "--question", question_id,
+            "--keypair-uri", "//Alice",
+            "--probability-bp", "7000",
+            "--reason", REASON_A,
+            "--now", OPEN_NOW,
+        ],
+    )
+    assert code == 0 and out["ok"] is True
+    assert out["nonce"] and len(out["nonce"]) == 64
+    assert out["commit_hash"] == out["commit"]["commit"]
+    assert out["submission_id"] == out["commit"]["submission_id"]
+    # The printed nonce is the one the reveal needs.
+    code, out = run(
+        capsys,
+        [
+            "--data", data, "reveal",
+            "--question", question_id,
+            "--keypair-uri", "//Alice",
+            "--submission-id", out["submission_id"],
+            "--probability-bp", "7000",
+            "--reason", REASON_A,
+            "--nonce", out["nonce"],
+            "--now", CLOSE_NOW,
+        ],
+    )
+    assert code == 0 and out["reveal"]["probability_bp"] == 7000
+
+
 def test_cli_reports_rejections_as_json(tmp_path, capsys):
     data = str(tmp_path / "data")
     question_id = _add_question(tmp_path, capsys, data)

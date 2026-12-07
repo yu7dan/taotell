@@ -46,7 +46,7 @@ export default function AboutPage() {
           <Card title="The data is already on chain" meta="one pinned block">
             <p>
               Registered UIDs, validator permits, emission and incentive vectors are readable at a
-              pinned Subtensor block. The twenty official questions read{" "}
+              pinned Subtensor block. The sixteen chain questions read{" "}
               <span className="mono">SubnetworkN</span>,{" "}
               <span className="mono">ValidatorPermit</span>, <span className="mono">Emission</span>{" "}
               and <span className="mono">Incentive</span> at block 9659014, and the four price
@@ -150,42 +150,51 @@ export default function AboutPage() {
         <div className="section__head">
           <h2 id="commercial">Commercial model</h2>
           <span className="section__note">
-            Confirmed by the owner: three layers, and three things this project will not do. Prices
-            and contract terms are not published because no price list is recorded in the repository.
+            Confirmed by the owner as the intended model. Only the free layer exists today: the paid
+            and sponsored layers are planned, not live. No price list or contract terms are
+            published because none are recorded in the repository.
           </span>
         </div>
         <Table
-          head={["Layer", "Who pays", "What is sold", "What stays true"]}
+          head={["Layer", "State", "Who will pay", "What is planned"]}
           rows={[
             {
               key: "free",
               cells: [
                 <strong key="l">Free</strong>,
+                <Pill key="s" tone="accent">Exists today</Pill>,
                 "No one",
-                "The public board, question history, the public scoreboard and the frozen JSON.",
-                "Anyone can read and verify these without an account. Free access is not a trial.",
+                "The public board, question history, the public scoreboard and the frozen JSON are the public layer. Anyone can read and verify them without an account.",
               ],
             },
             {
               key: "paid",
               cells: [
                 <strong key="l">Paid</strong>,
+                <Pill key="s" tone="warn">Planned, not live</Pill>,
                 "API and report subscribers",
-                "API subscriptions covering history, live consensus and settlement records; weekly report subscriptions.",
-                "The underlying records stay public and verifiable. A subscription buys access and presentation, not a different score.",
+                "A future API subscription would cover history, live consensus and settlement records; a future weekly report would summarise the same public record. No auth, billing, subscriber account or report generator exists in this repository yet.",
               ],
             },
             {
               key: "sponsored",
               cells: [
                 <strong key="l">Sponsored questions</strong>,
+                <Pill key="s" tone="warn">Planned, schema extension needed</Pill>,
                 "A project that commissions a question",
-                "A question written to the same schema, with the sponsor named and the disclosure rule stated on the question.",
-                "No early question access that would affect fairness. A sponsor does not get the answer, a different rule or a hidden question.",
+                "A sponsored question would name the sponsor and state its disclosure rule before it opens. The v1 schema in docs/interfaces.md §1 has no sponsor or disclosure field, so this needs a schema extension; the flow is not implemented.",
               ],
             },
           ]}
         />
+        <Callout tone="warn" title="Planned is not the same as sold">
+          <p>
+            The paid API, weekly reports and sponsored questions are not available today. The live
+            artefacts are the free static board, the public record store and the frozen JSON. When a
+            paid or sponsored layer ships, it keeps the boundary below: the records stay public and a
+            sponsor gets no early access, no different rule and no hidden question.
+          </p>
+        </Callout>
         <div className="grid grid-2">
           <Card title="What is explicitly not offered" meta="the boundary">
             <ul className="link-list">
@@ -198,16 +207,16 @@ export default function AboutPage() {
               <Link href="/security">Security and limits</Link>.
             </p>
           </Card>
-          <Card title="How sponsorship is disclosed" meta="rules, not adjectives">
+          <Card title="What sponsorship would have to show" meta="planned rules">
             <ul className="link-list">
-              <li>The sponsor is named on the question and in the question history.</li>
-              <li>The disclosure rule is part of the question text before it opens.</li>
+              <li>The sponsor would be named on the question and in the question history.</li>
+              <li>The disclosure rule would be part of the question text before it opens.</li>
               <li>
-                The question uses the same schema, source, anchor and VOID conditions as any other
-                question.
+                The question would use the same source, anchor, rule and VOID conditions as any
+                other question, plus the sponsor/disclosure fields a schema extension would add.
               </li>
               <li>
-                Sponsorship does not buy early access to the question, the forecasts or the answer.
+                Sponsorship would not buy early access to the question, the forecasts or the answer.
               </li>
             </ul>
           </Card>

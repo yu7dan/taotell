@@ -266,6 +266,40 @@ def normalize_score(record: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+RESOLUTION_STATUS_RANK = {"proposed": 1, "disputed": 2, "finalized": 3, "void": 3}
+
+
+def _resolution_rank(record: dict[str, Any]) -> tuple[int, str, str]:
+    """Prefer a final state over a proposal, then the later record.
+
+    The G1 evidence store contains a proposed and a finalized resolution with
+    the same ``proposed_at``; ordering by time alone picked the proposed one.
+    Status is the primary key here, and the id is a stable tie-break.
+    """
+    return (
+        RESOLUTION_STATUS_RANK.get(str(record.get("status") or ""), 0),
+        str(record.get("finalized_at") or record.get("proposed_at") or record_time(record)),
+        str(record.get("id") or ""),
+    )
+
+
+def select_resolution(records: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Pick the resolution a reader should see, following ``supersedes``.
+
+    A record that another record supersedes is not a leaf; choose among the
+    leaves. If a store has two branches, the final-state record wins.
+    """
+    if not records:
+        return None
+    superseded = {
+        record.get("supersedes")
+        for record in records
+        if isinstance(record.get("supersedes"), str) and record.get("supersedes")
+    }
+    leaves = [record for record in records if record.get("id") not in superseded]
+    return max(leaves or records, key=_resolution_rank)
+
+
 def normalize_resolution(record: dict[str, Any]) -> dict[str, Any]:
     observed = record.get("observed")
     if not isinstance(observed, dict):
@@ -373,25 +407,24 @@ class Dataset:
 
     def _load_resolutions(self) -> None:
         directory = self.root / "resolutions"
-        candidates: list[tuple[str, Path]] = []
+        candidates: dict[str, list[dict[str, Any]]] = {}
         for path in self._json_files(directory):
             relative = path.relative_to(directory)
             # layouts: <qid>/<rid>.json  or  <qid>.json
             question_id = relative.parts[0] if len(relative.parts) > 1 else path.stem
-            candidates.append((question_id, path))
-        for question_id, path in candidates:
             payload = self._read(path)
             if payload is None:
                 continue
             payload.setdefault("question_id", question_id)
-            self.resolutions[question_id] = normalize_resolution(payload)
+            candidates.setdefault(question_id, []).append(payload)
         for question_id, records in self.records.items():
             for record in records:
-                if record.get("type") != "resolution":
-                    continue
-                known = self.resolutions.get(question_id)
-                if known is None or (record_time(record) > record_time(known["raw"])):
-                    self.resolutions[question_id] = normalize_resolution(record)
+                if record.get("type") == "resolution":
+                    candidates.setdefault(question_id, []).append(record)
+        for question_id, records in candidates.items():
+            chosen = select_resolution(records)
+            if chosen is not None:
+                self.resolutions[question_id] = normalize_resolution(chosen)
 
     def _load_scores(self) -> None:
         directory = self.root / "scores"

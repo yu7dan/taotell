@@ -119,8 +119,12 @@ export default function QuestionsDocsPage() {
           </Card>
           <Card title="Formula rules" meta="named, with a worked example">
             <p>
-              A formula name must exist in <span className="mono">docs/mechanism.md</span> with a
-              worked example, and the formula fixes the storage item and the unit.
+              A formula name must exist in the validator registry{" "}
+              <span className="mono">FORMULAS</span> in{" "}
+              <span className="mono">src/taotell/mechanism/questions_v2.py</span>, and the formula
+              fixes the storage item and the unit. The four names used by the twenty questions are
+              there; <span className="mono">docs/mechanism.md</span> describes the mechanism and
+              points at the same code.
             </p>
             <ul className="link-list">
               <li>
@@ -283,7 +287,7 @@ export default function QuestionsDocsPage() {
               </dd>
               <dt>Captured</dt>
               <dd>
-                <Time value="2026-12-05T23:15:59Z" />
+                <Time value="2026-12-05T23:17:45Z" />
               </dd>
               <dt>Artifact</dt>
               <dd className="mono">data/baselines/mainnet/9659014.json</dd>

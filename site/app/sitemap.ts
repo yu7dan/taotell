@@ -11,13 +11,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const status = getStatus();
   const lastModified = status.generated_at;
   const pages = PAGE_ROUTES.map((route) => ({
-    url: `${SITE_URL}${route === "/" ? "" : route}`,
+    url: `${SITE_URL}${route === "/" ? "/" : `${route}/`}`,
     lastModified,
     changeFrequency: "weekly" as const,
     priority: route === "/" ? 1 : route.startsWith("/docs") ? 0.7 : 0.8,
   }));
   const questions = getQuestions().questions.map((question) => ({
-    url: `${SITE_URL}/questions/${question.id}`,
+    url: `${SITE_URL}/questions/${question.id}/`,
     lastModified,
     changeFrequency: "weekly" as const,
     priority: 0.6,

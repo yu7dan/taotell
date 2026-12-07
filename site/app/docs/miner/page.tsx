@@ -64,16 +64,19 @@ export default function MinerDocsPage() {
             <Code
               label="Commit with the CLI"
               blocks={[
-                'uv run taotell miner commit --question <question-id> \\\n  --keypair-uri <sr25519-uri> --probability-bp 7200 \\\n  --reason "<one sentence>" --nonce <64 hex>',
+                'uv run taotell miner commit --question <question-id> \\\n  --wallet-name <wallet-name> --hotkey miner \\\n  --probability-bp 7200 --reason "<one sentence>"',
               ]}
             />
           </Card>
           <Card title="3 · Keep the receipt" meta="submission_id + nonce">
             <p>
-              The commit prints a <span className="mono">submission_id</span> and the{" "}
-              <span className="mono">nonce</span>. The reveal is a hash check against those two
-              values. Losing them makes the reveal impossible; the CLI cannot recover them from the
-              commit hash.
+              The commit prints <span className="mono">submission_id</span>,{" "}
+              <span className="mono">commit_hash</span> and <span className="mono">nonce</span>. If
+              you omit <span className="mono">--nonce</span>, the CLI generates one and prints it,
+              because the nonce is not stored in the commit record. The reveal is a hash check
+              against the printed <span className="mono">submission_id</span> and{" "}
+              <span className="mono">nonce</span>; losing either makes the reveal impossible and the
+              hotkey is ineligible for the next round. Save them before the terminal closes.
             </p>
           </Card>
           <Card title="4 · Reveal in the window" meta="after close, before reveal_ends_at">
@@ -86,7 +89,7 @@ export default function MinerDocsPage() {
             <Code
               label="Reveal with the CLI"
               blocks={[
-                'uv run taotell miner reveal --question <question-id> \\\n  --keypair-uri <sr25519-uri> --submission-id <id> \\\n  --probability-bp 7200 --reason "<same reason>" --nonce <64 hex>',
+                'uv run taotell miner reveal --question <question-id> \\\n  --wallet-name <wallet-name> --hotkey miner \\\n  --submission-id <id> --probability-bp 7200 \\\n  --reason "<same reason>" --nonce <printed-nonce>',
               ]}
             />
           </Card>
@@ -258,7 +261,13 @@ export default function MinerDocsPage() {
       </section>
 
       <Card title="Verify before you trust" meta={`build ${status.generated_at}`}>
-        <p>Both commands run in the repository and print one JSON object each.</p>
+        <p>
+          Both commands run in the repository and print one JSON object each. Before the first
+          resolution, the official store reports each unsettled question as{" "}
+          <span className="mono">pending</span> with <span className="mono">n_pending</span>; it is
+          a failure only once a question is past its <span className="mono">resolves_at</span> with
+          no resolution.
+        </p>
         <Code label="Record store" blocks={[status.verify.record_store]} />
         <Code label="G1 evidence store" blocks={[status.verify.g1_sample]} />
         <p>
