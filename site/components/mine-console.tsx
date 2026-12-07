@@ -515,6 +515,8 @@ export function MineConsole({
               {question.chainLabel}
               {question.chainId ? ` · chain_id ${question.chainId}` : " · no chain_id"}
             </dd>
+            <dt>Value source</dt>
+            <dd>{question.sourceLabel || "—"}</dd>
             <dt>Genesis hash</dt>
             <dd className="mono">{question.genesisHash ?? "—"}</dd>
             <dt>Commit window</dt>

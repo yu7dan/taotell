@@ -22,6 +22,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+from taotell.subnet.protocol import ProtocolError, question_domain
+
 from . import facts as facts_module
 from . import views  # imported as a module: views.generated_at() is call-time
 from .dataset import Dataset
@@ -176,6 +178,14 @@ def sample_settlement(sample_data: Path | None, warnings: list[str] | None = Non
     return sample
 
 
+def record_domain(question: dict[str, Any]) -> tuple[str | None, str]:
+    """``(domain, "")`` or ``(None, reason)``, resolved by the protocol's one rule."""
+    try:
+        return question_domain(question), ""
+    except ProtocolError as error:
+        return None, error.message
+
+
 def question_network(question: dict[str, Any]) -> dict[str, Any]:
     """Where a question's data comes from, and the network its signatures name.
 
@@ -190,10 +200,15 @@ def question_network(question: dict[str, Any]) -> dict[str, Any]:
     signed records belong to but still reads its value from the venue, so the
     card shows both. A question that declares no ``chain_id`` cannot be signed
     under contract v2; that is reported, not papered over.
+
+    The domain itself comes from :func:`taotell.subnet.protocol.question_domain`,
+    the rule every signing and verifying path uses, so the export cannot invent a
+    precedence of its own. A refusal is rendered as an unsignable question with
+    the protocol's own reason.
     """
     source = question.get("resolution_source") or {}
-    chain_id = question.get("chain_id") or (source.get("chain_id") if isinstance(source, dict) else None)
-    chain = facts_module.chain_facts(chain_id)
+    domain, problem = record_domain(question)
+    chain = facts_module.chain_facts(domain)
     if isinstance(source, dict) and source.get("kind") == "exchange":
         network: dict[str, Any] = {
             "kind": "exchange",
@@ -208,8 +223,8 @@ def question_network(question: dict[str, Any]) -> dict[str, Any]:
         }
         if chain is None:
             network["signable_note"] = (
-                "No chain_id on this question: contract v2 requires one before a signed "
-                "commit can be built."
+                f"{problem}. Contract v2 signs a chain_id in every record, so there is "
+                "nothing to sign here."
             )
         return network
     if chain is not None:
@@ -233,6 +248,7 @@ def question_network(question: dict[str, Any]) -> dict[str, Any]:
         "rpc": None,
         "source": "",
         "signable": False,
+        "signable_note": f"{problem}. Contract v2 signs a chain_id in every record.",
     }
 
 

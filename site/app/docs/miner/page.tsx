@@ -238,25 +238,78 @@ export default function MinerDocsPage() {
         </Callout>
       </section>
 
+      <section className="section" aria-labelledby="signing">
+        <div className="section__head">
+          <h2 id="signing">Two ways to sign the same record</h2>
+          <span className="section__note">
+            The record is identical; only the signer changes. Pick the one your machine supports.
+          </span>
+        </div>
+        <Callout tone="plain" title="/mine needs the Polkadot.js extension">
+          <p>
+            The console at <Link href="/mine">/mine</Link> signs through{" "}
+            <span className="mono">window.injectedWeb3[&quot;polkadot-js&quot;]</span>. Without the
+            extension installed, the page says so and cannot sign: there is no built-in key, no
+            server-side signer and no fallback. Use the CLI in that case — it needs no browser and
+            produces the same Commit and Reveal records from a bittensor wallet on disk.
+          </p>
+        </Callout>
+        <div className="grid grid-2">
+          <Card title="Path A · CLI" meta="works without a browser">
+            <p>
+              <span className="mono">taotell miner commit</span> and{" "}
+              <span className="mono">taotell miner reveal</span> sign with{" "}
+              <span className="mono">--keypair-uri</span> or a wallet on disk (
+              <span className="mono">--wallet-name</span>/<span className="mono">--hotkey</span>) and
+              write straight into the store. The commit prints the{" "}
+              <span className="mono">submission_id</span> and{" "}
+              <span className="mono">nonce</span> the reveal needs.
+            </p>
+            <Code
+              label="No extension required"
+              blocks={[
+                'uv run taotell miner commit --question <question-id> \
+  --wallet-name <wallet-name> --hotkey miner \
+  --probability-bp 7200 --reason "<one sentence>"',
+              ]}
+            />
+          </Card>
+          <Card title="Path B · /mine" meta="needs Polkadot.js">
+            <p>
+              The console builds the canonical record in the page, shows the decoded payload and its
+              exact bytes, has the extension sign with the hotkey only — the coldkey never enters the
+              page — and exports a receipt. The store is written by{" "}
+              <span className="mono">taotell miner submit --file &lt;receipt&gt; --store &lt;path&gt;</span>
+              , which re-verifies the signature, the question&apos;s frozen record domain, the window
+              and duplicates before appending.
+            </p>
+            <p className="small muted">
+              A browser commit is version 1: replacing an earlier commit is a CLI job. Nothing is
+              signed or stored by the site itself.
+            </p>
+          </Card>
+        </div>
+      </section>
+
       <section className="section" aria-labelledby="honest">
         <div className="section__head">
           <h2 id="honest">What the miner path does not have yet</h2>
         </div>
         <div className="grid grid-2">
-          <Card title="Browser signing" meta="hotkey only">
-            <p>
-              The console at <Link href="/mine">/mine</Link> builds the canonical record in the page,
-              shows the decoded payload, has the Polkadot.js extension sign it with the hotkey, and
-              exports a receipt that <span className="mono">taotell miner submit</span> verifies
-              before it writes. The coldkey never enters the page. One limit stays: a browser commit
-              is version 1, so a re-commit is a CLI job.
-            </p>
-          </Card>
           <Card title="A forecast transaction" meta="none in v1">
             <p>
               There is no forecast extrinsic and no write endpoint. Commit and Reveal are canonical
               signed JSON records stored append-only. That is why a receipt file, not a chain
               transaction, is the miner&apos;s proof.
+            </p>
+          </Card>
+          <Card title="Re-commits from the browser" meta="CLI only">
+            <p>
+              A receipt from <Link href="/mine">/mine</Link> is always version 1, so a second
+              commit for the same question has to go through{" "}
+              <span className="mono">taotell miner commit</span>, which owns the version chain. The
+              page refuses to export a replacement rather than signing a record the CLI would
+              refuse.
             </p>
           </Card>
         </div>

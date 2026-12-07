@@ -14,11 +14,13 @@ import { test } from "node:test";
 
 import {
   networkVerdict,
+  toConsoleQuestion,
   windowState,
   type ConsoleNetwork,
   type ConsoleQuestion,
 } from "../lib/mine.ts";
 import { bpToPercent, forecastProblem, percentToBp, utcSeconds } from "../lib/receipt.ts";
+import type { QuestionRow } from "../lib/types.ts";
 
 const MAINNET = "0x2f0555cc76fc2840a25a6ea3b9637146806f1f44b090c175ffde2a7e5ab36c03";
 const TESTNET = "0x8f9cf856bf558a14440e75569c9e58594757048d7b3a84b5d25f6bd978263105";
@@ -51,6 +53,7 @@ function question(overrides: Partial<ConsoleQuestion> = {}): ConsoleQuestion {
     note: "",
     chainId: "mainnet",
     chainLabel: dataChain.label,
+    sourceLabel: "SubtensorModule.SubnetworkN · netuid 64",
     genesisHash: MAINNET,
     explorer: null,
     opensAt: "2026-12-05T21:00:00Z",
@@ -60,6 +63,99 @@ function question(overrides: Partial<ConsoleQuestion> = {}): ConsoleQuestion {
     ...overrides,
   };
 }
+
+function row(overrides: Partial<QuestionRow> = {}): QuestionRow {
+  return {
+    id: "btcusdt-close-45000-20261225",
+    title: "Will BTC/USDT close at or above 45,000.00 on the Gate.io daily candle?",
+    category: "price",
+    category_label: "Price",
+    category_slug: "price",
+    closes_at: "2026-12-23T12:00:00Z",
+    closes_at_short: "2026-12-23T12:00Z",
+    opens_at: "2026-12-17T00:00:00Z",
+    status: "scheduled",
+    status_label: "Scheduled",
+    raw_status: "draft",
+    consensus: null,
+    consensus_pct: "--",
+    participants: 0,
+    forecasts_total: 0,
+    has_resolution: false,
+    network: {
+      kind: "exchange",
+      chain_id: "mainnet",
+      label: "gateio BTC_USDT 1d candle",
+      genesis_hash: MAINNET,
+      explorer: "https://www.tao.app/block/0",
+      rpc: "wss://entrypoint-finney.opentensor.ai:443",
+      source: "exchange candle close",
+      signable: true,
+    },
+    ...overrides,
+  };
+}
+
+const chains = { scoring, data: dataChain };
+
+test("a price question shows the venue as the value source, not as the domain", () => {
+  const mapped = toConsoleQuestion(row(), "2026-12-23T18:00:00Z", chains);
+  assert.equal(mapped.signable, true);
+  assert.equal(mapped.chainId, "mainnet");
+  assert.equal(mapped.chainLabel, dataChain.label, "the domain label is the network, not the venue");
+  assert.match(mapped.sourceLabel, /gateio BTC_USDT 1d candle/);
+  assert.match(mapped.sourceLabel, /exchange candle close/);
+  assert.equal(windowState(mapped, "2026-12-17T12:00:00Z").phase, "commit");
+});
+
+test("a question the protocol refuses stays unsignable with the protocol's reason", () => {
+  const mapped = toConsoleQuestion(
+    row({
+      network: {
+        kind: "exchange",
+        chain_id: null,
+        label: "gateio BTC_USDT 1d candle",
+        genesis_hash: null,
+        explorer: null,
+        rpc: null,
+        source: "exchange candle close",
+        signable: false,
+        signable_note:
+          "question has no chain_id; refusing to sign (exchange source). Contract v2 signs a chain_id in every record, so there is nothing to sign here.",
+      },
+    }),
+    "2026-12-23T18:00:00Z",
+    chains,
+  );
+  assert.equal(mapped.signable, false);
+  assert.equal(mapped.chainId, null);
+  assert.match(mapped.note, /no chain_id/);
+  assert.equal(windowState(mapped, "2026-12-17T12:00:00Z").phase, "unsignable");
+  const verdict = networkVerdict({ address: "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY" }, mapped, scoring, dataChain);
+  assert.equal(verdict.ok, false);
+});
+
+test("a chain question labels the storage item as its value source", () => {
+  const mapped = toConsoleQuestion(
+    row({
+      id: "sn64-uids-250-20261224",
+      network: {
+        kind: "chain",
+        chain_id: "mainnet",
+        label: "Bittensor mainnet (finney)",
+        genesis_hash: MAINNET,
+        explorer: "https://www.tao.app/block/0",
+        rpc: "wss://entrypoint-finney.opentensor.ai:443",
+        source: "SubtensorModule.SubnetworkN · netuid 64",
+        signable: true,
+      },
+    }),
+    "2026-12-23T18:00:00Z",
+    chains,
+  );
+  assert.equal(mapped.chainLabel, dataChain.label);
+  assert.equal(mapped.sourceLabel, "SubtensorModule.SubnetworkN · netuid 64");
+});
 
 test("window phases follow opens_at, closes_at and reveal_ends_at", () => {
   assert.equal(windowState(question(), null).phase, "unknown");

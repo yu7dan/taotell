@@ -25,9 +25,15 @@ that hashing that preimage reproduces the signed ``commit`` field. A receipt
 whose preimage was edited fails before anything is written.
 
 What is checked, in order: the envelope, the record id and sr25519 signature
-against the hotkey inside the record, the question in the store, the frozen
-``chain_id``, the commit/reveal window, duplicates, and the commit/reveal link.
+against the hotkey inside the record, the question in the store, its record
+domain, the commit/reveal window, duplicates, and the commit/reveal link.
 Nothing is appended unless every check passes.
+
+The domain is not decided here. :func:`taotell.subnet.protocol.question_domain`
+owns the rule — a top-level ``chain_id``, else ``resolution_source.chain_id``,
+else a refusal — and this module only maps its refusal to a receipt error, so a
+console receipt can never be accepted on a domain ``build_commit`` would not
+sign.
 """
 
 from __future__ import annotations
@@ -40,13 +46,14 @@ from typing import Any
 from taotell.subnet.canonical import digest, parse_utc
 from taotell.subnet.protocol import (
     ProtocolError,
+    question_domain,
     verify_body_signature,
     verify_record,
     verify_reveal,
 )
 
 from .store import Store, StoreError, safe_hotkey, safe_question_id
-from .submission import protocol_question, question_chain_id
+from .submission import protocol_question
 
 RECEIPT_KIND = "taotell.receipt.v1"
 RECEIPT_SCHEMA = 1
@@ -268,7 +275,15 @@ def _check_forecast(probability_bp: Any, reason: Any, nonce: Any, *, prefix: str
         raise ReceiptError("invalid_receipt", f"{prefix} nonce must be lowercase hex")
 
 
-def _check_question(store: Store, record: dict[str, Any], receipt: dict[str, Any]) -> dict[str, Any]:
+def _check_question(
+    store: Store, record: dict[str, Any], receipt: dict[str, Any]
+) -> tuple[dict[str, Any], str]:
+    """Load the frozen question and resolve its record domain with the one rule.
+
+    ``protocol.question_domain`` owns the precedence — top-level ``chain_id``,
+    then ``resolution_source.chain_id``, then a refusal — so this command cannot
+    drift from ``build_commit`` or from ``verify``. Nothing here re-implements it.
+    """
     question_id = record["question_id"]
     try:
         safe_question_id(question_id)
@@ -284,20 +299,28 @@ def _check_question(store: Store, record: dict[str, Any], receipt: dict[str, Any
     except (StoreError, ValueError) as error:
         raise ReceiptError("unknown_question", f"question {question_id} cannot be read: {error}") from error
 
-    chain = question_chain_id(question)
+    try:
+        domain = question_domain(question)
+    except ProtocolError as error:
+        raise ReceiptError(
+            "no_question_domain",
+            f"question {question_id} declares no usable record domain: {error.message}. "
+            "Contract v2 signs a chain_id in every record, so there is nothing to verify against.",
+        ) from error
+
     declared = (receipt.get("network") or {}).get("question_chain_id")
-    if declared is not None and declared != chain:
+    if declared is not None and declared != domain:
         raise ReceiptError(
             "wrong_chain_domain",
-            f"the receipt was signed for chain {declared!r} but the frozen question signs on {chain!r}",
+            f"the receipt was signed for chain {declared!r} but the frozen question signs on {domain!r}",
         )
-    if record["type"] == "commit" and record["chain_id"] != chain:
+    if record["type"] == "commit" and record["chain_id"] != domain:
         raise ReceiptError(
             "wrong_chain_domain",
-            f"the commit signs chain {record['chain_id']!r} but the frozen question signs on {chain!r}; "
-            "signatures are bound to the question's chain_id, not to the scoring subnet",
+            f"the commit signs chain {record['chain_id']!r} but the frozen question signs on {domain!r}; "
+            "signatures are bound to the question's record domain, not to the scoring subnet",
         )
-    return question
+    return question, domain
 
 
 def _check_window(question: dict[str, Any], record: dict[str, Any]) -> None:
@@ -330,7 +353,7 @@ def _check_window(question: dict[str, Any], record: dict[str, Any]) -> None:
         )
 
 
-def _check_commit_record(record: dict[str, Any], question: dict[str, Any]) -> None:
+def _check_commit_record(record: dict[str, Any], domain: str) -> None:
     if record["version"] != 1 or record["replaces_id"] is not None:
         raise ReceiptError(
             "invalid_receipt",
@@ -343,7 +366,7 @@ def _check_commit_record(record: dict[str, Any], question: dict[str, Any]) -> No
             "a console commit is anchored to the validator log; anchor=chain and tx_hash need a chain "
             "anchor the browser cannot produce",
         )
-    if record["chain_id"] != question_chain_id(question):
+    if record["chain_id"] != domain:
         raise ReceiptError("wrong_chain_domain", "commit chain_id does not match the frozen question")
 
 
@@ -382,7 +405,9 @@ def _check_duplicates(store: Store, record: dict[str, Any]) -> None:
         )
 
 
-def _check_reveal_link(store: Store, question: dict[str, Any], record: dict[str, Any]) -> dict[str, Any]:
+def _check_reveal_link(
+    store: Store, question: dict[str, Any], domain: str, record: dict[str, Any]
+) -> dict[str, Any]:
     from .submission import pair_problem
 
     _check_forecast(record["probability_bp"], record["reason"], record["nonce"])
@@ -407,11 +432,10 @@ def _check_reveal_link(store: Store, question: dict[str, Any], record: dict[str,
             "stale_commit",
             "the reveal must target the latest commit version before closes_at; a newer version exists",
         )
-    chain = question_chain_id(question)
-    if commit_record.get("chain_id") != chain:
+    if commit_record.get("chain_id") != domain:
         raise ReceiptError(
             "wrong_chain_domain",
-            f"the stored commit signs chain {commit_record.get('chain_id')!r}, not {chain!r}",
+            f"the stored commit signs chain {commit_record.get('chain_id')!r}, not {domain!r}",
         )
     try:
         verify_reveal(commit_record=commit_record, reveal_record=record, question=protocol_question(question))
@@ -436,12 +460,14 @@ def submit_receipt(store: Store, receipt: dict[str, Any]) -> dict[str, Any]:
             "the receipt_id does not match the signed record it carries; the file was edited",
         )
     preimage = _check_preimage(receipt, record)
-    question = _check_question(store, record, receipt)
+    question, domain = _check_question(store, record, receipt)
     _check_window(question, record)
     if record["type"] == "commit":
-        _check_commit_record(record, question)
+        _check_commit_record(record, domain)
     _check_duplicates(store, record)
-    commit_record = _check_reveal_link(store, question, record) if record["type"] == "reveal" else None
+    commit_record = (
+        _check_reveal_link(store, question, domain, record) if record["type"] == "reveal" else None
+    )
 
     store.records.append(record)
     store.journal_append(
@@ -462,7 +488,7 @@ def submit_receipt(store: Store, receipt: dict[str, Any]) -> dict[str, Any]:
         "record_id": record["id"],
         "miner_hotkey": record["miner_hotkey"],
         "submission_id": record["submission_id"],
-        "chain_id": commit_record["chain_id"] if commit_record else question_chain_id(question),
+        "chain_id": commit_record["chain_id"] if commit_record else domain,
         "created_at": record["created_at"],
         "path": str(path),
         "store": str(store.root),

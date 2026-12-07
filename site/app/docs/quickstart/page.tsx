@@ -250,6 +250,11 @@ export default function QuickstartPage() {
           which re-checks the signature, the question&apos;s frozen chain_id, the window and
           duplicates before appending anything. Nothing is signed or submitted by the site.
         </p>
+        <p className="small muted">
+          The console needs the Polkadot.js extension: without it the page cannot sign and says so.
+          If you cannot install it, stay on Path A — the CLI signs the same records and needs no
+          browser.
+        </p>
         <Table
           head={["Surface", "Status", "What it proves"]}
           rows={[
