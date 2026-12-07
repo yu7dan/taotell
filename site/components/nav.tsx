@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 
 import { live, NAV_ITEMS } from "@/lib/routes";
 
-/** Renders only routes that are live at this milestone (design/site-v2.md §3). */
+/** Renders only routes that are live in this build (design/site-v2.md §3). */
 export function Nav() {
   const pathname = usePathname() ?? "/";
   const here = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;

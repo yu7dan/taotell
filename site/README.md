@@ -1,4 +1,4 @@
-# TaoTell site v2 (M1)
+# TaoTell site v2
 
 Next.js App Router + TypeScript, fully static (`output: "export"`). The app owns
 the pages; the Python record store owns the numbers. At build time the app reads
@@ -23,14 +23,14 @@ npm install
 npm run export:data     # uv run python ../scripts/build_site.py --format json
 npm run dev             # export + next dev
 npm run build           # export + next build  ->  site/out
-npm test                # pages vs build/*.json, dead links, one <h1> per page
+npm test                # pages vs build/*.json, docs set, metadata, links, h1, jargon
 npm run typecheck
 ```
 
 `TAOTELL_NOW` pins the build instant (reproducible builds), `TAOTELL_BUILD_DIR`
 points the app at a different export, `TAOTELL_DATA_DIR` at a different store.
 
-## Routes in M1
+## Routes
 
 | Route | Source | Data |
 | --- | --- | --- |
@@ -38,15 +38,30 @@ points the app at a different export, `TAOTELL_DATA_DIR` at a different store.
 | `/board` | `app/board/page.tsx` + client filter | `questions.json` |
 | `/questions/[id]` | `app/questions/[id]/page.tsx` | `questions/<id>.json` |
 | `/track-record` | `app/track-record/page.tsx` | `scores.json` |
-| `/how-it-works` | `app/how-it-works/page.tsx` | `status.json` (network, sample settlement) |
-| `/docs/quickstart` | `app/docs/quickstart/page.tsx` | `status.json` (chains, verify) |
+| `/how-it-works` | `app/how-it-works/page.tsx` | `status.json` |
+| `/docs` + nine doc pages | `app/docs/**` | static copy, `status.json` where a fact is live |
+| `/evidence` | `app/evidence/page.tsx` | `status.json` (attacks, network, verify) |
+| `/security`, `/faq`, `/glossary`, `/legal`, `/about` | `app/<route>/page.tsx` | static copy, `status.json` where a fact is live |
 | `/mine` | `app/mine/page.tsx` | `status.json` — explainer only, no signing |
 | `404` | `app/not-found.tsx` | — |
+| `/sitemap.xml`, `/robots.txt` | `app/sitemap.ts`, `app/robots.ts` | `PAGE_ROUTES` + question ids |
 
-Nav and CTAs render from `lib/routes.ts` and are filtered by `MILESTONE`. M1
-cannot link to a route that does not exist yet: raise `MILESTONE` as `/docs/*`,
-`/evidence`, `/miners` and the signing console land. `npm test` fails on an
-internal link with no built page.
+Nav and CTAs render from `lib/routes.ts` and are filtered by `MILESTONE`.
+`npm test` fails on an internal link with no built page, a missing docs route,
+missing page metadata, a second `<h1>`, or milestone jargon in page copy.
+
+## Docs set
+
+Nine pages plus the overview, defined once in `DOCS_ROUTES`
+(`lib/routes.ts`) and checked against every built docs page:
+
+`/docs`, `/docs/quickstart`, `/docs/miner`, `/docs/validator`, `/docs/cli`,
+`/docs/api`, `/docs/questions`, `/docs/settlement`, `/docs/verify`,
+`/docs/changelog`.
+
+`components/docs-nav.tsx` renders the same list in the sidebar of
+`app/docs/layout.tsx`; `scripts/check-build.mjs` asserts every docs page links
+all ten.
 
 ## Data contract
 
@@ -66,15 +81,15 @@ disagree. Fields worth knowing:
 ## Design system
 
 One token layer in `app/globals.css`: type scale, spacing scale, one radius per
-role, one shadow, colour set. Components in `components/`: nav, footer, card,
-stat, pill, table, timeline, code, callout, empty state, histogram, CTA.
+role, one shadow, colour set. Components in `components/`: nav, footer, docs
+nav, card, stat, pill, table, timeline, code, callout, empty state, histogram,
+CTA.
 
 Gates: no horizontal overflow at 1280 or 390; tables stack into labelled rows
 below 640px; long hashes and commands wrap (`overflow-wrap: anywhere`); focus
 states are visible; reduced motion is respected.
 
-## Not in M1
+## Not live yet
 
-Docs set, `/evidence`, `/security`, `/about`, `/changelog` (M2); extension
-signing, `/miners`, `/validate` (M3); `/status`, redirects, deploy switch (M4).
-The Vercel deploy still serves `web/`; nothing here changes it.
+Browser extension signing, `/miners`, `/validate` and `/status` are not in this
+build. The Vercel deploy still serves `web/`; nothing here changes it.

@@ -6,12 +6,14 @@ import { NextEventCallout } from "@/components/next-event";
 import { Stat } from "@/components/stat";
 import { getQuestions, getStatus } from "@/lib/data";
 import { count, plural } from "@/lib/format";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Question board",
   description:
     "Every TaoTell question grouped by wave, with its status, close time and consensus once forecasts are revealed.",
-};
+  path: "/board",
+});
 
 export default function BoardPage() {
   const payload = getQuestions();

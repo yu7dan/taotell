@@ -1,6 +1,6 @@
 {
   "name": "taotell-site",
-  "version": "2.0.0-m1",
+  "version": "2.0.0",
   "private": true,
   "description": "TaoTell site v2: Next.js static site built from build/*.json exported by the Python record store.",
   "scripts": {

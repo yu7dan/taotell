@@ -37,11 +37,39 @@ def test_every_declared_route_has_a_page() -> None:
     routes_ts = (SITE / "lib" / "routes.ts").read_text(encoding="utf-8")
     milestone = re.search(r"export const MILESTONE = (\d+);", routes_ts)
     assert milestone is not None, "site/lib/routes.ts must declare MILESTONE"
-    assert milestone.group(1) == "1"
+    assert milestone.group(1) == "2"
     hrefs = set(re.findall(r'href: "([^"]+)"', routes_ts))
-    assert {"/board", "/track-record", "/how-it-works", "/mine", "/docs/quickstart"} <= hrefs
+    required = {
+        "/board",
+        "/track-record",
+        "/how-it-works",
+        "/mine",
+        "/docs",
+        "/evidence",
+        "/security",
+        "/faq",
+        "/glossary",
+        "/legal",
+        "/about",
+    }
+    assert required <= hrefs
     for href in sorted(hrefs):
         assert route_source(href).is_file(), f"{href} is linked but has no page source"
+
+
+def test_docs_set_is_ten_distinct_routes() -> None:
+    """The docs set is defined once in routes.ts and has exactly ten routes."""
+    routes_ts = (SITE / "lib" / "routes.ts").read_text(encoding="utf-8")
+    block = re.search(
+        r"export const DOCS_ROUTES[^=]*= \[(.*?)\n\];", routes_ts, re.DOTALL
+    )
+    assert block is not None, "site/lib/routes.ts must declare DOCS_ROUTES"
+    docs = re.findall(r'href: "([^"]+)"', block.group(1))
+    assert len(docs) == 10, docs
+    assert len(set(docs)) == 10, docs
+    assert set(docs) <= set(re.findall(r'href: "([^"]+)"', routes_ts))
+    for href in docs:
+        assert route_source(href).is_file(), f"docs route {href} has no page source"
 
 
 def test_package_build_exports_data_first() -> None:

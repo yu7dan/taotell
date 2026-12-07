@@ -9,12 +9,14 @@ import { Pill } from "@/components/pill";
 import { Table } from "@/components/table";
 import { getStatus } from "@/lib/data";
 import { count, fixed, shortHash, stamp } from "@/lib/format";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "How it works",
   description:
     "Commit, reveal, settle, score, weights: the five steps of a TaoTell forecast, with real block numbers and a published settlement sample.",
-};
+  path: "/how-it-works",
+});
 
 const RISK_LABEL: Record<string, "accent" | "warn" | "danger" | "neutral"> = {
   pass: "accent",

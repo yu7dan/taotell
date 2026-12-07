@@ -8,12 +8,14 @@ import { Stat } from "@/components/stat";
 import { Table } from "@/components/table";
 import { getScores, getStatus } from "@/lib/data";
 import { count, fixed, shortHash, stamp } from "@/lib/format";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Track record",
   description:
     "The public TaoTell scoreboard: mean Brier per settled question, cumulative score and the miner leaderboard, all recomputable from signed records.",
-};
+  path: "/track-record",
+});
 
 export default function TrackRecordPage() {
   const scores = getScores();
