@@ -10,6 +10,7 @@ import { Histogram } from "@/components/histogram";
 import { Pill, statusTone } from "@/components/pill";
 import { Stat } from "@/components/stat";
 import { Table } from "@/components/table";
+import { Day, Time } from "@/components/time";
 import { Timeline } from "@/components/timeline";
 import { getQuestion, getQuestionIds, getStatus } from "@/lib/data";
 import { count, fixed, shortHash, stamp } from "@/lib/format";
@@ -61,7 +62,9 @@ export default async function QuestionPage({ params }: { params: Promise<Params>
         <div className="cluster">
           <Pill tone={statusTone(detail.status)}>{detail.status_label}</Pill>
           <Pill tone="quiet">{detail.category_label}</Pill>
-          <Pill tone="quiet">Settles {detail.settlement_date}</Pill>
+          <Pill tone="quiet">
+            Settles <Day value={detail.settlement_date} />
+          </Pill>
         </div>
         <h1>{question.title}</h1>
         <p className="lede">
@@ -82,7 +85,7 @@ export default async function QuestionPage({ params }: { params: Promise<Params>
           </dl>
         </Card>
 
-        <Card title="Window" meta={`resolves ${stamp(question.resolves_at)}`}>
+        <Card title="Window" meta={<>resolves <Time value={question.resolves_at} /></>}>
           <Timeline items={detail.timeline} />
         </Card>
       </div>
@@ -145,7 +148,7 @@ export default async function QuestionPage({ params }: { params: Promise<Params>
 
       <Card
         title="Settlement"
-        meta={settlement ? settlement.outcome_label : `due ${detail.settlement_date}`}
+        meta={settlement ? settlement.outcome_label : <>due <Day value={detail.settlement_date} /></>}
       >
         {settlement ? (
           <div className="stack">
@@ -163,7 +166,7 @@ export default async function QuestionPage({ params }: { params: Promise<Params>
             </dl>
           </div>
         ) : (
-          <EmptyState title={`No resolution record yet — due ${detail.settlement_date}`}>
+          <EmptyState title={<>No resolution record yet — due <Day value={detail.settlement_date} /></>}>
             <p>
               The operator publishes a pinned snapshot or a closed candle at the anchor, then a
               dispute window runs. Until the resolution is final, this page shows no outcome.
@@ -190,7 +193,7 @@ export default async function QuestionPage({ params }: { params: Promise<Params>
         )}
       </Card>
 
-      <Card title="Submit a forecast" meta="CLI today · browser signing in M3">
+      <Card title="Submit a forecast" meta="CLI today · browser signing coming next">
         <p>{detail.miner_entry.note}</p>
         <Code
           label="Commit before the window closes"
@@ -202,8 +205,8 @@ export default async function QuestionPage({ params }: { params: Promise<Params>
           <p>
             The commit prints a <span className="mono">submission_id</span> and a{" "}
             <span className="mono">nonce</span>. Without both, the reveal is impossible and the
-            miner sits out the next-round cooldown. The M3 browser console exports exactly that
-            receipt, and the CLI path prints it.
+            miner sits out the next-round cooldown. The browser console (coming next) will export
+            exactly that receipt, and the CLI path prints it today.
           </p>
         </Callout>
         <p className="small muted">

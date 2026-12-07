@@ -30,6 +30,42 @@ export function stamp(value: string | null | undefined): string {
   return whole.endsWith("Z") ? whole : `${whole}Z`;
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** `2026-12-17T00:00:00Z` -> `17 Dec 2026, 00:00 UTC` (display only). */
+export function humanTime(value: string | null | undefined): string {
+  const parsed = parseTimestamp(value);
+  if (!parsed) return DASH;
+  return `${parsed.day} ${MONTHS[parsed.month]} ${parsed.year}, ${pad(parsed.hour)}:${pad(parsed.minute)} UTC`;
+}
+
+/** `2026-12-24` or an ISO instant -> `24 Dec 2026` (no clock, for dates). */
+export function humanDate(value: string | null | undefined): string {
+  const parsed = parseTimestamp(value);
+  if (!parsed) return DASH;
+  return `${parsed.day} ${MONTHS[parsed.month]} ${parsed.year}`;
+}
+
+function pad(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+function parseTimestamp(
+  value: string | null | undefined,
+): { year: number; month: number; day: number; hour: number; minute: number } | null {
+  if (!value) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(value);
+  if (!match) return null;
+  const [, year, month, day, hour, minute] = match;
+  return {
+    year: Number(year),
+    month: Number(month) - 1,
+    day: Number(day),
+    hour: Number(hour ?? "0"),
+    minute: Number(minute ?? "0"),
+  };
+}
+
 export function dateOnly(value: string | null | undefined): string {
   if (!value) return DASH;
   return value.slice(0, 10);

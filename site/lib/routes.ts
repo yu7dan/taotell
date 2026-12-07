@@ -53,7 +53,7 @@ export const HOME_CTAS: Cta[] = [
   {
     href: "/mine",
     label: "Run a miner",
-    hint: "CLI today; browser signing is the M3 surface",
+    hint: "CLI today; browser signing coming next",
     milestone: 1,
   },
   {
