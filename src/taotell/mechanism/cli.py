@@ -27,7 +27,7 @@ from .snapshot import collect_and_save
 from .store import Store, read_json, unseal
 from .submission import commit as commit_submission
 from .submission import reveal as reveal_submission
-from .submit import submit_file
+from .submit import ReceiptError, submit_file
 from .verify import verify_all, verify_question
 
 
@@ -154,8 +154,16 @@ def cmd_reveal(store: Store, args: argparse.Namespace) -> int:
 
 
 def cmd_submit(store: Store, args: argparse.Namespace) -> int:
-    """Append a browser-signed receipt after verifying it against the store."""
-    summary = submit_file(store, args.file)
+    """Append a browser-signed receipt after verifying it against the store.
+
+    A refused receipt is a failed check (exit 1), not a usage error (exit 2):
+    the command ran and the file did not pass. ``code`` is stable for scripts.
+    """
+    try:
+        summary = submit_file(store, args.file, now=getattr(args, "now", None))
+    except ReceiptError as error:
+        _print({"ok": False, "error": f"{type(error).__name__}: {error}", "code": error.code})
+        return 1
     _print({"ok": True, "submitted": summary})
     return 0
 

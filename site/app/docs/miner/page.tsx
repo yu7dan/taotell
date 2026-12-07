@@ -277,15 +277,18 @@ export default function MinerDocsPage() {
           <Card title="Path B · /mine" meta="needs Polkadot.js">
             <p>
               The console builds the canonical record in the page, shows the decoded payload and its
-              exact bytes, has the extension sign with the hotkey only — the coldkey never enters the
-              page — and exports a receipt. The store is written by{" "}
+              exact bytes, has the extension sign those bytes with the account you pick — no seed or
+              private key enters the page — and exports a receipt. The store is written by{" "}
               <span className="mono">taotell miner submit --file &lt;receipt&gt; --store &lt;path&gt;</span>
-              , which re-verifies the signature, the question&apos;s frozen record domain, the window
-              and duplicates before appending.
+              , which re-verifies the signature, the question&apos;s record domain, the timestamp in
+              the record, the arrival time and duplicates before appending. It is the window gate as
+              well as the format check: a receipt that arrives after the window is refused.
             </p>
             <p className="small muted">
               A browser commit is version 1: replacing an earlier commit is a CLI job. Nothing is
-              signed or stored by the site itself.
+              signed or stored by the site itself. TaoTell records the address that signs and does
+              not check whether it is a hotkey or a coldkey, or whether it is registered — pick the
+              hotkey you registered for the subnet.
             </p>
           </Card>
         </div>

@@ -13,6 +13,7 @@ import path from "node:path";
 import { test } from "node:test";
 
 import {
+  connectErrorMessage,
   networkVerdict,
   toConsoleQuestion,
   windowState,
@@ -289,4 +290,31 @@ test("the signing surface touches no browser storage and sends nothing", () => {
     !/type:\s*["']bytes["']/.test(consoleSource),
     "signRaw must use type: payload, not the legacy wrapped bytes mode",
   );
+});
+
+test("a question without a genesis hash is refused, never called a match", () => {
+  const verdict = networkVerdict(
+    { address: "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY", genesisHash: MAINNET },
+    question({ genesisHash: null }),
+    scoring,
+    dataChain,
+  );
+  assert.equal(verdict.ok, false);
+  assert.match(verdict.headline, /genesis hash is unknown/i);
+  assert.match(verdict.detail, /cannot tell which network/);
+  assert.ok(!/equals/.test(verdict.detail), "no equality claim without an expected hash");
+});
+
+test("a locked extension is told to unlock, a denial to approve", () => {
+  const locked = connectErrorMessage("Cannot sign: the extension is locked");
+  assert.match(locked, /unlock/i);
+  assert.ok(!/click Connect to allow/i.test(locked));
+
+  const denied = connectErrorMessage("The user rejected the request.");
+  assert.match(denied, /refused the connection/i);
+  assert.match(denied, /click Connect to allow/i);
+
+  const unknown = connectErrorMessage("ECONNREFUSED");
+  assert.match(unknown, /Unlock it if/);
+  assert.match(unknown, /ECONNREFUSED/);
 });
