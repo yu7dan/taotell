@@ -33,7 +33,7 @@ def test_empty_data_builds_empty_state(tmp_path: Path, empty_data: Path) -> None
 
     index = (out / "index.html").read_text(encoding="utf-8")
     assert "No questions yet" in index
-    assert "A prediction subnet on Bittensor" in index
+    assert "The open forecast record for Bittensor." in index
     assert "assets/style.css" in index
 
     track = (out / "track-record.html").read_text(encoding="utf-8")
@@ -196,12 +196,16 @@ def test_every_page_has_one_h1_and_a_main_landmark(tmp_path: Path, settled_data:
 def test_board_headings_state_the_page_purpose(tmp_path: Path, settled_data: Path) -> None:
     out = tmp_path / "web"
     build_site.build(settled_data, out, now="2026-12-06T00:00:00Z")
-    board_h1 = H1_RE.findall((out / "index.html").read_text(encoding="utf-8"))[0]
-    assert "prediction subnet on Bittensor" in board_h1
-    track_h1 = H1_RE.findall((out / "track-record.html").read_text(encoding="utf-8"))[0]
-    assert "track record" in track_h1
-    how_h1 = H1_RE.findall((out / "how-it-works.html").read_text(encoding="utf-8"))[0]
-    assert "prediction subnet on Bittensor" in how_h1
+    board_html = (out / "index.html").read_text(encoding="utf-8")
+    track_html = (out / "track-record.html").read_text(encoding="utf-8")
+    how_html = (out / "how-it-works.html").read_text(encoding="utf-8")
+    assert H1_RE.findall(board_html)[0] == "The open forecast record for Bittensor."
+    assert H1_RE.findall(track_html)[0] == "The public scoreboard for TaoTell forecasts."
+    assert H1_RE.findall(how_html)[0] == "The open forecast record for Bittensor."
+    # the plain-language sentence is the subhead, not the heading
+    for html in (board_html, how_html):
+        assert 'class="hero-sub"' in html
+        assert "Miners submit one probability per question." in html
 
 
 def test_empty_build_has_the_same_structure(tmp_path: Path, empty_data: Path) -> None:

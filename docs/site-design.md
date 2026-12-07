@@ -10,9 +10,12 @@ no client script.
 1. **Honest first.** Every number comes from the record store; a scheduled
    question shows *Scheduled* and *pre-open*, never a placeholder probability or a
    fake countdown. There is no "live", "safer" or "adopted" claim anywhere.
-2. **One sentence, then the next action.** The first screen says what TaoTell is,
-   what happens next (the next wave) and the three steps of a question
-   (Commit → Reveal → Settle & score), each linking to How it works.
+2. **Plain title, then the next action.** Every page opens with a two-layer hero:
+   the `<h1>` says what the page is in one line, the subhead explains it in plain
+   language. The board's hero is *The open forecast record for Bittensor.* over
+   "Miners submit one probability per question. The subnet settles against pinned
+   chain data or a named exchange candle. The board is read-only."; the precise
+   mechanism sentences stay in the How it works body, not in the headline.
 3. **No dependencies.** No CDN, no web font, no analytics, no JavaScript: HTML,
    one local stylesheet, inline SVG charts and one SVG logo. The deployed site is
    a static directory.
@@ -40,7 +43,8 @@ Focus rings are always visible: `:focus-visible` gets a 2 px accent outline with
 
 - **Header** — logo mark (`assets/logo.svg`, 28 px) + wordmark, three tabs, a
   `testnet · NetUID 674` badge; wraps at 390 px without squeezing the tabs.
-- **Hero** — one `<h1>` sentence (two lines at 1280 px), then the pre-open callout.
+- **Hero** — `<h1>` page title plus a two-line plain-language subhead, then the
+  pre-open callout.
 - **Callout** — the next real event, derived from the question data:
   `Pre-open · Next: wave 1 opens 2026-12-17T00:00Z · 10 questions`. When the wave
   is open it says `Wave open · Open now: wave 1 · 10 questions · settles …`; when
@@ -62,15 +66,23 @@ Focus rings are always visible: `:focus-visible` gets a 2 px accent outline with
   scheduled one explains what happens next: commit window, reveal deadline, first
   settlement date (from `resolves_at`), the exact CLI command and a link to the
   mechanism. No empty big number, no black bar.
-- **Footer** — GitHub, Evidence, Vercel and the `Read-only testnet` provenance
-  line, then build time and generator.
+- **Evidence strip** — five compact cards on the board, not only in the footer:
+  `Testnet NetUID 674`, `G1 on-chain` (weights block), `G2 six questions · 18
+  scores`, `Attacks 6 pass · collusion not implemented`, and `Read-only · no
+  wallet, no funds, no order book`. The NetUID/G1/G2/attacks cards link to the
+  published evidence files in the repository; the counts come from `facts.py`
+  (NetUID, G2 run) and `data/attacks/results.json` (attack statuses). A store
+  without published attack results says `Attacks 0 pass · checks not run`.
 
 ## Pre-open and empty states
 
 The shipped build is the pre-open state: **20 questions, all `scheduled`, 0
-records, 0 miners**. The board therefore shows the wave headers and `pre-open`
-captions, the track record shows its honest "no settled questions yet" cards, and
-each question page shows the pre-open panel. If `data/questions` is empty the board
+records, 0 miners**. The board therefore shows the wave headers and a single state
+pill per row (the consensus cell is just `—`; the status word is not repeated next
+to it), the track record opens with *The public scoreboard for TaoTell forecasts.*
+and the factual empty state "No settled questions yet — wave 1 settles 24 Dec.
+Calibration, Brier and hit rate will appear here from signed records.", and each
+question page shows the pre-open panel. If `data/questions` is empty the board
 renders a pre-open card (what happens next, how miners commit with the CLI, how a
 question settles) with the How it works / GitHub / Evidence links — never a fake
 example question.
@@ -104,8 +116,11 @@ right edge and no `overflow: hidden` element clipping content:
 | demo board / track record / question | pass | pass |
 | fixture settled question / track record | pass | pass |
 
-Below 720 px the board rows become stacked cards: title full width, then the
-consensus and state on one line. Tables restack into labelled rows below 520 px.
+Below 720 px the header becomes two rows (logo + badge on the first, three equal
+tabs on the second), the stats are a 3 × 2 grid (no lone wrapped value), the
+evidence strip is two cards per row with the odd last card spanning the width, and
+the board rows become stacked cards: title full width, then the consensus and
+state on one line. Tables restack into labelled rows below 520 px.
 Long question ids wrap inside their cell (`overflow-wrap: anywhere`), which keeps
 the 390 px gate green.
 

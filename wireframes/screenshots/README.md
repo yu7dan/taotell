@@ -15,11 +15,11 @@ Two datasets are shown, and the difference matters:
 
 | file | width | build source |
 |---|---|---|
-| `board-1280.png` | 1280 | `data` observed at 2026-12-06: 20 `scheduled` questions grouped into two waves, pre-open callout and Commit → Reveal → Settle strip |
+| `board-1280.png` | 1280 | `data` observed at 2026-12-06: two-layer hero, pre-open callout, Commit → Reveal → Settle strip, evidence strip, and 20 `scheduled` questions grouped into two waves |
 | `board-390.png` | 390 | same |
 | `question-1280.png` | 1280 | wave-2 question `sn58-uids-800-20261231` from `data`; scheduled, pre-open panel instead of an empty number, four rules, timeline |
 | `question-390.png` | 390 | same |
-| `track-record-1280.png` | 1280 | `data`; honest empty state (no settled question yet) |
+| `track-record-1280.png` | 1280 | `data`; *The public scoreboard for TaoTell forecasts.* with the factual empty state naming wave 1's settle date |
 | `track-record-390.png` | 390 | same |
 | `how-it-works-1280.png` | 1280 | `data` + `data/attacks/results.json`: 6 Pass, 1 Not implemented (collusion), all simulated; weights block 8597956 and evidence run anchor 8599429 |
 | `how-it-works-390.png` | 390 | same |

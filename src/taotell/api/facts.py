@@ -176,6 +176,15 @@ LIMITS: list[str] = [
     "Attack checks are only reported as passed when a harness produced a raw result.",
 ]
 
+# G2 result quoted by the board's evidence strip. Source: docs/evidence/g2.md —
+# five testnet threshold questions on netuid 674 plus one mainnet Emission
+# formula question, 3 bootstrap miners each, 18 signed scores.
+G2_RUN: dict[str, object] = {
+    "questions": 6,
+    "scores": 18,
+    "source": "docs/evidence/g2.md",
+}
+
 SOURCES: list[dict[str, str]] = [
     {"name": "Settlement", "detail": "A pinned chain block state, or a closed Gate.io daily candle."},
     {"name": "Scoring", "detail": "Brier score per question, 1 - Brier as the question score."},

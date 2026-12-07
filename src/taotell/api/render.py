@@ -162,6 +162,32 @@ def _wave_meta(wave: dict[str, Any]) -> str:
     return " · ".join(parts)
 
 
+def evidence_strip_html(items: list[dict[str, Any]]) -> str:
+    """Boundary facts on the board itself: NetUID, G1/G2, attacks, read-only."""
+    if not items:
+        return ""
+    cells = []
+    for item in items:
+        label = esc(item.get("label") or "")
+        detail = esc(item.get("detail") or "")
+        href = item.get("href")
+        if href:
+            cells.append(
+                f'<li><a href="{esc(href)}" rel="noopener"><span class="ev-label">{label}</span>'
+                f'<span class="ev-detail">{detail}</span></a></li>'
+            )
+        else:
+            cells.append(
+                f'<li class="ev-static"><span class="ev-label">{label}</span>'
+                f'<span class="ev-detail">{detail}</span></li>'
+            )
+    return (
+        '<ul class="evidence-strip" aria-label="Published evidence">'
+        + "".join(cells)
+        + "</ul>"
+    )
+
+
 def _qrow(row: dict[str, Any], prefix: str) -> str:
     if row["participants"]:
         probability = (
@@ -169,8 +195,8 @@ def _qrow(row: dict[str, Any], prefix: str) -> str:
             '<span class="prob-cap">consensus</span>'
         )
     else:
-        caption = "pre-open" if row["status"] == "scheduled" else "no consensus"
-        probability = f'<span class="prob prob-empty">—</span><span class="prob-cap">{caption}</span>'
+        # the status pill already says Scheduled/Open/Locked; do not repeat it here
+        probability = '<span class="prob prob-empty" aria-label="no consensus yet">—</span>'
     return f"""<a class="qrow" href="{prefix}questions/{esc(row['id'])}.html">
   <div class="qrow-main">
     <div class="qrow-top">{category_chip(row)}<span class="qrow-closes">Closes {esc(row['closes_at_short'])}</span></div>
@@ -234,9 +260,11 @@ def render_board(view: dict[str, Any], *, generated: str, banner: str | None = N
 </div>"""
 
     body = f"""<section class="hero">
-  <h1>{esc(view['positioning'])}</h1>
+  <h1>{esc(view['hero_title'])}</h1>
+  <p class="hero-sub">{esc(view['hero_subhead'])}</p>
 {callout}
 {flow_strip(prefix)}
+{evidence_strip_html(view.get("evidence") or [])}
 </section>
 {stats}
 {board}
@@ -571,9 +599,14 @@ def render_track(view: dict[str, Any], *, generated: str, banner: str | None = N
   <tbody>{per_question_rows}</tbody>
 </table>"""
     else:
-        calibration = """<div class="empty"><strong>No settled questions yet.</strong>
-The calibration curve appears when at least one question has a finalized resolution and scores.
-There is no curve to draw from zero settlements, and this page will not draw a sample one.</div>"""
+        settles = (
+            f" — wave 1 settles {view['first_settlement']}"
+            if view.get("first_settlement")
+            else ""
+        )
+        calibration = f"""<div class="empty"><strong>No settled questions yet{settles}.</strong>
+Calibration, Brier and hit rate will appear here from signed records. There is no curve to draw
+from zero settlements, and this page will not draw a sample one.</div>"""
         brier = """<div class="empty"><strong>No Brier history yet.</strong>
 One point per settled question, in settlement order.</div>"""
         history = """<div class="empty"><strong>No reproducible records yet.</strong>
@@ -618,9 +651,9 @@ questions. Below that the row says "not ranked" instead of inventing a rank.</p>
         else '<div class="empty"><strong>No miner has a score yet.</strong>Nothing to rank.</div>'
     )
 
-    body = f"""<section class="lead">
-  <h1>The track record is the reason to read the board: how often the subnet's probabilities were
-  right, per question and per category, from the same signed records anyone can recompute.</h1>
+    body = f"""<section class="hero">
+  <h1>{esc(view['hero_title'])}</h1>
+  <p class="hero-sub">{esc(view['hero_subhead'])}</p>
 </section>
 
 <dl class="stats">
@@ -791,8 +824,9 @@ records: {view['counts']['records']}.</p>"""
     if view.get("facts_override"):
         override = f'<p class="note">Runtime facts overridden by <code>{esc(view["facts_override"])}</code>.</p>'
 
-    body = f"""<section class="lead">
-  <h1>{esc(view['positioning'])}</h1>
+    body = f"""<section class="hero">
+  <h1>{esc(view['hero_title'])}</h1>
+  <p class="hero-sub">{esc(view['hero_subhead'])}</p>
 </section>
 
 <div class="grid2">
