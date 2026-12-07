@@ -1,0 +1,32 @@
+{
+  "canonical_json": "{\"empty_list\":[],\"empty_object\":{},\"flag_false\":false,\"flag_true\":true,\"max_int\":9007199254740991,\"negative\":-7200,\"nested\":{\"deep\":[[],{},[0]]},\"probability_bp\":0,\"replaces_id\":null,\"tiny\":1,\"tx_hash\":null,\"versions\":[1,2,3]}",
+  "name": "numbers-and-nulls",
+  "note": "Integers only, nulls stay null, arrays keep order, empty containers stay empty.",
+  "sha256": "sha256:36e382e0dbce42ba7ca2ff363ddb0acc40132c6fd707da27af705b4e964e4f6d",
+  "value": {
+    "empty_list": [],
+    "empty_object": {},
+    "flag_false": false,
+    "flag_true": true,
+    "max_int": 9007199254740991,
+    "negative": -7200,
+    "nested": {
+      "deep": [
+        [],
+        {},
+        [
+          0
+        ]
+      ]
+    },
+    "probability_bp": 0,
+    "replaces_id": null,
+    "tiny": 1,
+    "tx_hash": null,
+    "versions": [
+      1,
+      2,
+      3
+    ]
+  }
+}

@@ -4,73 +4,132 @@ import Link from "next/link";
 import { Callout } from "@/components/callout";
 import { Card } from "@/components/card";
 import { Code } from "@/components/code";
+import { MineConsole } from "@/components/mine-console";
 import { Pill } from "@/components/pill";
 import { Table } from "@/components/table";
-import { getStatus } from "@/lib/data";
+import { getQuestion, getQuestions, getStatus } from "@/lib/data";
 import { shortHash, stamp } from "@/lib/format";
+import type { ConsoleNetwork, ConsoleQuestion } from "@/lib/mine";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
   title: "Miner console",
   description:
-    "TaoTell's browser signing surface: your hotkey signs canonical Commit and Reveal records in the Polkadot.js extension, the page exports a receipt, and nothing is submitted by the site.",
+    "Sign a TaoTell commit or reveal with the hotkey in your Polkadot.js extension: the page shows the canonical payload, exports a signed receipt, and the CLI verifies and stores it. No custody, no server-side signing.",
   path: "/mine",
 });
 
 export default function MinePage() {
   const status = getStatus();
-  const network = status.network;
+  const payload = getQuestions();
+  const scoring: ConsoleNetwork = {
+    role: "scoring",
+    chainId: status.chains.scoring.chain_id,
+    label: status.chains.scoring.label,
+    genesisHash: status.chains.scoring.genesis_hash,
+    rpc: status.chains.scoring.rpc,
+    netuid: status.network.netuid ?? null,
+    note: "Scores forecasts, sets weights and holds the records.",
+  };
+  const dataChain: ConsoleNetwork = {
+    role: "data",
+    chainId: status.chains.data.chain_id,
+    label: status.chains.data.label,
+    genesisHash: status.chains.data.genesis_hash,
+    rpc: status.chains.data.rpc,
+    netuid: null,
+    note: "Where official questions get their answer, by each question's own chain_id.",
+  };
+
+  const questions: ConsoleQuestion[] = payload.questions.map((row) => {
+    const detail = getQuestion(row.id);
+    return {
+      id: row.id,
+      title: row.title,
+      signable: row.network.signable && Boolean(row.network.chain_id),
+      note:
+        row.network.signable_note ??
+        `This question resolves from ${row.network.source}, so there is no chain to sign for.`,
+      chainId: row.network.chain_id,
+      chainLabel: row.network.label,
+      genesisHash: row.network.genesis_hash,
+      explorer: row.network.explorer,
+      opensAt: row.opens_at,
+      closesAt: row.closes_at,
+      revealEndsAt: detail.question.reveal_ends_at ?? null,
+      statusLabel: row.status_label,
+    };
+  });
+  const signable = questions.filter((question) => question.signable).length;
 
   return (
-    <div className="stack-lg" data-page="mine" data-surface="explainer">
+    <div
+      className="stack-lg"
+      data-page="mine"
+      data-surface="signing"
+      data-questions={questions.length}
+      data-signable={signable}
+    >
       <section className="stack">
         <span className="eyebrow">Miner console</span>
-        <h1>Miner console — a signing surface, not a wallet</h1>
+        <h1>Sign a forecast with your hotkey</h1>
         <p className="lede">
-          The page that builds a canonical Commit or Reveal record, shows you the decoded payload,
-          asks your Polkadot.js extension to sign it with the hotkey, and exports a signed receipt
-          file. No keys reach this site and no transaction leaves it.
+          The page builds the canonical Commit or Reveal record, shows you the decoded payload and
+          its exact bytes, asks the Polkadot.js extension to sign them with your hotkey, and saves a
+          signed receipt file. No key material reaches this site and no transaction leaves it.
         </p>
         <div className="cluster">
-          <Pill tone="warn">Not live in this build</Pill>
-          <Pill tone="quiet">Coming next</Pill>
-          <Pill tone="accent">Hotkey only · coldkey stays away</Pill>
+          <Pill tone="accent">Hotkey only · the coldkey stays in your wallet</Pill>
+          <Pill tone="quiet">No account, no server, no cookies</Pill>
+          <Pill tone="warn">Nothing is submitted by this page</Pill>
         </div>
       </section>
 
-      <Callout tone="warn" title="Use the CLI today">
+      <Callout tone="warn" title="A commit receipt is the only way back to the reveal">
         <p>
-          The console is not implemented yet: this page describes it so the miner entry point has
-          no dead button. Until it ships, the working route is{" "}
-          <Link href="/docs/quickstart">the quickstart</Link>, which goes from install to a revealed
-          forecast.
+          The receipt carries <span className="mono">submission_id</span> and{" "}
+          <span className="mono">nonce</span>, and the commit record holds nothing but their hash.
+          Lose the file and the reveal cannot be reproduced: the forecast scores nothing, and the
+          next-round cooldown applies to that hotkey. Download it, keep it, and submit it with the
+          command the page prints.
         </p>
       </Callout>
 
-      <section className="section" aria-labelledby="truth">
+      <MineConsole questions={questions} scoring={scoring} dataChain={dataChain} />
+
+      <section className="section" aria-labelledby="verify">
         <div className="section__head">
-          <h2 id="truth">What the console can and cannot do</h2>
+          <h2 id="verify">What the CLI checks before it writes anything</h2>
           <span className="section__note">
-            v1 has no forecast extrinsic and no write API: a forecast is a signed JSON record, not
-            a chain transaction.
+            {signable} of {payload.questions.length} questions in this store carry a chain_id and can
+            be signed.
           </span>
         </div>
         <div className="grid grid-2">
-          <Card title="It will do">
-            <ul className="link-list">
-              <li>Build the canonical Commit/Reveal record for one question.</li>
-              <li>Show the decoded payload and both chain hashes before you sign.</li>
-              <li>Ask the extension for an sr25519 signature with your hotkey.</li>
-              <li>Export a signed receipt file you keep.</li>
-            </ul>
+          <Card title="Six checks, in order">
+            <ol className="link-list">
+              <li>The receipt kind, schema and content address — a file edited after signing fails here.</li>
+              <li>The record id and the sr25519 signature over the canonical payload, keyed to the hotkey inside the record.</li>
+              <li>The question exists in the store you point at, and its frozen chain_id matches the record.</li>
+              <li>The timestamp inside the signed record is inside the commit or reveal window.</li>
+              <li>The submission is not already in the store, and a reveal pairs with its stored commit.</li>
+              <li>Only then is the record appended, with a journal line, to the store you named.</li>
+            </ol>
           </Card>
-          <Card title="It will never do">
-            <ul className="link-list">
-              <li>Ask for a seed, a mnemonic or the coldkey.</li>
-              <li>Sign on a server, or store your receipt.</li>
-              <li>Submit a transaction or call a write API.</li>
-              <li>Load third-party scripts on the signing page.</li>
-            </ul>
+          <Card title="Run it against your own store">
+            <Code
+              label="Commit receipt, then the reveal receipt"
+              blocks={[
+                "taotell miner submit --file taotell-commit-<question>-<id>.json \\\n  --store <path-to-store>",
+                "taotell miner submit --file taotell-reveal-<question>-<id>.json \\\n  --store <path-to-store>",
+              ]}
+            />
+            <p className="small muted">
+              The store is the directory that holds <span className="mono">questions/</span> and{" "}
+              <span className="mono">records/</span> — <span className="mono">data</span> in this
+              repository. The command prints one JSON object: the record id, the submission id, the
+              nonce and the path it wrote. A refusal writes nothing.
+            </p>
           </Card>
         </div>
       </section>
@@ -79,9 +138,9 @@ export default function MinePage() {
         <div className="section__head">
           <h2 id="networks">Two networks, shown separately</h2>
           <span className="section__note">
-            The signed payload uses the question&apos;s <code className="code--inline">chain_id</code>;
-            the subnet only scores it. A single &quot;network&quot; badge would produce invalid
-            signatures, so both hashes are displayed.
+            The signature is bound to the question&apos;s <span className="mono">chain_id</span>; the
+            scoring subnet only decides weight. A single &quot;network&quot; badge would produce
+            invalid signatures.
           </span>
         </div>
         <Table
@@ -92,12 +151,12 @@ export default function MinePage() {
               key: "scoring",
               cells: [
                 "Scoring subnet",
-                `${status.chains.scoring.label}${network.netuid ? ` · NetUID ${network.netuid}` : ""}`,
+                `${scoring.label}${scoring.netuid ? ` · NetUID ${scoring.netuid}` : ""}`,
                 <span className="mono" key="g">
-                  {status.chains.scoring.genesis_hash}
+                  {scoring.genesisHash}
                 </span>,
                 <span className="mono" key="r">
-                  {status.chains.scoring.rpc ?? "—"}
+                  {scoring.rpc ?? "—"}
                 </span>,
               ],
             },
@@ -105,12 +164,12 @@ export default function MinePage() {
               key: "data",
               cells: [
                 "Question data",
-                status.chains.data.label,
+                dataChain.label,
                 <span className="mono" key="g">
-                  {status.chains.data.genesis_hash}
+                  {dataChain.genesisHash}
                 </span>,
                 <span className="mono" key="r">
-                  {status.chains.data.rpc ?? "—"}
+                  {dataChain.rpc ?? "—"}
                 </span>,
               ],
             },
@@ -118,108 +177,43 @@ export default function MinePage() {
         />
       </section>
 
-      <section className="section" aria-labelledby="flow">
-        <div className="section__head">
-          <h2 id="flow">The planned flow</h2>
-        </div>
-        <ol className="steps">
-          <li>
-            <Card title="1 · Connect the extension" meta="no key material leaves it">
-              <p>
-                The page calls the Polkadot.js extension, lists accounts, and asks you to pick a
-                <strong> hotkey</strong>. The coldkey is not requested and is not accepted.
-              </p>
-            </Card>
-          </li>
-          <li>
-            <Card title="2 · Pick a question" meta="window aware">
-              <p>
-                Only questions inside their commit window are selectable. The page states the
-                question&apos;s <span className="mono">chain_id</span> and shows the matching genesis
-                hash next to the signing button.
-              </p>
-            </Card>
-          </li>
-          <li>
-            <Card title="3 · Compose and decode" meta="you see exactly what you sign">
-              <p>
-                Probability, reason and nonce are composed into the canonical record (NFC, sorted
-                keys, integers only). The decoded payload is shown in full before signing.
-              </p>
-            </Card>
-          </li>
-          <li>
-            <Card title="4 · Sign in the extension" meta="sr25519">
-              <p>
-                The extension signs the payload hash. The page verifies the signature against the
-                hotkey and refuses to continue on a mismatch.
-              </p>
-            </Card>
-          </li>
-          <li>
-            <Card title="5 · Export the receipt" meta="required before you continue">
-              <p>
-                You download a receipt file holding the signed record, the{" "}
-                <span className="mono">submission_id</span> and the{" "}
-                <span className="mono">nonce</span>. The reveal flow will only accept that file.
-              </p>
-            </Card>
-          </li>
-          <li>
-            <Card title="6 · Submit with the CLI" meta="ships with the console">
-              <p>
-                You hand the receipt to the CLI —{" "}
-                <code className="code--inline">taotell miner submit --file receipt.json</code> — which
-                stores it and prints where it landed. That command ships with the console, not in
-                this build.
-              </p>
-            </Card>
-          </li>
-        </ol>
-      </section>
-
       <div className="grid grid-2">
-        <Card title="Failures are stated, not smoothed over">
+        <Card title="When the page stops you">
           <ul className="link-list">
-            <li>No extension installed → the page says so and links the CLI path.</li>
-            <li>No account in the extension → nothing to sign, no fallback.</li>
-            <li>Wrong network for the selected question → blocked, with the expected hash.</li>
-            <li>Commit window closed → the question is not selectable.</li>
-            <li>Hotkey not registered as a UID → warning before signing.</li>
-            <li>Zero stake → allowed; it earns no weight, and the page says that.</li>
+            <li>No extension installed → the page says so and points at the CLI path.</li>
+            <li>No account in the extension → nothing to sign, and no fallback signer.</li>
+            <li>
+              Hotkey pinned to the wrong genesis hash → refused, with both hashes and both network
+              names on screen.
+            </li>
+            <li>Commit window closed or not open yet → the payload is a preview only; signing is disabled.</li>
+            <li>Non-sr25519 account → refused, because every record is sr25519.</li>
+            <li>
+              Zero stake is not a blocker: it only means no weight, and the page says that instead of
+              inventing a check.
+            </li>
           </ul>
         </Card>
-        <Card title="Receipts are load-bearing">
-          <p>
-            A commit receipt carries the <span className="mono">submission_id</span> and{" "}
-            <span className="mono">nonce</span>. Lose it and the reveal is impossible: the forecast
-            scores nothing and the next-round cooldown applies. The CLI prints both (plus{" "}
-            <span className="mono">commit_hash</span>) and generates the nonce if you omit it; save
-            the printed values before closing the terminal. The console will require the download
-            before it lets you continue, and it will say so in place rather than in a tooltip.
-          </p>
+        <Card title="What this page cannot do">
+          <ul className="link-list">
+            <li>It cannot sign on a server, hold a key, or store your receipt.</li>
+            <li>It cannot submit a transaction or call a write API: the CLI is the writer.</li>
+            <li>It cannot replace an earlier commit: a browser receipt is version 1.</li>
+            <li>It cannot load a third-party script, set a cookie or use localStorage on this page.</li>
+          </ul>
           <p className="small muted">
-            Re-commits are versioned. A new commit before the close replaces the earlier one; the
-            latest pre-close version is scored. Warnings appear after the close, never as a block on
-            a legitimate re-commit.
+            Need the command line instead? The <Link href="/docs/quickstart">quickstart</Link> goes
+            from install to a revealed forecast, and{" "}
+            <Link href="/docs/cli">the CLI reference</Link> lists every flag.
           </p>
         </Card>
       </div>
 
-      <Card title="Today&apos;s equivalent, in the CLI">
-        <Code
-          label="Commit, then reveal with the receipt values"
-          blocks={[
-            'uv run taotell miner commit --question <question-id> \\\n  --wallet-name <wallet-name> --hotkey miner \\\n  --probability-bp 7200 --reason "<one sentence>"',
-            'uv run taotell miner reveal --question <question-id> \\\n  --wallet-name <wallet-name> --hotkey miner \\\n  --submission-id <submission-id> --probability-bp 7200 \\\n  --reason "<same reason>" --nonce <printed-nonce>',
-          ]}
-        />
-        <p>
-          <Link href="/docs/quickstart">Full quickstart</Link> · testnet{" "}
-          {network.network ?? "Bittensor testnet"} · NetUID {network.netuid ?? "—"} · genesis{" "}
-          {shortHash(status.chains.scoring.genesis_hash)}
-        </p>
-      </Card>
+      <p className="small muted">
+        Console built from the same encoder as the mechanism, pinned by shared fixtures:{" "}
+        {shortHash(status.chains.data.genesis_hash)} is the question domain,{" "}
+        {shortHash(status.chains.scoring.genesis_hash)} is the scoring subnet.
+      </p>
     </div>
   );
 }

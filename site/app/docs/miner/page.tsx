@@ -243,11 +243,13 @@ export default function MinerDocsPage() {
           <h2 id="honest">What the miner path does not have yet</h2>
         </div>
         <div className="grid grid-2">
-          <Card title="Browser signing" meta="not live">
+          <Card title="Browser signing" meta="hotkey only">
             <p>
-              The console at <Link href="/mine">/mine</Link> describes the intended surface — hotkey
-              only, decoded payload shown, signed receipt exported — but it does not sign or submit
-              in this build. The CLI is the working path.
+              The console at <Link href="/mine">/mine</Link> builds the canonical record in the page,
+              shows the decoded payload, has the Polkadot.js extension sign it with the hotkey, and
+              exports a receipt that <span className="mono">taotell miner submit</span> verifies
+              before it writes. The coldkey never enters the page. One limit stays: a browser commit
+              is version 1, so a re-commit is a CLI job.
             </p>
           </Card>
           <Card title="A forecast transaction" meta="none in v1">

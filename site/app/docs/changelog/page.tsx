@@ -24,6 +24,15 @@ type Entry = {
 
 const ENTRIES: Entry[] = [
   {
+    date: "2026-12-07",
+    shown: "7 Dec 2026",
+    version: "Miner console · receipts",
+    change:
+      "/mine signs a Commit or Reveal record with the hotkey in the Polkadot.js extension, shows the decoded payload and its exact canonical bytes before signing, and exports a receipt carrying submission_id and nonce. `taotell miner submit --file <receipt> --store <path>` re-verifies the sr25519 signature, the record id, the question's frozen chain_id, the commit/reveal window and duplicates before appending; shared canonical fixtures pin the browser encoder to the Python one. A browser commit is version 1, so a re-commit stays a CLI job.",
+    source:
+      "src/taotell/mechanism/submit.py, site/lib/canonical.ts, site/components/mine-console.tsx, tests/fixtures/canonical/",
+  },
+  {
     date: "2026-12-06",
     shown: "6 Dec 2026",
     version: "Contract v2",

@@ -226,9 +226,9 @@ export default function DocsOverviewPage() {
 
       <Callout tone="plain" title="Not claimed here">
         <p>
-          The subnet is not on mainnet, the browser signing console is not live, the API is
-          GET-only, and the v1 mechanism has no collusion discount. Each gap is stated on the page
-          where a reader would look for it, and in <Link href="/security">Security and limits</Link>.
+          The subnet is not on mainnet, the API is GET-only, and the v1 mechanism has no collusion
+          discount. Each gap is stated on the page where a reader would look for it, and in{" "}
+          <Link href="/security">Security and limits</Link>.
         </p>
       </Callout>
 

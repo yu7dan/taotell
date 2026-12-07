@@ -1,0 +1,15 @@
+{
+  "canonical_json": "{\"miner_hotkey\":\"5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY\",\"nested\":{\"emoji\":\"🎯\",\"å\":\"Å\"},\"note\":\"été is written decomposed on purpose\",\"reason\":\"café au lait · 4 % 📈 · Ω ≈ 0.72\"}",
+  "name": "unicode-nfc",
+  "note": "NFD input is hashed as NFC; emoji and combining marks must survive encoding.",
+  "sha256": "sha256:8aa333e951f1ba0f4c2e68f6209d036d82939d86980a3c880815fe4867bc9824",
+  "value": {
+    "miner_hotkey": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+    "nested": {
+      "å": "Å",
+      "emoji": "🎯"
+    },
+    "note": "été is written decomposed on purpose",
+    "reason": "café au lait · 4 % 📈 · Ω ≈ 0.72"
+  }
+}

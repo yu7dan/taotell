@@ -188,6 +188,35 @@ if (failures.length === 0) {
     }
   }
 
+  // --- the signing console tells the truth about itself ------------------
+  const minePage = pagePath("/mine");
+  if (!minePage) fail("no /mine page");
+  else {
+    const html = fs.readFileSync(minePage, "utf8");
+    if (!html.includes('data-surface="signing"')) {
+      fail("/mine does not declare data-surface=\"signing\"");
+    }
+    const signable = rows.filter((row) => row.network.signable && row.network.chain_id).length;
+    const attr = html.match(/data-signable="(\d+)"/);
+    if (!attr) fail("/mine has no data-signable attribute");
+    else if (Number(attr[1]) !== signable) {
+      fail(`/mine says ${attr[1]} signable questions, JSON has ${signable}`);
+    }
+    if (!html.includes("taotell miner submit --file")) {
+      fail("/mine does not print the `taotell miner submit --file` command");
+    }
+    if (!html.includes("submission_id") || !html.includes("nonce")) {
+      fail("/mine does not warn about the submission id and nonce it exports");
+    }
+    const mineText = visibleText(html);
+    if (/coming next|not live in this build/i.test(mineText)) {
+      fail("/mine still describes the console as not live");
+    }
+    if (!/Polkadot\.js/.test(mineText) || !/[Hh]otkey/.test(mineText)) {
+      fail("/mine does not name the extension and the hotkey");
+    }
+  }
+
   // --- per-page rules: one <h1>, no third-party scripts, no dead links ---
   const pages = walk(outDir, ".html");
   const internalTargets = new Set();

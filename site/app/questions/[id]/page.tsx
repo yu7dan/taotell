@@ -195,7 +195,7 @@ export default async function QuestionPage({ params }: { params: Promise<Params>
         )}
       </Card>
 
-      <Card title="Submit a forecast" meta="CLI today · browser signing coming next">
+      <Card title="Submit a forecast" meta="CLI, or the browser console">
         <p>{detail.miner_entry.note}</p>
         <Code
           label="Commit before the window closes"
@@ -207,8 +207,8 @@ export default async function QuestionPage({ params }: { params: Promise<Params>
           <p>
             The commit prints a <span className="mono">submission_id</span> and a{" "}
             <span className="mono">nonce</span>. Without both, the reveal is impossible and the
-            miner sits out the next-round cooldown. The browser console (coming next) will export
-            exactly that receipt, and the CLI path prints it today.
+            miner sits out the next-round cooldown. The browser console exports exactly that
+            receipt, and the CLI path prints it today.
           </p>
         </Callout>
         <p className="small muted">
@@ -216,7 +216,8 @@ export default async function QuestionPage({ params }: { params: Promise<Params>
           <code className="code--inline">{status.verify.record_store}</code>
         </p>
         <p>
-          <Link href="/docs/quickstart">Full quickstart: install, fund, register, commit</Link>
+          <Link href="/docs/quickstart">Full quickstart: install, fund, register, commit</Link>{" "}
+          · <Link href="/mine">sign in the browser instead</Link>
         </p>
       </Card>
 

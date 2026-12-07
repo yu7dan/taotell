@@ -1,0 +1,35 @@
+{
+  "builder": {
+    "anchor": "validator_log",
+    "chainId": "mainnet",
+    "createdAt": "2026-12-05T22:10:00Z",
+    "minerHotkey": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+    "nonce": "9f2c000000000000000000000000000000000000000000000000000000000000",
+    "probabilityBp": 7200,
+    "questionId": "sn64-uids-250-20261205",
+    "reason": "netuid 64 \"growth\" looks steady — 250 UIDs at block 9,658,889",
+    "replacesId": null,
+    "submissionId": "1b4e28ba2f3d46c8a07e5b93d61c0f4a",
+    "txHash": null,
+    "version": 1
+  },
+  "canonical_json": "{\"anchor\":\"validator_log\",\"chain_id\":\"mainnet\",\"commit\":\"sha256:149abcbf31413ca2ac80a4d9e6f94894a592b821af6e23ac15735e99785931bf\",\"created_at\":\"2026-12-05T22:10:00Z\",\"id\":\"sha256:fbcfee01f0c79c1ed90656ead71af5f7b277320866c452c75d3f131785a34288\",\"miner_hotkey\":\"5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY\",\"question_id\":\"sn64-uids-250-20261205\",\"replaces_id\":null,\"schema\":2,\"submission_id\":\"1b4e28ba2f3d46c8a07e5b93d61c0f4a\",\"tx_hash\":null,\"type\":\"commit\",\"version\":1}",
+  "name": "commit-record-body",
+  "note": "Signed body of a contract v2 commit record (id included, signature excluded).",
+  "sha256": "sha256:f0381a2ec4ccfe981e22ce4c7b4b631af3b810e67ecb7b68637a0823e38353f9",
+  "value": {
+    "anchor": "validator_log",
+    "chain_id": "mainnet",
+    "commit": "sha256:149abcbf31413ca2ac80a4d9e6f94894a592b821af6e23ac15735e99785931bf",
+    "created_at": "2026-12-05T22:10:00Z",
+    "id": "sha256:fbcfee01f0c79c1ed90656ead71af5f7b277320866c452c75d3f131785a34288",
+    "miner_hotkey": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+    "question_id": "sn64-uids-250-20261205",
+    "replaces_id": null,
+    "schema": 2,
+    "submission_id": "1b4e28ba2f3d46c8a07e5b93d61c0f4a",
+    "tx_hash": null,
+    "type": "commit",
+    "version": 1
+  }
+}

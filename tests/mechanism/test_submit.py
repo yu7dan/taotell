@@ -1,0 +1,432 @@
+"""``taotell miner submit``: the console receipt must verify or be refused.
+
+The receipts here are built the way ``/mine`` builds them — a plain body dict,
+``id = sha256(canonical(body))``, an sr25519 signature over the body with the id
+included, then the envelope — not by calling ``build_commit``/``build_reveal``.
+That keeps the CLI honest: it accepts an independently built record or nothing.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+
+import pytest
+from helpers import CLOSE_NOW, MINER_A, MINER_B, OPEN_NOW
+
+from taotell.mechanism import submit as submit_module
+from taotell.mechanism.store import Store
+from taotell.mechanism.submit import ReceiptError, submit_receipt
+from taotell.subnet.canonical import digest, parse_utc
+from taotell.subnet.protocol import build_commit, commit_hash, sign_body
+
+QUESTION = {
+    "id": "sn64-uids-250-20261205",
+    "schema": 2,
+    "title": "Will netuid 64 still have at least 250 registered UIDs?",
+    "category": "subnet-growth",
+    "opens_at": "2026-12-05T21:00:00Z",
+    "closes_at": "2026-12-05T22:40:00Z",
+    "reveal_ends_at": "2026-12-05T22:44:00Z",
+    "resolves_at": "2026-12-05T22:48:00Z",
+    "resolution_source": {
+        "kind": "chain",
+        "chain_id": "mainnet",
+        "pallet": "SubtensorModule",
+        "item": "SubnetworkN",
+        "netuid": 64,
+    },
+    "resolution_anchor": {
+        "kind": "block_time",
+        "chain_id": "mainnet",
+        "at": "2026-12-05T22:48:00Z",
+        "selection": "first_block_at_or_after",
+    },
+    "resolution_rule": {"kind": "threshold", "unit": "uids", "op": ">=", "threshold": 250},
+    "void_conditions": [
+        {"kind": "netuid_missing", "netuid": 64, "at": "anchor"},
+        {"kind": "storage_item_missing", "item": "SubnetworkN", "netuid": 64, "at": "anchor"},
+    ],
+    "status": "draft",
+}
+NONCE = "9f2c" + "0" * 60
+SUBMISSION_ID = "1b4e28ba2f3d46c8a07e5b93d61c0f4a"
+PROBABILITY_BP = 7200
+REASON = "chain growth looks steady"
+NETWORK = {
+    "question_chain_id": "mainnet",
+    "question_genesis_hash": "0x2f0555cc76fc2840a25a6ea3b9637146806f1f44b090c175ffde2a7e5ab36c03",
+    "question_label": "Bittensor mainnet (finney)",
+    "scoring_chain_id": "test",
+    "scoring_netuid": 674,
+    "scoring_genesis_hash": "0x8f9cf856bf558a14440e75569c9e58594757048d7b3a84b5d25f6bd978263105",
+}
+
+
+def commit_body(
+    *,
+    hotkey: str = MINER_A.ss58_address,
+    chain_id: str = "mainnet",
+    question_id: str = QUESTION["id"],
+    nonce: str = NONCE,
+    submission_id: str = SUBMISSION_ID,
+    created_at: str = OPEN_NOW,
+    probability_bp: int = PROBABILITY_BP,
+    reason: str = REASON,
+) -> dict:
+    """The commit body the browser composes, before ``id`` and ``signature``."""
+    return {
+        "type": "commit",
+        "schema": 2,
+        "question_id": question_id,
+        "submission_id": submission_id,
+        "version": 1,
+        "replaces_id": None,
+        "miner_hotkey": hotkey,
+        "commit": commit_hash(
+            chain_id=chain_id,
+            question_id=question_id,
+            miner_hotkey=hotkey,
+            probability_bp=probability_bp,
+            reason=reason,
+            nonce=nonce,
+        ),
+        "chain_id": chain_id,
+        "tx_hash": None,
+        "anchor": "validator_log",
+        "created_at": created_at,
+    }
+
+
+def reveal_body(
+    *,
+    hotkey: str = MINER_A.ss58_address,
+    question_id: str = QUESTION["id"],
+    submission_id: str = SUBMISSION_ID,
+    nonce: str = NONCE,
+    created_at: str = CLOSE_NOW,
+    probability_bp: int = PROBABILITY_BP,
+    reason: str = REASON,
+) -> dict:
+    return {
+        "type": "reveal",
+        "schema": 2,
+        "question_id": question_id,
+        "submission_id": submission_id,
+        "miner_hotkey": hotkey,
+        "probability_bp": probability_bp,
+        "reason": reason,
+        "nonce": nonce,
+        "created_at": created_at,
+    }
+
+
+def preimage_for(body: dict, *, nonce: str = NONCE, probability_bp: int = PROBABILITY_BP, reason: str = REASON) -> dict:
+    return {
+        "domain": "taotell.commit.v2",
+        "chain_id": body["chain_id"],
+        "question_id": body["question_id"],
+        "miner_hotkey": body["miner_hotkey"],
+        "probability_bp": probability_bp,
+        "reason": reason,
+        "nonce": nonce,
+    }
+
+
+def seal(body: dict, keypair=MINER_A) -> dict:
+    """Seal exactly like the browser: id first, signature over body + id."""
+    sealed = {**body, "id": digest(body)}
+    return {**sealed, "signature": sign_body(sealed, keypair)}
+
+
+def receipt_for(body: dict, keypair=MINER_A, *, network: dict | None = None, preimage: dict | None = None) -> dict:
+    record = seal(body, keypair)
+    receipt = {
+        "kind": submit_module.RECEIPT_KIND,
+        "schema": 1,
+        "receipt_id": digest(record),
+        "network": copy.deepcopy(NETWORK if network is None else network),
+        "record": record,
+    }
+    if body["type"] == "commit":
+        receipt["preimage"] = preimage or preimage_for(body)
+    return receipt
+
+
+@pytest.fixture()
+def store(tmp_path: Path) -> Store:
+    store = Store.open(tmp_path / "store")
+    store.save_question(QUESTION)
+    return store
+
+
+def write(tmp_path: Path, receipt: dict, name: str = "receipt.json") -> Path:
+    path = tmp_path / name
+    path.write_text(json.dumps(receipt, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return path
+
+
+# --- the happy path -------------------------------------------------------
+
+
+def test_valid_commit_is_appended(store: Store):
+    receipt = receipt_for(commit_body())
+    summary = submit_receipt(store, receipt)
+    assert summary["type"] == "commit"
+    assert summary["record_id"] == receipt["record"]["id"]
+    assert summary["submission_id"] == SUBMISSION_ID
+    assert summary["nonce"] == NONCE
+    assert summary["commit"] == receipt["record"]["commit"]
+    assert Path(summary["path"]).is_file()
+    stored = store.records.read(QUESTION["id"], receipt["record"]["id"])
+    assert stored == receipt["record"]
+    journal = store.records.verify()
+    assert journal["ok"], journal["problems"]
+    events = [json.loads(line) for line in store.events_path().read_text().splitlines()]
+    assert events[-1]["event"] == "commit"
+    assert events[-1]["data"]["via"] == "console_receipt"
+
+
+def test_valid_commit_and_reveal_pair(store: Store):
+    commit = receipt_for(commit_body())
+    submit_receipt(store, commit)
+    reveal = receipt_for(reveal_body(), preimage=None)
+    summary = submit_receipt(store, reveal)
+    assert summary["type"] == "reveal"
+    assert summary["commit_id"] == commit["record"]["id"]
+    from taotell.mechanism.submission import revealed_submissions
+
+    revealed = revealed_submissions(store, QUESTION)
+    assert [item["commit"]["id"] for item in revealed] == [commit["record"]["id"]]
+    assert [item["reveal"]["id"] for item in revealed] == [reveal["record"]["id"]]
+
+
+def test_commit_matches_the_mechanism_record_shape(store: Store):
+    """The browser body must equal the mechanism's own record body, field for field."""
+    receipt = receipt_for(commit_body())
+    mechanism = build_commit(
+        question={**QUESTION, "chain_id": "mainnet"},
+        miner_hotkey=MINER_A.ss58_address,
+        probability_bp=PROBABILITY_BP,
+        reason=REASON,
+        nonce=NONCE,
+        created_at=parse_utc(OPEN_NOW),
+        version=1,
+        replaces_id=None,
+        submission_id=SUBMISSION_ID,
+        keypair=MINER_A,
+    )
+    browser = {key: value for key, value in receipt["record"].items() if key != "signature"}
+    reference = {key: value for key, value in mechanism.items() if key != "signature"}
+    assert browser == reference
+
+
+# --- refusals -------------------------------------------------------------
+
+
+def test_wrong_hotkey_signature_is_refused(store: Store):
+    body = commit_body()
+    record = seal(body, MINER_B)
+    receipt = {
+        "kind": submit_module.RECEIPT_KIND,
+        "schema": 1,
+        "receipt_id": digest(record),
+        "network": copy.deepcopy(NETWORK),
+        "record": record,
+        "preimage": preimage_for(body),
+    }
+    with pytest.raises(ReceiptError) as caught:
+        submit_receipt(store, receipt)
+    assert caught.value.code == "wrong_hotkey"
+    assert store.records.records(QUESTION["id"]) == []
+
+
+def test_tampered_signature_is_refused(store: Store):
+    receipt = receipt_for(commit_body())
+    signature = receipt["record"]["signature"]["signature_hex"]
+    flipped = "0x" + ("0" if signature[2] != "0" else "1") + signature[3:]
+    receipt["record"]["signature"]["signature_hex"] = flipped
+    receipt["receipt_id"] = digest(receipt["record"])
+    with pytest.raises(ReceiptError) as caught:
+        submit_receipt(store, receipt)
+    assert caught.value.code == "bad_signature"
+    assert store.records.records(QUESTION["id"]) == []
+
+
+def test_edited_body_is_refused_before_the_signature(store: Store):
+    receipt = receipt_for(commit_body())
+    receipt["record"]["reason_free_note"] = "extra"
+    with pytest.raises(ReceiptError) as caught:
+        submit_receipt(store, receipt)
+    assert caught.value.code == "invalid_receipt"
+    assert "unexpected fields" in caught.value.message
+
+
+def test_wrong_chain_domain_is_refused(store: Store):
+    receipt = receipt_for(commit_body(chain_id="test"))
+    with pytest.raises(ReceiptError) as caught:
+        submit_receipt(store, receipt)
+    assert caught.value.code == "wrong_chain_domain"
+    assert "frozen question" in caught.value.message
+    assert store.records.records(QUESTION["id"]) == []
+
+
+def test_receipt_network_block_must_match_the_question(store: Store):
+    network = {**NETWORK, "question_chain_id": "test"}
+    receipt = receipt_for(commit_body(), network=network)
+    with pytest.raises(ReceiptError) as caught:
+        submit_receipt(store, receipt)
+    assert caught.value.code == "wrong_chain_domain"
+
+
+def test_commit_before_open_and_after_close_are_refused(store: Store):
+    early = receipt_for(commit_body(created_at="2026-12-05T20:59:59Z"))
+    with pytest.raises(ReceiptError) as caught:
+        submit_receipt(store, early)
+    assert caught.value.code == "question_not_open"
+
+    late = receipt_for(commit_body(created_at="2026-12-05T22:40:00Z"))
+    with pytest.raises(ReceiptError) as caught:
+        submit_receipt(store, late)
+    assert caught.value.code == "question_closed"
+    assert "device clock" not in caught.value.message  # the clock hint lives in the CLI
+    assert store.records.records(QUESTION["id"]) == []
+
+
+def test_reveal_window_is_enforced(store: Store):
+    submit_receipt(store, receipt_for(commit_body()))
+    before = receipt_for(reveal_body(created_at="2026-12-05T22:31:00Z"))
+    with pytest.raises(ReceiptError) as caught:
+        submit_receipt(store, before)
+    assert caught.value.code == "reveal_not_open"
+
+    after = receipt_for(reveal_body(created_at="2026-12-05T22:44:00Z"))
+    with pytest.raises(ReceiptError) as caught:
+        submit_receipt(store, after)
+    assert caught.value.code == "reveal_closed"
+    assert [r["type"] for r in store.records.records(QUESTION["id"])] == ["commit"]
+
+
+def test_duplicate_commit_is_refused(store: Store):
+    receipt = receipt_for(commit_body())
+    submit_receipt(store, receipt)
+    with pytest.raises(ReceiptError) as caught:
+        submit_receipt(store, copy.deepcopy(receipt))
+    assert caught.value.code == "duplicate"
+    assert len(store.records.records(QUESTION["id"])) == 1
+
+
+def test_duplicate_reveal_is_refused(store: Store):
+    submit_receipt(store, receipt_for(commit_body()))
+    reveal = receipt_for(reveal_body())
+    submit_receipt(store, reveal)
+    with pytest.raises(ReceiptError) as caught:
+        submit_receipt(store, copy.deepcopy(reveal))
+    assert caught.value.code == "duplicate"
+
+
+def test_second_console_commit_needs_the_cli(store: Store):
+    submit_receipt(store, receipt_for(commit_body()))
+    replacement_nonce = "1" * 64
+    body = commit_body(
+        submission_id="ffffffffffffffffffffffffffffffff",
+        nonce=replacement_nonce,
+        created_at="2026-12-05T22:20:00Z",
+    )
+    other = receipt_for(body, preimage=preimage_for(body, nonce=replacement_nonce))
+    with pytest.raises(ReceiptError) as caught:
+        submit_receipt(store, other)
+    assert caught.value.code == "duplicate"
+    assert "taotell miner commit" in caught.value.message
+
+
+def test_reveal_without_commit_is_refused(store: Store):
+    with pytest.raises(ReceiptError) as caught:
+        submit_receipt(store, receipt_for(reveal_body()))
+    assert caught.value.code == "no_commit"
+
+
+def test_reveal_with_a_different_probability_is_refused(store: Store):
+    submit_receipt(store, receipt_for(commit_body()))
+    mismatched = receipt_for(reveal_body(probability_bp=7000))
+    with pytest.raises(ReceiptError) as caught:
+        submit_receipt(store, mismatched)
+    assert caught.value.code == "reveal_mismatch"
+
+
+def test_edited_preimage_is_refused(store: Store):
+    body = commit_body()
+    preimage = preimage_for(body)
+    preimage["nonce"] = "0" * 64
+    receipt = receipt_for(body, preimage=preimage)
+    with pytest.raises(ReceiptError) as caught:
+        submit_receipt(store, receipt)
+    assert caught.value.code == "preimage_mismatch"
+    assert store.records.records(QUESTION["id"]) == []
+
+
+def test_unknown_question_is_refused(store: Store):
+    receipt = receipt_for(commit_body(question_id="not-a-question-in-this-store"))
+    with pytest.raises(ReceiptError) as caught:
+        submit_receipt(store, receipt)
+    assert caught.value.code == "unknown_question"
+
+
+def test_receipt_from_another_kind_is_refused(store: Store):
+    receipt = receipt_for(commit_body())
+    receipt["kind"] = "taotell.receipt.v0"
+    with pytest.raises(ReceiptError) as caught:
+        submit_receipt(store, receipt)
+    assert caught.value.code == "invalid_receipt"
+
+
+# --- the CLI surface ------------------------------------------------------
+
+
+def _run_mechanism(capsys, argv):
+    from taotell.mechanism.cli import main
+
+    code = main(argv)
+    captured = capsys.readouterr()
+    return code, json.loads(captured.out)
+
+
+def test_cli_submit_writes_to_store_flag(tmp_path: Path, capsys, store: Store):
+    path = write(tmp_path, receipt_for(commit_body()))
+    target = tmp_path / "scratch-store"
+    Store.open(target).save_question(QUESTION)
+    code, out = _run_mechanism(
+        capsys, ["--data", str(tmp_path / "unused"), "submit", "--file", str(path), "--store", str(target)]
+    )
+    assert code == 0, out
+    assert out["ok"] is True
+    assert out["submitted"]["store"] == str(target)
+    assert (target / "records" / QUESTION["id"]).is_dir()
+    assert not (tmp_path / "unused" / "questions").exists()
+
+    code, out = _run_mechanism(capsys, ["--data", str(target), "submit", "--file", str(path)])
+    assert code != 0
+    assert out["ok"] is False
+    assert "already in the store" in out["error"]
+
+
+def test_product_cli_routes_miner_submit(tmp_path: Path, capsys):
+    from taotell.cli import main as product_main
+
+    path = write(tmp_path, receipt_for(commit_body()))
+    store_dir = tmp_path / "product-store"
+    Store.open(store_dir).save_question(QUESTION)
+    code = product_main(["miner", "submit", "--file", str(path), "--store", str(store_dir)])
+    captured = json.loads(capsys.readouterr().out)
+    assert code == 0, captured
+    assert captured["submitted"]["question_id"] == QUESTION["id"]
+
+
+def test_cli_reports_a_bad_receipt_as_json(tmp_path: Path, capsys):
+    path = tmp_path / "broken.json"
+    path.write_text("{not json", encoding="utf-8")
+    code, out = _run_mechanism(capsys, ["--data", str(tmp_path / "s"), "submit", "--file", str(path)])
+    assert code == 2
+    assert out["ok"] is False
+    assert "not JSON" in out["error"]
