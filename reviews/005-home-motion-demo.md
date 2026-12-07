@@ -20,7 +20,7 @@ end states). Scene names: `start`, `record`, `commit`, `reveal`, `score`,
 
 | File | Role |
 | --- | --- |
-| `site/app/page.tsx` | server component: picks the first Wave 1 question, derives the four frozen lines, hashes the payload, reads the counts and the pre-open event, renders the ledger |
+| `site/app/page.tsx` | server component: picks the Wave 1 emission-sum question, derives the four frozen lines and the close/resolve foot, hashes the payload, reads the counts and the pre-open event, renders the ledger |
 | `site/components/home-ledger.tsx` | the one client component: markup + a single effect (refs, geometry cache, `render()` per frame, controls, reduced-motion, sound) |
 | `site/components/home-ledger.module.css` | the page's stylesheet, CSS Modules, tokens prefixed `--l-` |
 | `site/README.md` | route table + a short "The home page" section |
@@ -35,11 +35,16 @@ build stamp.
 
 ## What is real, what is labelled sample
 
-- **Question card (scene 01)**: first Wave 1 row of `build/questions.json`,
-  `btcusdt-close-45000-20261225`. Source, threshold and window are derived from
-  the question's `resolution_source` and `resolution_rule`, not typed by hand:
-  `Gate.io · BTC/USDT · 1D closed candle`, `close ≥ 45,000.00 USDT`,
-  `2026-12-24 00:00–23:59 UTC`.
+- **Question card (scene 01)**: the Wave 1 emission-sum question,
+  `sn22-emission-295-20261224`. Everything on the card is derived from that
+  question's own fields, never typed:
+  - source `SubtensorModule.Emission · netuid 22` (the exporter's `network.source`)
+  - threshold `emission sum ≥ 295.00 TAO` (the rule's `295000000000 rao` ÷ 1e9)
+  - window `2026-12-17 00:00 → 2026-12-23 12:00 UTC` (`opens_at` → `closes_at`)
+  - foot `closes 2026-12-23 12:00Z` / `resolves 2026-12-24 00:00Z`
+  - the title's trailing ` at 2026-12-24T00:00:00Z?` is lifted out of the
+    sentence (the resolve instant is already in the foot) so the card never
+    repeats a raw ISO string.
 - **Record lines (scenes 02, 03)** are the same four values, so the claim scene
   cuts the real question into its frozen fields.
 - **Payload hash (scenes 03, 04)**: sha-256 of the payload JSON the card shows
@@ -47,8 +52,8 @@ build stamp.
   `resolution_rule`), computed at build time. The committed hash and the
   revealed front face are the same value.
 - **First-screen numbers**: `20` questions, `0` settled, testnet `674`, and the
-  pre-open line `Wave 1 opens 17 Dec 2026, 00:00 UTC · 10 questions` — all from
-  `status.json`.
+  one-line pre-open line `Pre-open · Wave 1 opens 17 Dec 2026 · 10 questions` —
+  all from `status.json`.
 - **72%, Brier 0.0784, Brier 0.0676** stay, labelled `· sample` exactly as in
   the prototype. The store holds 0 forecasts and 0 settlements, so there is no
   real score to show yet.
@@ -68,21 +73,23 @@ screen and paints the finished frame (full hash, stamps, 72 %, 0.0676).
 
 ## Deliberate differences from the prototype
 
-1. **Top bar**: `motion prototype, not final` is gone. It now reads
-   `TaoTell — testnet · NetUID 674`, with the pre-open line and three quiet
-   links (`Board`, `Docs`, `GitHub`) on the right. Below 760 px the pre-open
-   line moves to the hero so the bar stays one row.
+1. **Top bar**: `motion prototype, not final` is gone. It reads
+   `TaoTell — testnet · NetUID 674` on the left and three quiet links (`Board`,
+   `Docs`, `GitHub`) on the right, 30 px apart. The pre-open line lives on the
+   first screen under the stats band as one short line, so the bar never holds
+   two competing groups.
 2. **Stats band** on the first screen (questions / settled / testnet NetUID) —
    requested; the demo has no numbers band.
 3. **The shared header and footer step aside** on `/` so the demo's top bar is
    the only chrome. The site's build stamp convention moves into the closing
    frame (`… build <status.generated_at>`), which is what `check-build` asserts.
 4. **Hero card foot**: `0x7f3a…c19d / payload sealed` became
-   `closes 2026-12-23 12:00Z / 0 forecasts` — the real question is pre-open, so
-   claiming a sealed payload there would be false. A quiet
+   `closes 2026-12-23 12:00Z / resolves 2026-12-24 00:00Z` — the real question is
+   pre-open, so claiming a sealed payload there would be false, and the two
+   instants audit the window line above them. A quiet
    `Read the question record →` links to `/questions/<id>`.
-5. **Claim text** now argues about the real threshold (45k) instead of the
-   demo's 100k, so scenes 02–04 describe the same question as scene 01.
+5. **Claim text** now argues about the real threshold, so scenes 02–04 describe
+   the same question as scene 01.
 6. **Commit scene** carries one small note: the store holds no committed
    forecast yet and the hash is sha-256 of the lines on the card. Hidden below
    760 px (it would push the card out of the pinned frame); the closing frame
@@ -123,18 +130,50 @@ screen and paints the finished frame (full hash, stamps, 72 %, 0.0676).
    it goes in behind the content.
 2. **Sound.** Confirm the two clicks and the "Sound" label are the right
    treatment; the demo only documented Replay / Reduced motion.
-3. **761–980 px.** The bar falls to two rows there (60 px) because the pre-open
-   sentence and the links do not share a line. It clears the stage padding, but
-   it is the tightest layout in the range. Shortening the sentence to
-   `Wave 1 opens 17 Dec · 10 questions` would hold it to one row.
-4. **Short phones (390×667).** Nothing clips, but the fixed controls overlay
+3. **Short phones (390×667).** Nothing clips, but the fixed controls overlay
    the last lines of the hero / commit scenes. The demo has the same edge; if
    it matters, raise the stage's bottom padding under `max-height: 700px`.
-5. **Scene 03 is the one honest fiction.** It animates a COMMITTED stamp for a
+4. **Scene 03 is the one honest fiction.** It animates a COMMITTED stamp for a
    question that is still pre-open. The desktop note says so; if you want the
    stamp to read something weaker (`Prepared`, `Illustration`), that is a copy
    change, not a layout change.
-6. **Mid-transition frames** still show two half-scenes and a band of paper, by
+5. **Mid-transition frames** still show two half-scenes and a band of paper, by
    design (prototype's known rough edge). In motion it reads as a page slide.
-7. **Hero card link.** `Read the question record →` is an addition for real
+6. **Hero card link.** `Read the question record →` is an addition for real
    navigation; it is the only element in the card that is not in the 底稿.
+
+## Revision — owner review round
+
+Five items from the screenshot review, all fixed and re-shot:
+
+1. **Year / formatting.** No `20026` string exists in the build (`grep` of
+   `build/`, `site/out/` and the live DOM is empty); what the card showed was the
+   exported title's raw `2026-12-24T00:00:00Z` clause wrapping across lines. That
+   clause is now lifted out of the card sentence and the instant appears only in
+   the formatted rows, so no raw ISO string survives anywhere on the card. Every
+   instant is formatted by one helper (`2026-12-23 12:00` / `2026-12-23 12:00Z`).
+2. **Self-contradicting card.** The card is now `sn22-emission-295-20261224`
+   (the emission-sum question the owner named; the exporter calls netuid 22
+   "Desearch"). Window `2026-12-17 00:00 → 2026-12-23 12:00 UTC`, close
+   `2026-12-23 12:00Z`, resolve `2026-12-24 00:00Z` — all three read from the
+   question's `opens_at` / `closes_at` / `resolves_at`, none typed. The old
+   exchange question is gone because its title named a candle open *after* its
+   close, which read as a contradiction.
+3. **Control cluster.** The buttons were 16 px boxes, not the demo's 10 px text:
+   the scoped reset `.ledger button { font: inherit }` out-specified `.ctl` and
+   `.btn` and reset their font shorthand. The resets are now `:where()` (zero
+   specificity), so `REPLAY / SOUND / REDUCED MOTION` render at the prototype's
+   size (≈26 px tall) and the closing-frame buttons are demo-sized too.
+4. **Grid weight.** The lines were the prototype's 7.5 % black (measured:
+   identical pixels in both screenshots, 230 vs paper 250). Lowered to 4.5 %
+   per the feedback, which is deliberately lighter than the 底稿 — the grid now
+   sits at "barely there".
+5. **Top bar crowding.** The pre-open sentence left the bar; the bar is status
+   left / links right with 30 px gaps, one row from 360 to 1440. The pre-open
+   line is now a single short line under the stats band at every width.
+
+Re-verified after the changes: `npm run typecheck`, `npm test` (43 pages,
+links/h1/jargon + 28 unit tests), no horizontal overflow at 360–1440, all six
+scenes reachable by scroll and arrows, no console errors, no scene clipped at
+1280×800/720/650 or 390×844/740/667, and the card's text checked against the
+question JSON (opens/closes/resolves match).

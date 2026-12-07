@@ -41,7 +41,7 @@ deploy serves, and it uses the same `GET /health` envelope as `taotell serve`
 
 | Route | Source | Data |
 | --- | --- | --- |
-| `/` | `app/page.tsx` + `components/home-ledger.tsx` | `status.json`, `questions.json` (the first Wave 1 question), `questions/<id>.json` |
+| `/` | `app/page.tsx` + `components/home-ledger.tsx` | `status.json`, `questions.json` (the Wave 1 emission-sum question), `questions/<id>.json` |
 | `/board` | `app/board/page.tsx` + client filter | `questions.json` |
 | `/questions/[id]` | `app/questions/[id]/page.tsx` | `questions/<id>.json` |
 | `/track-record` | `app/track-record/page.tsx` | `scores.json` |
@@ -64,7 +64,10 @@ missing page metadata, a second `<h1>`, or milestone jargon in page copy.
 `/` is the ledger: six scroll scenes (start, record, commit, reveal, score,
 board) on one sticky stage, driven by scroll position. The question card, the
 record lines, the payload hash and the first-screen numbers all come from the
-same build JSON as the board; only the 72% and 0.0676 are labelled samples.
+same build JSON as the board; only the 72% and 0.0676 are labelled samples. The
+card's window, close and resolve lines are all computed from that one question's
+`opens_at`, `closes_at` and `resolves_at` — the card carries no hand-written
+instants.
 
 - `components/home-ledger.tsx` is the one client component: a single effect
   collects refs, caches the scene geometry on resize and writes transforms from
