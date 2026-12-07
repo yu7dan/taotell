@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
-# Deploy the static site in web/ to the Vercel project "taotell-site".
+# Build the Next.js site in site/ and deploy the static export to the Vercel
+# project "taotell-site".
 #
 # Why a temporary directory: running `vercel --prod` at the repository root makes
 # Vercel detect a Python project from pyproject.toml, and a project-root `api/`
 # directory is read as serverless Functions. This script therefore copies only
-# web/ into a temporary directory next to vercel.json ("outputDirectory": "web")
-# and deploys from there. data/ and docs/ are never copied or uploaded.
+# site/out into a temporary directory next to vercel.json ("outputDirectory":
+# "out") and deploys from there. data/, docs/, the repository and site/ itself
+# are never uploaded.
 #
-# Needs: Node.js with the Vercel CLI (`npm i -g vercel`) and a logged-in session
-# (`vercel login`, or VERCEL_TOKEN in the environment — the token is never
-# echoed by this script). Run from anywhere; paths are resolved from the script.
+# Needs: Node.js and npm (the build), plus the Vercel CLI (`npm i -g vercel`) and
+# a logged-in session (`vercel login`, or VERCEL_TOKEN in the environment — the
+# token is never echoed by this script). Run from anywhere; paths are resolved
+# from the script.
 
 set -euo pipefail
 
@@ -17,18 +20,19 @@ PROJECT="taotell-site"
 PRODUCTION_URL="https://taotell-site.vercel.app"
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SITE="$ROOT/web"
-CONFIG="$ROOT/vercel.json"
+SITE="${TAOTELL_SITE_DIR:-$ROOT/site}"
+OUT="${TAOTELL_OUT_DIR:-$SITE/out}"
+CONFIG="${TAOTELL_VERCEL_CONFIG:-$ROOT/vercel.json}"
 
 die() {
     printf 'deploy-vercel: %s\n' "$1" >&2
     exit 1
 }
 
-[ -d "$SITE" ] || die "web/ not found at $SITE"
-[ -f "$SITE/index.html" ] || die "web/index.html is missing; build first: uv run python scripts/build_site.py --data data --out web --static-api"
-[ -f "$SITE/api/health.json" ] || die "web/api/health.json is missing; build with --static-api"
+[ -d "$SITE" ] || die "site/ not found at $SITE"
+[ -f "$SITE/package.json" ] || die "site/package.json is missing"
 [ -f "$CONFIG" ] || die "vercel.json not found at $CONFIG"
+command -v npm >/dev/null 2>&1 || die "npm not found; install Node.js first"
 
 if command -v vercel >/dev/null 2>&1; then
     VERCEL=(vercel)
@@ -41,17 +45,29 @@ if ! "${VERCEL[@]}" whoami >/dev/null 2>&1; then
     die "not logged in to Vercel; run 'vercel login' (or export VERCEL_TOKEN) first"
 fi
 
+# The Python exporter writes build/*.json and build/api/health.json first;
+# `npm run build` then renders site/out. The build stamp is the real build time
+# (TAOTELL_NOW is only for a deliberately reproducible build).
+printf 'building %s ...\n' "$SITE"
+( cd "$SITE" && npm run build )
+
+[ -f "$OUT/index.html" ] || die "site/out/index.html is missing after the build"
+[ -f "$OUT/api/health.json" ] || die "site/out/api/health.json is missing; check the export:api step"
+[ -f "$OUT/assets/logo.png" ] || die "site/out/assets/logo.png is missing; the logo path must not change"
+[ -f "$OUT/sitemap.xml" ] || die "site/out/sitemap.xml is missing after the build"
+
 TMP="$(mktemp -d)"
 cleanup() { rm -rf "$TMP"; }
 trap cleanup EXIT INT TERM
 
-# Only the built site goes into the upload directory.
-mkdir -p "$TMP/web"
-cp -R "$SITE/." "$TMP/web/"
+# Only the built site goes into the upload directory. The Vercel project root is
+# the temporary directory: vercel.json plus out/, nothing else.
+mkdir -p "$TMP/out"
+cp -R "$OUT/." "$TMP/out/"
 cp "$CONFIG" "$TMP/vercel.json"
 
 printf 'deploying %s (%s files) to Vercel project %s via %s\n' \
-    "$SITE" "$(find "$TMP/web" -type f | wc -l | tr -d ' ')" "$PROJECT" "${VERCEL[*]}"
+    "$OUT" "$(find "$TMP/out" -type f | wc -l | tr -d ' ')" "$PROJECT" "${VERCEL[*]}"
 printf 'production URL after deploy: %s\n' "$PRODUCTION_URL"
 
 cd "$TMP"

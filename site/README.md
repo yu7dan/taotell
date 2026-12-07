@@ -22,14 +22,20 @@ site/out  (static HTML/CSS/JS)
 npm install
 npm run export:data     # uv run python ../scripts/build_site.py --format json
 npm run dev             # export + next dev
-npm run build           # export + next build  ->  site/out
+npm run build           # export + next build + export:api  ->  site/out
 npm test                # test:unit, then pages vs build/*.json, docs set, links, h1, jargon
 npm run test:unit       # canonical fixtures + console decisions (node --test)
 npm run typecheck
 ```
 
 `TAOTELL_NOW` pins the build instant (reproducible builds), `TAOTELL_BUILD_DIR`
-points the app at a different export, `TAOTELL_DATA_DIR` at a different store.
+points the app at a different export, `TAOTELL_DATA_DIR` at a different store,
+`TAOTELL_OUT_DIR` at a different static output for `export:api`.
+
+`npm run export:api` copies the Python exporter's `build/api/health.json` to
+`out/api/health.json` byte for byte. That is the only frozen API file the
+deploy serves, and it uses the same `GET /health` envelope as `taotell serve`
+(`vercel.json` sets `outputDirectory: "out"` and `cleanUrls: true`).
 
 ## Routes
 
@@ -44,6 +50,8 @@ points the app at a different export, `TAOTELL_DATA_DIR` at a different store.
 | `/evidence` | `app/evidence/page.tsx` | `status.json` (attacks, network, verify) |
 | `/security`, `/faq`, `/glossary`, `/legal`, `/about` | `app/<route>/page.tsx` | static copy, `status.json` where a fact is live |
 | `/mine` | `app/mine/page.tsx` + `components/mine-console.tsx` | `status.json`, `questions.json`, `questions/<id>.json` — client-side signing, no writes |
+| `/api/health.json` | `scripts/export-api.mjs` | `build/api/health.json` from the live `/health` router |
+| `/assets/logo.png`, `logo.svg` | `public/assets/` | the same paths the old site used |
 | `404` | `app/not-found.tsx` | — |
 | `/sitemap.xml`, `/robots.txt` | `app/sitemap.ts`, `app/robots.ts` | `PAGE_ROUTES` + question ids |
 
@@ -132,4 +140,5 @@ stable `code`; usage errors stay 2.
 ## Not live yet
 
 `/miners`, `/miners/[hotkey]`, `/validate` and `/status` are not in this build.
-The Vercel deploy still serves `web/`; nothing here changes it.
+Production now deploys `site/out`; `vercel.json` redirects the old `.html`
+URLs, so `/` no longer serves the legacy `web/` tree.

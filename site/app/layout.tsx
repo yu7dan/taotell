@@ -14,6 +14,14 @@ export const metadata: Metadata = {
     "TaoTell is a Bittensor subnet where miners forecast concrete, dated facts and every forecast is scored against a pinned block or a closed candle. Testnet NetUID 674, no funds.",
   metadataBase: new URL("https://taotell-site.vercel.app"),
   applicationName: "TaoTell",
+  // The logo stays at /assets/logo.png (and the SVG next to it): old pages,
+  // shared links and the HackQuest draft all point at that exact path.
+  icons: {
+    icon: [
+      { url: "/assets/logo.svg", type: "image/svg+xml" },
+      { url: "/assets/logo.png", sizes: "512x512", type: "image/png" },
+    ],
+  },
   openGraph: {
     siteName: "TaoTell",
     locale: "en_GB",

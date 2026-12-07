@@ -225,6 +225,9 @@ if (failures.length === 0) {
     const relative = path.relative(outDir, page);
     const h1s = html.match(/<h1[\s>]/g) ?? [];
     if (h1s.length !== 1) fail(`${relative} has ${h1s.length} <h1> elements`);
+    if (!html.includes(status.generated_at)) {
+      fail(`${relative} does not show the build stamp ${status.generated_at}`);
+    }
     if (/<script[^>]+src="https?:\/\//i.test(html)) {
       fail(`${relative} loads a third-party script`);
     }
@@ -237,8 +240,50 @@ if (failures.length === 0) {
         continue;
       }
       internalTargets.add(href);
-      if (!pagePath(href)) fail(`${relative} links ${href} but no page was built`);
+      if (pagePath(href)) continue;
+      // A static asset (logo, robots.txt, the frozen API) is not a page but is
+      // still a real target: the deploy serves any file under the export root.
+      const asset = path.join(outDir, href.split("#")[0].split("?")[0].replace(/^\/+/, ""));
+      if (fs.existsSync(asset) && fs.statSync(asset).isFile()) continue;
+      fail(`${relative} links ${href} but no page was built`);
     }
+  }
+
+  // --- the frozen API and the build stamp --------------------------------
+  const healthFile = path.join(outDir, "api", "health.json");
+  if (!fs.existsSync(healthFile)) {
+    fail("no out/api/health.json; run `npm run build` (export:api) before testing");
+  } else {
+    let health = null;
+    try {
+      health = JSON.parse(fs.readFileSync(healthFile, "utf8"));
+    } catch (error) {
+      fail(`out/api/health.json is not JSON: ${error.message}`);
+    }
+    if (health) {
+      // Same envelope as the live `GET /health` route and the old web/api copy.
+      if (health.ok !== true) fail("out/api/health.json does not report ok=true");
+      for (const key of ["status", "questions", "records", "settled", "miners"]) {
+        if (!(key in (health.data ?? {}))) {
+          fail(`out/api/health.json data has no "${key}" field`);
+        }
+      }
+      if (health.data?.questions !== rows.length) {
+        fail(`health.json questions=${health.data?.questions} but questions.json has ${rows.length}`);
+      }
+      if (health.data?.settled !== scores.settled_questions) {
+        fail(`health.json settled=${health.data?.settled} but scores.json has ${scores.settled_questions}`);
+      }
+      if ((health.updated_at ?? null) !== (status.updated_at ?? null)) {
+        fail("health.json updated_at disagrees with status.json");
+      }
+    }
+  }
+
+  // The old deploy was pinned at 2026-12-06T00:00:00Z; a production build must
+  // carry the instant it actually ran, and every page footer must print it.
+  if (status.generated_at === "2026-12-06T00:00:00Z") {
+    fail("status.json carries the pinned 2026-12-06 build time; rebuild without --now");
   }
 
   // --- required routes ---------------------------------------------------

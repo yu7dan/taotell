@@ -124,7 +124,7 @@ def test_first_screen_states_the_boundaries() -> None:
 @pytest.mark.skipif(not (SITE / "out" / "index.html").is_file(), reason="site has not been built")
 def test_human_times_with_machine_value() -> None:
     """Reader-facing dates are human; the exact ISO value lives in <time datetime>."""
-    for relative in ("index.html", "board/index.html"):
+    for relative in ("index.html", "board.html"):
         html = (SITE / "out" / relative).read_text(encoding="utf-8")
         times = re.findall(r"<time ([^>]*)>([^<]*)</time>", html, re.IGNORECASE)
         assert times, relative
