@@ -1,0 +1,28 @@
+{
+  "name": "taotell-site",
+  "version": "2.0.0-m1",
+  "private": true,
+  "description": "TaoTell site v2: Next.js static site built from build/*.json exported by the Python record store.",
+  "scripts": {
+    "export:data": "node scripts/export-data.mjs",
+    "dev": "npm run export:data && next dev",
+    "build": "npm run export:data && next build",
+    "start": "npx serve out",
+    "test": "node scripts/check-build.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "next": "16.5.1",
+    "react": "19.2.0",
+    "react-dom": "19.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "@types/react": "19.2.7",
+    "@types/react-dom": "19.2.3",
+    "typescript": "5.9.3"
+  },
+  "engines": {
+    "node": ">=20.9"
+  }
+}

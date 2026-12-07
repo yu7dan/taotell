@@ -18,6 +18,8 @@ One line: **subnet first, web second; the web cannot replace the subnet.**
 
 - No betting, no user funds, no outcome tokens.
 - No rebuilding wallet, staking, or trading; use Bittensor primitives.
+- No custody and no server-side signing: the browser signs with a hotkey the
+  user connects and exports a receipt; the coldkey never enters the page.
 - No order book, no self-built AMM, no liquidity pool.
 - No market dashboard, no legacy site.
 - No generic chat, image generation, or agent wrapper.
@@ -63,7 +65,12 @@ The first screen states what the product is in one sentence. No marketing copy.
   (the first four are a table; void conditions are a separate block)
 - timeline: open → close → resolve → score
 - after settlement: outcome, each miner's score, reason hashes
-- miner entry: in v1 the canonical path is the CLI/program; the web is read-only and does not submit
+- miner entry: two paths, same records. The CLI (`taotell miner commit` /
+  `taotell miner reveal`) always works. The browser console (`/mine`, M3) builds
+  the canonical Commit/Reveal record, has the Polkadot.js extension sign it with
+  the hotkey, and exports a signed receipt; the miner submits the receipt with
+  `taotell miner submit --file receipt.json`. There is no forecast extrinsic, no
+  write API and no custody, so the board stays read-only and the API GET-only.
 
 ### 3. Track record
 

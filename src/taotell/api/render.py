@@ -111,7 +111,7 @@ FOOTER_LINKS = [
 
 
 def footer_text(generated: str | None, updated_at: str | None) -> str:
-    parts = ["Read-only testnet · no wallet, no funds, no order book."]
+    parts = ["Read-only board · testnet · no funds, no custody, no order book."]
     if updated_at:
         parts.append(f"Newest record {updated_at}.")
     if generated:

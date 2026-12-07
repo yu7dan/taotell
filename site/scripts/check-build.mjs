@@ -1,0 +1,196 @@
+#!/usr/bin/env node
+/**
+ * Static checks: do the built pages match the exported JSON?
+ *
+ * Run after `npm run build`. It reads ../build/*.json (the exporter's output)
+ * and site/out/ (the rendered site) and fails on:
+ *
+ *  - a question in the JSON with no page, or a page with no question;
+ *  - counts that disagree between status.json, questions.json and the pages;
+ *  - an internal link that does not resolve to a built file (no dead routes);
+ *  - a page without exactly one <h1> (the first-screen rule);
+ *  - a third-party script tag on a static page.
+ *
+ * Exit code 0 means the site is a faithful render of the data it was built from.
+ */
+import fs from "node:fs";
+import path from "node:path";
+
+const root = path.resolve(import.meta.dirname, "..");
+const buildDir = process.env.TAOTELL_BUILD_DIR ?? path.resolve(root, "..", "build");
+const outDir = path.resolve(root, "out");
+
+const failures = [];
+const notes = [];
+
+function fail(message) {
+  failures.push(message);
+}
+
+function readJson(relative) {
+  const file = path.join(buildDir, relative);
+  if (!fs.existsSync(file)) {
+    fail(`missing build file: ${file}`);
+    return null;
+  }
+  return JSON.parse(fs.readFileSync(file, "utf8"));
+}
+
+function walk(dir, suffix, found = []) {
+  if (!fs.existsSync(dir)) return found;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) walk(full, suffix, found);
+    else if (entry.name.endsWith(suffix)) found.push(full);
+  }
+  return found;
+}
+
+function pagePath(route) {
+  const clean = route.split("#")[0].split("?")[0];
+  if (clean === "/" || clean === "") return path.join(outDir, "index.html");
+  const trimmed = clean.replace(/^\/+|\/+$/g, "");
+  const candidates = [
+    path.join(outDir, `${trimmed}.html`),
+    path.join(outDir, trimmed, "index.html"),
+  ];
+  return candidates.find((candidate) => fs.existsSync(candidate)) ?? null;
+}
+
+if (!fs.existsSync(outDir)) {
+  fail(`no site build at ${outDir}; run \`npm run build\` first`);
+}
+
+const status = readJson("status.json");
+const questions = readJson("questions.json");
+const scores = readJson("scores.json");
+const questionIds = fs.existsSync(path.join(buildDir, "questions"))
+  ? fs
+      .readdirSync(path.join(buildDir, "questions"))
+      .filter((name) => name.endsWith(".json"))
+      .map((name) => name.slice(0, -".json".length))
+      .sort()
+  : [];
+
+if (failures.length === 0) {
+  // --- data-level counts ---------------------------------------------------
+  const rows = questions.questions;
+  if (rows.length !== questions.counts.questions) {
+    fail(`questions.json: ${rows.length} rows but counts.questions=${questions.counts.questions}`);
+  }
+  if (questionIds.length !== rows.length) {
+    fail(`build/questions: ${questionIds.length} files for ${rows.length} questions`);
+  }
+  if (status.counts.questions !== rows.length) {
+    fail(`status.json counts.questions=${status.counts.questions} but questions.json has ${rows.length}`);
+  }
+  const statusSettled = status.counts.settled;
+  const scoreRows = scores.per_question.length;
+  if (scores.settled_questions !== scoreRows) {
+    fail(`scores.json settled_questions=${scores.settled_questions} but ${scoreRows} per_question rows`);
+  }
+  if (statusSettled !== scores.settled_questions) {
+    fail(`status settled=${statusSettled} but scores settled_questions=${scores.settled_questions}`);
+  }
+  const ids = new Set(rows.map((row) => row.id));
+  for (const id of questionIds) {
+    if (!ids.has(id)) fail(`question file ${id}.json has no row in questions.json`);
+  }
+  notes.push(
+    `${rows.length} questions, ${questionIds.length} question JSON files, ` +
+      `${statusSettled} settled, ${scores.scores} scored forecasts`,
+  );
+
+  // --- pages exist, one per question -------------------------------------
+  const questionPages = walk(path.join(outDir, "questions"), ".html");
+  if (questionPages.length !== questionIds.length) {
+    fail(`site has ${questionPages.length} question pages for ${questionIds.length} questions`);
+  }
+  for (const id of questionIds) {
+    const page = pagePath(`/questions/${id}`);
+    if (!page) {
+      fail(`no page for question ${id}`);
+      continue;
+    }
+    const html = fs.readFileSync(page, "utf8");
+    if (!html.includes(`data-question-id="${id}"`)) {
+      fail(`page for ${id} does not carry data-question-id="${id}"`);
+    }
+    const detail = readJson(path.join("questions", `${id}.json`));
+    if (!detail) continue;
+    if (detail.id !== id) fail(`question file ${id}.json reports id ${detail.id}`);
+    if (detail.network === undefined) fail(`question ${id} has no network block (P0-4)`);
+  }
+
+  // --- rendered counts agree with the JSON -------------------------------
+  const boardPage = pagePath("/board");
+  if (!boardPage) fail("no /board page");
+  else {
+    const html = fs.readFileSync(boardPage, "utf8");
+    const match = html.match(/data-board[^>]*data-questions="(\d+)"/);
+    if (!match) fail("/board has no data-questions attribute");
+    else if (Number(match[1]) !== rows.length) {
+      fail(`/board renders ${match[1]} questions, JSON has ${rows.length}`);
+    }
+    for (const id of questionIds) {
+      if (!html.includes(`/questions/${id}`)) fail(`/board does not link question ${id}`);
+    }
+  }
+
+  const trackPage = pagePath("/track-record");
+  if (!trackPage) fail("no /track-record page");
+  else {
+    const html = fs.readFileSync(trackPage, "utf8");
+    const settled = html.match(/data-settled="(\d+)"/);
+    if (!settled) fail("/track-record has no data-settled attribute");
+    else if (Number(settled[1]) !== scores.settled_questions) {
+      fail(`/track-record renders ${settled[1]} settled, JSON has ${scores.settled_questions}`);
+    }
+    const scored = html.match(/data-scores="(\d+)"/);
+    if (!scored) fail("/track-record has no data-scores attribute");
+    else if (Number(scored[1]) !== scores.scores) {
+      fail(`/track-record renders ${scored[1]} scores, JSON has ${scores.scores}`);
+    }
+  }
+
+  // --- per-page rules: one <h1>, no third-party scripts, no dead links ---
+  const pages = walk(outDir, ".html");
+  const internalTargets = new Set();
+  for (const page of pages) {
+    const html = fs.readFileSync(page, "utf8");
+    const relative = path.relative(outDir, page);
+    const h1s = html.match(/<h1[\s>]/g) ?? [];
+    if (h1s.length !== 1) fail(`${relative} has ${h1s.length} <h1> elements`);
+    if (/<script[^>]+src="https?:\/\//i.test(html)) {
+      fail(`${relative} loads a third-party script`);
+    }
+    for (const match of html.matchAll(/href="([^"]+)"/g)) {
+      const href = match[1];
+      if (/^(https?:|mailto:|tel:|#)/.test(href)) continue;
+      if (href.startsWith("/_next/")) continue;
+      if (!href.startsWith("/")) {
+        fail(`${relative} has a relative link "${href}"`);
+        continue;
+      }
+      internalTargets.add(href);
+      if (!pagePath(href)) fail(`${relative} links ${href} but no page was built`);
+    }
+  }
+
+  // --- required routes ---------------------------------------------------
+  const required = ["/", "/board", "/track-record", "/how-it-works", "/docs/quickstart", "/mine"];
+  for (const route of required) {
+    if (!pagePath(route)) fail(`required route ${route} was not built`);
+  }
+  notes.push(`${pages.length} HTML pages, ${internalTargets.size} distinct internal links, all resolvable`);
+} else {
+  notes.push("data checks skipped: build inputs missing");
+}
+
+for (const note of notes) console.log(`ok  ${note}`);
+if (failures.length > 0) {
+  for (const failure of failures) console.error(`FAIL ${failure}`);
+  console.error(`\n${failures.length} check(s) failed`);
+  process.exit(1);
+}
+console.log("all static checks passed");

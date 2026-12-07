@@ -7,6 +7,7 @@ one implementation of each rule. The commands implemented here are the ones that
 belong to this surface:
 
 * ``doctor``       — what Python, bittensor, data directory and network this install sees
+* ``build-site``   — export ``build/*.json`` for the Next.js site (the publish path)
 * ``serve``        — the read-only API and optional static site
 * ``miner status`` — a read-only query over the record store
 
@@ -141,6 +142,26 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_build_site(args: argparse.Namespace) -> int:
+    """Write the JSON the Next.js site is built from (``build/*.json``).
+
+    The Python side owns the numbers, not the page: ``site/`` renders these files
+    at build time. ``--format html`` still lives in ``scripts/build_site.py``;
+    this command is the primary publish step.
+    """
+    from .api import export
+
+    sample = Path(args.sample) if args.sample else None
+    if sample is None:
+        candidate = Path(args.data).resolve().parent / "docs" / "evidence" / "g1" / "data"
+        sample = candidate if candidate.is_dir() else None
+    summary = export.write_export(
+        Path(args.data), Path(args.out), now=args.now, label=args.label, sample_data=sample
+    )
+    _print({"ok": True, **summary})
+    return 0
+
+
 def cmd_serve(args: argparse.Namespace) -> int:
     from .api.server import serve
 
@@ -221,6 +242,23 @@ def build_parser() -> argparse.ArgumentParser:
     doctor.add_argument("--web", default=None, help="optional built site directory to inspect")
     doctor.add_argument("--data", default=argparse.SUPPRESS)
     doctor.set_defaults(func=cmd_doctor)
+
+    build_site = sub.add_parser(
+        "build-site", help="export build/*.json for the Next.js site (the publish path)"
+    )
+    build_site.add_argument("--out", default="build", help="output directory (default: build)")
+    build_site.add_argument(
+        "--format", choices=("json",), default="json", help="only the JSON export is supported here"
+    )
+    build_site.add_argument("--now", default=None, help="UTC timestamp to stamp the export with")
+    build_site.add_argument("--label", default=None, help="visible banner label for fixture builds")
+    build_site.add_argument(
+        "--sample",
+        default=None,
+        help="evidence record store for the worked settlement example (default: docs/evidence/g1/data)",
+    )
+    build_site.add_argument("--data", default=argparse.SUPPRESS)
+    build_site.set_defaults(func=cmd_build_site)
 
     serve = sub.add_parser("serve", help="serve the read-only JSON API and optional static site")
     serve.add_argument("--host", default="127.0.0.1")

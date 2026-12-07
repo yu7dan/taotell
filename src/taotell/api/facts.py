@@ -24,6 +24,39 @@ import json
 from pathlib import Path
 from typing import Any
 
+# Genesis hashes read from both chains on 2026-12-07 with
+#   uv run python -c "...bt.Subtensor(network=n).chain.block_info(block=0)"
+# A commit signature only verifies against the chain its preimage names, so the
+# site shows the chain hash next to the chain id a payload is built from.
+CHAIN_CHECKS_AT = "2026-12-07T16:00:00Z"
+CHAINS: dict[str, dict[str, Any]] = {
+    "test": {
+        "chain_id": "test",
+        "label": "Bittensor testnet",
+        "genesis_hash": "0x8f9cf856bf558a14440e75569c9e58594757048d7b3a84b5d25f6bd978263105",
+        "rpc": "wss://test.finney.opentensor.ai:443",
+        "explorer": None,
+    },
+    "mainnet": {
+        "chain_id": "mainnet",
+        "label": "Bittensor mainnet (finney)",
+        "genesis_hash": "0x2f0555cc76fc2840a25a6ea3b9637146806f1f44b090c175ffde2a7e5ab36c03",
+        "rpc": "wss://entrypoint-finney.opentensor.ai:443",
+        "explorer": "https://www.tao.app/block/0",
+    },
+}
+
+
+def chain_facts(chain_id: str | None) -> dict[str, Any] | None:
+    """Known chain by id, or ``None`` when the id is not a chain in this repo."""
+    if not chain_id:
+        return None
+    known = CHAINS.get(str(chain_id))
+    if known is None:
+        return None
+    return {**known, "checked_at": CHAIN_CHECKS_AT}
+
+
 # Read from docs/evidence/g1.md (2026-12-06).
 NETWORK: dict[str, Any] = {
     "network": "Bittensor testnet",

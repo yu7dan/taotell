@@ -367,9 +367,26 @@ Codes and HTTP status:
 
 Pagination: `limit` max 100; `cursor` is opaque; `next_cursor` is null on the last page. `updated_at` is the newest record time.
 
-### Deferred (v2, not in v1)
+### Forecast transport (v1): signed records, not transactions
 
-v1 is CLI + read-only API. The web does not submit, connect a wallet, or sign. A hosted-miner entry is post-v1.
+There is no forecast extrinsic and no write endpoint. Commit and Reveal are
+canonical signed JSON records (`canonical_json`, sr25519 over the payload hash,
+then stored append-only).
+
+- **Path A (CLI)**: `taotell miner commit` and `taotell miner reveal` write the
+  signed records. This route always works.
+- **Path B (browser, M3)**: `/mine` builds the same record, shows the decoded
+  payload and both chain hashes, has the Polkadot.js extension sign it with the
+  **hotkey** (the coldkey never enters the page), and exports a signed receipt
+  file. The miner submits it with `taotell miner submit --file receipt.json`.
+
+The board stays read-only and this API stays GET-only. There is no custody, no
+server-side signing, and nothing is stored server-side by the console.
+
+### Deferred (post-v1)
+
+A hosted-miner entry, and an operator-run signature-only ingest endpoint so a
+receipt can be posted instead of handed to the CLI.
 
 ```text
 POST /forecasts   Authorization: Bearer <hosted-miner-key>
