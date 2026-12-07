@@ -66,10 +66,12 @@ def build(
     pages = site_pages(dataset, now=now, label=label, static_api=static_api)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    stylesheet = Path(__file__).resolve().parents[1] / "src" / "taotell" / "api" / "assets" / "style.css"
+    assets_source = Path(__file__).resolve().parents[1] / "src" / "taotell" / "api" / "assets"
     assets_dir = out_dir / "assets"
     assets_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(stylesheet, assets_dir / "style.css")
+    for asset in sorted(assets_source.iterdir()):
+        if asset.is_file():
+            shutil.copyfile(asset, assets_dir / asset.name)
 
     for relative, html in pages.items():
         target = out_dir / relative

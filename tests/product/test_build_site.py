@@ -32,8 +32,8 @@ def test_empty_data_builds_empty_state(tmp_path: Path, empty_data: Path) -> None
     assert not (out / "questions").exists()
 
     index = (out / "index.html").read_text(encoding="utf-8")
-    assert "No questions yet." in index
-    assert "TaoTell is a prediction subnet on Bittensor" in index
+    assert "No questions yet" in index
+    assert "A prediction subnet on Bittensor" in index
     assert "assets/style.css" in index
 
     track = (out / "track-record.html").read_text(encoding="utf-8")
@@ -54,7 +54,7 @@ def test_settled_data_builds_the_three_pages_and_question_pages(tmp_path: Path, 
     assert f'href="questions/{CHAIN_QUESTION["id"]}.html"' in index
     assert "72%" in index
     assert "subnet growth" in index.lower()
-    assert "2026-12-19T12:00:00Z" in index
+    assert "2026-12-19T12:00Z" in index
 
     question_path = out / "questions" / f"{CHAIN_QUESTION['id']}.html"
     question = question_path.read_text(encoding="utf-8")
@@ -89,13 +89,17 @@ def test_settled_data_builds_the_three_pages_and_question_pages(tmp_path: Path, 
 
 
 def test_no_external_resources(tmp_path: Path, settled_data: Path) -> None:
+    """Links to the project pages are fine; nothing may load from another host."""
+    allowed = ("https://github.com/yu7dan/taotell", "https://taotell-site.vercel.app")
     out = tmp_path / "web"
     build_site.build(settled_data, out)
     for path in html_files(out):
         text = path.read_text(encoding="utf-8")
-        assert "http://" not in text, path
-        assert "https://" not in text, path
+        assert "<script" not in text, path
         assert 'src="http' not in text, path
+        assert "url(http" not in text, path
+        for url in re.findall(r"https?://[^\"'\s]+", text):
+            assert url.startswith(allowed), (path, url)
     css = (out / "assets" / "style.css").read_text(encoding="utf-8")
     assert "http://" not in css and "https://" not in css
 
@@ -284,13 +288,12 @@ def test_hero_heading_is_a_headline(tmp_path: Path, settled_data: Path) -> None:
     out = tmp_path / "web"
     build_site.build(settled_data, out, now="2026-12-19T13:00:00Z")
     css = (out / "assets" / "style.css").read_text(encoding="utf-8")
-    hero = css.split(".lead h1 {", 1)[1].split("}", 1)[0]
-    assert "font-size: clamp(28px, 3.2vw, 34px)" in hero
+    hero = css.split(".hero h1 {", 1)[1].split("}", 1)[0]
+    assert "font-size: var(--hero)" in hero
+    assert "--hero: clamp(26px, 2.9vw, 32px)" in css
     assert "font-weight: 600" in hero
-    assert "line-height: 1.25" in hero
-    assert "max-width: 900px" in hero
-    # no smaller override may shrink the hero on narrow screens
-    assert ".lead h1 { font-size" not in css
+    assert "line-height: 1.22" in hero
+    assert "max-width: 980px" in hero
 
 
 def test_attack_results_are_rendered_when_published(tmp_path: Path, settled_data: Path) -> None:
@@ -373,7 +376,7 @@ def test_dispute_window_copy_names_the_wave_override(tmp_path: Path, settled_dat
     for name, text in pages.items():
         assert "24-hour dispute window" not in text, name
     for name in ("how it works", "open question"):
-        text = pages[name]
+        text = re.sub(r"\s+", " ", pages[name])
         assert "24 hours by default" in text, name
         assert "2 hours for the tournament waves" in text, name
         assert "02:00Z" in text, name

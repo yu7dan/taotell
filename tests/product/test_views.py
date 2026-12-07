@@ -30,7 +30,7 @@ def test_empty_rendering_says_no_questions(tmp_path) -> None:
     from taotell.api import render
 
     html = render.render_board(views.board(Dataset.load(tmp_path / "none")), generated="2026-12-06T00:00:00Z")
-    assert "No questions yet." in html
+    assert "No questions yet" in html
     assert "<dd>0</dd>" in html
     assert "data/questions/" in html
 

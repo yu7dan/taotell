@@ -4,12 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TaoTell · Will Yugos (netuid 34) keep an emission sum of at least 295.5 TAO at 2026-12-31T00:00:00Z?</title>
+<link rel="icon" type="image/svg+xml" href="../assets/logo.svg">
+<link rel="icon" sizes="512x512" href="../assets/logo.png">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
 <div class="wrap">
 <header class="site">
-  <a class="brand" href="../index.html">TaoTell</a>
+  <a class="brand" href="../index.html"><img class="brand-mark" src="../assets/logo.svg" alt="" width="28" height="28">TaoTell</a>
   <nav class="tabs" aria-label="Sections"><a href="../index.html">Board</a><a href="../track-record.html">Track record</a><a href="../how-it-works.html">How it works</a></nav>
   <span class="badge">testnet · NetUID 674</span>
 </header>
@@ -17,19 +19,25 @@
 <p class="breadcrumb"><a href="../index.html">← Board</a></p>
 <div class="qhead">
   <span class="chip">Emission</span>
-  <span class="status status-scheduled">Opens 2026-12-24T00:00Z</span>
+  <span class="status status-scheduled">Scheduled</span>
 </div>
 <h1>Will Yugos (netuid 34) keep an emission sum of at least 295.5 TAO at 2026-12-31T00:00:00Z?</h1>
 <p class="mono small muted">sn34-emission-295p5tao-20261231</p>
 
 <div class="grid2">
   <div>
-    <div class="card">
-      <div class="bigprob">—</div>
-      <p class="prob-caption">subnet consensus<div class="muted small">Consensus appears after the reveal window opens; before that only commit hashes are public.</div></p>
-      <p class="spread">No revealed forecast yet.</p>
-      
-    </div>
+    <div class="card preopen">
+  <div class="qrow-top"><span class="status status-scheduled">Scheduled</span>
+    <span class="muted small">no forecasts revealed</span></div>
+  <h2 class="sub">Pre-open</h2>
+  <p>Miners commit a probability hash with the CLI until <code>2026-12-30T12:00Z</code>,
+  then reveal it until <code>2026-12-30T18:00Z</code>. Nothing but the hash is
+  public before close, so there is no consensus number to show yet.</p>
+  <pre>taotell miner commit --question sn34-emission-295p5tao-20261231 --keypair-uri &lt;sr25519-uri&gt; --probability-bp 7200 --reason &quot;&lt;one sentence&gt;&quot; --nonce &lt;nonce&gt;</pre>
+  <p class="note">The first settlement is <strong>2026-12-31</strong> (UTC),
+  against the source pinned in the rules.
+  <a href="../how-it-works.html#mechanism">How it works</a> has the four steps and the scoring.</p>
+</div>
 
     <div class="card">
       <h2>Distribution of miner forecasts</h2>
@@ -42,10 +50,11 @@
     <div class="card">
   <h2>Settlement record</h2>
   <div class="empty"><strong>Not settled yet.</strong>
-  When the anchor passes, the pinned snapshot and the sha256 appear here, followed by a
-  published dispute window (24 hours by default; 2 hours for the tournament waves, so a
-  12/24 question finalizes by 02:00Z and scores land the same night) and one score per
-  miner.</div>
+  The anchor is scheduled for <code>2026-12-31T00:00Z</code>. When it passes, the
+  pinned snapshot and its sha256 appear here, followed by a published dispute window (24 hours by
+  default; 2 hours for the tournament waves, so a 12/24 question finalizes by 02:00Z and scores
+  land the same night) and one score per miner. The
+  <a href="../how-it-works.html#mechanism">four steps</a> explain the order.</div>
 </div>
   </div>
 
@@ -74,7 +83,7 @@ taotell miner status --hotkey &lt;hotkey&gt;</pre>
   </div>
 </div>
 </main>
-<footer class="site"><span>Read-only v1: no wallet, no funds, no order book.</span> <span>Page generated 2026-12-06T00:00:00Z.</span> <span>Built from the JSON record store with scripts/build_site.py.</span></footer>
+<footer class="site"><nav class="foot-links" aria-label="Project links"><a href="https://github.com/yu7dan/taotell" rel="noopener">GitHub</a><a href="https://github.com/yu7dan/taotell/tree/main/docs/evidence" rel="noopener">Evidence</a><a href="https://taotell-site.vercel.app" rel="noopener">Vercel</a></nav><span>Read-only testnet · no wallet, no funds, no order book.</span><span>Page generated 2026-12-06T00:00:00Z.</span><span>Built from the JSON record store with scripts/build_site.py.</span></footer>
 </div>
 </body>
 </html>

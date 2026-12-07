@@ -1,6 +1,8 @@
 {
   "data": {
     "category_label": "Concentration",
+    "category_slug": "concentration",
+    "closes_at_short": "2026-12-23T12:00Z",
     "consensus": {
       "cap_tao": null,
       "iqr": null,
@@ -144,6 +146,8 @@
       ]
     },
     "raw_status": "draft",
+    "resolves_at_short": "2026-12-24T00:00Z",
+    "reveal_ends_at_short": "2026-12-23T18:00Z",
     "revealed_total": 0,
     "rules": [
       {
@@ -165,8 +169,9 @@
     ],
     "scores": [],
     "settlement": null,
+    "settlement_date": "2026-12-24",
     "status": "scheduled",
-    "status_label": "Opens 2026-12-17T00:00Z",
+    "status_label": "Scheduled",
     "timeline": [
       {
         "at": "2026-12-17T00:00:00Z",

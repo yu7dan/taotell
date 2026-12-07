@@ -30,8 +30,14 @@ die() {
 [ -f "$SITE/api/health.json" ] || die "web/api/health.json is missing; build with --static-api"
 [ -f "$CONFIG" ] || die "vercel.json not found at $CONFIG"
 
-command -v vercel >/dev/null 2>&1 || die "Vercel CLI not found; install it with 'npm i -g vercel'"
-if ! vercel whoami >/dev/null 2>&1; then
+if command -v vercel >/dev/null 2>&1; then
+    VERCEL=(vercel)
+elif command -v npx >/dev/null 2>&1; then
+    VERCEL=(npx --yes vercel)
+else
+    die "Vercel CLI not found; install it with 'npm i -g vercel' (or install Node.js for npx)"
+fi
+if ! "${VERCEL[@]}" whoami >/dev/null 2>&1; then
     die "not logged in to Vercel; run 'vercel login' (or export VERCEL_TOKEN) first"
 fi
 
@@ -44,9 +50,9 @@ mkdir -p "$TMP/web"
 cp -R "$SITE/." "$TMP/web/"
 cp "$CONFIG" "$TMP/vercel.json"
 
-printf 'deploying %s (%s files) to Vercel project %s\n' \
-    "$SITE" "$(find "$TMP/web" -type f | wc -l | tr -d ' ')" "$PROJECT"
+printf 'deploying %s (%s files) to Vercel project %s via %s\n' \
+    "$SITE" "$(find "$TMP/web" -type f | wc -l | tr -d ' ')" "$PROJECT" "${VERCEL[*]}"
 printf 'production URL after deploy: %s\n' "$PRODUCTION_URL"
 
 cd "$TMP"
-vercel --prod --yes --name "$PROJECT"
+"${VERCEL[@]}" --prod --yes --name "$PROJECT"

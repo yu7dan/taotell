@@ -123,14 +123,14 @@ def test_raw_status_is_kept_but_not_displayed(status_dataset: Dataset) -> None:
         assert question["display_status"] != "draft"
 
 
-def test_scheduled_label_shows_the_open_time(status_dataset: Dataset) -> None:
+def test_status_label_is_the_state_word(status_dataset: Dataset) -> None:
     board = views.board(status_dataset)
     scheduled = next(row for row in board["rows"] if row["id"] == "scheduled-20261224")
     assert scheduled["status"] == "scheduled"
-    assert scheduled["status_label"] == "Opens 2026-12-20T00:00Z"
+    assert scheduled["status_label"] == "Scheduled"
     assert scheduled["raw_status"] == "draft"
     open_row = next(row for row in board["rows"] if row["id"] == "open-20261224")
-    assert open_row["status_label"] == "open"
+    assert open_row["status_label"] == "Open"
 
 
 def test_board_counts_every_status(status_dataset: Dataset) -> None:
@@ -165,11 +165,14 @@ def test_api_status_filter_uses_display_status(status_dataset: Dataset, status: 
 def test_question_page_shows_the_display_status(status_dataset: Dataset) -> None:
     view = views.question_view(status_dataset, "scheduled-20261224")
     assert view["status"] == "scheduled"
-    assert view["status_label"] == "Opens 2026-12-20T00:00Z"
+    assert view["status_label"] == "Scheduled"
     assert view["raw_status"] == "draft"
     html = render.render_question(view, generated=NOW)
-    assert "Opens 2026-12-20T00:00Z" in html
     assert "status-scheduled" in html
+    assert "Scheduled" in html
+    # a scheduled question shows the pre-open panel instead of an empty number
+    assert "Pre-open" in html
+    assert 'class="card preopen"' in html
 
 
 def test_timeline_follows_display_status(status_dataset: Dataset) -> None:
@@ -220,10 +223,11 @@ def test_waves_are_grouped_by_opening_instant(tmp_path: Path) -> None:
         },
     ]
     html = render.render_board(board, generated=NOW)
-    assert '<div class="wave">' in html
-    assert "Wave 1 opens 2026-12-10T00:00Z · 3 questions · settles 2026-12-13 · 1 later on 2026-12-14" in html
-    assert "Wave 2 opens 2026-12-17T00:00Z · 2 questions · settles 2026-12-20" in html
-    assert html.count('class="wave-line"') == 2
+    assert html.count('class="wave-group"') == 2
+    assert "3 questions · opens 2026-12-10T00:00Z · settles 2026-12-13 · 1 later on 2026-12-14" in html
+    assert "2 questions · opens 2026-12-17T00:00Z · settles 2026-12-20" in html
+    # the opening time lives in the wave header, not on every row
+    assert ">Opens " not in html
 
 
 def test_twenty_questions_are_two_waves(tmp_path: Path) -> None:
@@ -259,9 +263,10 @@ def test_twenty_questions_are_two_waves(tmp_path: Path) -> None:
         },
     ]
     html = render.render_board(board, generated=NOW)
-    assert "Wave 1 opens 2026-12-17T00:00Z · 10 questions · settles 2026-12-24 · 2 later on 2026-12-25" in html
-    assert "Wave 2 opens 2026-12-24T00:00Z · 10 questions · settles 2026-12-31 · 2 later on 2027-01-01" in html
-    assert html.count('class="wave-line"') == 2
+    assert "Next: wave 1 opens 2026-12-17T00:00Z · 10 questions" in html
+    assert "10 questions · opens 2026-12-17T00:00Z · settles 2026-12-24 · 2 later on 2026-12-25" in html
+    assert "10 questions · opens 2026-12-24T00:00Z · settles 2026-12-31 · 2 later on 2027-01-01" in html
+    assert html.count('class="wave-group"') == 2
     assert "<dt>Scheduled</dt><dd>20</dd>" in html
 
 

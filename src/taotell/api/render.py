@@ -78,12 +78,14 @@ def page(
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{esc(title)}</title>
+<link rel="icon" type="image/svg+xml" href="{prefix}assets/logo.svg">
+<link rel="icon" sizes="512x512" href="{prefix}assets/logo.png">
 <link rel="stylesheet" href="{prefix}assets/style.css">
 </head>
 <body>
 <div class="wrap">
 {banner_html(banner)}<header class="site">
-  <a class="brand" href="{prefix}index.html">TaoTell</a>
+  <a class="brand" href="{prefix}index.html"><img class="brand-mark" src="{prefix}assets/logo.svg" alt="" width="28" height="28">TaoTell</a>
   <nav class="tabs" aria-label="Sections">{nav}</nav>
   <span class="badge">testnet · NetUID 674</span>
 </header>
@@ -97,50 +99,119 @@ def page(
 """
 
 
+REPO_URL = "https://github.com/yu7dan/taotell"
+EVIDENCE_URL = "https://github.com/yu7dan/taotell/tree/main/docs/evidence"
+SITE_URL = "https://taotell-site.vercel.app"
+
+FOOTER_LINKS = [
+    (REPO_URL, "GitHub"),
+    (EVIDENCE_URL, "Evidence"),
+    (SITE_URL, "Vercel"),
+]
+
+
 def footer_text(generated: str | None, updated_at: str | None) -> str:
-    parts = ["Read-only v1: no wallet, no funds, no order book."]
+    parts = ["Read-only testnet · no wallet, no funds, no order book."]
     if updated_at:
         parts.append(f"Newest record {updated_at}.")
     if generated:
         parts.append(f"Page generated {generated}.")
     parts.append("Built from the JSON record store with scripts/build_site.py.")
-    return " ".join(f"<span>{esc(part)}</span>" for part in parts)
+    links = "".join(
+        f'<a href="{esc(url)}" rel="noopener">{esc(label)}</a>' for url, label in FOOTER_LINKS
+    )
+    spans = "".join(f"<span>{esc(part)}</span>" for part in parts)
+    return f'<nav class="foot-links" aria-label="Project links">{links}</nav>{spans}'
 
 
-# --- board ------------------------------------------------------------------
+def category_chip(row: dict[str, Any]) -> str:
+    slug = esc(row.get("category_slug") or "other")
+    return f'<span class="chip cat-{slug}">{esc(row.get("category_label") or "")}</span>'
+
+
+def cta_row(prefix: str) -> str:
+    return (
+        '<nav class="cta-row" aria-label="Next steps">'
+        f'<a class="button" href="{prefix}how-it-works.html#mechanism">How it works</a>'
+        f'<a class="button ghost" href="{REPO_URL}" rel="noopener">GitHub</a>'
+        f'<a class="button ghost" href="{EVIDENCE_URL}" rel="noopener">Evidence</a>'
+        "</nav>"
+    )
+
+
+def flow_strip(prefix: str) -> str:
+    href = f"{prefix}how-it-works.html#mechanism"
+    items = [
+        f'<a class="flow-step" href="{href}"><span class="flow-num">1</span>Commit</a>',
+        '<span class="flow-arrow" aria-hidden="true">→</span>',
+        f'<a class="flow-step" href="{href}"><span class="flow-num">2</span>Reveal</a>',
+        '<span class="flow-arrow" aria-hidden="true">→</span>',
+        f'<a class="flow-step" href="{href}"><span class="flow-num">3</span>Settle &amp; score</a>',
+    ]
+    return f'<nav class="flow" aria-label="How a question settles">{"".join(items)}</nav>'
+
+
+def _wave_meta(wave: dict[str, Any]) -> str:
+    parts = [f"{wave['questions']} question{'s' if wave['questions'] != 1 else ''}"]
+    if wave.get("opens_at"):
+        parts.append(f"opens {wave['opens_at']}")
+    if wave.get("settles"):
+        parts.append(f"settles {wave['settles']}")
+    for later in wave.get("later", []):
+        parts.append(f"{later['questions']} later on {later['date']}")
+    return " · ".join(parts)
+
+
+def _qrow(row: dict[str, Any], prefix: str) -> str:
+    if row["participants"]:
+        probability = (
+            f'<span class="prob">{esc(row["consensus_pct"])}</span>'
+            '<span class="prob-cap">consensus</span>'
+        )
+    else:
+        caption = "pre-open" if row["status"] == "scheduled" else "no consensus"
+        probability = f'<span class="prob prob-empty">—</span><span class="prob-cap">{caption}</span>'
+    return f"""<a class="qrow" href="{prefix}questions/{esc(row['id'])}.html">
+  <div class="qrow-main">
+    <div class="qrow-top">{category_chip(row)}<span class="qrow-closes">Closes {esc(row['closes_at_short'])}</span></div>
+    <div class="qrow-title">{esc(row['title'])}</div>
+  </div>
+  <div class="qrow-prob">{probability}</div>
+  <div class="qrow-status"><span class="status status-{esc(row['status'])}">{esc(row['status_label'])}</span></div>
+</a>"""
 
 
 def render_board(view: dict[str, Any], *, generated: str, banner: str | None = None, prefix: str = "") -> str:
     counts = view["counts"]
     rows = view["rows"]
-    if rows:
-        def participants_label(row: dict[str, Any]) -> str:
-            if row["participants"] == 0:
-                return "no forecasts yet"
-            if row["participants"] == 1:
-                return "1 miner"
-            return f"{row['participants']} miners"
+    groups = view.get("groups") or []
 
-        body_rows = "".join(
-            f"""<a class="qrow" href="{prefix}questions/{esc(row['id'])}.html">
-  <div class="qrow-main">
-    <div class="qrow-title">{esc(row['title'])}</div>
-    <div class="qrow-meta"><span class="chip">{esc(row['category_label'])}</span><span>Closes {esc(row['closes_at'])}</span><span>{participants_label(row)}</span></div>
-  </div>
-  <div class="qrow-prob"><span class="prob">{esc(row['consensus_pct'])}</span><span class="prob-cap">{'consensus' if row['participants'] else 'no consensus'}</span></div>
-  <div class="qrow-status"><span class="status status-{esc(row['status'])}">{esc(row['status_label'])}</span></div>
-</a>"""
-            for row in rows
-        )
-        board = f"""<div class="board">
-  <div class="board-head"><span>Question</span><span>Consensus</span><span>Status</span></div>
-  {body_rows}
-</div>"""
+    if rows and groups:
+        sections = []
+        for index, group in enumerate(groups, start=1):
+            anchor = f"wave-{index}"
+            sections.append(
+                f"""<section class="wave-group" aria-labelledby="{anchor}">
+  <header class="wave-head">
+    <h2 id="{anchor}">{esc(group['label'])}</h2>
+    <p class="wave-meta">{esc(_wave_meta(group))}</p>
+  </header>
+  <div class="qlist">{"".join(_qrow(row, prefix) for row in group["rows"])}</div>
+</section>"""
+            )
+        board = "".join(sections)
     else:
-        board = """<div class="empty"><strong>No questions yet.</strong>
-This board is built from <code>data/questions/</code>. Nothing is published there yet, so there is
-no question, no consensus and no track record to show. When the mechanism workstream writes a
-question file, run <code>python scripts/build_site.py</code> and it appears here.</div>"""
+        board = f"""<div class="card preopen-card">
+  <h2>No questions yet</h2>
+  <p>This board is built from <code>data/questions/</code>. Nothing is published there yet, so
+  there is no question, no consensus and no track record to show.</p>
+  <ul class="plain">
+    <li>When a wave opens, each question appears here with a fixed close time and a fixed settlement source.</li>
+    <li>Miners commit a probability hash with the CLI before close, then reveal it after close; an unrevealed commit scores nothing.</li>
+    <li>Each question settles at its own resolve time against a pinned chain block or a named exchange candle, then is scored by Brier.</li>
+  </ul>
+  {cta_row(prefix)}
+</div>"""
 
     stats = f"""<dl class="stats">
   <div><dt>Scheduled</dt><dd>{counts['scheduled']}</dd></div>
@@ -151,30 +222,24 @@ question file, run <code>python scripts/build_site.py</code> and it appears here
   <div><dt>Forecasts</dt><dd>{counts['forecasts']}</dd></div>
 </dl>"""
 
-    wave_lines = ""
-    waves = view.get("waves") or []
-    if waves:
-        lines = []
-        for wave in waves:
-            parts = [
-                f"{wave['label']} opens {wave['opens_at']}" if wave.get("opens_at") else wave["label"]
-            ]
-            parts.append(f"{wave['questions']} question{'s' if wave['questions'] != 1 else ''}")
-            if wave.get("settles"):
-                parts.append(f"settles {wave['settles']}")
-                for later in wave.get("later", []):
-                    parts.append(f"{later['questions']} later on {later['date']}")
-            lines.append(f'<span class="wave-line">{esc(" · ".join(parts))}</span>')
-        wave_lines = f'<div class="wave">{"".join(lines)}</div>'
+    callout = ""
+    event = view.get("next_event")
+    if event:
+        kicker = {"upcoming": "Pre-open", "open": "Wave open", "settled": "Settled"}.get(
+            str(event.get("kind")), "Status"
+        )
+        callout = f"""<div class="callout">
+  <span class="callout-kicker">{esc(kicker)}</span>
+  <p>{esc(event.get('text') or '')}</p>
+</div>"""
 
-    body = f"""<section class="lead">
+    body = f"""<section class="hero">
   <h1>{esc(view['positioning'])}</h1>
+{callout}
+{flow_strip(prefix)}
 </section>
-{wave_lines}
 {stats}
-<section aria-label="Questions">
 {board}
-</section>
 <p class="note">Sorted by close time, all times UTC. Consensus is the mechanism's median of
 revealed forecasts (stake-weighted once five miners hold at least 1 TAO), and the question page
 shows the spread next to it.</p>"""
@@ -303,8 +368,15 @@ def render_question(view: dict[str, Any], *, generated: str, banner: str | None 
     aggregate = view["consensus"]
     settlement = view["settlement"]
 
+    unrevealed = view["unrevealed_total"]
+    reveal_note = ""
+    if unrevealed:
+        reveal_note = (
+            f'<p class="note">{unrevealed} commit{"s" if unrevealed != 1 else ""} not revealed yet; '
+            "an unrevealed commit produces no score.</p>"
+        )
+
     if aggregate["n"]:
-        big = pct(aggregate["median"])
         weighted = aggregate["stake_mode"] == "stake"
         spread = (
             f"Mean {pct(aggregate['mean'])} · "
@@ -320,18 +392,26 @@ def render_question(view: dict[str, Any], *, generated: str, banner: str | None 
                 else "Each miner's weight is capped at max(1 TAO, 3 x median stake)."
             )
         )
+        consensus_card = f"""<div class="card">
+  <div class="bigprob">{esc(pct(aggregate["median"]))}</div>
+  <p class="prob-caption">subnet consensus<span class="muted small">{esc(method)}</span></p>
+  <p class="spread">{esc(spread)}</p>
+  {reveal_note}
+</div>"""
     else:
-        big = "—"
-        spread = "No revealed forecast yet."
-        method = "Consensus appears after the reveal window opens; before that only commit hashes are public."
-
-    unrevealed = view["unrevealed_total"]
-    reveal_note = ""
-    if unrevealed:
-        reveal_note = (
-            f'<p class="note">{unrevealed} commit{"s" if unrevealed != 1 else ""} not revealed yet; '
-            "an unrevealed commit produces no score.</p>"
-        )
+        heading = "Pre-open" if view["status"] == "scheduled" else "No forecasts yet"
+        consensus_card = f"""<div class="card preopen">
+  <div class="qrow-top"><span class="status status-{esc(view['status'])}">{esc(view['status_label'])}</span>
+    <span class="muted small">no forecasts revealed</span></div>
+  <h2 class="sub">{esc(heading)}</h2>
+  <p>Miners commit a probability hash with the CLI until <code>{esc(view['closes_at_short'])}</code>,
+  then reveal it until <code>{esc(view['reveal_ends_at_short'])}</code>. Nothing but the hash is
+  public before close, so there is no consensus number to show yet.</p>
+  <pre>{esc(view['miner_entry']['commit'])}</pre>
+  <p class="note">The first settlement is <strong>{esc(view['settlement_date'])}</strong> (UTC),
+  against the source pinned in the rules.
+  <a href="{prefix}how-it-works.html#mechanism">How it works</a> has the four steps and the scoring.</p>
+</div>"""
 
     histogram_block = (
         histogram_svg(view["histogram"])
@@ -403,13 +483,14 @@ def render_question(view: dict[str, Any], *, generated: str, banner: str | None 
   {scores_table}
 </div>"""
     else:
-        settlement_block = """<div class="card">
+        settlement_block = f"""<div class="card">
   <h2>Settlement record</h2>
   <div class="empty"><strong>Not settled yet.</strong>
-  When the anchor passes, the pinned snapshot and the sha256 appear here, followed by a
-  published dispute window (24 hours by default; 2 hours for the tournament waves, so a
-  12/24 question finalizes by 02:00Z and scores land the same night) and one score per
-  miner.</div>
+  The anchor is scheduled for <code>{esc(view['resolves_at_short'])}</code>. When it passes, the
+  pinned snapshot and its sha256 appear here, followed by a published dispute window (24 hours by
+  default; 2 hours for the tournament waves, so a 12/24 question finalizes by 02:00Z and scores
+  land the same night) and one score per miner. The
+  <a href="{prefix}how-it-works.html#mechanism">four steps</a> explain the order.</div>
 </div>"""
 
     body = f"""<p class="breadcrumb"><a href="{prefix}index.html">← Board</a></p>
@@ -422,12 +503,7 @@ def render_question(view: dict[str, Any], *, generated: str, banner: str | None 
 
 <div class="grid2">
   <div>
-    <div class="card">
-      <div class="bigprob">{esc(big)}</div>
-      <p class="prob-caption">subnet consensus<div class="muted small">{esc(method)}</div></p>
-      <p class="spread">{esc(spread)}</p>
-      {reveal_note}
-    </div>
+    {consensus_card}
 
     <div class="card">
       <h2>Distribution of miner forecasts</h2>
@@ -721,7 +797,7 @@ records: {view['counts']['records']}.</p>"""
 
 <div class="grid2">
   <div>
-    <div class="card">
+    <div class="card" id="mechanism">
       <h2>Four steps</h2>
       <ol class="steps">{steps}</ol>
     </div>
