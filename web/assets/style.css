@@ -231,6 +231,11 @@ nav.tabs a[aria-current="page"] { background: var(--accent-soft); color: var(--a
   font-variant-numeric: tabular-nums;
 }
 .callout p { margin: 0; color: #17406f; }
+.callout-sub {
+  margin-top: 2px;
+  font-size: var(--text-sm);
+  color: #2b4a72;
+}
 .callout-kicker {
   font-size: var(--text-xs);
   font-weight: 700;
@@ -629,6 +634,10 @@ footer.site .foot-links a { font-weight: 500; }
 }
 
 @media (max-width: 520px) {
+  /* four main cards only: drop the detail lines and the attacks card */
+  .evidence-strip li:last-child:nth-child(odd) { grid-column: auto; }
+  .evidence-strip .ev-detail { display: none; }
+  .evidence-strip .ev-attacks { display: none; }
   .rules { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .rules dt { margin-top: var(--s2); font-weight: 600; color: var(--fg); }
   .kv { grid-template-columns: minmax(0, 1fr); gap: 2px; }

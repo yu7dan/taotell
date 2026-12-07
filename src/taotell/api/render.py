@@ -12,7 +12,7 @@ from html import escape
 from typing import Any
 
 from . import views
-from .dataset import Dataset
+from .dataset import Dataset, parse_utc
 
 _CODE_RE = re.compile(r"`([^`]+)`")
 
@@ -151,14 +151,51 @@ def flow_strip(prefix: str) -> str:
     return f'<nav class="flow" aria-label="How a question settles">{"".join(items)}</nav>'
 
 
+def human_time(value: Any) -> str:
+    """``2026-12-17T00:00Z`` -> ``17 Dec 2026, 00:00 UTC`` (display only)."""
+    parsed = parse_utc(value)
+    if parsed is None:
+        return str(value or "")
+    return f"{parsed.day} {parsed.strftime('%b %Y')}, {parsed.strftime('%H:%M')} UTC"
+
+
+def human_date(value: Any) -> str:
+    """``2026-12-24`` -> ``24 Dec 2026`` (display only)."""
+    parsed = parse_utc(value if "T" in str(value) else f"{value}T00:00:00Z")
+    if parsed is None:
+        return str(value or "")
+    return f"{parsed.day} {parsed.strftime('%b %Y')}"
+
+
+def human_time_short(value: Any) -> str:
+    """Compact timestamp for chips: ``17 Dec, 00:00 UTC``."""
+    parsed = parse_utc(value)
+    if parsed is None:
+        return str(value or "")
+    return f"{parsed.day} {parsed.strftime('%b')}, {parsed.strftime('%H:%M')} UTC"
+
+
+def time_tag(value: Any, *, date_only: bool = False) -> str:
+    """Human text with the exact value kept copyable in ``datetime``/``title``."""
+    raw = str(value or "")
+    label = human_date(raw) if date_only else human_time(raw)
+    return f'<time datetime="{esc(raw)}" title="{esc(raw)}">{esc(label)}</time>'
+
+
+def time_tag_short(value: Any) -> str:
+    """Chip-sized timestamp with the exact value kept in ``datetime``/``title``."""
+    raw = str(value or "")
+    return f'<time datetime="{esc(raw)}" title="{esc(raw)}">{esc(human_time_short(raw))}</time>'
+
+
 def _wave_meta(wave: dict[str, Any]) -> str:
     parts = [f"{wave['questions']} question{'s' if wave['questions'] != 1 else ''}"]
     if wave.get("opens_at"):
-        parts.append(f"opens {wave['opens_at']}")
+        parts.append(f"opens {time_tag(wave['opens_at'])}")
     if wave.get("settles"):
-        parts.append(f"settles {wave['settles']}")
+        parts.append(f"settles {time_tag(wave['settles'], date_only=True)}")
     for later in wave.get("later", []):
-        parts.append(f"{later['questions']} later on {later['date']}")
+        parts.append(f"{later['questions']} later on {time_tag(later['date'], date_only=True)}")
     return " · ".join(parts)
 
 
@@ -171,14 +208,16 @@ def evidence_strip_html(items: list[dict[str, Any]]) -> str:
         label = esc(item.get("label") or "")
         detail = esc(item.get("detail") or "")
         href = item.get("href")
+        kind = esc(item.get("kind") or "other")
         if href:
             cells.append(
-                f'<li><a href="{esc(href)}" rel="noopener"><span class="ev-label">{label}</span>'
+                f'<li class="ev ev-{kind}"><a href="{esc(href)}" rel="noopener">'
+                f'<span class="ev-label">{label}</span>'
                 f'<span class="ev-detail">{detail}</span></a></li>'
             )
         else:
             cells.append(
-                f'<li class="ev-static"><span class="ev-label">{label}</span>'
+                f'<li class="ev ev-{kind} ev-static"><span class="ev-label">{label}</span>'
                 f'<span class="ev-detail">{detail}</span></li>'
             )
     return (
@@ -195,16 +234,37 @@ def _qrow(row: dict[str, Any], prefix: str) -> str:
             '<span class="prob-cap">consensus</span>'
         )
     else:
-        # the status pill already says Scheduled/Open/Locked; do not repeat it here
-        probability = '<span class="prob prob-empty" aria-label="no consensus yet">—</span>'
+        probability = (
+            '<span class="prob prob-empty" aria-label="no consensus yet">—</span>'
+            '<span class="prob-cap">no forecasts yet</span>'
+        )
     return f"""<a class="qrow" href="{prefix}questions/{esc(row['id'])}.html">
   <div class="qrow-main">
-    <div class="qrow-top">{category_chip(row)}<span class="qrow-closes">Closes {esc(row['closes_at_short'])}</span></div>
+    <div class="qrow-top">{category_chip(row)}<span class="qrow-closes">Closes {time_tag(row['closes_at'])}</span></div>
     <div class="qrow-title">{esc(row['title'])}</div>
   </div>
   <div class="qrow-prob">{probability}</div>
   <div class="qrow-status"><span class="status status-{esc(row['status'])}">{esc(row['status_label'])}</span></div>
 </a>"""
+
+
+def callout_sub_line(first_scores: dict[str, str] | None, event: dict[str, Any]) -> str:
+    """The three facts a reader needs before wave 1: when scores land, and who does what."""
+    first = ""
+    if first_scores:
+        start = parse_utc(first_scores["start"])
+        end = parse_utc(first_scores["end"])
+        if start is not None and end is not None and (start.month, start.year) == (end.month, end.year):
+            start_tag = f'<time datetime="{esc(first_scores["start"])}" title="{esc(first_scores["start"])}">{start.day}</time>'
+            end_tag = f'<time datetime="{esc(first_scores["end"])}" title="{esc(first_scores["end"])}">{end.day}</time>'
+            if start.day == end.day:
+                first = f"first scores {end_tag} {end.strftime('%b %Y')}"
+            else:
+                first = f"first scores {start_tag}–{end_tag} {end.strftime('%b %Y')}"
+        else:
+            first = f"first scores {time_tag(first_scores['start'], date_only=True)}–{time_tag(first_scores['end'], date_only=True)}"
+    facts = [first, "miners submit with the CLI", "the web is read-only"]
+    return " · ".join(part for part in facts if part)
 
 
 def render_board(view: dict[str, Any], *, generated: str, banner: str | None = None, prefix: str = "") -> str:
@@ -220,7 +280,7 @@ def render_board(view: dict[str, Any], *, generated: str, banner: str | None = N
                 f"""<section class="wave-group" aria-labelledby="{anchor}">
   <header class="wave-head">
     <h2 id="{anchor}">{esc(group['label'])}</h2>
-    <p class="wave-meta">{esc(_wave_meta(group))}</p>
+    <p class="wave-meta">{_wave_meta(group)}</p>
   </header>
   <div class="qlist">{"".join(_qrow(row, prefix) for row in group["rows"])}</div>
 </section>"""
@@ -254,9 +314,26 @@ def render_board(view: dict[str, Any], *, generated: str, banner: str | None = N
         kicker = {"upcoming": "Pre-open", "open": "Wave open", "settled": "Settled"}.get(
             str(event.get("kind")), "Status"
         )
+        questions = event.get("questions") or 0
+        plural = "s" if questions != 1 else ""
+        if event.get("kind") == "upcoming":
+            line = (
+                f"Next: {esc(str(event.get('label') or '').lower())} opens "
+                f"{time_tag(event.get('opens_at'))} · {questions} question{plural}"
+            )
+        elif event.get("kind") == "open":
+            line = (
+                f"Open now: {esc(str(event.get('label') or '').lower())} · "
+                f"{questions} question{plural} · settles "
+                f"{time_tag(event.get('settles'), date_only=True)}"
+            )
+        else:
+            line = esc(event.get("text") or "")
+        sub = callout_sub_line(view.get("first_scores"), event)
         callout = f"""<div class="callout">
   <span class="callout-kicker">{esc(kicker)}</span>
-  <p>{esc(event.get('text') or '')}</p>
+  <p>{line}</p>
+  <p class="callout-sub">{sub}</p>
 </div>"""
 
     body = f"""<section class="hero">
@@ -432,11 +509,11 @@ def render_question(view: dict[str, Any], *, generated: str, banner: str | None 
   <div class="qrow-top"><span class="status status-{esc(view['status'])}">{esc(view['status_label'])}</span>
     <span class="muted small">no forecasts revealed</span></div>
   <h2 class="sub">{esc(heading)}</h2>
-  <p>Miners commit a probability hash with the CLI until <code>{esc(view['closes_at_short'])}</code>,
-  then reveal it until <code>{esc(view['reveal_ends_at_short'])}</code>. Nothing but the hash is
+  <p>Miners commit a probability hash with the CLI until {time_tag(view['question'].get('closes_at'))},
+  then reveal it until {time_tag(view['question'].get('reveal_ends_at'))}. Nothing but the hash is
   public before close, so there is no consensus number to show yet.</p>
   <pre>{esc(view['miner_entry']['commit'])}</pre>
-  <p class="note">The first settlement is <strong>{esc(view['settlement_date'])}</strong> (UTC),
+  <p class="note">The first settlement is <strong>{time_tag(view['question'].get('resolves_at'))}</strong>,
   against the source pinned in the rules.
   <a href="{prefix}how-it-works.html#mechanism">How it works</a> has the four steps and the scoring.</p>
 </div>"""
@@ -455,7 +532,7 @@ def render_question(view: dict[str, Any], *, generated: str, banner: str | None 
     void_items = "".join(f"<li>{code(item)}</li>" for item in view["void_conditions"])
     timeline_items = "".join(
         f'<li class="{esc(step["state"])}">{esc(step["label"])}'
-        + (f' · {esc(step["at"])}' if step["at"] else "")
+        + (f' · {time_tag_short(step["at"])}' if step["at"] else "")
         + "</li>"
         for step in view["timeline"]
     )
@@ -514,7 +591,7 @@ def render_question(view: dict[str, Any], *, generated: str, banner: str | None 
         settlement_block = f"""<div class="card">
   <h2>Settlement record</h2>
   <div class="empty"><strong>Not settled yet.</strong>
-  The anchor is scheduled for <code>{esc(view['resolves_at_short'])}</code>. When it passes, the
+  The anchor is scheduled for {time_tag(view['question'].get('resolves_at'))}. When it passes, the
   pinned snapshot and its sha256 appear here, followed by a published dispute window (24 hours by
   default; 2 hours for the tournament waves, so a 12/24 question finalizes by 02:00Z and scores
   land the same night) and one score per miner. The

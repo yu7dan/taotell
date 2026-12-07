@@ -54,7 +54,8 @@ def test_settled_data_builds_the_three_pages_and_question_pages(tmp_path: Path, 
     assert f'href="questions/{CHAIN_QUESTION["id"]}.html"' in index
     assert "72%" in index
     assert "subnet growth" in index.lower()
-    assert "2026-12-19T12:00Z" in index
+    assert "19 Dec 2026, 12:00 UTC" in index
+    assert 'datetime="2026-12-19T12:00:00Z"' in index
 
     question_path = out / "questions" / f"{CHAIN_QUESTION['id']}.html"
     question = question_path.read_text(encoding="utf-8")
