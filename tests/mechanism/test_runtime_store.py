@@ -56,6 +56,50 @@ def _runtime_question(qid: str, item: str, rule: dict) -> dict:
     }
 
 
+def test_verify_treats_unsettled_questions_as_pending(tmp_path):
+    """Before resolves_at a question is pending; past it, a missing resolution fails."""
+    store = Store.open(tmp_path / "data")
+    question = _runtime_question(
+        "pending-uids-2-20261206",
+        "SubnetworkN",
+        {"kind": "threshold", "unit": "uids", "op": ">=", "threshold": 2},
+    )
+    (store.root / "questions").mkdir(parents=True, exist_ok=True)
+    (store.root / "questions" / f"{question['id']}.json").write_text(
+        json.dumps(question, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+
+    early = verify_all(store, now="2026-12-06T05:37:00Z")
+    assert early["ok"] is True, early["reports"][0]["errors"]
+    assert early["n_questions"] == 1
+    assert early["n_pending"] == 1
+    assert early["n_failed"] == 0
+    assert early["reports"][0]["pending"] is True
+    checks = {item["name"]: item for item in early["reports"][0]["checks"]}
+    assert checks["resolution_present"]["ok"] is True
+    assert checks["resolution_present"]["pending"] is True
+    assert checks["scores_present"]["pending"] is True
+    assert checks["evidence_record_present"]["pending"] is True
+
+    late = verify_all(store, now="2026-12-06T05:38:00Z")
+    assert late["ok"] is False
+    assert late["n_pending"] == 0
+    assert late["n_failed"] == 1
+    assert any(
+        item["name"] == "resolution_present" and not item["ok"]
+        for item in late["reports"][0]["checks"]
+    )
+
+
+def test_verify_official_registry_is_pending_before_the_first_resolution():
+    """The shipped registry verifies pre-open: 20 questions pending, no failures."""
+    report = verify_all(Store.open(REPO_ROOT / "data"), now="2026-12-07T00:00:00Z")
+    assert report["ok"] is True, [item["errors"] for item in report["reports"] if not item["ok"]]
+    assert report["n_questions"] == 20
+    assert report["n_pending"] == 20
+    assert report["n_failed"] == 0
+
+
 def test_verify_real_g1_evidence_store():
     report = verify_all(Store.open(G1_DATA))
     assert report["n_questions"] == 1

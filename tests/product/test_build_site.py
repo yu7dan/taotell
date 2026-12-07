@@ -275,7 +275,7 @@ def test_advertised_miner_commands_are_real(tmp_path: Path, settled_data: Path) 
     build_site.build(settled_data, out, now="2026-12-06T00:00:00Z")
     question = (out / "questions" / f"{CHAIN_QUESTION['id']}.html").read_text(encoding="utf-8")
     assert f"taotell miner commit --question {CHAIN_QUESTION['id']}" in question
-    assert "--keypair-uri" in question
+    assert "--wallet-name" in question
     assert "--nonce" in question
     assert f"taotell miner reveal --question {CHAIN_QUESTION['id']}" in question
     assert "taotell miner status --hotkey" in question

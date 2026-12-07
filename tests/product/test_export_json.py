@@ -223,6 +223,8 @@ def test_sample_settlement_reads_the_published_g1_store(tmp_path: Path) -> None:
     assert summary["sample_settlement"] is True
     assert sample["source"] == "docs/evidence/g1/data"
     assert sample["settlement"]["anchor_block"] == 8599429
+    assert sample["settlement"]["status"] == "finalized"
+    assert sample["settlement"]["finalized_at"] == "2026-12-06T05:56:01.87255Z"
     assert sample["settlement"]["outcome_label"] == "YES"
     assert sample["settlement"]["n_scores"] >= 1
     assert sample["commits"][0]["submission_id"]

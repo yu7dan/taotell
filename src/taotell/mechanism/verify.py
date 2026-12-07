@@ -39,8 +39,11 @@ class _Checks:
     def __init__(self) -> None:
         self.items: list[dict[str, Any]] = []
 
-    def add(self, name: str, ok: bool, detail: str = "") -> bool:
-        self.items.append({"name": name, "ok": ok, "detail": detail})
+    def add(self, name: str, ok: bool, detail: str = "", *, pending: bool = False) -> bool:
+        item = {"name": name, "ok": ok, "detail": detail}
+        if pending:
+            item["pending"] = True
+        self.items.append(item)
         return ok
 
 
@@ -54,6 +57,7 @@ def verify_question(store: Store, question_id: str, *, now: str | None = None) -
             "question_id": question_id,
             "checked_at": checked_at,
             "ok": False,
+            "pending": False,
             "checks": [{"name": "artifact_integrity", "ok": False, "detail": f"{type(exc).__name__}: {exc}"}],
             "errors": [f"{type(exc).__name__}: {exc}"],
         }
@@ -79,6 +83,7 @@ def _verify_question(store: Store, question_id: str, *, checked_at: str) -> dict
             "question_id": question_id,
             "checked_at": checked_at,
             "ok": False,
+            "pending": False,
             "checks": checks.items,
             "errors": errors,
             "unrevealed": [],
@@ -109,9 +114,18 @@ def _verify_question(store: Store, question_id: str, *, checked_at: str) -> dict
 
     resolution = latest_resolution(store, question_id)
     snapshot = None
+    checked_at_dt = parse_utc(checked_at)
+    resolves_at_dt = parse_utc(question.get("resolves_at"))
+    pending = False
+    pending_reason = ""
     if resolution is None:
-        checks.add("resolution_present", False, "no resolution record")
-        errors.append("no resolution")
+        if resolves_at_dt is not None and checked_at_dt is not None and checked_at_dt < resolves_at_dt:
+            pending = True
+            pending_reason = f"before resolves_at ({question['resolves_at']}); not settled yet"
+            checks.add("resolution_present", True, pending_reason, pending=True)
+        else:
+            checks.add("resolution_present", False, "no resolution record")
+            errors.append("no resolution")
     else:
         checks.add("resolution_present", True, f"status={resolution.get('status')}")
         try:
@@ -161,13 +175,28 @@ def _verify_question(store: Store, question_id: str, *, checked_at: str) -> dict
             checks.add("resolution_has_finalized_at", bool(resolution.get("finalized_at")))
             if not resolution.get("finalized_at"):
                 errors.append("finalized resolution has no finalized_at")
+        elif resolution.get("status") == "proposed":
+            dispute_end = parse_utc(resolution.get("dispute_window_ends_at"))
+            if dispute_end is not None and checked_at_dt is not None and checked_at_dt < dispute_end:
+                pending = True
+                pending_reason = (
+                    f"proposed; dispute window ends {resolution['dispute_window_ends_at']}"
+                )
 
     scores_view = store.load_scores(question_id)
     score_records_all = store.records.records(question_id, {"score"})
     score_records = latest_score_records(score_records_all)
     if scores_view is None and not score_records:
-        checks.add("scores_present", False, "no scores")
-        errors.append("no scores")
+        if pending:
+            checks.add(
+                "scores_present",
+                True,
+                "pending: scores are written only after the resolution is finalized",
+                pending=True,
+            )
+        else:
+            checks.add("scores_present", False, "no scores")
+            errors.append("no scores")
     else:
         checks.add(
             "scores_present",
@@ -235,6 +264,13 @@ def _verify_question(store: Store, question_id: str, *, checked_at: str) -> dict
     if record is None:
         if store.is_question_sealed(question_id):
             checks.add("evidence_record_present", True, "legacy sealed question; join not required")
+        elif pending:
+            checks.add(
+                "evidence_record_present",
+                True,
+                "pending: the evidence join is written with the settlement",
+                pending=True,
+            )
         else:
             checks.add("evidence_record_present", False, "runtime store has no evidence join")
             errors.append("no evidence record for plain runtime question")
@@ -247,11 +283,14 @@ def _verify_question(store: Store, question_id: str, *, checked_at: str) -> dict
         if not matches:
             errors.append("evidence record does not point at the current resolution/question")
 
+    pending = pending and not errors
     return {
         "schema": 2,
         "question_id": question_id,
         "checked_at": checked_at,
         "ok": not errors,
+        "pending": pending,
+        "pending_reason": pending_reason or None,
         "checks": checks.items,
         "errors": errors,
         "unrevealed": unrevealed,
@@ -261,10 +300,15 @@ def _verify_question(store: Store, question_id: str, *, checked_at: str) -> dict
 def verify_all(store: Store, *, now: str | None = None) -> dict[str, Any]:
     questions = store.list_questions()
     reports = [verify_question(store, question["id"], now=now) for question in questions]
+    pending = [report for report in reports if report.get("pending")]
+    failed = [report for report in reports if not report["ok"]]
     return {
         "schema": 2,
         "checked_at": now or format_utc(__import__("datetime").datetime.now().astimezone()),
         "ok": all(report["ok"] for report in reports),
         "n_questions": len(reports),
+        "n_pending": len(pending),
+        "n_failed": len(failed),
+        "pending": [report["question_id"] for report in pending],
         "reports": reports,
     }

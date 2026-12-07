@@ -42,9 +42,8 @@ def settlements(dataset: Dataset, *, finalized_only: bool = True) -> list[dict[s
 
     A settlement line is built from the resolution record itself: outcome,
     anchor block, the pinned snapshot hash and the scores computed from it.
-    ``finalized_only`` is the default for the production store; the worked
-    example passes ``False`` because the published G1 store ends at a
-    *proposed* resolution, and the page says so instead of upgrading it.
+    ``finalized_only`` is the default: a proposed resolution is not a
+    settlement, and scores exist only after finalization.
     """
     rows: list[dict[str, Any]] = []
     question_ids = dataset.settled() if finalized_only else dataset.question_ids()
@@ -115,7 +114,7 @@ def sample_settlement(sample_data: Path | None, warnings: list[str] | None = Non
         if warnings is not None:
             warnings.append(f"sample settlement skipped: {type(error).__name__}: {error}")
         return None
-    rows = settlements(dataset, finalized_only=False)
+    rows = settlements(dataset)
     if not rows:
         return None
     settled = rows[-1]

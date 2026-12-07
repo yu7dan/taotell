@@ -14,6 +14,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+from taotell.subnet.protocol import new_nonce
+
 from . import records
 from .aggregate import consensus as consensus_view
 from .canonical import format_utc, now_utc
@@ -36,6 +38,26 @@ def _keypair(uri: str) -> Any:
     from bittensor.keyfiles import Keypair
 
     return Keypair.create_from_uri(uri)
+
+
+def _miner_keypair(args: argparse.Namespace) -> Any:
+    """The miner signing key: an sr25519 URI, or a wallet/hotkey pair on disk.
+
+    The wallet form keeps the mnemonic out of the shell history and never prints
+    it; the CLI only reads the keypair object.
+    """
+    uri = getattr(args, "keypair_uri", None)
+    wallet = getattr(args, "wallet_name", None)
+    hotkey = getattr(args, "hotkey", None)
+    if uri and (wallet or hotkey):
+        raise ValueError("pass either --keypair-uri or --wallet-name/--hotkey, not both")
+    if uri:
+        return _keypair(uri)
+    if wallet and hotkey:
+        from bittensor import Wallet
+
+        return Wallet(name=wallet, hotkey=hotkey).hotkey
+    raise ValueError("pass --keypair-uri, or --wallet-name and --hotkey")
 
 
 def _question_document(store: Store, question_id: str) -> dict[str, Any]:
@@ -89,19 +111,28 @@ def cmd_question_list(store: Store, args: argparse.Namespace) -> int:
 
 def cmd_commit(store: Store, args: argparse.Namespace) -> int:
     question = _question_document(store, args.question)
+    nonce = args.nonce or new_nonce()
     record = commit_submission(
         store,
         question,
-        _keypair(args.keypair_uri),
+        _miner_keypair(args),
         args.probability_bp if args.probability_bp is not None else args.probability,
         args.reason,
-        args.nonce,
+        nonce,
         now=_now(args),
         anchor=args.anchor,
         tx_hash=args.tx_hash,
         submission_id=args.submission_id,
     )
-    _print({"ok": True, "commit": record})
+    _print(
+        {
+            "ok": True,
+            "commit": record,
+            "submission_id": record["submission_id"],
+            "commit_hash": record["commit"],
+            "nonce": nonce,
+        }
+    )
     return 0
 
 
@@ -110,7 +141,7 @@ def cmd_reveal(store: Store, args: argparse.Namespace) -> int:
     record = reveal_submission(
         store,
         question,
-        _keypair(args.keypair_uri),
+        _miner_keypair(args),
         args.submission_id,
         args.probability_bp if args.probability_bp is not None else args.probability,
         args.reason,
@@ -323,11 +354,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("commit")
     p.add_argument("--question", required=True)
-    p.add_argument("--keypair-uri", required=True)
+    p.add_argument("--keypair-uri", default=None, help="sr25519 URI; omit when using --wallet-name/--hotkey")
+    p.add_argument("--wallet-name", default=None, help="load the signing key from this bittensor wallet")
+    p.add_argument("--hotkey", default=None, help="hotkey name inside --wallet-name")
     p.add_argument("--probability-bp", type=int, default=None)
     p.add_argument("--probability", default=None, help="decimal 0..1 (converted to bp)")
     p.add_argument("--reason", required=True)
-    p.add_argument("--nonce", default=None)
+    p.add_argument("--nonce", default=None, help="64 hex; generated and printed when omitted")
     p.add_argument("--submission-id", default=None)
     p.add_argument("--anchor", default="validator_log", choices=("validator_log", "chain"))
     p.add_argument("--tx-hash", default=None)
@@ -336,7 +369,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("reveal")
     p.add_argument("--question", required=True)
-    p.add_argument("--keypair-uri", required=True)
+    p.add_argument("--keypair-uri", default=None, help="sr25519 URI; omit when using --wallet-name/--hotkey")
+    p.add_argument("--wallet-name", default=None, help="load the signing key from this bittensor wallet")
+    p.add_argument("--hotkey", default=None, help="hotkey name inside --wallet-name")
     p.add_argument("--submission-id", required=True)
     p.add_argument("--probability-bp", type=int, default=None)
     p.add_argument("--probability", default=None)

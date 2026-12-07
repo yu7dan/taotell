@@ -307,6 +307,11 @@ export default function SettlementDocsPage() {
           short version:
         </p>
         <Code label="Official store" blocks={["uv run taotell verify --all --data data"]} />
+        <p className="small muted">
+          Before the first resolution this prints <span className="mono">ok=true</span> with{" "}
+          <span className="mono">n_pending=20</span>; a question past its{" "}
+          <span className="mono">resolves_at</span> with no resolution is a failure.
+        </p>
         <Code
           label="Published evidence"
           blocks={[

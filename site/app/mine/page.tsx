@@ -193,9 +193,10 @@ export default function MinePage() {
           <p>
             A commit receipt carries the <span className="mono">submission_id</span> and{" "}
             <span className="mono">nonce</span>. Lose it and the reveal is impossible: the forecast
-            scores nothing and the next-round cooldown applies. The console will require the
-            download before it lets you continue, and it will say so in place rather than in a
-            tooltip.
+            scores nothing and the next-round cooldown applies. The CLI prints both (plus{" "}
+            <span className="mono">commit_hash</span>) and generates the nonce if you omit it; save
+            the printed values before closing the terminal. The console will require the download
+            before it lets you continue, and it will say so in place rather than in a tooltip.
           </p>
           <p className="small muted">
             Re-commits are versioned. A new commit before the close replaces the earlier one; the
@@ -209,8 +210,8 @@ export default function MinePage() {
         <Code
           label="Commit, then reveal with the receipt values"
           blocks={[
-            'uv run taotell miner commit --question <question-id> \\\n  --keypair-uri <sr25519-uri> --probability-bp 7200 \\\n  --reason "<one sentence>" --nonce <your-nonce>',
-            'uv run taotell miner reveal --question <question-id> \\\n  --keypair-uri <sr25519-uri> --submission-id <submission-id> \\\n  --probability-bp 7200 --reason "<same reason>" --nonce <your-nonce>',
+            'uv run taotell miner commit --question <question-id> \\\n  --wallet-name <wallet-name> --hotkey miner \\\n  --probability-bp 7200 --reason "<one sentence>"',
+            'uv run taotell miner reveal --question <question-id> \\\n  --wallet-name <wallet-name> --hotkey miner \\\n  --submission-id <submission-id> --probability-bp 7200 \\\n  --reason "<same reason>" --nonce <printed-nonce>',
           ]}
         />
         <p>

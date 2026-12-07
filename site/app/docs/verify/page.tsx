@@ -25,6 +25,8 @@ const CHECKS = [
   "resolution recomputes — the outcome is re-derived from the snapshot, not trusted from the caller",
   "finalized_at — scores exist only after finalization",
   "scores present and evidence record present — the score set and its join exist",
+  "scores_after_finalization — no score exists before the resolution is finalized",
+  "scores_recompute_from_records — signed scores match a fresh computation from commits and the resolution",
 ];
 
 export default function VerifyDocsPage() {
@@ -49,7 +51,9 @@ export default function VerifyDocsPage() {
         <div className="section__head">
           <h2 id="commands">The commands</h2>
           <span className="section__note">
-            Run them from the repository root. Each prints one JSON object.
+            Run them from the repository root. Each prints one JSON object. A question before its{" "}
+            <span className="mono">resolves_at</span> is reported as{" "}
+            <span className="mono">pending</span>, not as a failure.
           </span>
         </div>
         <Table
@@ -58,17 +62,17 @@ export default function VerifyDocsPage() {
             {
               key: "official",
               cells: [
-                "The official store verifies",
+                "The official store verifies, with unsettled questions pending",
                 <span className="mono small" key="c">
                   uv run taotell verify --all --data data
                 </span>,
-                "One object with n_questions and ok. Exit 1 if a question fails a check.",
+                "Pre-open: ok=true with n_questions=20, n_pending=20, n_failed=0. A question past resolves_at with no resolution is a failure.",
               ],
             },
             {
               key: "g1",
               cells: [
-                "G1: one settled question, weights on chain",
+                "G1: one settled question in the committed store",
                 <span className="mono small" key="c">
                   uv run python -m taotell.cli verify --all --data docs/evidence/g1/data
                 </span>,
@@ -117,6 +121,24 @@ export default function VerifyDocsPage() {
             },
           ]}
         />
+        <Card title="A real pre-open output" meta="2026-12-07, 20 questions, 0 settled">
+          <p>
+            The command exits 0 and prints this shape (the long arrays are abbreviated). This is the
+            actual verifier output for the shipped registry before the first resolution, not a
+            promise about a future one.
+          </p>
+          <Code
+            label="uv run taotell verify --all --data data"
+            blocks={[
+              '{\n  "checked_at": "2026-12-07T16:00:00Z",\n  "n_failed": 0,\n  "n_pending": 20,\n  "n_questions": 20,\n  "ok": true,\n  "pending": ["btcusdt-close-45000-20261225", "… 19 more"],\n  "reports": ["… one report per question"]\n}',
+            ]}
+          />
+          <p className="small muted">
+            Once a question is past <span className="mono">resolves_at</span>, a missing resolution is
+            a failure and the command exits 1. That is the distinction the page relies on: pending
+            is not the same as passed.
+          </p>
+        </Card>
       </section>
 
       <Card title="The price store fails two checks on purpose" meta="read this before quoting it">
@@ -159,7 +181,7 @@ export default function VerifyDocsPage() {
           ]}
         />
         <div className="grid grid-2">
-          <Card title="The values to compare" meta="G1 §12">
+          <Card title="The values to compare" meta="G1 §12 committed record set">
             <dl className="facts">
               <dt>Question</dt>
               <dd className="mono">g1-netuid674-uids-20261206T053722Z</dd>
@@ -181,15 +203,18 @@ export default function VerifyDocsPage() {
               </dd>
             </dl>
           </Card>
-          <Card title="Why the weight is 0" meta="not a failure">
+          <Card title="Why this score has weight 0" meta="not a failure">
             <p>
-              The score record carries <span className="mono">weight_bp = 0</span> because the frozen
-              rule ranks a miner only after five finalized questions, and G1 is a single-question
-              evidence run. The five-question aggregate is covered by{" "}
+              The committed G1 score record carries{" "}
+              <span className="mono">weight_bp = 0</span> because the frozen rule ranks a miner only
+              after five finalized questions, and this store is a single-question evidence run. The
+              five-question aggregate is covered by{" "}
               <span className="mono">
                 test_five_finalized_questions_produce_eligible_contract_weights
               </span>
-              . The non-zero on-chain weight row is G2&apos;s evidence, not G1&apos;s.
+              . Separately, the G1 §10 live lifecycle run pushed its own non-zero row{" "}
+              <span className="mono">{`Weights[674][0] = {1: 1.0}`}</span> at block 8597956, and the
+              G2 run has its own non-zero row; neither is this store&apos;s score.
             </p>
             <p>
               <Link href="/evidence">Evidence</Link> has the G2 values and the exact extrinsic.
@@ -208,6 +233,11 @@ export default function VerifyDocsPage() {
               <li key={check}>{check}</li>
             ))}
           </ul>
+          <p className="small muted">
+            The list is abbreviated. Before <span className="mono">resolves_at</span> the
+            resolution, score and evidence checks are reported as <span className="mono">pending</span>
+            ; an overdue question fails instead.
+          </p>
         </Card>
       </section>
 

@@ -26,7 +26,8 @@ export function SiteFooter() {
         <div className="site-footer__note">
           <span>
             Built from the signed record store; newest record {updated_at ?? "none"} · build{" "}
-            {generated_at}. Recompute it: <code className="code--inline">{verify.record_store}</code>
+            {generated_at}. Recompute it (unsettled questions report pending):{" "}
+            <code className="code--inline">{verify.record_store}</code>
           </span>
           <span>
             Testnet, no funds · Apache-2.0 · <a href={REPO_URL}>Repository</a>

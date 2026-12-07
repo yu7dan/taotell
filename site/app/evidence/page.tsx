@@ -55,7 +55,7 @@ export default function EvidencePage() {
           </span>
         </div>
         <Table
-          caption="On-chain criteria and the values recorded in docs/evidence/g1.md §10."
+          caption="G1 §10 live lifecycle run: the first registration, one settlement and the first weight row. The committed record set in §12 is a later, separate run; both are labelled below."
           head={["Criterion", "Value", "Verdict"]}
           rows={[
             {
@@ -76,7 +76,7 @@ export default function EvidencePage() {
             },
             {
               key: "resolve",
-              cells: ["Question resolved from chain", "anchor 8597701, SubnetworkN[674] = 2, outcome 1", <Pill tone="accent" key="p">Pass</Pill>],
+              cells: ["Question resolved from chain (live run)", "§10 anchor 8597701, SubnetworkN[674] = 2, outcome 1", <Pill tone="accent" key="p">Pass</Pill>],
             },
             {
               key: "score",
@@ -89,12 +89,23 @@ export default function EvidencePage() {
           ]}
         />
         <div className="grid grid-2">
-          <Card title="Re-verify the committed store" meta="offline">
+          <Card title="Re-verify the committed store" meta="G1 §12 · offline">
+            <dl className="facts">
+              <dt>Question</dt>
+              <dd className="mono">g1-netuid674-uids-20261206T053722Z</dd>
+              <dt>Anchor</dt>
+              <dd>§12 block 8599429, observed 4 UIDs, outcome 1</dd>
+              <dt>Finalized</dt>
+              <dd className="mono">sha256:a7cc8e86…e927</dd>
+              <dt>Score</dt>
+              <dd>p=8000 bp, Brier 400 bp, score 9600 bp, weight 0</dd>
+            </dl>
             <Code label="Shell" blocks={[verify.g1_sample]} />
             <p className="small muted">
-              The G1 store under <span className="mono">docs/evidence/g1/data</span> carries the
-              snapshot, journal, finalized resolution and score. It is the same source named by the
-              export&rsquo;s worked settlement.
+              The store under <span className="mono">docs/evidence/g1/data</span> carries the
+              snapshot, journal, finalized resolution and score for this §12 run. It is the same
+              source named by the export&rsquo;s worked settlement, and it is <em>not</em> the §10
+              anchor above; the two are different runs.
             </p>
           </Card>
           <Card title="Read the weights row live" meta="needs network">
@@ -289,8 +300,10 @@ export default function EvidencePage() {
           </Card>
           <Card title="Not external adoption">
             <p>
-              UID 1–3 are three clearly labelled bootstrap miners with independent coldkeys. They are
-              not outside users, and the site does not describe them as a market.
+              UID 1–3 are three clearly labelled bootstrap miners, but only UID 2 and UID 3 have
+              their own coldkeys. UID 1 is on the same funder coldkey as the validator (g1.md §11), so
+              it is one identity's second neuron, not a fourth independent participant. They are not
+              outside users, and the site does not describe them as a market.
             </p>
           </Card>
           <Card title="Not an audit">
@@ -304,9 +317,13 @@ export default function EvidencePage() {
 
       <Card title="One command, every claim" meta={`build ${status.generated_at}`}>
         <p>
-          The full verifier prints one JSON object and exits 1 on a failing check. The official store
-          currently holds {count(status.counts.questions)} questions and{" "}
-          {count(status.counts.settled)} official settlements at this build.
+          The full verifier prints one JSON object and exits 1 on a failing check. Unsettled
+          questions before <span className="mono">resolves_at</span> are reported as{" "}
+          <span className="mono">pending</span> with{" "}
+          <span className="mono">n_pending</span>, not as failures; an overdue question with no
+          resolution still fails. The official store currently holds{" "}
+          {count(status.counts.questions)} questions and {count(status.counts.settled)} official
+          settlements at this build.
         </p>
         <Code label="Official store" blocks={[verify.record_store]} />
         <p>
