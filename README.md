@@ -74,33 +74,33 @@ uv run taotell serve --data data --web web --port 8080
 
 `/questions`, `/questions/<id>`, `/questions/<id>/consensus`,
 `/questions/<id>/records`, `/miners/<hotkey>`, `/miners/<hotkey>/calibration`
-and `/health` return the contract envelopes; generated HTML pages are served
-under `/questions/<id>.html`. The same read-only API can be frozen as JSON
-under `web/api/` for a static deploy.
+and `/health` return the contract envelopes. The same read-only API is frozen
+for the static site as `site/out/api/health.json`, with the same envelope as
+`taotell serve /health`.
 
 Export the JSON the site is built from, then build the site:
 
 ```bash
 uv run taotell build-site --data data --out build --format json
-cd site && npm install && npm run build   # static output in site/out
-npm test                                  # pages vs build/*.json, no dead links
+cd site && npm install && npm run build   # export -> next build -> site/out
+cd site && npm test && npm run typecheck  # pages vs build/*.json, no dead links
 ```
 
-`build/questions.json`, `build/questions/<id>.json`, `build/scores.json` and
-`build/status.json` are the publish contract; `site/` (Next.js App Router, static
-export) renders them at build time. `--now 2026-12-06T00:00:00Z` pins the
-observation instant so a build is reproducible; without it the current clock is
-used.
+`build/questions.json`, `build/questions/<id>.json`, `build/scores.json`,
+`build/status.json` and the frozen `build/api/health.json` are the publish
+contract; `site/` (Next.js App Router, static export) renders them at build
+time. The data export is deterministic for a given store and clock; `--now
+2026-12-06T00:00:00Z` pins the observation instant for a reproducible build,
+while a production build without it carries the real build time (the check
+script rejects the old pinned value).
 
-The old plain-HTML site still builds for the legacy deploy:
+The old plain-HTML site still builds for reference:
 
 ```bash
-uv run python scripts/build_site.py --data data --out web \
-  --now 2026-12-06T00:00:00Z --static-api
+uv run python scripts/build_site.py --data data --out web --static-api
 ```
 
-It is no longer the primary artifact: the deploy stays on `web/` until site v2
-reaches M4, so nothing switches over by surprise.
+It is no longer the deployed artifact: production serves `site/out`.
 
 ### Miner CLI
 
@@ -163,13 +163,17 @@ by 02:00Z and scores land the same night.
 
 ## Deploying the read-only site
 
-`web/` is a static build with no external CDN, font or environment secret.
-Production: <https://taotell-site.vercel.app> (Vercel project `taotell-site`).
-[`deploy/vercel.md`](deploy/vercel.md) has the exact deploy step — copy `web/`
-to a temporary directory with `vercel.json` and deploy from there, because the
-repository root triggers Python detection via `pyproject.toml` and a project-root
-`api/` directory would be read as Functions — plus the pre-deploy checks. The
-live Python API is not deployed; `web/api/` is the frozen read-only copy.
+`site/out/` is the deployed static build: HTML, one local stylesheet, inline-SVG
+charts and the frozen `api/health.json`, with no external CDN, font or
+environment secret. Production: <https://taotell-site.vercel.app> (Vercel
+project `taotell-site`). [`deploy/vercel.md`](deploy/vercel.md) has the exact
+deploy step — build `site/`, copy `site/out/` to a temporary directory with
+`vercel.json`, deploy from there — because the repository root triggers Python
+detection via `pyproject.toml` and a project-root `api/` directory is read as
+Functions. `cleanUrls` gives extensionless URLs, and `vercel.json` redirects the
+old `.html` links (`/questions/<id>.html`, `/track-record.html`,
+`/how-it-works.html`, `/index.html`) to their new paths. The live Python API is
+not deployed; the only frozen API file served is `api/health.json`.
 
 ## Tests and lint
 
@@ -213,7 +217,7 @@ src/taotell/
   api/           read-only API, JSON exporter and legacy HTML renderer
 build/           exported build/*.json (generated, not committed)
 site/            Next.js site v2 (static export from build/*.json)
-web/             legacy static board and frozen API
+web/             legacy static board (not deployed)
 wireframes/      screenshots and mockups
 scripts/         build, evidence and dev/ops scripts
 deploy/          deployment notes

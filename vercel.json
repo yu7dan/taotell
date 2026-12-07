@@ -1,4 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "outputDirectory": "web"
+  "outputDirectory": "out",
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "redirects": [
+    { "source": "/questions/:id.html", "destination": "/questions/:id", "permanent": true },
+    { "source": "/track-record.html", "destination": "/track-record", "permanent": true },
+    { "source": "/how-it-works.html", "destination": "/how-it-works", "permanent": true },
+    { "source": "/index.html", "destination": "/", "permanent": true }
+  ]
 }

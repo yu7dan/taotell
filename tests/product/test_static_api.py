@@ -158,18 +158,26 @@ def test_static_api_is_not_a_second_projection() -> None:
     assert "json.dumps" not in source  # serialisation belongs to build_site.py
 
 
-def test_vercel_config_points_at_the_built_site() -> None:
+def test_vercel_config_points_at_the_next_export() -> None:
     config = json.loads((REPO_ROOT / "vercel.json").read_text(encoding="utf-8"))
-    assert config["outputDirectory"] == "web"
-    assert set(config) <= {"$schema", "outputDirectory"}
+    assert config["outputDirectory"] == "out"
+    assert config["cleanUrls"] is True
+    assert set(config) <= {"$schema", "outputDirectory", "cleanUrls", "trailingSlash", "redirects"}
+
+    redirects = {row["source"]: row["destination"] for row in config["redirects"]}
+    assert redirects["/questions/:id.html"] == "/questions/:id"
+    assert redirects["/track-record.html"] == "/track-record"
+    assert redirects["/how-it-works.html"] == "/how-it-works"
+    assert redirects["/index.html"] == "/"
+    assert all(row["permanent"] is True for row in config["redirects"])
 
 
-def test_deploy_doc_matches_the_build_flag() -> None:
+def test_deploy_doc_matches_the_next_export() -> None:
     doc = (REPO_ROOT / "deploy" / "vercel.md").read_text(encoding="utf-8")
-    assert "--static-api" in doc
-    assert "web/api/" in doc
+    assert "site/out" in doc
+    assert "api/health.json" in doc
     assert "vercel --prod" in doc
-    assert "outputDirectory" in doc
+    assert "cleanUrls" in doc
     assert "no CDN" in doc
 
 

@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from taotell import cli
-from taotell.api import Dataset, export, views
+from taotell.api import Dataset, export, handle, views
 
 from .conftest import CHAIN_QUESTION, HOTKEY_A, OBSERVED_AT, PRICE_QUESTION, REPO_ROOT
 
@@ -41,6 +41,19 @@ def test_export_writes_the_documented_file_groups(exported: dict) -> None:
     assert summary["question_files"] == 2
     assert summary["questions"] == 2
     assert summary["settled"] == 1
+
+
+def test_export_writes_the_frozen_health_envelope(
+    settled_dataset: Dataset, exported: dict
+) -> None:
+    """``build/api/health.json`` is the live router's /health, frozen to a file."""
+    health = read_export(exported["out"], "api/health.json")
+    assert health == handle(settled_dataset, "GET", "/health")[1]
+    assert health["ok"] is True
+    assert sorted(health) == ["data", "next_cursor", "ok", "updated_at"]
+    assert health["data"]["questions"] == 2
+    assert health["data"]["settled"] == 1
+    assert health["updated_at"] == settled_dataset.updated_at()
 
 
 def test_questions_file_matches_the_board_view(settled_dataset: Dataset, exported: dict) -> None:

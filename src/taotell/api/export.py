@@ -25,11 +25,24 @@ from typing import Any
 from taotell.subnet.protocol import ProtocolError, question_domain
 
 from . import facts as facts_module
-from . import views  # imported as a module: views.generated_at() is call-time
+from . import (
+    server,
+    views,  # imported as a module: views.generated_at() is call-time
+)
 from .dataset import Dataset
 
 SCHEMA = 1
 QUESTIONS_DIR = "questions"
+API_DIR = "api"
+
+
+def health_payload(dataset: Dataset) -> dict[str, Any]:
+    """``build/api/health.json``: the frozen ``GET /health`` envelope.
+
+    The live router builds the envelope, exactly as ``static_api`` does, so the
+    deployed ``/api/health.json`` cannot drift from ``taotell serve /health``.
+    """
+    return server.route(dataset, "/health", {})[0]
 
 # Commands a reader can run to check the numbers a page states. Both are real:
 # the repository store and the published G1 evidence store.
@@ -433,6 +446,9 @@ def export_files(
         "status.json": status_payload(
             dataset, now=now, label=label, sample_data=sample_data, warnings=warnings
         ),
+        # The only frozen API file the deploy serves: the live router's /health
+        # envelope, wired in here so the static host has no second projection.
+        f"{API_DIR}/health.json": health_payload(dataset),
     }
     for question_id in dataset.question_ids():
         payload = question_payload(dataset, question_id, generated_at=generated)
