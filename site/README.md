@@ -41,7 +41,7 @@ deploy serves, and it uses the same `GET /health` envelope as `taotell serve`
 
 | Route | Source | Data |
 | --- | --- | --- |
-| `/` | `app/page.tsx` | `status.json` |
+| `/` | `app/page.tsx` + `components/home-ledger.tsx` | `status.json`, `questions.json` (the first Wave 1 question), `questions/<id>.json` |
 | `/board` | `app/board/page.tsx` + client filter | `questions.json` |
 | `/questions/[id]` | `app/questions/[id]/page.tsx` | `questions/<id>.json` |
 | `/track-record` | `app/track-record/page.tsx` | `scores.json` |
@@ -58,6 +58,26 @@ deploy serves, and it uses the same `GET /health` envelope as `taotell serve`
 Nav and CTAs render from `lib/routes.ts` and are filtered by `MILESTONE`.
 `npm test` fails on an internal link with no built page, a missing docs route,
 missing page metadata, a second `<h1>`, or milestone jargon in page copy.
+
+## The home page
+
+`/` is the ledger: six scroll scenes (start, record, commit, reveal, score,
+board) on one sticky stage, driven by scroll position. The question card, the
+record lines, the payload hash and the first-screen numbers all come from the
+same build JSON as the board; only the 72% and 0.0676 are labelled samples.
+
+- `components/home-ledger.tsx` is the one client component: a single effect
+  collects refs, caches the scene geometry on resize and writes transforms from
+  one `render()` per frame. Arrow keys step scenes; `R` replays; `M` toggles
+  reduced motion; sound is off until the reader turns it on.
+- `components/home-ledger.module.css` is the page's only stylesheet. CSS
+  Modules hash every class and the tokens are prefixed `--l-`, so nothing here
+  can reach another route. The few `:global()` rules are anchored on
+  `.page:has(.ledger)`, which only `/` renders.
+- `prefers-reduced-motion` collapses each scene to one screen and paints the
+  finished frame (full hash, stamps, 72%, 0.0676) with no travel.
+- The shared header and footer step aside on `/`; the closing frame carries the
+  build stamp the footer prints on every other page.
 
 ## Docs set
 
