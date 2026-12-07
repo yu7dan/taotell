@@ -9,6 +9,7 @@ belong to this surface:
 * ``doctor``       — what Python, bittensor, data directory and network this install sees
 * ``build-site``   — export ``build/*.json`` for the Next.js site (the publish path)
 * ``serve``        — the read-only API and optional static site
+* ``miner submit`` — verify a browser-signed receipt and append it (mechanism)
 * ``miner status`` — a read-only query over the record store
 
 Miner and validator run loops live in ``taotell.subnet.runtime`` (core); when it
@@ -38,6 +39,7 @@ MECHANISM_ROUTES: dict[tuple[str, str], str] = {
     ("question", "list"): "question-list",
     ("question", "show"): "show",
     ("miner", "commit"): "commit",
+    ("miner", "submit"): "submit",
     ("miner", "reveal"): "reveal",
     ("resolve", ""): "resolve",
     ("finalize", ""): "finalize",
@@ -281,6 +283,7 @@ def build_parser() -> argparse.ArgumentParser:
     miner_sub = miner.add_subparsers(dest="action", metavar="<action>")
     for action, help_text in (
         ("commit", "commit a probability hash before close (mechanism)"),
+        ("submit", "append a browser-signed receipt file (mechanism)"),
         ("reveal", "reveal a committed probability after close (mechanism)"),
     ):
         leaf = miner_sub.add_parser(action, help=help_text, add_help=False)

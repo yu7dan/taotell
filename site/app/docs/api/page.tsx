@@ -216,13 +216,14 @@ export default function ApiDocsPage() {
               to the store. This route always works.
             </p>
           </Card>
-          <Card title="Path B · browser" meta="not live in this build">
+          <Card title="Path B · browser" meta="signing surface">
             <p>
-              <Link href="/mine">/mine</Link> will build the same record, show the decoded payload and
-              both chain hashes, have the Polkadot.js extension sign it with the hotkey, and export a
+              <Link href="/mine">/mine</Link> builds the same record, shows the decoded payload and
+              both chain hashes, has the Polkadot.js extension sign it with the hotkey, and exports a
               receipt. The miner then runs{" "}
-              <span className="mono">taotell miner submit --file receipt.json</span> — a command that
-              ships with the console and does not exist in this build.
+              <span className="mono">taotell miner submit --file receipt.json</span>, which verifies
+              the signature, the question&apos;s frozen chain_id and the window before it appends
+              anything.
             </p>
           </Card>
         </div>

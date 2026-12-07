@@ -1,0 +1,18 @@
+{
+  "canonical_json": "{\"\":9,\"0\":10,\"E\":6,\"Z\":3,\"a\":4,\"a-\":8,\"aa\":7,\"é\":5,\"～\":1,\"😀\":2}",
+  "name": "key-order",
+  "note": "Keys sort by code point, not UTF-16 code unit: U+FF5E < U+1F600.",
+  "sha256": "sha256:508e8c12eea1aefccda85470b79036e13ba1c46f534854454131bb2c15d68715",
+  "value": {
+    "": 9,
+    "0": 10,
+    "E": 6,
+    "Z": 3,
+    "a": 4,
+    "a-": 8,
+    "aa": 7,
+    "é": 5,
+    "～": 1,
+    "😀": 2
+  }
+}

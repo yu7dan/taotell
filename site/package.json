@@ -8,8 +8,9 @@
     "dev": "npm run export:data && next dev",
     "build": "npm run export:data && next build",
     "start": "npx serve out",
-    "test": "node scripts/check-build.mjs",
-    "typecheck": "tsc --noEmit"
+    "test": "node scripts/check-build.mjs && npm run test:unit",
+    "typecheck": "tsc --noEmit",
+    "test:unit": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/resolve-ts.mjs --test tests/*.test.ts"
   },
   "dependencies": {
     "next": "16.5.1",

@@ -23,7 +23,8 @@ npm install
 npm run export:data     # uv run python ../scripts/build_site.py --format json
 npm run dev             # export + next dev
 npm run build           # export + next build  ->  site/out
-npm test                # pages vs build/*.json, docs set, metadata, links, h1, jargon
+npm test                # test:unit, then pages vs build/*.json, docs set, links, h1, jargon
+npm run test:unit       # canonical fixtures + console decisions (node --test)
 npm run typecheck
 ```
 
@@ -42,7 +43,7 @@ points the app at a different export, `TAOTELL_DATA_DIR` at a different store.
 | `/docs` + nine doc pages | `app/docs/**` | static copy, `status.json` where a fact is live |
 | `/evidence` | `app/evidence/page.tsx` | `status.json` (attacks, network, verify) |
 | `/security`, `/faq`, `/glossary`, `/legal`, `/about` | `app/<route>/page.tsx` | static copy, `status.json` where a fact is live |
-| `/mine` | `app/mine/page.tsx` | `status.json` — explainer only, no signing |
+| `/mine` | `app/mine/page.tsx` + `components/mine-console.tsx` | `status.json`, `questions.json`, `questions/<id>.json` — client-side signing, no writes |
 | `404` | `app/not-found.tsx` | — |
 | `/sitemap.xml`, `/robots.txt` | `app/sitemap.ts`, `app/robots.ts` | `PAGE_ROUTES` + question ids |
 
@@ -92,7 +93,29 @@ Gates: no horizontal overflow at 1280 or 390; tables stack into labelled rows
 below 640px; long hashes and commands wrap (`overflow-wrap: anywhere`); focus
 states are visible; reduced motion is respected.
 
+## The signing console
+
+`/mine` is a signing surface, not a submitter. `components/mine-console.tsx`
+builds the canonical Commit/Reveal body with `lib/canonical.ts`, shows the
+decoded payload and its exact bytes, asks the Polkadot.js extension to sign them
+with the hotkey (`signRaw`, bare payload bytes, no `<Bytes>` wrapper), and
+downloads a receipt. Nothing is fetched, posted, stored in the browser or signed
+on a server.
+
+`lib/canonical.ts` must match `taotell.subnet.canonical` byte for byte. The
+contract is `../tests/fixtures/canonical/*.json`: Python writes them
+(`uv run python tests/mechanism/canonical_fixtures.py`), the Python test checks
+them against the real `build_commit`/`build_reveal`, and
+`tests/canonical.test.ts` reproduces them. Regenerate the fixtures only when the
+contract itself changes, then run both suites.
+
+The receipt is stored by the CLI, which re-verifies everything:
+
+```bash
+taotell miner submit --file taotell-commit-<question>-<id>.json --store <path>
+```
+
 ## Not live yet
 
-Browser extension signing, `/miners`, `/validate` and `/status` are not in this
-build. The Vercel deploy still serves `web/`; nothing here changes it.
+`/miners`, `/miners/[hotkey]`, `/validate` and `/status` are not in this build.
+The Vercel deploy still serves `web/`; nothing here changes it.

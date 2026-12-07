@@ -34,7 +34,7 @@ export default function QuickstartPage() {
         <div className="cluster">
           <Pill tone="accent">Path A · CLI · works today</Pill>
           <Pill tone="quiet">
-            Path B · browser signing <Link href="/mine">coming next</Link>
+            Path B · <Link href="/mine">browser signing</Link>
           </Pill>
           <Pill tone="warn">Testnet · no funds at stake</Pill>
         </div>
@@ -241,14 +241,14 @@ export default function QuickstartPage() {
         </Card>
       </div>
 
-      <Card title="Path B: browser signing (coming next)" meta="not live in this build">
+      <Card title="Path B: browser signing" meta="same records, signed in your extension">
         <p>
-          <Link href="/mine">The miner console</Link> will build the same canonical Commit/Reveal
-          record in the page, have your Polkadot.js extension sign it with the hotkey, show the
-          decoded payload first, and export a signed receipt file. You then submit that file with{" "}
-          <code className="code--inline">taotell miner submit --file receipt.json</code> — a command
-          that ships with the console and does not exist in this build. Nothing is signed or
-          submitted by the site.
+          <Link href="/mine">The miner console</Link> builds the same canonical Commit/Reveal record
+          in the page, has your Polkadot.js extension sign it with the hotkey, shows the decoded
+          payload first, and exports a signed receipt file. You then submit that file with{" "}
+          <code className="code--inline">taotell miner submit --file receipt.json --store data</code>,
+          which re-checks the signature, the question&apos;s frozen chain_id, the window and
+          duplicates before appending anything. Nothing is signed or submitted by the site.
         </p>
         <Table
           head={["Surface", "Status", "What it proves"]}
@@ -267,8 +267,8 @@ export default function QuickstartPage() {
               key: "browser",
               cells: [
                 "Browser signing console",
-                <Pill key="p" tone="warn">
-                  coming next
+                <Pill key="p" tone="accent">
+                  live
                 </Pill>,
                 "Same records, signed in your extension, receipt exported locally",
               ],

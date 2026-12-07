@@ -27,6 +27,7 @@ from .snapshot import collect_and_save
 from .store import Store, read_json, unseal
 from .submission import commit as commit_submission
 from .submission import reveal as reveal_submission
+from .submit import submit_file
 from .verify import verify_all, verify_question
 
 
@@ -149,6 +150,13 @@ def cmd_reveal(store: Store, args: argparse.Namespace) -> int:
         now=_now(args),
     )
     _print({"ok": True, "reveal": record})
+    return 0
+
+
+def cmd_submit(store: Store, args: argparse.Namespace) -> int:
+    """Append a browser-signed receipt after verifying it against the store."""
+    summary = submit_file(store, args.file)
+    _print({"ok": True, "submitted": summary})
     return 0
 
 
@@ -367,6 +375,16 @@ def build_parser() -> argparse.ArgumentParser:
     _add_common(p)
     p.set_defaults(func=cmd_commit)
 
+    p = sub.add_parser("submit")
+    p.add_argument("--file", required=True, help="signed receipt JSON written by the miner console")
+    p.add_argument(
+        "--store",
+        default=None,
+        help="record store directory to append to (default: --data, ./data)",
+    )
+    _add_common(p)
+    p.set_defaults(func=cmd_submit)
+
     p = sub.add_parser("reveal")
     p.add_argument("--question", required=True)
     p.add_argument("--keypair-uri", default=None, help="sr25519 URI; omit when using --wallet-name/--hotkey")
@@ -480,7 +498,10 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    store = Store.open(getattr(args, "data", "data"))
+    # ``submit`` takes the store from --store so a receipt can be checked into a
+    # scratch directory without the default ``./data`` being opened at all.
+    root = getattr(args, "store", None) if args.command == "submit" else None
+    store = Store.open(root or getattr(args, "data", "data"))
     try:
         if args.command == "verify" and not args.all and not args.question:
             parser.error("verify needs --question or --all")

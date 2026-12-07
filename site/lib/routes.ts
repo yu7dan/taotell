@@ -164,7 +164,7 @@ export const HOME_CTAS: Cta[] = [
   {
     href: "/mine",
     label: "Run a miner",
-    hint: "CLI today; browser signing coming next",
+    hint: "browser signing, hotkey only",
     milestone: 1,
   },
   {

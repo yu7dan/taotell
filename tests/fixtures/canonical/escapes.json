@@ -1,0 +1,17 @@
+{
+  "canonical_json": "{\"backslash\":\"C:\\\\wallet\\\\hotkey\",\"carriage\":\"\\r\",\"control\":\"\\u0001\\u001f\",\"delete\":\"\",\"newline\":\"line1\\nline2\",\"quote\":\"say \\\"hi\\\"\",\"separator\":\"ls ps\",\"slash\":\"</script>\",\"tab\":\"a\\tb\"}",
+  "name": "escapes",
+  "note": "Quotes, backslash, control characters, DEL and U+2028 escape exactly as Python does.",
+  "sha256": "sha256:984a7dbc53360767d05c6206b39b8ae755f629c18bea3ac921e2bb8cee487fd8",
+  "value": {
+    "backslash": "C:\\wallet\\hotkey",
+    "carriage": "\r",
+    "control": "\u0001\u001f",
+    "delete": "",
+    "newline": "line1\nline2",
+    "quote": "say \"hi\"",
+    "separator": "ls ps",
+    "slash": "</script>",
+    "tab": "a\tb"
+  }
+}

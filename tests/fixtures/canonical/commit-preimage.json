@@ -1,0 +1,15 @@
+{
+  "canonical_json": "{\"chain_id\":\"mainnet\",\"domain\":\"taotell.commit.v2\",\"miner_hotkey\":\"5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY\",\"nonce\":\"9f2c000000000000000000000000000000000000000000000000000000000000\",\"probability_bp\":7200,\"question_id\":\"sn64-uids-250-20261205\",\"reason\":\"netuid 64 \\\"growth\\\" looks steady — 250 UIDs at block 9,658,889\"}",
+  "name": "commit-preimage",
+  "note": "Commit preimage: the seven fields whose canonical hash is the commit.",
+  "sha256": "sha256:149abcbf31413ca2ac80a4d9e6f94894a592b821af6e23ac15735e99785931bf",
+  "value": {
+    "chain_id": "mainnet",
+    "domain": "taotell.commit.v2",
+    "miner_hotkey": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+    "nonce": "9f2c000000000000000000000000000000000000000000000000000000000000",
+    "probability_bp": 7200,
+    "question_id": "sn64-uids-250-20261205",
+    "reason": "netuid 64 \"growth\" looks steady — 250 UIDs at block 9,658,889"
+  }
+}

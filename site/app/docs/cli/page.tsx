@@ -63,6 +63,11 @@ const PRODUCT: { command: string; flags: string; what: string }[] = [
     what: "Sign and write a reveal in [closes_at, reveal_ends_at). The reveal must recompute the commit from the same probability, reason and nonce, so keep the nonce the commit printed.",
   },
   {
+    command: "taotell miner submit",
+    flags: "--file <receipt.json> · --store <dir> (default: --data, ./data)",
+    what: "Append a receipt exported by the browser console. The CLI verifies the receipt envelope, the record id, the sr25519 signature over the canonical payload, the question's frozen chain_id, the commit/reveal window and duplicates before it writes; a refusal writes nothing. A commit receipt also carries the preimage, and the CLI checks that its nonce, reason and probability hash to the signed commit, so the reveal stays possible.",
+  },
+  {
     command: "taotell miner status",
     flags: "--hotkey <hotkey> · --data <dir>",
     what: "Read-only: the forecasts, reveals and scores for one hotkey. Writes nothing.",

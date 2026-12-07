@@ -94,7 +94,7 @@ export default function SecurityPage() {
                 <Pill key="p" tone="accent">
                   None
                 </Pill>,
-                "The API is GET-only. Commits and reveals are signed JSON records written by the CLI (or, later, a receipt exported by the browser console).",
+                "The API is GET-only. Commits and reveals are signed JSON records: the browser console signs them with your hotkey and exports a receipt, and the CLI verifies that receipt before appending it.",
               ],
             },
             {
@@ -104,7 +104,7 @@ export default function SecurityPage() {
                 <Pill key="p" tone="accent">
                   None in the page
                 </Pill>,
-                "The browser console is designed to ask the Polkadot.js extension for the hotkey only. The coldkey never enters the page. The console is not live in this build.",
+                "The browser console asks the Polkadot.js extension for the hotkey only. The coldkey never enters the page. Nothing is signed on a server and nothing is stored by the site; the console exports a receipt file and the CLI verifies it.",
               ],
             },
             {
