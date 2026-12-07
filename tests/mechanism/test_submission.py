@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pytest
 from helpers import (
     CLOSE_NOW,
@@ -16,9 +19,11 @@ from helpers import (
 )
 
 from taotell.mechanism.submission import (
+    SubmissionError,
     check_commit_consistency,
     commit,
     normalize_probability,
+    question_chain_id,
     reveal,
     revealed_submissions,
     unrevealed_submissions,
@@ -207,3 +212,28 @@ def test_consistency_reports_signed_pair_as_clean(tmp_path):
 def test_probability_helpers_are_fixed_point():
     assert normalize_probability("0.72") == (7200, "72.00")
     assert normalize_probability(7200) == (7200, "72.00")
+
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_registry_questions_have_a_signature_domain_or_refuse_one():
+    """The frozen registry: chain questions name a chain, venue questions none.
+
+    ``reviews/001-price-question-chain-id.md`` recommends declaring the domain
+    in the question file. Until that is approved, the mechanism must keep
+    refusing rather than invent a chain id for a Gate.io candle.
+    """
+    paths = sorted((REPO_ROOT / "data" / "questions").glob("*.json"))
+    assert len(paths) == 20
+    venue_questions = 0
+    for path in paths:
+        question = json.loads(path.read_text(encoding="utf-8"))
+        source = question["resolution_source"]
+        if source["kind"] == "chain":
+            assert question_chain_id(question) == source["chain_id"]
+            continue
+        venue_questions += 1
+        with pytest.raises(SubmissionError, match="no chain_id"):
+            question_chain_id(question)
+    assert venue_questions == 4

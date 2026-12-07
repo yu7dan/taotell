@@ -236,8 +236,15 @@ def normalize_submission(record: dict[str, Any], source: str) -> dict[str, Any]:
     so the board does not re-round them on the way in.
     """
     revealed_at = record.get("revealed_at") or (record.get("created_at") if source == "reveal" else None)
+    submission_id = record.get("submission_id")
+    nonce = record.get("nonce")
     return {
         "miner_hotkey": str(record.get("miner_hotkey", "")),
+        # Receipt handle and reveal secret (contract §2/§3). Both travel on the
+        # normalized row so consumers never have to re-read raw records for
+        # them; a commit-only row keeps the handle and has no nonce yet.
+        "submission_id": None if submission_id is None else str(submission_id),
+        "nonce": None if nonce is None else str(nonce),
         "probability": probability(record),
         "probability_bp": probability_bp(record),
         "stake_tao": stake_tao(record),
@@ -500,6 +507,9 @@ class Dataset:
                 if reveal is not None:
                     merged.update(
                         {
+                            "submission_id": commit.get("submission_id")
+                            or reveal.get("submission_id"),
+                            "nonce": reveal.get("nonce"),
                             "probability_bp": reveal.get("probability_bp"),
                             "probability": reveal.get("probability"),
                             "reason": reveal.get("reason"),

@@ -7,7 +7,15 @@ from pathlib import Path
 
 from taotell.api import Dataset
 
-from .conftest import CHAIN_QUESTION, HOTKEY_A, HOTKEY_D, PRICE_QUESTION, write_json
+from .conftest import (
+    CHAIN_QUESTION,
+    HOTKEY_A,
+    HOTKEY_D,
+    PRICE_QUESTION,
+    REPO_ROOT,
+    resolution_record,
+    write_json,
+)
 
 
 def test_empty_store_is_empty(empty_dataset: Dataset) -> None:
@@ -81,6 +89,67 @@ def test_corrupt_files_are_reported_not_raised(settled_data: Path) -> None:
     assert len(dataset.questions) == 2
     assert any("broken.json" in problem for problem in dataset.problems)
     assert any("question_id does not match" in problem for problem in dataset.problems)
+
+
+def test_normalized_submission_keeps_receipt_fields(settled_dataset: Dataset) -> None:
+    """The merged row carries the commit handle and the reveal nonce.
+
+    Both are receipt fields (contract §2/§3): M3 shows them so a miner can
+    reveal later, and the exporter must not have to re-read raw records.
+    """
+    for question_id, submission_id in (
+        (CHAIN_QUESTION["id"], "sid-a"),
+        (PRICE_QUESTION["id"], "sid-pa"),
+    ):
+        rows = {row["miner_hotkey"]: row for row in settled_dataset.forecasts(question_id)}
+        assert rows[HOTKEY_A]["submission_id"] == submission_id
+        assert rows[HOTKEY_A]["nonce"] == "a1b2c3d4e5f60718"
+    # A commit with no reveal keeps its handle; the nonce stays unknown rather
+    # than being invented from the commit hash.
+    unrevealed = next(
+        row for row in settled_dataset.forecasts(CHAIN_QUESTION["id"]) if row["miner_hotkey"] == HOTKEY_D
+    )
+    assert unrevealed["submission_id"] == "sid-d"
+    assert unrevealed["nonce"] is None
+
+
+def test_finalized_record_wins_over_its_own_proposal(tmp_path: Path) -> None:
+    """A finalize record reuses the proposal's ``proposed_at``."""
+    root = tmp_path / "data"
+    question_id = CHAIN_QUESTION["id"]
+    write_json(root / "questions" / f"{question_id}.json", CHAIN_QUESTION)
+
+    finalized = resolution_record(question_id, outcome=1, observed="312")
+    proposed = {
+        **finalized,
+        "id": "sha256:" + "55" * 32,
+        "status": "proposed",
+        "finalized_at": None,
+        "supersedes": None,
+    }
+    for record in (proposed, finalized):
+        write_json(root / "records" / question_id / f"{record['id'].split(':', 1)[1]}.json", record)
+
+    dataset = Dataset.load(root)
+    resolution = dataset.resolutions[question_id]
+    assert resolution["status"] == "finalized"
+    assert resolution["finalized_at"] == "2026-12-21T00:06:00Z"
+    assert dataset.settled() == [question_id]
+
+
+def test_published_g1_store_resolves_to_its_finalized_record() -> None:
+    """The committed G1 store holds proposed *and* finalized records."""
+    dataset = Dataset.load(REPO_ROOT / "docs" / "evidence" / "g1" / "data")
+    assert dataset.problems == []
+    question_id = "g1-netuid674-uids-20261206T053722Z"
+    resolution = dataset.resolutions[question_id]
+    assert resolution["raw"]["id"] == (
+        "sha256:a7cc8e86a0f9bb8425b3e1bf6adc3cbbc308302f8ada1bdcb84346802233e927"
+    )
+    assert resolution["status"] == "finalized"
+    assert resolution["finalized_at"] == "2026-12-06T05:56:01.87255Z"
+    assert resolution["outcome"] == 1
+    assert dataset.settled() == [question_id]
 
 
 def test_submission_artifact_used_when_no_commit_records(tmp_path: Path) -> None:
