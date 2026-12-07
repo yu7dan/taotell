@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,11 @@ from taotell.api import Dataset, handle, render, views
 from .conftest import write_json
 
 NOW = "2026-12-19T13:00:00Z"
+
+def plain(markup: str) -> str:
+    """Markup with tags stripped, for asserting on human-readable text."""
+    return re.sub(r"<[^>]+>", "", markup)
+
 
 
 def question_payload(
@@ -224,8 +230,9 @@ def test_waves_are_grouped_by_opening_instant(tmp_path: Path) -> None:
     ]
     html = render.render_board(board, generated=NOW)
     assert html.count('class="wave-group"') == 2
-    assert "3 questions · opens 2026-12-10T00:00Z · settles 2026-12-13 · 1 later on 2026-12-14" in html
-    assert "2 questions · opens 2026-12-17T00:00Z · settles 2026-12-20" in html
+    text = plain(html)
+    assert "3 questions · opens 10 Dec 2026, 00:00 UTC · settles 13 Dec 2026 · 1 later on 14 Dec 2026" in text
+    assert "2 questions · opens 17 Dec 2026, 00:00 UTC · settles 20 Dec 2026" in text
     # the opening time lives in the wave header, not on every row
     assert ">Opens " not in html
 
@@ -263,9 +270,10 @@ def test_twenty_questions_are_two_waves(tmp_path: Path) -> None:
         },
     ]
     html = render.render_board(board, generated=NOW)
-    assert "Next: wave 1 opens 2026-12-17T00:00Z · 10 questions" in html
-    assert "10 questions · opens 2026-12-17T00:00Z · settles 2026-12-24 · 2 later on 2026-12-25" in html
-    assert "10 questions · opens 2026-12-24T00:00Z · settles 2026-12-31 · 2 later on 2027-01-01" in html
+    text = plain(html)
+    assert "Next: wave 1 opens 17 Dec 2026, 00:00 UTC · 10 questions" in text
+    assert "10 questions · opens 17 Dec 2026, 00:00 UTC · settles 24 Dec 2026 · 2 later on 25 Dec 2026" in text
+    assert "10 questions · opens 24 Dec 2026, 00:00 UTC · settles 31 Dec 2026 · 2 later on 1 Jan 2027" in text
     assert html.count('class="wave-group"') == 2
     assert "<dt>Scheduled</dt><dd>20</dd>" in html
 
@@ -301,4 +309,4 @@ def test_wave_line_skips_a_later_settle_when_all_questions_match(tmp_path: Path)
     assert waves[0]["settles"] == "2026-12-24"
     assert waves[0]["later"] == []
     html = render.render_board(views.board(Dataset.load(root, now=NOW)), generated=NOW)
-    assert "2 questions · settles 2026-12-24" in html
+    assert "2 questions · settles 24 Dec 2026" in plain(html)

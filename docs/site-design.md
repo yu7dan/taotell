@@ -46,11 +46,19 @@ Focus rings are always visible: `:focus-visible` gets a 2 px accent outline with
 - **Hero** — `<h1>` page title plus a two-line plain-language subhead, then the
   pre-open callout.
 - **Callout** — the next real event, derived from the question data:
-  `Pre-open · Next: wave 1 opens 2026-12-17T00:00Z · 10 questions`. When the wave
-  is open it says `Wave open · Open now: wave 1 · 10 questions · settles …`; when
-  every wave has passed it says `Settled`. No countdown, no guessed date.
+  `Pre-open · Next: wave 1 opens 17 Dec 2026, 00:00 UTC · 10 questions`, with one
+  sub-line for the things a reader needs before wave 1:
+  `first scores 24–25 Dec 2026 · miners submit with the CLI · the web is
+  read-only`. When the wave is open it says `Wave open · Open now: wave 1 · … ·
+  settles …`; when every wave has passed it says `Settled`. No countdown, no
+  guessed date.
 - **Flow strip** — Commit → Reveal → Settle & score, three links into the
   `#mechanism` section of How it works.
+- **Times** — every timestamp a reader sees is human text (`17 Dec 2026, 00:00
+  UTC`; chips use `17 Dec, 00:00 UTC`) wrapped in
+  `<time datetime="2026-12-17T00:00Z" title="2026-12-17T00:00Z">`, so the exact
+  value stays copyable. Storage, the JSON API and the settlement-rules prose keep
+  RFC3339 — only the display layer is humanised.
 - **Stats** — Scheduled / Open / Locked / Settled / Miners / Forecasts, straight
   from the dataset.
 - **Wave groups** — one section per `opens_at` value. The header carries the count,
@@ -62,6 +70,9 @@ Focus rings are always visible: `:focus-visible` gets a 2 px accent outline with
   `cat-growth`, `cat-emission`, `cat-concentration`, `cat-validators`, `cat-price`.
 - **Status pills** — `Scheduled`, `Open`, `Locked`, `Resolving`, `Resolved`,
   `Void`, `Awaiting`.
+- **Empty consensus cells** — a scheduled question with no forecasts shows `—`
+  labelled `no forecasts yet`, not an unlabelled gap; the state pill beside it
+  still says `Scheduled`.
 - **Pre-open panels** — where a settled question would show a probability, a
   scheduled one explains what happens next: commit window, reveal deadline, first
   settlement date (from `resolves_at`), the exact CLI command and a link to the

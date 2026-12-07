@@ -11,6 +11,11 @@ from taotell.api import Dataset, render, views
 from .conftest import REPO_ROOT, load_build_site
 
 NOW = "2026-12-06T00:00:00Z"
+
+def plain(markup: str) -> str:
+    """Markup with tags stripped, for asserting on human-readable text."""
+    return re.sub(r"<[^>]+>", "", markup)
+
 CATEGORIES = ("subnet-growth", "concentration", "validators", "emission", "price")
 
 
@@ -72,19 +77,69 @@ def test_board_groups_rows_by_wave_and_drops_the_per_row_open_time(tmp_path: Pat
     html = render.render_board(board, generated=NOW)
 
     assert html.count('class="wave-group"') == 2
-    assert "10 questions · opens 2026-12-17T00:00Z · settles 2026-12-24" in html
-    assert "10 questions · opens 2026-12-24T00:00Z · settles 2026-12-31" in html
+    text = plain(html)
+    assert "10 questions · opens 17 Dec 2026, 00:00 UTC · settles 24 Dec 2026" in text
+    assert "10 questions · opens 24 Dec 2026, 00:00 UTC · settles 31 Dec 2026" in text
     # the opening time appears in the wave header and once in the callout, never
     # on the twenty rows (the rows only carry "Closes ...")
-    assert html.count("opens 2026-12-17T00:00Z") == 2
-    assert html.count("opens 2026-12-24T00:00Z") == 1
+    assert text.count("opens 17 Dec 2026, 00:00 UTC") == 2
+    assert text.count("opens 24 Dec 2026, 00:00 UTC") == 1
     assert ">Opens " not in html
+    # the exact value stays copyable in the datetime attribute
+    assert 'datetime="2026-12-17T00:00Z"' in html
     # every row still carries category, close time, consensus and status
     assert html.count('class="qrow"') == 20
-    assert html.count("Closes 2026-12-17T00:00Z") == 10
+    assert text.count("Closes 17 Dec 2026, 00:00 UTC") == 10
     assert html.count('class="status status-scheduled"') == 20
     assert "pre-open" not in html
     assert html.count('class="prob prob-empty"') == 20
+
+
+def test_callout_sub_line_states_scores_cli_and_read_only() -> None:
+    # the shipped data has two settlement days in wave 1 (chain 24 Dec, price 25 Dec)
+    dataset = Dataset.load(REPO_ROOT / "data", now=NOW)
+    html = render.render_board(views.board(dataset), generated=NOW)
+    text = plain(html)
+    assert "first scores 24–25 Dec 2026" in text
+    assert "miners submit with the CLI" in text
+    assert "the web is read-only" in text
+    # both days keep their exact value
+    assert 'datetime="2026-12-24"' in html and 'datetime="2026-12-25"' in html
+
+
+def test_callout_single_settlement_day_reads_as_one_date(tmp_path: Path) -> None:
+    dataset = wave_store(tmp_path / "data")
+    html = render.render_board(views.board(dataset), generated=NOW)
+    assert "first scores 24 Dec 2026" in plain(html)
+    assert "24–25" not in plain(html)
+
+
+def test_empty_consensus_cell_is_labelled(tmp_path: Path) -> None:
+    dataset = wave_store(tmp_path / "data")
+    html = render.render_board(views.board(dataset), generated=NOW)
+    assert 'class="prob prob-empty"' in html
+    assert "no forecasts yet" in plain(html)
+    assert html.count("no forecasts yet") == 20
+
+
+def test_human_times_keep_the_exact_value(tmp_path: Path) -> None:
+    dataset = wave_store(tmp_path / "data")
+    html = render.render_board(views.board(dataset), generated=NOW)
+    assert "17 Dec 2026, 00:00 UTC" in plain(html)
+    assert 'datetime="2026-12-17T00:00Z"' in html
+    assert 'title="2026-12-17T00:00Z"' in html
+    # the JSON view keeps RFC3339
+    row = views.board(dataset)["rows"][0]
+    assert row["closes_at"].endswith("Z") and "T" in row["closes_at"]
+
+
+def test_390_evidence_keeps_four_cards_and_drops_detail() -> None:
+    css = (REPO_ROOT / "src" / "taotell" / "api" / "assets" / "style.css").read_text(
+        encoding="utf-8"
+    )
+    narrow = css.split("@media (max-width: 520px)")[1]
+    assert ".evidence-strip .ev-detail { display: none; }" in narrow
+    assert ".evidence-strip .ev-attacks { display: none; }" in narrow
 
 
 def test_preopen_callout_names_the_next_wave(tmp_path: Path) -> None:
@@ -96,7 +151,8 @@ def test_preopen_callout_names_the_next_wave(tmp_path: Path) -> None:
     html = render.render_board(views.board(dataset), generated=NOW)
     assert 'class="callout"' in html
     assert "Pre-open" in html
-    assert "Next: wave 1 opens 2026-12-17T00:00Z · 10 questions" in html
+    assert "Next: wave 1 opens 17 Dec 2026, 00:00 UTC · 10 questions" in plain(html)
+    assert 'datetime="2026-12-17T00:00Z"' in html
 
 
 def test_next_event_follows_the_clock(tmp_path: Path) -> None:
@@ -146,7 +202,9 @@ def test_preopen_question_page_replaces_the_empty_number(tmp_path: Path) -> None
     assert "Pre-open" in html
     assert "no forecasts revealed" in html
     assert "taotell miner commit --question" in html
-    assert "The first settlement is <strong>2026-12-24</strong>" in html
+    assert "first settlement is <strong>" in html
+    assert 'datetime="2026-12-24T00:00:00Z"' in html
+    assert "24 Dec 2026, 00:00 UTC" in html
     assert 'href="../how-it-works.html#mechanism"' in html
     assert 'class="bigprob">—' not in html
 

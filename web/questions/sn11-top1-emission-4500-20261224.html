@@ -30,11 +30,11 @@
   <div class="qrow-top"><span class="status status-scheduled">Scheduled</span>
     <span class="muted small">no forecasts revealed</span></div>
   <h2 class="sub">Pre-open</h2>
-  <p>Miners commit a probability hash with the CLI until <code>2026-12-23T12:00Z</code>,
-  then reveal it until <code>2026-12-23T18:00Z</code>. Nothing but the hash is
+  <p>Miners commit a probability hash with the CLI until <time datetime="2026-12-23T12:00:00Z" title="2026-12-23T12:00:00Z">23 Dec 2026, 12:00 UTC</time>,
+  then reveal it until <time datetime="2026-12-23T18:00:00Z" title="2026-12-23T18:00:00Z">23 Dec 2026, 18:00 UTC</time>. Nothing but the hash is
   public before close, so there is no consensus number to show yet.</p>
   <pre>taotell miner commit --question sn11-top1-emission-4500-20261224 --keypair-uri &lt;sr25519-uri&gt; --probability-bp 7200 --reason &quot;&lt;one sentence&gt;&quot; --nonce &lt;nonce&gt;</pre>
-  <p class="note">The first settlement is <strong>2026-12-24</strong> (UTC),
+  <p class="note">The first settlement is <strong><time datetime="2026-12-24T00:00:00Z" title="2026-12-24T00:00:00Z">24 Dec 2026, 00:00 UTC</time></strong>,
   against the source pinned in the rules.
   <a href="../how-it-works.html#mechanism">How it works</a> has the four steps and the scoring.</p>
 </div>
@@ -50,7 +50,7 @@
     <div class="card">
   <h2>Settlement record</h2>
   <div class="empty"><strong>Not settled yet.</strong>
-  The anchor is scheduled for <code>2026-12-24T00:00Z</code>. When it passes, the
+  The anchor is scheduled for <time datetime="2026-12-24T00:00:00Z" title="2026-12-24T00:00:00Z">24 Dec 2026, 00:00 UTC</time>. When it passes, the
   pinned snapshot and its sha256 appear here, followed by a published dispute window (24 hours by
   default; 2 hours for the tournament waves, so a 12/24 question finalizes by 02:00Z and scores
   land the same night) and one score per miner. The
@@ -68,7 +68,7 @@
 
     <div class="card">
       <h2>Timeline</h2>
-      <ul class="timeline"><li class="pending">Open · 2026-12-17T00:00:00Z</li><li class="pending">Close · 2026-12-23T12:00:00Z</li><li class="pending">Reveal ends · 2026-12-23T18:00:00Z</li><li class="pending">Resolve · 2026-12-24T00:00:00Z</li><li class="pending">Scored</li></ul>
+      <ul class="timeline"><li class="pending">Open · <time datetime="2026-12-17T00:00:00Z" title="2026-12-17T00:00:00Z">17 Dec, 00:00 UTC</time></li><li class="pending">Close · <time datetime="2026-12-23T12:00:00Z" title="2026-12-23T12:00:00Z">23 Dec, 12:00 UTC</time></li><li class="pending">Reveal ends · <time datetime="2026-12-23T18:00:00Z" title="2026-12-23T18:00:00Z">23 Dec, 18:00 UTC</time></li><li class="pending">Resolve · <time datetime="2026-12-24T00:00:00Z" title="2026-12-24T00:00:00Z">24 Dec, 00:00 UTC</time></li><li class="pending">Scored</li></ul>
       <p class="note">All times UTC. A commit is valid only before close; a reveal only until the
       reveal deadline. A committed-but-unrevealed submission scores nothing.</p>
     </div>

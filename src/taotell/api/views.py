@@ -563,31 +563,49 @@ def evidence_strip(dataset: Dataset) -> list[dict[str, str | None]]:
     question_word = words.get(int(g2["questions"]), str(g2["questions"]))
     return [
         {
+            "kind": "netuid",
             "label": f"Testnet NetUID {network.get('netuid')}",
             "detail": f"{network.get('network')} · network=test",
             "href": G1_URL,
         },
         {
+            "kind": "g1",
             "label": "G1 on-chain",
             "detail": str(weights),
             "href": G1_URL,
         },
         {
+            "kind": "g2",
             "label": f"G2 {question_word} questions · {g2['scores']} scores",
             "detail": "five testnet thresholds + one mainnet formula",
             "href": G2_URL,
         },
         {
+            "kind": "attacks",
             "label": f"Attacks {attacks}",
             "detail": "all simulated; failures published as failures",
             "href": ATTACKS_URL,
         },
         {
+            "kind": "readonly",
             "label": "Read-only · no wallet, no funds, no order book",
             "detail": "the web cannot submit or sign",
             "href": None,
         },
     ]
+
+
+def first_scores(waves_list: list[dict[str, Any]]) -> dict[str, str] | None:
+    """The first settlement dates of the first wave, in order (start/end)."""
+    if not waves_list:
+        return None
+    first = waves_list[0]
+    dates = [first["settles"]] if first.get("settles") else []
+    dates.extend(later["date"] for later in first.get("later", []))
+    if not dates:
+        return None
+    dates = sorted(set(dates))
+    return {"start": dates[0], "end": dates[-1]}
 
 
 def board(dataset: Dataset, *, now: str | None = None) -> dict[str, Any]:
@@ -644,6 +662,7 @@ def board(dataset: Dataset, *, now: str | None = None) -> dict[str, Any]:
         "hero_title": HERO_TITLE,
         "hero_subhead": HERO_SUBHEAD,
         "evidence": evidence_strip(dataset),
+        "first_scores": first_scores(waves_list),
         "waves": waves_list,
         "next_event": next_event(dataset, waves_list),
         "updated_at": dataset.updated_at(),
