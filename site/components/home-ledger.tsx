@@ -19,8 +19,8 @@ export type LedgerProps = {
     fields: LedgerField[];
     /** sha-256 of the record payload shown on screen, 64 hex characters */
     hash: string;
-    /** how many forecasts the store holds for this question today */
-    forecasts: string;
+    /** the instant the question resolves, printed next to its close */
+    resolves: string;
   };
   stats: { questions: string; settled: string; netuid: string };
   /** the pre-open sentence, the same event the rest of the site names */
@@ -613,7 +613,6 @@ export function HomeLedger({ record, stats, next, buildStamp, repoUrl }: LedgerP
           <span className={styles.note}>testnet · NetUID {stats.netuid}</span>
         </div>
         <div className={styles.topRight}>
-          <span className={styles.preopen}>{next}</span>
           <nav className={styles.topLinks} aria-label="Site">
             <Link href="/board">Board</Link>
             <Link href="/docs">Docs</Link>
@@ -769,9 +768,7 @@ export function HomeLedger({ record, stats, next, buildStamp, repoUrl }: LedgerP
                 </dl>
                 <div className={styles.cardFoot}>
                   <span className={styles.hashMini}>closes {record.closes}</span>
-                  <span className={styles.footNote}>
-                    {record.forecasts} forecast{record.forecasts === "1" ? "" : "s"}
-                  </span>
+                  <span className={styles.footNote}>resolves {record.resolves}</span>
                 </div>
                 <Link href={record.href} className={styles.cardLink}>
                   Read the question record →
@@ -821,7 +818,7 @@ export function HomeLedger({ record, stats, next, buildStamp, repoUrl }: LedgerP
                   <p className={styles.claim}>
                     <span className={styles.cl}>
                       <span className={styles.clt}>
-                        “btc&apos;ll be above 45k on christmas eve,
+                        “desearch stays above 295 tao, no doubt
                       </span>
                       <i className={styles.strike} aria-hidden="true" data-strike />
                     </span>

@@ -60,11 +60,13 @@
   display: block;
   max-width: 100%;
 }
-.ledger button {
+/* `:where()` keeps these at zero specificity: the demo's class rules (`.ctl`,
+   `.btn`, `.railItem`) set the real type and colour and must win. */
+.ledger :where(button) {
   font: inherit;
   color: inherit;
 }
-.ledger a {
+.ledger :where(a) {
   color: inherit;
   text-decoration: none;
 }
@@ -117,15 +119,10 @@
   flex-wrap: wrap;
   margin-left: auto;
 }
-.preopen {
-  color: var(--l-ink-35);
-  letter-spacing: 0.06em;
-  white-space: nowrap;
-}
 .topLinks {
   display: flex;
   align-items: baseline;
-  gap: 14px;
+  gap: 30px;
   white-space: nowrap;
 }
 .topLinks a {
@@ -141,10 +138,10 @@
   border-bottom-color: var(--l-ink-22);
 }
 
-/* the same pre-open sentence, moved into the hero when the bar is too narrow */
+/* the pre-open sentence: one short line under the first-screen numbers */
 .preopenHero {
-  display: none;
-  max-width: 44ch;
+  display: block;
+  max-width: 60ch;
   margin-top: 12px;
   font-family: var(--l-mono);
   font-size: 9px;
@@ -617,9 +614,10 @@
 }
 .cardFoot {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 10px;
+  gap: 4px 10px;
   margin-top: 12px;
   padding-top: 9px;
   border-top: 1px solid var(--l-rule-soft);
@@ -658,7 +656,7 @@
 }
 .gline {
   position: absolute;
-  background: var(--l-rule-soft);
+  background: rgb(17 17 17 / 4.5%);
   will-change: transform;
 }
 .glineV {
@@ -1223,15 +1221,6 @@
     margin-left: var(--l-edge);
     margin-right: 22px;
   }
-  /* the bar is one line at 390 and at 1280; between them the pre-open line and
-     the three links need the smaller mono step to stay on two lines */
-  .topbar {
-    font-size: 9px;
-  }
-  .preopen {
-    letter-spacing: 0.04em;
-  }
-
   .splitClaim,
   .splitCommit,
   .splitReveal {
@@ -1297,18 +1286,14 @@
     gap: 5px;
   }
   .topRight {
-    gap: 2px 10px;
-  }
-  .preopen {
-    display: none;
+    gap: 0;
   }
   .preopenHero {
-    display: block;
     font-size: 8.5px;
     margin-top: 10px;
   }
   .topLinks {
-    gap: 12px;
+    gap: 18px;
     margin-left: auto;
   }
   .topLinks a {
@@ -1368,31 +1353,6 @@
     font-size: 8.5px;
     padding: 0 2px;
   }
-}
-
-@media (max-width: 400px) {
-  /* 390 is the gate and 360 is the phone people actually have: keep the five
-     controls inside the viewport there too */
-  .controls {
-    right: 6px;
-    bottom: 8px;
-    gap: 2px;
-  }
-  .ctl {
-    font-size: 8.5px;
-    padding: 6px;
-    gap: 4px;
-    letter-spacing: 0.04em;
-  }
-  .ctlArrow {
-    padding: 6px;
-    font-size: 10px;
-  }
-  .count {
-    font-size: 8px;
-    padding: 0;
-  }
-
   .sceneHead {
     gap: 10px;
     margin-bottom: clamp(14px, 2.6vh, 22px);
@@ -1461,6 +1421,13 @@
   .kv dd {
     font-size: 10.5px;
   }
+  .hashMini {
+    font-size: 9.5px;
+  }
+  .footNote {
+    font-size: 8px;
+    letter-spacing: 0.1em;
+  }
 
   .stats {
     margin-top: 14px;
@@ -1519,6 +1486,44 @@
   .endFoot {
     font-size: 7.5px;
     letter-spacing: 0.05em;
+  }
+}
+
+@media (max-width: 400px) {
+  /* 390 is the gate and 360 is the phone people actually have: keep the five
+     controls inside the viewport there too */
+  /* two real instants need the full card width, so the key/value rows stack
+     the way the record card already does at this step */
+  .kv > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    padding: 6px 0;
+  }
+  .kv dt {
+    padding-top: 0;
+  }
+  .fieldV,
+  .dense .fieldV {
+    font-size: 10.5px;
+  }
+  .controls {
+    right: 6px;
+    bottom: 8px;
+    gap: 2px;
+  }
+  .ctl {
+    font-size: 8.5px;
+    padding: 6px;
+    gap: 4px;
+    letter-spacing: 0.04em;
+  }
+  .ctlArrow {
+    padding: 6px;
+    font-size: 10px;
+  }
+  .count {
+    font-size: 8px;
+    padding: 0;
   }
 }
 
