@@ -26,8 +26,15 @@ whose preimage was edited fails before anything is written.
 
 What is checked, in order: the envelope, the record id and sr25519 signature
 against the hotkey inside the record, the question in the store, its record
-domain, the commit/reveal window, duplicates, and the commit/reveal link.
-Nothing is appended unless every check passes.
+domain, the window stamped in the record, the **arrival** time, duplicates, and
+the commit/reveal link. Nothing is appended unless every check passes.
+
+Arrival matters because ``created_at`` is chosen by the signer. The record
+timestamp is what scoring uses, but it is not proof of when the signature was
+made, so this command is also the time gate for the only documented ingestion
+path: a commit that reaches the store after ``closes_at`` (plus a small clock
+drift tolerance) and a reveal that arrives after ``reveal_ends_at`` are refused
+even when the record itself claims to be inside the window.
 
 The domain is not decided here. :func:`taotell.subnet.protocol.question_domain`
 owns the rule — a top-level ``chain_id``, else ``resolution_source.chain_id``,
@@ -40,11 +47,13 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
-from taotell.subnet.canonical import digest, parse_utc
+from taotell.subnet.canonical import digest, format_utc, parse_utc, utc_now
 from taotell.subnet.protocol import (
+    COMMIT_DOMAIN,
     ProtocolError,
     question_domain,
     verify_body_signature,
@@ -57,6 +66,12 @@ from .submission import protocol_question
 
 RECEIPT_KIND = "taotell.receipt.v1"
 RECEIPT_SCHEMA = 1
+
+#: How late a receipt may arrive and still be accepted. The window check uses
+#: the signer's own ``created_at`` for the record, so arrival is the only clock
+#: this side controls; a couple of minutes covers honest clock drift and a slow
+#: copy of the file, and nothing more.
+ARRIVAL_TOLERANCE_MINUTES = 2
 
 RECEIPT_FIELDS = ("kind", "schema", "receipt_id", "network", "record", "preimage")
 NETWORK_FIELDS = (
@@ -236,6 +251,13 @@ def _check_preimage(receipt: dict[str, Any], record: dict[str, Any]) -> dict[str
     missing = _missing(preimage, PREIMAGE_FIELDS)
     if missing:
         raise ReceiptError("invalid_receipt", f"preimage is missing: {', '.join(missing)}")
+    if preimage["domain"] != COMMIT_DOMAIN:
+        raise ReceiptError(
+            "preimage_mismatch",
+            f"the preimage signs domain {preimage['domain']!r}, but a TaoTell commit is "
+            f"{COMMIT_DOMAIN!r}; a reveal recomputes the hash with that constant, so this forecast "
+            "could never be revealed",
+        )
     for field in ("chain_id", "question_id", "miner_hotkey"):
         if preimage[field] != record[field]:
             raise ReceiptError(
@@ -353,6 +375,31 @@ def _check_window(question: dict[str, Any], record: dict[str, Any]) -> None:
         )
 
 
+def _check_arrival(question: dict[str, Any], record: dict[str, Any], now: str | None) -> str:
+    """Refuse a receipt that arrives after the window, whatever it claims.
+
+    ``created_at`` is signed by the miner, so it can say anything; the arrival
+    clock is the one the store owns. A commit is refused from ``closes_at`` and
+    a reveal from ``reveal_ends_at``, each plus :data:`ARRIVAL_TOLERANCE_MINUTES`
+    of clock-drift tolerance.
+    """
+    received = parse_utc(now or utc_now())
+    cutoff = parse_utc(
+        question["closes_at"] if record["type"] == "commit" else question["reveal_ends_at"]
+    )
+    limit = cutoff + timedelta(minutes=ARRIVAL_TOLERANCE_MINUTES)
+    if received >= limit:
+        window = "closes_at" if record["type"] == "commit" else "reveal_ends_at"
+        raise ReceiptError(
+            "too_late",
+            f"the {record['type']} arrived at {format_utc(received)}, after {window} "
+            f"{format_utc(cutoff)} plus {ARRIVAL_TOLERANCE_MINUTES} minutes of clock-drift tolerance. "
+            "The signed created_at says otherwise, but that timestamp is chosen by the signer and is "
+            "not evidence of when it was signed: the CLI is the arrival-time gate, so nothing was written.",
+        )
+    return format_utc(received)
+
+
 def _check_commit_record(record: dict[str, Any], domain: str) -> None:
     if record["version"] != 1 or record["replaces_id"] is not None:
         raise ReceiptError(
@@ -447,8 +494,14 @@ def _check_reveal_link(
     return commit_record
 
 
-def submit_receipt(store: Store, receipt: dict[str, Any]) -> dict[str, Any]:
-    """Verify one receipt and append its record. Returns a JSON-ready summary."""
+def submit_receipt(
+    store: Store, receipt: dict[str, Any], *, now: str | None = None
+) -> dict[str, Any]:
+    """Verify one receipt and append its record. Returns a JSON-ready summary.
+
+    ``now`` is the arrival clock, RFC3339 UTC; omit it for the real one. Tests
+    and replays pin it, because arrival time is a check, not decoration.
+    """
     _check_envelope(receipt)
     record = receipt["record"]
     if not isinstance(record, dict):
@@ -462,6 +515,7 @@ def submit_receipt(store: Store, receipt: dict[str, Any]) -> dict[str, Any]:
     preimage = _check_preimage(receipt, record)
     question, domain = _check_question(store, record, receipt)
     _check_window(question, record)
+    received_at = _check_arrival(question, record, now)
     if record["type"] == "commit":
         _check_commit_record(record, domain)
     _check_duplicates(store, record)
@@ -490,6 +544,7 @@ def submit_receipt(store: Store, receipt: dict[str, Any]) -> dict[str, Any]:
         "submission_id": record["submission_id"],
         "chain_id": commit_record["chain_id"] if commit_record else domain,
         "created_at": record["created_at"],
+        "received_at": received_at,
         "path": str(path),
         "store": str(store.root),
     }
@@ -508,5 +563,5 @@ def submit_receipt(store: Store, receipt: dict[str, Any]) -> dict[str, Any]:
     return summary
 
 
-def submit_file(store: Store, path: str | Path) -> dict[str, Any]:
-    return submit_receipt(store, read_receipt(path))
+def submit_file(store: Store, path: str | Path, *, now: str | None = None) -> dict[str, Any]:
+    return submit_receipt(store, read_receipt(path), now=now)

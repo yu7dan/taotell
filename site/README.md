@@ -98,9 +98,16 @@ states are visible; reduced motion is respected.
 `/mine` is a signing surface, not a submitter. `components/mine-console.tsx`
 builds the canonical Commit/Reveal body with `lib/canonical.ts`, shows the
 decoded payload and its exact bytes, asks the Polkadot.js extension to sign them
-with the hotkey (`signRaw`, bare payload bytes, no `<Bytes>` wrapper), and
-downloads a receipt. Nothing is fetched, posted, stored in the browser or signed
-on a server.
+with the signing account (`signRaw`, bare payload bytes, no `<Bytes>` wrapper),
+and downloads a receipt. Nothing is fetched, posted, stored in the browser or
+signed on a server.
+
+The record timestamp is frozen per input set (`signingKey`/`signingAttempt` in
+`lib/mine.ts`), so the bytes on screen, the bytes `signRaw` receives and the
+bytes the receipt seals are the same record: no rebuild at click time. A click
+after `closes_at` is refused by `signingTimeProblem`, and the CLI refuses the
+same receipt on arrival, so the preview cannot promise a window the store will
+reject.
 
 `lib/canonical.ts` must match `taotell.subnet.canonical` byte for byte. The
 contract is `../tests/fixtures/canonical/*.json`: Python writes them
@@ -114,6 +121,13 @@ The receipt is stored by the CLI, which re-verifies everything:
 ```bash
 taotell miner submit --file taotell-commit-<question>-<id>.json --store <path>
 ```
+
+That command is the arrival-time gate, not just a format check: `created_at` is
+signed by the miner and therefore not evidence of when the signature was made,
+so a commit that reaches the store after `closes_at` (plus
+`ARRIVAL_TOLERANCE_MINUTES`, two minutes of clock drift) and a reveal that
+arrives after `reveal_ends_at` are refused. A refused receipt exits 1 with a
+stable `code`; usage errors stay 2.
 
 ## Not live yet
 

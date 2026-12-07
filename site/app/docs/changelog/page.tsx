@@ -26,6 +26,15 @@ const ENTRIES: Entry[] = [
   {
     date: "2026-12-07",
     shown: "7 Dec 2026",
+    version: "Console review fixes",
+    change:
+      "/mine now signs the payload it shows: the record timestamp is frozen per input set instead of rebuilt at click time, the preview's record id and payload sha256 are the signed ones, and the signed canonical bytes are shown after export. `taotell miner submit` is the arrival-time gate as well as a format check — a commit that arrives after closes_at, or a reveal after reveal_ends_at, is refused with two minutes of clock-drift tolerance and exit 1 with a stable code — and it refuses a commit whose preimage names a domain a reveal could never recompute. Copy no longer implies the page can tell a hotkey from a coldkey or checks UID registration, a question with no genesis hash is refused instead of reported as a match, and a locked extension is told to unlock rather than to approve.",
+    source:
+      "site/components/mine-console.tsx, site/lib/mine.ts, src/taotell/mechanism/submit.py",
+  },
+  {
+    date: "2026-12-07",
+    shown: "7 Dec 2026",
     version: "Miner console · receipts",
     change:
       "/mine signs a Commit or Reveal record with the hotkey in the Polkadot.js extension, shows the decoded payload and its exact canonical bytes before signing, and exports a receipt carrying submission_id and nonce. `taotell miner submit --file <receipt> --store <path>` re-verifies the sr25519 signature, the record id, the question's frozen chain_id, the commit/reveal window and duplicates before appending; shared canonical fixtures pin the browser encoder to the Python one. A browser commit is version 1, so a re-commit stays a CLI job.",

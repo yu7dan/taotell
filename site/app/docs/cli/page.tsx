@@ -65,7 +65,7 @@ const PRODUCT: { command: string; flags: string; what: string }[] = [
   {
     command: "taotell miner submit",
     flags: "--file <receipt.json> · --store <dir> (default: --data, ./data)",
-    what: "Append a receipt exported by the browser console. The CLI verifies the receipt envelope, the record id, the sr25519 signature over the canonical payload, the question's frozen chain_id, the commit/reveal window and duplicates before it writes; a refusal writes nothing. A commit receipt also carries the preimage, and the CLI checks that its nonce, reason and probability hash to the signed commit, so the reveal stays possible.",
+    what: "Append a receipt exported by the browser console. The CLI verifies the receipt envelope, the record id, the sr25519 signature over the canonical payload, the question's record domain, the timestamp inside the record, the arrival time and duplicates before it writes; a refusal writes nothing and exits 1 with a stable code. Arrival is a real check: a commit that arrives after closes_at, or a reveal after reveal_ends_at, is refused even if the signer's own created_at says otherwise (2 minutes of clock-drift tolerance, ARRIVAL_TOLERANCE_MINUTES). A commit receipt also carries the preimage, and the CLI checks that its domain, nonce, reason and probability hash to the signed commit, so the reveal stays possible.",
   },
   {
     command: "taotell miner status",

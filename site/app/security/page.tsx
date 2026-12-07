@@ -104,7 +104,7 @@ export default function SecurityPage() {
                 <Pill key="p" tone="accent">
                   None in the page
                 </Pill>,
-                "The browser console asks the Polkadot.js extension for the hotkey only. The coldkey never enters the page. Nothing is signed on a server and nothing is stored by the site; the console exports a receipt file and the CLI verifies it.",
+                "The console asks the Polkadot.js extension for a signing account, never for a seed or a private key, and nothing is signed on a server or stored by the site. It cannot tell a hotkey from a coldkey and does not check UID registration or stake: the record names whichever address signs, so use the hotkey you registered.",
               ],
             },
             {

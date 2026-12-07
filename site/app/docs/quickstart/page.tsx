@@ -87,8 +87,8 @@ export default function QuickstartPage() {
           </dd>
           <dt>Hotkey</dt>
           <dd>
-            Signs commit and reveal records. This is the key the miner console will ask the
-            Polkadot.js extension for — hotkey only.
+            Signs commit and reveal records. This is the account to choose in the miner console;
+            the page cannot tell a hotkey from a coldkey, so pick this one.
           </dd>
         </dl>
         <p>
@@ -247,8 +247,9 @@ export default function QuickstartPage() {
           in the page, has your Polkadot.js extension sign it with the hotkey, shows the decoded
           payload first, and exports a signed receipt file. You then submit that file with{" "}
           <code className="code--inline">taotell miner submit --file receipt.json --store data</code>,
-          which re-checks the signature, the question&apos;s frozen chain_id, the window and
-          duplicates before appending anything. Nothing is signed or submitted by the site.
+          which re-checks the signature, the question&apos;s record domain, the timestamp in the
+          record, the arrival time and duplicates before appending anything. Nothing is signed or
+          submitted by the site.
         </p>
         <p className="small muted">
           The console needs the Polkadot.js extension: without it the page cannot sign and says so.

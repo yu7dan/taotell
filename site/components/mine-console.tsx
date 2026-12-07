@@ -12,14 +12,18 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { sha256Tag } from "@/lib/canonical";
 import { humanTime, shortHash } from "@/lib/format";
 import {
+  connectErrorMessage,
+  signingAttempt,
+  signingKey,
+  signingTimeProblem,
   type ConsoleNetwork,
   type ConsoleQuestion,
   type InjectedAccount,
   type InjectedExtension,
   type InjectedWeb3,
+  type SigningAttempt,
   networkVerdict,
   polkadotExtension,
   windowState,
@@ -28,56 +32,32 @@ import {
   RECEIPT_KIND,
   attachSignature,
   bpToPercent,
-  buildCommitBody,
   buildReceipt,
-  buildRevealBody,
-  commitHash,
-  commitPreimage,
   forecastProblem,
   newNonce,
   newSubmissionId,
   payloadOf,
-  payloadText,
   percentToBp,
   receiptFileName,
   receiptText,
   submitCommand,
-  unsignedRecord,
   utcSeconds,
-  type CommitInput,
-  type CommitPreimage,
   type Receipt,
   type ReceiptNetwork,
-  type RevealInput,
   type SignedRecord,
-  type UnsignedCommit,
-  type UnsignedRecord,
-  type UnsignedReveal,
 } from "@/lib/receipt";
 
-type Preview =
-  | {
-      kind: "commit";
-      input: CommitInput;
-      unsigned: UnsignedCommit;
-      canonical: string;
-      sha: string;
-      preimage: CommitPreimage;
-    }
-  | {
-      kind: "reveal";
-      input: RevealInput;
-      unsigned: UnsignedReveal;
-      canonical: string;
-      sha: string;
-      expectedCommit: string;
-    };
+type Preview = SigningAttempt;
 
 type Export = {
   record: SignedRecord;
   receipt: Receipt;
   fileName: string;
   text: string;
+  /** The exact canonical bytes handed to signRaw, and their digest. */
+  canonical: string;
+  sha: string;
+  bytes: number;
 };
 
 const EXTENSION_APP = "TaoTell miner console";
@@ -96,7 +76,7 @@ function downloadText(fileName: string, text: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function prettyRecord(record: UnsignedRecord | SignedRecord): string {
+function prettyRecord(record: object): string {
   return JSON.stringify(record, null, 2);
 }
 
@@ -120,6 +100,9 @@ export function MineConsole({
   const [commitSubmissionId, setCommitSubmissionId] = useState<string | null>(null);
   const [loadedCommit, setLoadedCommit] = useState<{ name: string; commit: string } | null>(null);
   const [now, setNow] = useState<string | null>(null);
+  // P0-1: the record timestamp is frozen per input set, never re-read at click
+  // time. `now` below only drives the window display and the arrival gate.
+  const [frozenAt, setFrozenAt] = useState<{ key: string; createdAt: string } | null>(null);
 
   const [extension, setExtension] = useState<InjectedExtension | null>(null);
   const [extensionLabel, setExtensionLabel] = useState<string | null>(null);
@@ -168,80 +151,61 @@ export function MineConsole({
     nonce: mode === "reveal" ? nonceValue ?? undefined : undefined,
   });
 
+  const attemptInput = useMemo(
+    () => ({
+      mode,
+      questionId: question?.id ?? "",
+      chainId: question?.chainId ?? "",
+      hotkey: account?.address ?? "",
+      probabilityBp: probabilityBp ?? -1,
+      reason,
+      commitNonce: commitNonce ?? "",
+      commitSubmissionId: commitSubmissionId ?? "",
+      revealSubmissionId: submissionId.trim(),
+      revealNonce: nonce.trim(),
+    }),
+    [
+      mode,
+      question?.id,
+      question?.chainId,
+      account?.address,
+      probabilityBp,
+      reason,
+      commitNonce,
+      commitSubmissionId,
+      submissionId,
+      nonce,
+    ],
+  );
+  const attemptKey = useMemo(() => signingKey(attemptInput), [attemptInput]);
+
+  // Freeze the record timestamp when the inputs change, and re-freeze after any
+  // edit: a stale timestamp would make the preview and the signature disagree.
+  useEffect(() => {
+    if (frozenAt?.key !== attemptKey) {
+      setFrozenAt({ key: attemptKey, createdAt: utcSeconds(new Date()) });
+    }
+  }, [attemptKey, frozenAt]);
+
+  const createdAt = frozenAt?.key === attemptKey ? frozenAt.createdAt : null;
+
   const preview = useMemo<Preview | { error: string } | null>(() => {
-    if (!question || !account || !now) return null;
+    if (!question || !account || !createdAt) return null;
     if (!question.signable || !question.chainId) return null;
     if (probabilityBp === null || forecastError) return null;
     if (mode === "reveal" && !nonceValue) return null;
     if (!submissionIdOk) return null;
-    try {
-      if (mode === "commit") {
-        if (!commitNonce || !commitSubmissionId) return null;
-        const input: CommitInput = {
-          questionId: question.id,
-          submissionId: commitSubmissionId,
-          version: 1,
-          replacesId: null,
-          minerHotkey: account.address,
-          chainId: question.chainId,
-          txHash: null,
-          anchor: "validator_log",
-          probabilityBp,
-          reason,
-          nonce: commitNonce,
-          createdAt: now,
-        };
-        const unsigned = unsignedRecord(buildCommitBody(input));
-        return {
-          kind: "commit",
-          input,
-          unsigned,
-          canonical: payloadText(unsigned),
-          sha: sha256Tag(payloadOf(unsigned)),
-          preimage: commitPreimage(input),
-        };
-      }
-      const input: RevealInput = {
-        questionId: question.id,
-        submissionId: submissionId.trim(),
-        minerHotkey: account.address,
-        probabilityBp,
-        reason,
-        nonce: nonceValue as string,
-        createdAt: now,
-      };
-      const unsigned = unsignedRecord(buildRevealBody(input));
-      return {
-        kind: "reveal",
-        input,
-        unsigned,
-        canonical: payloadText(unsigned),
-        sha: sha256Tag(payloadOf(unsigned)),
-        expectedCommit: commitHash({
-          chainId: question.chainId,
-          questionId: question.id,
-          minerHotkey: account.address,
-          probabilityBp,
-          reason,
-          nonce: nonceValue as string,
-        }),
-      };
-    } catch (error) {
-      return { error: error instanceof Error ? error.message : String(error) };
-    }
+    return signingAttempt({ ...attemptInput, createdAt });
   }, [
     question,
     account,
-    now,
+    createdAt,
     probabilityBp,
     forecastError,
     mode,
     nonceValue,
     submissionIdOk,
-    commitNonce,
-    commitSubmissionId,
-    reason,
-    submissionId,
+    attemptInput,
   ]);
 
   const blockers = useMemo(() => {
@@ -250,10 +214,10 @@ export function MineConsole({
     else if (accounts && accounts.length === 0) {
       list.push("The extension holds no account, so there is nothing to sign with.");
     }
-    if (accounts && accounts.length > 0 && !account) list.push("Choose a hotkey account.");
+    if (accounts && accounts.length > 0 && !account) list.push("Choose a signing account.");
     if (account && !keyTypeOk) {
       list.push(
-        `This account is ${account.type}, and TaoTell records are sr25519: pick an sr25519 hotkey.`,
+        `This account is ${account.type}, and TaoTell records are sr25519: pick an sr25519 account.`,
       );
     }
     if (question && !question.signable) list.push("This question has no chain_id, so it cannot be signed.");
@@ -307,16 +271,12 @@ export function MineConsole({
       setAddress(list[0]?.address ?? "");
       if (list.length === 0) {
         setConnectError(
-          "The extension is installed but holds no account. Add or import a hotkey in the " +
-            "extension, then connect again. The coldkey is not requested here.",
+          "The extension is installed but holds no account. Add or import an account in the " +
+            "extension, then connect again — the button below stays available.",
         );
       }
     } catch (error) {
-      setConnectError(
-        `The extension refused the connection: ${
-          error instanceof Error ? error.message : String(error)
-        }. Approve the request in the extension, then connect again.`,
-      );
+      setConnectError(connectErrorMessage(error instanceof Error ? error.message : String(error)));
     } finally {
       setConnecting(false);
     }
@@ -358,11 +318,18 @@ export function MineConsole({
     setSigning(true);
     setSignError(null);
     try {
-      const createdAt = utcSeconds(new Date());
-      const unsigned =
-        preview.kind === "commit"
-          ? unsignedRecord(buildCommitBody({ ...preview.input, createdAt }))
-          : unsignedRecord(buildRevealBody({ ...preview.input, createdAt }));
+      // The preview is the payload: no rebuild, so the bytes, record id and
+      // payload sha256 on screen are the ones the extension signs. Both clocks
+      // are checked first — the arrival clock and the frozen record stamp — so
+      // a preview that was open a second before closes_at cannot be signed a
+      // second after it.
+      const unsigned = preview.unsigned;
+      const problem = signingTimeProblem(question, preview.kind, utcSeconds(new Date()), unsigned.created_at);
+      if (problem) {
+        setExported(null);
+        setSignError(problem);
+        return;
+      }
       const bytes = payloadOf(unsigned);
       const signed = await extension.signer.signRaw({
         address: account.address,
@@ -399,7 +366,15 @@ export function MineConsole({
       const fileName = receiptFileName(record);
       const text = receiptText(receipt);
       downloadText(fileName, text);
-      setExported({ record, receipt, fileName, text });
+      setExported({
+        record,
+        receipt,
+        fileName,
+        text,
+        canonical: preview.canonical,
+        sha: preview.sha,
+        bytes: preview.bytes,
+      });
     } catch (error) {
       setExported(null);
       setSignError(
@@ -423,17 +398,19 @@ export function MineConsole({
         <div className="sign__step-head">
           <h2 id="sign-connect">1 · Connect the extension</h2>
           <span className="small muted">
-            {accounts === null ? "not connected" : `${accounts.length} account(s) · hotkey only`}
+            {accounts === null
+              ? "not connected"
+              : `${accounts.length} account(s) · signing account only`}
           </span>
         </div>
         <p>
           This page needs the <strong>Polkadot.js extension</strong>: it asks the extension for the
           accounts it already holds, and nothing else. Without the extension there is no signer
           here — use the CLI, which signs the same records from a wallet on disk. The page never
-          asks for a seed, a mnemonic or the coldkey, and no key material is stored by this site:
+          asks for a seed, a mnemonic or a private key, and no key material is stored by this site:
           the extension signs, the browser forgets.
         </p>
-        {accounts === null ? (
+        {accounts === null || accounts.length === 0 ? (
           <div className="cluster">
             <button
               type="button"
@@ -455,7 +432,7 @@ export function MineConsole({
         ) : (
           <div className="sign__grid">
             <div className="field">
-              <label htmlFor="sign-account">Hotkey account</label>
+              <label htmlFor="sign-account">Signing account (use your hotkey)</label>
               <select
                 id="sign-account"
                 value={address}
@@ -472,6 +449,10 @@ export function MineConsole({
               <span className="field__hint">
                 {extensionLabel ? `${extensionLabel} · ` : ""}
                 <span className="mono">{account?.address ?? "no account selected"}</span>
+                <br />
+                TaoTell records whichever address signs. It cannot tell a hotkey from a coldkey and
+                does not check UID registration or stake, so pick the hotkey you registered for
+                NetUID {scoring.netuid ?? "674"}.
               </span>
             </div>
             <div className="field">
@@ -698,7 +679,7 @@ export function MineConsole({
         <div className="sign__step-head">
           <h2 id="sign-preview">4 · Read the payload before you sign</h2>
           <span className="small muted">
-            {preview && !("error" in preview) ? `${preview.canonical.length} bytes canonical JSON` : "waiting for inputs"}
+            {preview && !("error" in preview) ? `${preview.bytes} bytes canonical JSON` : "waiting for inputs"}
           </span>
         </div>
         {preview && "error" in preview ? (
@@ -835,7 +816,16 @@ export function MineConsole({
               <dt>Type</dt>
               <dd>{exported.record.type}</dd>
               <dt>Record id</dt>
-              <dd className="mono">{exported.record.id}</dd>
+              <dd className="mono" data-signed-record-id={exported.record.id}>
+                {exported.record.id}
+              </dd>
+              <dt>Signed payload sha256</dt>
+              <dd className="mono">{exported.sha}</dd>
+              <dt>Signed bytes</dt>
+              <dd>
+                {exported.bytes} UTF-8 bytes — the same record id and payload sha256 shown in the
+                preview above, because the preview is what was signed
+              </dd>
               <dt>Submission id</dt>
               <dd className="mono">{exported.record.submission_id}</dd>
               {exported.receipt.preimage ? (
@@ -854,6 +844,14 @@ export function MineConsole({
                 </>
               )}
             </dl>
+            <details className="code" data-signed-canonical>
+              <summary className="code__label">
+                Canonical bytes of the signed {exported.record.type}
+              </summary>
+              <pre>
+                <code>{exported.canonical}</code>
+              </pre>
+            </details>
             <div className="code">
               <span className="code__label">Submit it in your terminal</span>
               <pre>
@@ -865,8 +863,10 @@ taotell miner submit --file <reveal-receipt>.json --store <path-to-store>`}</cod
               </pre>
             </div>
             <p className="small muted">
-              The CLI verifies the sr25519 signature, the record id, the question&apos;s frozen
-              chain_id, the commit/reveal window and duplicates before it appends anything. A
+              The CLI verifies the sr25519 signature, the record id, the question&apos;s record
+              domain, the timestamp inside the record and the arrival time, then duplicates, before
+              it appends anything. It is the window gate as well as the format check: a receipt that
+              arrives after the window is refused even if its signed timestamp says otherwise. A
               refused receipt is not a lost forecast: nothing is written.
             </p>
           </div>

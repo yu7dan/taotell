@@ -67,7 +67,7 @@ export default function MinePage() {
           signed receipt file. No key material reaches this site and no transaction leaves it.
         </p>
         <div className="cluster">
-          <Pill tone="accent">Hotkey only · the coldkey stays in your wallet</Pill>
+          <Pill tone="accent">Your signing account only · no seed, no custody</Pill>
           <Pill tone="quiet">No account, no server, no cookies</Pill>
           <Pill tone="warn">Nothing is submitted by this page</Pill>
         </div>
@@ -94,7 +94,7 @@ export default function MinePage() {
           </span>
         </div>
         <div className="grid grid-2">
-          <Card title="Six checks, in order">
+          <Card title="Seven checks, in order">
             <ol className="link-list">
               <li>The receipt kind, schema and content address — a file edited after signing fails here.</li>
               <li>The record id and the sr25519 signature over the canonical payload, keyed to the hotkey inside the record.</li>
@@ -103,7 +103,12 @@ export default function MinePage() {
                 top-level <span className="mono">chain_id</span>, else{" "}
                 <span className="mono">resolution_source.chain_id</span> — matches the signed record.
               </li>
-              <li>The timestamp inside the signed record is inside the commit or reveal window.</li>
+              <li>
+                The timestamp inside the signed record is inside the commit or reveal window, and
+                the receipt arrived inside it too — the CLI is the time gate, not only a format
+                check.
+              </li>
+              <li>The commit preimage names this domain, so the reveal can recompute the hash.</li>
               <li>The submission is not already in the store, and a reveal pairs with its stored commit.</li>
               <li>Only then is the record appended, with a journal line, to the store you named.</li>
             </ol>

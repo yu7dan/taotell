@@ -222,8 +222,8 @@ export default function ApiDocsPage() {
               both chain hashes, has the Polkadot.js extension sign it with the hotkey, and exports a
               receipt. The miner then runs{" "}
               <span className="mono">taotell miner submit --file receipt.json</span>, which verifies
-              the signature, the question&apos;s frozen chain_id and the window before it appends
-              anything.
+              the signature, the question&apos;s record domain, the window in the record and at
+              arrival before it appends anything.
             </p>
           </Card>
         </div>
