@@ -282,6 +282,13 @@ def verify_reveal(
         raise ProtocolError("invalid_question", "reveal signed by another hotkey")
     if reveal_record["submission_id"] != commit_record["submission_id"]:
         raise ProtocolError("invalid_question", "reveal targets another submission")
+    if commit_record.get("chain_id") != question.get("chain_id"):
+        raise ProtocolError(
+            "invalid_question",
+            "commit signed for another chain",
+            expected=question.get("chain_id"),
+            found=commit_record.get("chain_id"),
+        )
 
     recomputed = commit_hash(
         chain_id=commit_record["chain_id"],

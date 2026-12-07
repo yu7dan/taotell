@@ -13,7 +13,9 @@
 # resolution + score + evidence join. The candle itself is fetched by
 # taotell.mechanism.gate at resolution time (no fixture).
 #
-# --chain-id sets the question's record domain (contract v2 §1). With
+# --chain-id sets the question's record domain (contract v2 §1). The default
+# is `test`, the delivery network, because the question is built at runtime and
+# contract v2 requires an exchange question to declare its domain. With
 # --chain-id mainnet the validator still runs on testnet 674, but the price
 # anchor block is read from mainnet, which is the registry's real path.
 set -uo pipefail
@@ -24,7 +26,7 @@ cd "$ROOT"
 DATA="data/local/price-live"
 WAIT=420
 PORT=8094
-CHAIN_ID=""
+CHAIN_ID="test"
 RESET_LOCAL=0
 RESET_EVIDENCE=0
 PREPARE_ONLY=0

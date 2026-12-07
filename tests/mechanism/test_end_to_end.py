@@ -145,6 +145,84 @@ def test_resigned_commit_reveal_and_score_must_not_verify(tmp_path):
     assert report["ok"] is False
 
 
+def test_verify_rejects_a_commit_signed_for_another_domain(tmp_path):
+    """A commit for the right question but the wrong record domain must fail."""
+    from taotell.subnet.protocol import commit_hash, seal
+
+    store = new_store(tmp_path)
+    question, _, _, _ = settled_question(store)
+    commit = next(
+        record
+        for record in store.records.records(question["id"], {"commit"})
+        if record["miner_hotkey"] == HOTKEY_A
+    )
+    reveal = store.records.reveal_for_submission(question["id"], commit["submission_id"])
+    assert reveal is not None
+    body = {key: value for key, value in commit.items() if key not in ("id", "signature")}
+    wrong_domain = seal(
+        {
+            **body,
+            "chain_id": "test",
+            "commit": commit_hash(
+                chain_id="test",
+                question_id=commit["question_id"],
+                miner_hotkey=commit["miner_hotkey"],
+                probability_bp=reveal["probability_bp"],
+                reason=reveal["reason"],
+                nonce=reveal["nonce"],
+            ),
+        },
+        MINER_A,
+    )
+    path = store.root / "records" / question["id"] / f"{commit['id']}.json"
+    path.write_text(json.dumps(wrong_domain))
+
+    report = verify_question(store, question["id"], now=FINALIZE_NOW)
+    assert report["ok"] is False
+    checks = {check["name"]: check for check in report["checks"]}
+    assert checks["commit_and_reveal_signatures"]["ok"] is False
+    assert any("another chain" in error for error in report["errors"]), report["errors"]
+
+
+def test_verify_rejects_a_resolution_signed_for_another_domain(tmp_path):
+    """A resolution signed for the delivery network is not this question's."""
+    from taotell.subnet.protocol import seal
+
+    store = new_store(tmp_path)
+    question, resolution, _, _ = settled_question(store)
+    body = {key: value for key, value in resolution.items() if key not in ("id", "signature")}
+    wrong_domain = seal({**body, "chain_id": "test"}, OPERATOR)
+    path = store.root / "records" / question["id"] / f"{resolution['id']}.json"
+    path.write_text(json.dumps(wrong_domain))
+
+    report = verify_question(store, question["id"], now=FINALIZE_NOW)
+    assert report["ok"] is False
+    checks = {check["name"]: check for check in report["checks"]}
+    assert checks["record_domain"]["ok"] is False
+    assert any("resolution chain_id" in error for error in report["errors"]), report["errors"]
+
+
+def test_verify_rejects_a_score_signed_for_another_domain(tmp_path):
+    """Score records must carry the question's frozen domain, not another one."""
+    from taotell.subnet.protocol import seal
+
+    store = new_store(tmp_path)
+    question, _, _, _ = settled_question(store)
+    score = store.records.records(question["id"], {"score"})[0]
+    body = {key: value for key, value in score.items() if key not in ("id", "signature")}
+    wrong_domain = seal({**body, "chain_id": "test"}, OPERATOR)
+    path = store.root / "records" / question["id"] / f"{score['id']}.json"
+    path.write_text(json.dumps(wrong_domain))
+
+    report = verify_question(store, question["id"], now=FINALIZE_NOW)
+    assert report["ok"] is False
+    checks = {check["name"]: check for check in report["checks"]}
+    assert checks["record_domain"]["ok"] is False
+    assert any(
+        "score" in error and "question domain" in error for error in report["errors"]
+    ), report["errors"]
+
+
 def test_demo_artifacts_are_separate_from_the_official_registry():
     demo = Store.open(REPO_ROOT / "data" / "demo")
     official = REPO_ROOT / "data" / "questions"

@@ -437,6 +437,8 @@ def price_question(
         "schema": 2,
         "title": "Will TAO/USDT close at or above 3.00 on the 2026-12-13 candle?",
         "category": "price",
+        # exchange questions must declare their record domain (contract v2 §1)
+        "chain_id": "test",
         "status": "open",
         "opens_at": "2026-12-10T00:00:00Z",
         "closes_at": "2026-12-11T00:00:00Z",
@@ -1529,8 +1531,8 @@ def test_scoring_identity_can_only_come_from_a_chain_port(tmp_path: Path) -> Non
     assert service.scoring_identity.netuid == 42
 
 
-def test_miner_defaults_runtime_built_price_questions_to_its_network(tmp_path: Path) -> None:
-    item = price_question()
+def test_miner_never_invents_a_domain_for_an_exchange_question(tmp_path: Path) -> None:
+    item = {key: value for key, value in price_question().items() if key != "chain_id"}
     write_questions(tmp_path, [item])
     miner = runtime.RuntimeMiner(
         data_dir=tmp_path,
@@ -1538,10 +1540,13 @@ def test_miner_defaults_runtime_built_price_questions_to_its_network(tmp_path: P
         keypair=Keypair.create_from_seed(bytes([41]) * 32),
         network="test",
     )
-    # A question built at runtime carries no chain_id; the --network injection is
-    # the temporary shim for it (contract v2 §1 makes the field optional for
-    # runtime-built questions only).
-    assert miner.questions[item["id"]]["chain_id"] == "test"
+    # An exchange question must declare its own record domain; the --network
+    # shim only serves chain-sourced runtime questions.
+    assert "chain_id" not in miner.questions[item["id"]]
+    from taotell.mechanism.submission import SubmissionError, question_chain_id
+
+    with pytest.raises(SubmissionError, match="no chain_id"):
+        question_chain_id(miner.questions[item["id"]])
 
 
 def test_miner_keeps_a_declared_price_question_chain_id(tmp_path: Path) -> None:

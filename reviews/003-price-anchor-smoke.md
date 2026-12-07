@@ -28,6 +28,7 @@ Real values from the run (the data dir is under the gitignored `data/local/`):
 | snapshot | `snapshots/mainnet/price/tao-usdt-close-14-20261206.json`, sha256 `sha256:d355571429a4b18dc2bc268b9a0b22d056d0cd77b34e7b5f5c97f1d588517fe6`, state_hash `sha256:96f9a10a0e04b23d50b3f7f6fb0f7c165504c3efc47fca780fdff2c6b9d49f44` |
 | store | `{"ok": true, "problems": [], "journal_lines": 2, "journal_head": "sha256:18dfe1c6…"}` |
 | runtime errors | `[]` |
+| evidence errors | `RecordError: … has no scores; run score first` (no submissions; see below) |
 
 `taotell.mechanism.verify.verify_question` on the same store passes every
 record/resolution/snapshot check (`record_store_and_journal`,

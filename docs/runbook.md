@@ -66,6 +66,25 @@ uv run taotell question list --data data | head
   Expect `chain_id: 'finney'` (the endpoint name for the question's declared
   `mainnet`) and a current block number. A failure here is the failure the price
   settlement will report; fix access before the settlement window.
+- **Gate.io works from this host.** The other 12/25 dependency is the venue
+  candle. Probe the same call the runtime makes, against a known-closed candle:
+
+  ```sh
+  uv run python - <<'PY'
+  from taotell.mechanism.gate import daily_close
+
+  for pair in ("TAO_USDT", "BTC_USDT"):
+      candle = daily_close(pair, "2026-12-04")
+      print(pair, candle.close, "window_closed=", candle.window_closed)
+  PY
+  ```
+
+  Expect a close and `window_closed=True` for both pairs. **Re-probe Gate.io and
+  mainnet on 12/24 before 00:05Z** and again right after 00:05Z with the actual
+  candle date (`2026-12-24`): the 12/16 probe proves the network path, not the
+  12/24 candle. A venue outage at settlement is a real risk, and the two failure
+  modes are different (see Incidents): a half candle waits, an empty candle
+  becomes VOID.
 
 ## Start and stop
 
@@ -195,6 +214,23 @@ weights).
   commit window cannot be recovered; a missed reveal is a no-score.
 - RPC rate limit: the runtime retries with backoff; do not run a second
   validator against the same store.
+- **Gate.io half candle** (`window_closed=false` at settlement): the runtime
+  marks the question `price_waiting: candle_not_closed` and re-checks on every
+  poll. Finalization slips past the 02:05Z calendar entry until Gate.io marks the
+  12/24 candle closed. A half candle is not a VOID: do not restart the loops,
+  edit the store or clear the question; wait for the venue and watch
+  `price_waiting` clear.
+- **Gate.io empty candle** (`daily_close` raises "has no daily candle"): this is
+  terminal, not a retry. When the question declares the
+  `exchange_candle_missing` void condition the runtime proposes a VOID
+  resolution on the first tick after 00:05Z and it finalizes after the 2h dispute
+  window at ~02:05Z; no scores or weights are written for that question. The
+  regime is `void`/exclude, so the correct action is to record the VOID reason
+  and move on — restarting cannot recover a candle the venue never published,
+  and a later correction is a `supersedes` resolution, not a retry.
+- **Gate.io unreachable** (HTTP/network error, timeout): a generic runtime error
+  that is retried on the next tick; it is not converted to VOID. Check the proxy
+  and the pre-flight probe.
 - Price candle still open or missing: the runtime waits and retries; a missing
   candle with a declared VOID condition becomes VOID, not a crash.
 - `price anchor unavailable on mainnet`: the declared-chain RPC could not give

@@ -3,6 +3,7 @@
   "schema": 2,
   "title": "Will TAO/USDT close at or above 140.00 on the Gate.io 2026-12-04 daily candle?",
   "category": "price",
+  "chain_id": "test",
   "status": "open",
   "opens_at": "2026-11-20T00:00:00Z",
   "closes_at": "2026-11-28T00:00:00Z",
