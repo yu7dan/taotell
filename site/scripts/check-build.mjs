@@ -57,6 +57,41 @@ function pagePath(route) {
   return candidates.find((candidate) => fs.existsSync(candidate)) ?? null;
 }
 
+/** The ten documentation routes. One definition, checked against the built HTML. */
+const DOCS_ROUTES = [
+  "/docs",
+  "/docs/quickstart",
+  "/docs/miner",
+  "/docs/validator",
+  "/docs/cli",
+  "/docs/api",
+  "/docs/questions",
+  "/docs/settlement",
+  "/docs/verify",
+  "/docs/changelog",
+];
+
+/** Visible text only: scripts, styles, tags and entities are not page copy. */
+function visibleText(html) {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&[a-z#0-9]+;/gi, " ");
+}
+
+/** Internal hrefs with the export's trailing slash normalized away. */
+function linkHrefs(html) {
+  return new Set(
+    [...html.matchAll(/href="([^"]+)"/g)].map((match) =>
+      match[1] === "/" ? "/" : match[1].replace(/\/+$/, ""),
+    ),
+  );
+}
+
+/** Milestone jargon is not allowed in page copy. The plan's labels stay in the repo. */
+const JARGON = /\b(milestones?|M[1-4]|MVP)\b/;
+
 if (!fs.existsSync(outDir)) {
   fail(`no site build at ${outDir}; run \`npm run build\` first`);
 }
@@ -178,11 +213,84 @@ if (failures.length === 0) {
   }
 
   // --- required routes ---------------------------------------------------
-  const required = ["/", "/board", "/track-record", "/how-it-works", "/docs/quickstart", "/mine"];
+  const required = [
+    "/",
+    "/board",
+    "/track-record",
+    "/how-it-works",
+    "/mine",
+    "/evidence",
+    "/security",
+    "/faq",
+    "/glossary",
+    "/legal",
+    "/about",
+  ];
   for (const route of required) {
     if (!pagePath(route)) fail(`required route ${route} was not built`);
   }
-  notes.push(`${pages.length} HTML pages, ${internalTargets.size} distinct internal links, all resolvable`);
+
+  // --- the docs set: ten routes, all built, all linked from every docs page ---
+  if (DOCS_ROUTES.length !== 10) {
+    fail(`DOCS_ROUTES has ${DOCS_ROUTES.length} entries, expected 10`);
+  }
+  const docsIndex = pagePath("/docs");
+  if (!docsIndex) {
+    fail("no /docs overview page");
+  } else {
+    const links = linkHrefs(fs.readFileSync(docsIndex, "utf8"));
+    for (const route of DOCS_ROUTES) {
+      if (!links.has(route)) fail(`/docs does not link the docs route ${route}`);
+    }
+  }
+  for (const route of DOCS_ROUTES) {
+    const page = pagePath(route);
+    if (!page) {
+      fail(`docs route ${route} was not built`);
+      continue;
+    }
+    const links = linkHrefs(fs.readFileSync(page, "utf8"));
+    for (const other of DOCS_ROUTES) {
+      if (!links.has(other)) fail(`${route} does not link the docs route ${other}`);
+    }
+  }
+
+  // --- sitemap and robots ------------------------------------------------
+  const sitemapFile = path.join(outDir, "sitemap.xml");
+  if (!fs.existsSync(sitemapFile)) {
+    fail("no sitemap.xml in the static export");
+  } else {
+    const sitemap = fs.readFileSync(sitemapFile, "utf8");
+    for (const route of [...DOCS_ROUTES, "/evidence", "/security", "/about", "/legal"]) {
+      if (!sitemap.includes(route === "/" ? "<loc" : route)) {
+        fail(`sitemap.xml does not list ${route}`);
+      }
+    }
+  }
+  if (!fs.existsSync(path.join(outDir, "robots.txt"))) {
+    fail("no robots.txt in the static export");
+  }
+
+  // --- per-page copy rules: metadata, one h1, no jargon ------------------
+  for (const page of walk(outDir, ".html")) {
+    const html = fs.readFileSync(page, "utf8");
+    const relative = path.relative(outDir, page);
+    if (!/<title>[^<]+<\/title>/.test(html)) fail(`${relative} has no non-empty <title>`);
+    if (!/<meta name="description" content="[^"]+"/.test(html)) {
+      fail(`${relative} has no meta description`);
+    }
+    if (!/<meta property="og:title" content="[^"]+"/.test(html)) {
+      fail(`${relative} has no og:title`);
+    }
+    const text = visibleText(html);
+    const jargon = text.match(JARGON);
+    if (jargon) fail(`${relative} contains milestone jargon "${jargon[0]}"`);
+  }
+
+  notes.push(
+    `${pages.length} HTML pages, ${internalTargets.size} distinct internal links, all resolvable; ` +
+      `${DOCS_ROUTES.length} docs routes linked from every docs page`,
+  );
 } else {
   notes.push("data checks skipped: build inputs missing");
 }

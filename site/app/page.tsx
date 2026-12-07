@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import { Callout } from "@/components/callout";
@@ -11,6 +12,14 @@ import { Day, Time } from "@/components/time";
 import { getStatus } from "@/lib/data";
 import { count, fixed, plural, shortHash, stamp } from "@/lib/format";
 import { HOME_CTAS, REPO_URL } from "@/lib/routes";
+import { pageMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = pageMetadata({
+  title: "A public forecast record for Bittensor",
+  description:
+    "TaoTell is a Bittensor subnet where miners forecast concrete, dated facts and every forecast is scored against a pinned block or a closed candle. Testnet NetUID 674, no funds.",
+  path: "/",
+});
 
 export default function HomePage() {
   const status = getStatus();

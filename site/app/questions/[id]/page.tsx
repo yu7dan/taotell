@@ -14,6 +14,7 @@ import { Day, Time } from "@/components/time";
 import { Timeline } from "@/components/timeline";
 import { getQuestion, getQuestionIds, getStatus } from "@/lib/data";
 import { count, fixed, shortHash, stamp } from "@/lib/format";
+import { pageMetadata } from "@/lib/seo";
 
 type Params = { id: string };
 
@@ -28,10 +29,11 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params;
   const detail = getQuestion(id);
-  return {
+  return pageMetadata({
     title: detail.question.title,
     description: `Rules, window${detail.settlement ? ", settlement" : ""} and score inputs for TaoTell question ${id}.`,
-  };
+    path: `/questions/${id}`,
+  });
 }
 
 export default async function QuestionPage({ params }: { params: Promise<Params> }) {

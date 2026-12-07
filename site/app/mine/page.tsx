@@ -8,12 +8,14 @@ import { Pill } from "@/components/pill";
 import { Table } from "@/components/table";
 import { getStatus } from "@/lib/data";
 import { shortHash, stamp } from "@/lib/format";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Miner console",
   description:
     "TaoTell's browser signing surface: your hotkey signs canonical Commit and Reveal records in the Polkadot.js extension, the page exports a receipt, and nothing is submitted by the site.",
-};
+  path: "/mine",
+});
 
 export default function MinePage() {
   const status = getStatus();

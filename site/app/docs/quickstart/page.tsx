@@ -8,12 +8,14 @@ import { Pill } from "@/components/pill";
 import { Table } from "@/components/table";
 import { getStatus } from "@/lib/data";
 import { count, shortHash, stamp } from "@/lib/format";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Miner quickstart",
   description:
     "Zero to a submitted forecast on TaoTell testnet: install, wallet, testnet TAO, register a UID, commit, reveal — with the preflight that stops you before you burn TAO.",
-};
+  path: "/docs/quickstart",
+});
 
 export default function QuickstartPage() {
   const status = getStatus();
@@ -112,9 +114,10 @@ export default function QuickstartPage() {
         <Callout tone="warn" title="Budget for the burn, not the forecast">
           <p>
             Registering a UID burns testnet TAO (it floats — check it before you commit to it). The
-            G1 miner hotkey was registered for 855,594,986 rao (≈0.856 TAO) at block 8,597,617, and
-            the run started from 2 TAO. A forecast commit itself costs no stake: a zero-stake hotkey
-            can submit, it just earns no weight.
+            G1 miner hotkey was registered for 855,594,986 rao (≈0.856 TAO): the cost was read at
+            block 8,597,617 and the registration landed in extrinsic 8597620-0008. The run started
+            from 2 TAO. A forecast commit itself costs no stake: a zero-stake hotkey can submit, it
+            just earns no weight.
           </p>
         </Callout>
       </Card>
