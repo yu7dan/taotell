@@ -340,6 +340,13 @@ if (failures.length === 0) {
         fail(`sitemap.xml does not list ${route}`);
       }
     }
+    // cleanUrls means the canonical URL has no trailing slash (except "/").
+    for (const match of sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)) {
+      const loc = match[1];
+      if (new URL(loc).pathname !== "/" && loc.endsWith("/")) {
+        fail(`sitemap.xml lists a trailing-slash URL: ${loc}`);
+      }
+    }
   }
   if (!fs.existsSync(path.join(outDir, "robots.txt"))) {
     fail("no robots.txt in the static export");
