@@ -217,6 +217,27 @@ def test_probability_helpers_are_fixed_point():
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
+def test_question_chain_id_is_the_shared_protocol_rule():
+    """Mechanism and subnet must not drift on how a domain is read."""
+    from taotell.subnet.protocol import ProtocolError, question_domain
+
+    for path in sorted((REPO_ROOT / "data" / "questions").glob("*.json")):
+        question = json.loads(path.read_text(encoding="utf-8"))
+        assert question_chain_id(question) == question_domain(question)
+
+    venue = {
+        "resolution_source": {
+            "kind": "exchange",
+            "exchange": "gateio",
+            "pair": "TAO_USDT",
+        }
+    }
+    with pytest.raises(SubmissionError, match="refusing to sign"):
+        question_chain_id(venue)
+    with pytest.raises(ProtocolError, match="refusing to sign"):
+        question_domain(venue)
+
+
 def test_registry_questions_declare_a_signature_domain():
     """All twenty questions name the network their signed records belong to.
 

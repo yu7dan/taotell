@@ -13,6 +13,7 @@ from taotell.subnet.protocol import (
     commit_hash,
     commit_preimage,
     new_nonce,
+    question_domain,
     seal,
     verify_record,
     verify_reveal,
@@ -177,6 +178,49 @@ def test_reveal_from_other_hotkey_is_rejected() -> None:
     )
     with pytest.raises(ProtocolError):
         verify_reveal(commit_record=commit, reveal_record=reveal, question=QUESTION)
+
+
+def test_verify_reveal_reads_the_source_chain_fallback() -> None:
+    """A registry question may declare its domain only in resolution_source."""
+    miner = keypair(10)
+    commit = make_commit_with_memory(miner)
+    reveal = build_reveal(
+        commit_record=commit,
+        probability_bp=7200,
+        reason="reason",
+        nonce=_NONCES[(miner.ss58_address, commit["id"])],
+        created_at=moment("2026-12-12T12:30:00Z"),
+        miner_hotkey=miner.ss58_address,
+        keypair=miner,
+    )
+    raw = {key: value for key, value in QUESTION.items() if key != "chain_id"}
+    raw["resolution_source"] = {"kind": "chain", "chain_id": "test"}
+    verify_reveal(commit_record=commit, reveal_record=reveal, question=raw)
+
+    foreign = {**QUESTION, "chain_id": "mainnet"}
+    with pytest.raises(ProtocolError, match="another chain"):
+        verify_reveal(commit_record=commit, reveal_record=reveal, question=foreign)
+
+
+def test_question_domain_is_one_rule_for_chain_and_exchange_questions() -> None:
+    chain = {key: value for key, value in QUESTION.items() if key != "chain_id"}
+    chain["resolution_source"] = {"kind": "chain", "chain_id": "test"}
+    assert question_domain(chain) == "test"
+    assert question_domain({**chain, "chain_id": "test"}) == "test"
+
+    with pytest.raises(ProtocolError) as mismatch:
+        question_domain({**chain, "chain_id": "mainnet"})
+    assert mismatch.value.code == "invalid_question"
+
+    exchange = {
+        "resolution_source": {
+            "kind": "exchange",
+            "exchange": "gateio",
+            "pair": "TAO_USDT",
+        }
+    }
+    with pytest.raises(ProtocolError, match=r"refusing to sign \(exchange source\)"):
+        question_domain(exchange)
 
 
 def test_check_windows_enforces_ordering() -> None:

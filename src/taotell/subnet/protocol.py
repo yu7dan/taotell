@@ -157,6 +157,39 @@ def _check_nonce(nonce: str) -> None:
         raise ProtocolError("invalid_question", "nonce must be lowercase hex")
 
 
+def question_domain(question: dict[str, Any]) -> str:
+    """The record domain a question declares (contract v2 §1/§7).
+
+    One rule for every path that signs or verifies a record: a top-level
+    ``chain_id`` wins; a chain-sourced question may declare it as
+    ``resolution_source.chain_id``; a venue question must declare its own
+    domain. Nothing is derived from a venue name and no network is assumed, so
+    a domainless exchange question is refused before anything is signed.
+    """
+    declared = question.get("chain_id")
+    source = question.get("resolution_source")
+    source_chain = source.get("chain_id") if isinstance(source, dict) else None
+    if declared:
+        if source_chain and str(source_chain) != str(declared):
+            raise ProtocolError(
+                "invalid_question",
+                f"question chain_id {declared!r} disagrees with "
+                f"resolution_source.chain_id {source_chain!r}",
+            )
+        return str(declared)
+    if source_chain:
+        return str(source_chain)
+    if isinstance(source, dict) and source.get("kind") == "exchange":
+        raise ProtocolError(
+            "invalid_question",
+            "question has no chain_id; refusing to sign (exchange source)",
+        )
+    raise ProtocolError(
+        "invalid_question",
+        "question has no chain_id; contract v2 needs one in every signature",
+    )
+
+
 def build_commit(
     *,
     question: dict[str, Any],
@@ -175,6 +208,7 @@ def build_commit(
     """Build the Commit record of contract §2 and sign it."""
     _check_probability(probability_bp)
     _check_nonce(nonce)
+    chain_id = question_domain(question)
     if created_at < parse_utc(question["opens_at"]):
         raise ProtocolError(
             "question_closed",
@@ -202,14 +236,14 @@ def build_commit(
         "replaces_id": replaces_id,
         "miner_hotkey": miner_hotkey,
         "commit": commit_hash(
-            chain_id=question["chain_id"],
+            chain_id=chain_id,
             question_id=question["id"],
             miner_hotkey=miner_hotkey,
             probability_bp=probability_bp,
             reason=reason,
             nonce=nonce,
         ),
-        "chain_id": question["chain_id"],
+        "chain_id": chain_id,
         "tx_hash": tx_hash,
         "anchor": anchor,
         "created_at": _format(created_at),
@@ -282,11 +316,12 @@ def verify_reveal(
         raise ProtocolError("invalid_question", "reveal signed by another hotkey")
     if reveal_record["submission_id"] != commit_record["submission_id"]:
         raise ProtocolError("invalid_question", "reveal targets another submission")
-    if commit_record.get("chain_id") != question.get("chain_id"):
+    expected_domain = question_domain(question)
+    if commit_record.get("chain_id") != expected_domain:
         raise ProtocolError(
             "invalid_question",
             "commit signed for another chain",
-            expected=question.get("chain_id"),
+            expected=expected_domain,
             found=commit_record.get("chain_id"),
         )
 

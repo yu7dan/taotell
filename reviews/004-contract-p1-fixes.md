@@ -48,6 +48,41 @@ Fixtures and data:
   failures (`no scores`, `no evidence record`). Without this backfill the
   committed evidence store would fail the new schema.
 
+### Audit: the price-live question backfill (F3)
+
+The edit is exactly one added line, `"chain_id": "test",`, in
+`docs/evidence/price-live/questions/tao-usdt-close-14-20261206.json`
+(commit `8f9c137`). Before and after, SHA-256 of that file:
+
+| | SHA-256 |
+|---|---|
+| before (`8f9c137^`, the pre-backfill file) | `a038b303f3bf415f42dc8916668ab21757fc3317286f2ab85f1d0954bb672a8a` |
+| after (`8f9c137`) | `02f704dd722d80598b4231d363f37e8465c9ad9c4ad1177873c6e977165d022c` |
+
+`git diff 8f9c137^ 8f9c137 -- docs/evidence/price-live` shows one insertion in
+that question document (plus the two prose lines in `price-live.md`); no file
+under `records/`, `snapshots/`, `journal.jsonl` or `evidence/` changed.
+
+Why this is compliant and auditable:
+
+- the signed, finalized resolution `sha256:37a7…` and its snapshot already carry
+  `chain_id: "test"`; the document now matches the only record of truth, instead
+  of claiming no domain at all;
+- nothing content-addresses this question document: it is a plain runtime
+  question (no `sha256` seal), the store has no `evidence/<id>.json` join to
+  hash it, and the journal chains record ids only — so no signature, preimage or
+  published hash changes;
+- `verify --all --data docs/evidence/price-live` still reports
+  `question_document` ok with `chain_id=test`, `record_domain` ok, and exactly
+  the two expected failures (`scores_present: "no scores"`,
+  `evidence_record_present: "runtime store has no evidence join"`);
+- it is a *rehearsal* evidence question, not one of the twenty registry files,
+  and it was `status: open` when edited. The registry's frozen-field rule would
+  forbid that for an official question; for this store the alternative is a
+  document that fails the current schema. Treat it as an approved exception,
+  and record the digest here so the edit is visible to `verify` (which cannot
+  see it by construction).
+
 Test: `test_schema_rejects_an_exchange_question_without_a_chain_id`
 (`tests/mechanism/test_questions_v2.py`).
 
@@ -76,8 +111,15 @@ Regression tests (the three requested):
 - `test_verify_rejects_a_score_signed_for_another_domain`
 
 All three live in `tests/mechanism/test_end_to_end.py`; each re-signs the record
-with the real key over the wrong domain, so the failure is the domain check,
-not a broken signature. They fail on the previous code (verification passed).
+with the real key over the wrong domain, so the signature is valid and the
+failure can only be the domain comparison.
+
+Correction (review F4): the resolution and score tests fail on the pre-fix code
+because no `record_domain` check existed and the wrong domain was accepted. The
+commit test is different — the mutated record already made the pre-fix report
+`ok=false` (its new id breaks the reveal `commit_id`/journal links), so it pins
+the `"another chain"` message and the signature check, not the overall `ok`.
+Pre-fix it still fails, on that message assertion.
 
 ## P2-3 — Gate.io failures in the runbook
 
@@ -92,14 +134,44 @@ probe does not prove the settlement-day candle). Incidents distinguish:
   recover it;
 - venue unreachable (HTTP/network) → generic error, retried, not a VOID.
 
+## P3 polish (`data-polish`, 2026-12-08)
+
+Follow-up to the re-check (F1/F2/F3/F4), branched from `main` `8f9c137`:
+
+- **F1 — clear refusal instead of a bare `KeyError`.** The domain rule now lives
+  in `subnet.protocol.question_domain()` and `build_commit` uses it, so a
+  domainless venue question raises
+  `ProtocolError("invalid_question", "question has no chain_id; refusing to sign
+  (exchange source)")` before anything is signed. The runtime miner reports that
+  code/message in its tick errors (no `KeyError: 'chain_id'`), and
+  `taotell miner commit` exits **2** with
+  `SubmissionError: question has no chain_id; refusing to sign (exchange
+  source)` via the shared rule. Tests:
+  `test_cli_commit_refuses_a_domainless_exchange_question`
+  (`tests/mechanism/test_cli.py`) and
+  `test_miner_refuses_to_sign_a_domainless_exchange_question`
+  (`src/taotell/subnet/tests/test_runtime.py`).
+- **F2 — one domain rule, no drift.** `mechanism.submission.question_chain_id`
+  now delegates to `subnet.protocol.question_domain`, and `verify_reveal` calls
+  the same helper, so a raw registry question that declares the domain only as
+  `resolution_source.chain_id` verifies cleanly instead of falsely failing.
+  Tests: `test_verify_reveal_reads_the_source_chain_fallback` and
+  `test_question_domain_is_one_rule_for_chain_and_exchange_questions`
+  (`src/taotell/subnet/tests/test_protocol.py`), plus
+  `test_question_chain_id_is_the_shared_protocol_rule`
+  (`tests/mechanism/test_submission.py`) which checks all 20 registry questions
+  resolve to the same value on both paths.
+- **F3.** The price-live backfill audit is above (digests + rationale).
+- **F4.** The pre-fix wording in P1-3 is corrected above.
+
 ## Verification
 
-- `uv run pytest -q`: **480 passed, 7 skipped** (five new tests in this change;
-  `uv run ruff check .` clean). Rebased onto `main` `1e7db18` (M2 site + the
-  pending-resolution verify work) after the review; the dataset's resolution
-  selection now uses main's `select_resolution` (which follows `supersedes`), so
-  the earlier `resolution_rank` helper was dropped and the dataset tests were
-  re-run against main's implementation.
+- `uv run pytest -q`: **485 passed, 7 skipped** (five new tests in the P3
+  polish, on top of the five P1 tests; `uv run ruff check .` clean). Rebased onto
+  `main` `1e7db18` earlier (M2 site + the pending-resolution verify work); the
+  dataset's resolution selection now uses main's `select_resolution` (which
+  follows `supersedes`), so the earlier `resolution_rank` helper was dropped and
+  the dataset tests were re-run against main's implementation.
 - `verify_all` on the committed stores after the change:
   `docs/evidence/g1/data` ok, `docs/evidence/g2/data` ok (6 questions),
   `data/demo` ok (legacy sealed scores tolerated),

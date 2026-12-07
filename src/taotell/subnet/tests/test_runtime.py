@@ -1549,6 +1549,39 @@ def test_miner_never_invents_a_domain_for_an_exchange_question(tmp_path: Path) -
         question_chain_id(miner.questions[item["id"]])
 
 
+def test_miner_refuses_to_sign_a_domainless_exchange_question(tmp_path: Path) -> None:
+    """No frozen domain: the miner reports a refusal, not a bare KeyError."""
+    item = {key: value for key, value in price_question().items() if key != "chain_id"}
+    opens = T0 - timedelta(minutes=5)
+    closes = T0 + timedelta(minutes=1)
+    reveal_ends = T0 + timedelta(minutes=6)
+    resolves = T0 + timedelta(days=1)
+    candle_open = format_utc(resolves - timedelta(days=1))
+    item.update(
+        {
+            "id": f"taousdt-close-300-{resolves.strftime('%Y%m%d')}",
+            "opens_at": format_utc(opens),
+            "closes_at": format_utc(closes),
+            "reveal_ends_at": format_utc(reveal_ends),
+            "resolves_at": format_utc(resolves),
+        }
+    )
+    item["resolution_source"]["candle_open"] = candle_open
+    item["resolution_anchor"]["candle_open"] = candle_open
+    write_questions(tmp_path, [item])
+    miner = make_miner(1, tmp_path, "http://127.0.0.1:1", FakeChain(hotkeys={}))
+    assert "chain_id" not in miner.questions[item["id"]]
+
+    report = miner.tick(T0)
+    assert report["actions"] == []
+    assert report["committed"] == 0
+    assert any(
+        entry.get("code") == "invalid_question"
+        and entry.get("error") == "question has no chain_id; refusing to sign (exchange source)"
+        for entry in report["errors"]
+    ), report["errors"]
+
+
 def test_miner_keeps_a_declared_price_question_chain_id(tmp_path: Path) -> None:
     """A registry price question declares its record domain; --network cannot win."""
     item = {**price_question(), "chain_id": "mainnet"}
