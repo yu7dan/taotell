@@ -3,26 +3,16 @@ import Link from "next/link";
 import { getStatus } from "@/lib/data";
 import { FOOTER_GROUPS, live, REPO_URL } from "@/lib/routes";
 
-/** The one site footer: logo, the four header groups in columns, the licence
- * line and the read-only testnet note. Every route renders this component. */
+/** The one site footer: four equal link columns, then two quiet note lines.
+ * No logo and no tagline — the columns open the band. Every route renders this
+ * component, so the markup is identical on marketing pages and docs. */
 export function SiteFooter() {
   const status = getStatus();
+  const { generated_at, updated_at } = status;
   const netuid = status.network.netuid;
   return (
     <footer className="site-footer">
       <div className="site-footer__inner">
-        <div className="site-footer__top">
-          <Link href="/" className="site-footer__brand" aria-label="TaoTell home">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/assets/logo.svg" alt="" width={28} height={28} />
-            <span>TaoTell</span>
-          </Link>
-          <p className="site-footer__tag">
-            A public forecast record for Bittensor. Every claim is hashed before the fact and
-            scored after it.
-          </p>
-        </div>
-
         <div className="site-footer__grid">
           {FOOTER_GROUPS.map((group) => (
             <nav key={group.title} aria-label={group.title}>
@@ -39,17 +29,23 @@ export function SiteFooter() {
         </div>
 
         <div className="site-footer__note">
-          <span>
-            <strong>Read-only testnet</strong>
-            {netuid ? ` · NetUID ${netuid}` : ""} · no funds, no custody, no betting
-          </span>
-          <span>
-            © 2026 TaoTell · Apache-2.0 licence ·{" "}
-            <a href={REPO_URL} rel="noreferrer">
-              Repository
-            </a>{" "}
-            · build {status.generated_at}
-          </span>
+          <p className="site-footer__built">
+            Built from the signed record store · newest record {updated_at ?? "none"} · build{" "}
+            {generated_at} · reproduce with{" "}
+            <code className="code--inline">uv run taotell verify --all</code>
+          </p>
+          <p className="site-footer__meta">
+            <span>
+              Read-only testnet{netuid ? ` · NetUID ${netuid}` : ""} · no funds, no custody, no
+              betting
+            </span>
+            <span>
+              © 2026 TaoTell · Apache-2.0 ·{" "}
+              <a href={REPO_URL} rel="noreferrer">
+                Repository
+              </a>
+            </span>
+          </p>
         </div>
       </div>
     </footer>

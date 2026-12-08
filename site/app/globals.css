@@ -1512,72 +1512,63 @@ kbd {
   color: var(--ink);
 }
 
-/* ---------- footer ---------- */
+/* ---------- footer ---------- *
+ * One compact band: four equal link columns with no brand row above them, then
+ * a hairline and two 13px note lines. Nothing here is larger than 15px, so the
+ * footer closes the page quietly instead of starting a second headline.
+ * The first row of headings sits at the top padding (44px at ≥760, 32px below),
+ * and nothing pushes it down: no brand row, no tagline, no extra gap. The two
+ * paddings plus the 8px link rhythm are the block's whole vertical budget. */
 
 .site-footer {
   position: relative;
   z-index: 50; /* above the home page's fixed rail and controls */
   border-top: 1px solid var(--line);
   background: var(--surface);
-  padding-block: var(--sp-7) var(--sp-5);
+  padding-block: 32px 28px;
   font-size: var(--fs-2);
   color: var(--muted);
 }
 
+/* The home page is paper (#fbfaf7), so a cold grey slab under it reads as a
+ * different page. The ledger root carries `data-ledger` on `/` only, so this
+ * one scoped rule paints the footer paper there and nowhere else. */
+body:has([data-ledger]) .site-footer {
+  background: #f7f4ec;
+  border-top-color: rgb(17 17 17 / 14%);
+}
+
 .site-footer__inner {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-6);
   width: 100%;
   max-width: 1200px;
   margin-inline: auto;
   padding-inline: var(--sp-5);
 }
 
-.site-footer__top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-3) var(--sp-5);
-}
-
-.site-footer__brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--ink);
-  text-decoration: none;
-  font-size: var(--fs-4);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
-.site-footer__brand img {
-  display: block;
-  width: 28px;
-  height: 28px;
-}
-
-.site-footer__tag {
-  max-width: 52ch;
-  font-size: var(--fs-2);
-  color: var(--muted);
-}
-
 .site-footer__grid {
   display: grid;
-  gap: var(--sp-5);
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-5) var(--sp-5);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 480px) {
+  .site-footer__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (min-width: 760px) {
+  .site-footer {
+    padding-block: 44px 36px;
+  }
   .site-footer__grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
 .site-footer h2 {
-  font-size: var(--fs-1);
+  font-size: 0.75rem; /* 12px */
+  line-height: var(--lh-tight);
   font-weight: 650;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1588,14 +1579,20 @@ kbd {
 .site-footer ul {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-1);
+  gap: var(--sp-2);
   list-style: none;
   padding: 0;
   margin: 0;
 }
 
+.site-footer li {
+  margin: 0;
+}
+
 .site-footer a {
   color: var(--ink-2);
+  font-size: var(--fs-2); /* 15px */
+  line-height: 1.35;
   text-decoration: none;
   overflow-wrap: anywhere;
 }
@@ -1605,17 +1602,34 @@ kbd {
 }
 
 .site-footer__note {
+  margin-top: var(--sp-5);
   border-top: 1px solid var(--line);
-  padding-top: var(--sp-3);
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-2) var(--sp-4);
-  justify-content: space-between;
-  font-size: var(--fs-1);
+  padding-top: 16px;
+  font-size: var(--fs-1); /* 13px */
+  line-height: 1.5;
+  color: var(--muted);
 }
 
-.site-footer__note strong {
+.site-footer__built {
+  overflow-wrap: anywhere;
+}
+
+.site-footer__built code {
   color: var(--ink-2);
+}
+
+/* Line 2: the testnet note on the left, the licence on the right. Below 640px
+ * the two spans wrap onto their own lines and both read from the left. */
+.site-footer__meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--sp-1) var(--sp-4);
+  margin-top: var(--sp-2);
+}
+
+.site-footer__meta a {
+  font-size: inherit;
 }
 
 /* ---------- misc ---------- */
