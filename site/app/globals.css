@@ -707,6 +707,11 @@ kbd {
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
   background: var(--bg);
+  /* A card is the query container for `.facts` below: a definition list only
+     splits into two columns when the card itself is wide enough to give the
+     value a readable measure. */
+  container-type: inline-size;
+  container-name: card;
 }
 
 .card--surface {
@@ -1710,6 +1715,78 @@ body:has([data-ledger]) .site-footer {
   color: rgb(255 255 255 / 80%);
 }
 
+/* One collapsed row for the daily rounds the board is not showing inline. It
+   is a <details>/<summary> disclosure, not a link: keyboard Enter/Space opens
+   it, the chevron rotates, and the summary row itself never moves — the open
+   state paints its hairline with a shadow so the row height does not change. */
+.board-history {
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--bg);
+  min-width: 0;
+}
+
+.board-history > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1) var(--sp-2);
+  min-height: 2.75rem;
+  padding: var(--sp-3) var(--sp-4);
+  color: var(--ink-2);
+  font-size: var(--fs-2);
+  cursor: pointer;
+  list-style: none;
+  border-radius: var(--r-lg);
+}
+
+.board-history > summary::-webkit-details-marker {
+  display: none;
+}
+
+.board-history > summary::before {
+  content: "▸";
+  color: var(--muted);
+  font-size: 0.75em;
+  line-height: 1;
+  transition: transform 0.14s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.board-history[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.board-history > summary:hover {
+  background: var(--surface);
+}
+
+.board-history[open] > summary {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  box-shadow: inset 0 -1px 0 var(--line-soft);
+  background: var(--surface);
+}
+
+.board-history__label {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.board-history__sep,
+.board-history__meta {
+  color: var(--muted);
+}
+
+.board-history__body {
+  padding: var(--sp-4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board-history > summary::before {
+    transition: none;
+  }
+}
+
 .link-list {
   display: flex;
   flex-direction: column;
@@ -2346,6 +2423,17 @@ body:has([data-ledger]) .site-footer {
 @media (min-width: 640px) {
   .facts {
     grid-template-columns: minmax(9rem, 14rem) minmax(0, 1fr);
+  }
+}
+
+/* Two cards side by side can be ~316px wide at 1280 (the docs column shrinks),
+   which leaves the value column ~42px and splits `Bittensor` mid-word. Below a
+   28rem content box the pair stacks: label row, then value, one readable
+   measure. Wider cards (evidence and legal at 1280/1024) keep the two-column
+   form, and a `.facts` with no card ancestor is untouched. */
+@container card (max-width: 28rem) {
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

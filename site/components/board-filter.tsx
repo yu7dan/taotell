@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
+import { splitDailyRounds } from "@/lib/board-daily";
 import { count, plural } from "@/lib/format";
 import type { QuestionRow, Series } from "@/lib/types";
 import { EmptyState } from "./empty-state";
@@ -66,6 +67,85 @@ export function BoardFilter({ groups, total }: { groups: BoardGroup[]; total: nu
   const visibleCount = visible.reduce((sum, group) => sum + group.questions.length, 0);
   const active = filters.find((option) => option.key === filter) ?? filters[0];
 
+  // All shows one daily round in place and hides the rest behind one collapsed
+  // row, so the tournament waves keep their place however many days exist. The
+  // Daily filter is how a reader asks for the full history, so it expands every
+  // daily round and drops the disclosure entirely.
+  const daily = visible.filter((group) => group.kind === "daily");
+  const { current: currentDaily, rest: earlierDaily } = splitDailyRounds(daily);
+  const historyQuestions = earlierDaily.reduce((sum, group) => sum + group.questions.length, 0);
+  const collapseDaily = filter === ALL && earlierDaily.length > 0;
+
+  const roundSection = (group: BoardGroup) => {
+    const rows: TableRow[] = group.questions.map((row) => ({
+      key: row.id,
+      cells: [
+        <span className="table__title" key="title">
+          <Link href={`/questions/${row.id}`}>{row.title}</Link>
+          <span className="table__sub">
+            {row.category_label} · <span className="mono">{row.id}</span> · {row.network.label}
+          </span>
+        </span>,
+        <Pill key="status" tone={statusTone(row.status)}>
+          {row.status_label}
+        </Pill>,
+        row.consensus === null ? "—" : row.consensus_pct,
+        row.closes_at_short ?? "—",
+        count(row.forecasts_total),
+      ],
+      numeric: [4],
+    }));
+    return (
+      <section className="stack" key={group.label} data-round={group.label} data-kind={group.kind}>
+        <div className="split">
+          <h2>{group.label}</h2>
+          <span className="small muted">
+            opens <Time value={group.opens_at} /> · settles <Day value={group.settles} /> ·{" "}
+            {plural(group.questions.length, "question")}
+          </span>
+        </div>
+        <Table
+          className="table--board"
+          caption={`${group.label}: ${plural(group.questions.length, "question")} shown`}
+          head={["Question", "Status", "Consensus", "Closes (UTC)", "Forecasts"]}
+          rows={rows}
+          emptyNote="No question in this round matches the filter."
+        />
+        {group.questions.every((row) => row.forecasts_total === 0) ? (
+          <p className="small muted">
+            No forecasts yet in this round: a pre-open question has nothing to show, and the
+            board does not invent a consensus.
+          </p>
+        ) : null}
+      </section>
+    );
+  };
+
+  const history = (
+    <details className="board-history" key="daily-history" data-daily-history>
+      <summary>
+        <span className="board-history__label">Earlier daily rounds</span>
+        <span className="board-history__sep" aria-hidden="true">
+          ·
+        </span>
+        <span className="board-history__meta">
+          {plural(earlierDaily.length, "round")} · {plural(historyQuestions, "question")}
+        </span>
+      </summary>
+      <div className="stack board-history__body">{earlierDaily.map(roundSection)}</div>
+    </details>
+  );
+
+  const renderBlocks = (): ReactNode[] => {
+    const blocks: ReactNode[] = [];
+    for (const group of visible) {
+      if (collapseDaily && group.kind === "daily" && group !== currentDaily) continue;
+      blocks.push(roundSection(group));
+      if (collapseDaily && group === currentDaily) blocks.push(history);
+    }
+    return blocks;
+  };
+
   return (
     <div className="stack-lg" data-board data-questions={total} data-visible={visibleCount}>
       <div className="filter" role="group" aria-label="Filter questions by round">
@@ -92,55 +172,7 @@ export function BoardFilter({ groups, total }: { groups: BoardGroup[]; total: nu
           </p>
         </EmptyState>
       ) : (
-        visible.map((group) => {
-          const rows: TableRow[] = group.questions.map((row) => ({
-            key: row.id,
-            cells: [
-              <span className="table__title" key="title">
-                <Link href={`/questions/${row.id}`}>{row.title}</Link>
-                <span className="table__sub">
-                  {row.category_label} · <span className="mono">{row.id}</span> · {row.network.label}
-                </span>
-              </span>,
-              <Pill key="status" tone={statusTone(row.status)}>
-                {row.status_label}
-              </Pill>,
-              row.consensus === null ? "—" : row.consensus_pct,
-              row.closes_at_short ?? "—",
-              count(row.forecasts_total),
-            ],
-            numeric: [4],
-          }));
-          return (
-            <section
-              className="stack"
-              key={group.label}
-              data-round={group.label}
-              data-kind={group.kind}
-            >
-              <div className="split">
-                <h2>{group.label}</h2>
-                <span className="small muted">
-                  opens <Time value={group.opens_at} /> · settles{" "}
-                  <Day value={group.settles} /> · {plural(group.questions.length, "question")}
-                </span>
-              </div>
-              <Table
-                className="table--board"
-                caption={`${group.label}: ${plural(group.questions.length, "question")} shown`}
-                head={["Question", "Status", "Consensus", "Closes (UTC)", "Forecasts"]}
-                rows={rows}
-                emptyNote="No question in this round matches the filter."
-              />
-              {group.questions.every((row) => row.forecasts_total === 0) ? (
-                <p className="small muted">
-                  No forecasts yet in this round: a pre-open question has nothing to show, and the
-                  board does not invent a consensus.
-                </p>
-              ) : null}
-            </section>
-          );
-        })
+        renderBlocks()
       )}
     </div>
   );
