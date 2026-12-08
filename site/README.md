@@ -73,8 +73,15 @@ which chrome a page gets.
   `/questions/*` counts as Product and `/glossary`, `/legal`, `/how-it-works`
   map to their nearest group. A menu near the right edge flips to open
   leftward, so a hidden menu can never widen the document.
-  `components/site-footer.tsx` renders the same three groups as columns on every
-  route (About also carries Glossary and Legal, which have no menu slot).
+  `components/site-footer.tsx` is the one footer on every route, marketing and
+  docs alike: no logo and no tagline, four equal columns from `FOOTER_GROUPS`
+  (Product: Question board, Track record, Run a miner; Docs: Docs map, Miner
+  quickstart, CLI reference, JSON API, Verify a score; Trust: Evidence, Security
+  and limits, Legal and licence; About: Why TaoTell, FAQ, Glossary), each gated
+  by the same `live()` milestone as the header, then a hairline and two 13px
+  note lines — the record/build stamp with the verify command, and the
+  read-only testnet plus licence line. On `/` only the footer takes the
+  ledger's paper surface; every other route keeps `--surface`.
 - `app/(docs)/layout.tsx` — `components/docs-shell.tsx`: its own 56px docs
   header (logo + "TaoTell / Docs", a search field whose form submits to
   `/docs?q=`, and "Back to site"), then a 240px sidebar with the ten docs in
