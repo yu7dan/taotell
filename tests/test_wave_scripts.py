@@ -169,8 +169,10 @@ def test_wave_run_stop_without_the_roster_variable_leaves_nothing_running(tmp_pa
         )
         assert start.returncode == 0, (start.stdout, start.stderr)
         assert _wait_for(lambda: len(_processes(marker)) == 5), _processes(marker)
-        # the roster start used is on disk, one spec per line
-        assert (tmp_path / "runtime" / "miners").read_text(encoding="utf-8").split() == four.split()
+        # the roster start used is on disk, one spec per line; <runtime>/miners
+        # is the miner loops' own state directory and stays a directory
+        roster = tmp_path / "runtime" / "wave-miners"
+        assert roster.read_text(encoding="utf-8").split() == four.split()
 
         # status and stop run without WAVE_MINERS: they follow the persisted roster
         status = subprocess.run(
@@ -192,6 +194,63 @@ def test_wave_run_stop_without_the_roster_variable_leaves_nothing_running(tmp_pa
         subprocess.run(["bash", str(WAVE_RUN), "stop", "--data", str(tmp_path)], cwd=ROOT,
                        capture_output=True, check=False, env=base)
         _kill_matching(marker)
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="wave-run is the macOS supervisor")
+def test_wave_run_roster_does_not_collide_with_the_miners_state_directory(tmp_path: Path) -> None:
+    """`runtime/miners/` belongs to the miner loops; the roster lives beside it.
+
+    The roster was persisted to <data>/runtime/miners, which runtime.py already
+    uses for one `<hotkey>.json` of miner state per miner. On a data dir that had
+    run miners the redirect failed with "Is a directory", no roster was written,
+    and a bare `stop`/`status` fell back to the default three while four miners
+    were live. The roster file is now <data>/runtime/wave-miners, and that
+    directory must come through a full start/status/stop untouched.
+    """
+    marker = "sleep 158"
+    four = "f1:default:1 f2:default:2 f3:default:3 f4:default:4"
+    state_dir = tmp_path / "runtime" / "miners"
+    state_dir.mkdir(parents=True)
+    hotkey = "5CollisionStateHotkey"
+    state = {"schema": 2, "hotkey": hotkey, "questions": {"q1": {"commit_id": "sha256:" + "a" * 64}}}
+    (state_dir / f"{hotkey}.json").write_text(json.dumps(state), encoding="utf-8")
+    before = {path.name: path.read_bytes() for path in state_dir.iterdir()}
+    base = {key: value for key, value in os.environ.items() if key != "WAVE_MINERS"}
+    try:
+        start = subprocess.run(
+            ["bash", str(WAVE_RUN), "start", "--data", str(tmp_path), "--no-caffeinate",
+             "--stub-command", marker],
+            capture_output=True, text=True, cwd=ROOT, timeout=60, check=False,
+            env={**base, "WAVE_MINERS": four},
+        )
+        assert start.returncode == 0, (start.stdout, start.stderr)
+        assert "Is a directory" not in start.stderr, start.stderr
+        roster = tmp_path / "runtime" / "wave-miners"
+        assert roster.read_text(encoding="utf-8").split() == four.split()
+        assert _wait_for(lambda: len(_processes(marker)) == 5), _processes(marker)
+
+        status = subprocess.run(
+            ["bash", str(WAVE_RUN), "status", "--data", str(tmp_path)],
+            capture_output=True, text=True, cwd=ROOT, timeout=60, check=False, env=base,
+        )
+        assert status.returncode == 0, (status.stdout, status.stderr)
+        for seed in (1, 2, 3, 4):
+            assert f"miner-{seed} running" in status.stdout, status.stdout
+
+        stop = subprocess.run(
+            ["bash", str(WAVE_RUN), "stop", "--data", str(tmp_path)],
+            capture_output=True, text=True, cwd=ROOT, timeout=120, check=False, env=base,
+        )
+        assert stop.returncode == 0, (stop.stdout, stop.stderr)
+        assert _wait_for(lambda: _processes(marker) == []), _processes(marker)
+        assert list((tmp_path / "runtime" / "pids").glob("*.pid")) == []
+    finally:
+        subprocess.run(["bash", str(WAVE_RUN), "stop", "--data", str(tmp_path)], cwd=ROOT,
+                       capture_output=True, check=False, env=base)
+        _kill_matching(marker)
+
+    # the miner loops' state directory is exactly what it was before the wave
+    assert {path.name: path.read_bytes() for path in state_dir.iterdir()} == before
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="wave-run is the macOS supervisor")
