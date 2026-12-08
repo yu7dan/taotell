@@ -1,18 +1,51 @@
-# TaoTell
+<p align="center"><img src="site/public/assets/logo.svg" width="88" height="88" alt="TaoTell"></p>
+<h1 align="center">TaoTell</h1>
+<p align="center"><strong>A public forecast record for Bittensor.</strong><br>
+Every claim is hashed before the fact and scored after it.</p>
+<p align="center">
+  <a href="https://taotell-site.vercel.app"><strong>Live site</strong></a> ·
+  <a href="https://taotell-site.vercel.app/board">Board</a> ·
+  <a href="https://taotell-site.vercel.app/docs">Docs</a> ·
+  <a href="docs/evidence/g1.md">Evidence</a>
+</p>
 
-A prediction subnet on Bittensor: miners submit one probability per question,
-validators score those forecasts against delayed ground truth, and weights and
-emissions reward calibration. The web board is a read-only window into the
-subnet; the miner entry point is the CLI.
+<p align="center">
+  <img alt="License: Apache 2.0" src="https://img.shields.io/badge/License-Apache--2.0-0b6e4f?style=flat-square">
+  <img alt="Subnet: NetUID 674" src="https://img.shields.io/badge/Subnet-NetUID%20674-0b6e4f?style=flat-square">
+  <img alt="Python 3.11 and 3.12" src="https://img.shields.io/badge/Python-3.11%20%7C%203.12-0b6e4f?style=flat-square">
+  <img alt="Site: Next.js static export" src="https://img.shields.io/badge/Site-Next.js%20static%20export-0b6e4f?style=flat-square">
+  <img alt="Status: testnet" src="https://img.shields.io/badge/Status-testnet-111111?style=flat-square">
+</p>
 
-## Status
+<p align="center"><img src="docs/assets/hero-home.png" alt="The TaoTell home page: the large claim 'Every forecast, on the record', the six-scene rail and a scheduled question record"></p>
+<p align="center"><sub>The live board — six scroll scenes from question to settlement.</sub></p>
 
-Testnet **NetUID 674** is registered. The validator is UID 0 and three clearly
-labelled bootstrap miners are UID 1-3. Twenty official questions live in
-`data/questions`: wave 1 opens 2026-12-17T00:00Z, wave 2 opens
-2026-12-24T00:00Z. G1 evidence (registration, on-chain weights, one settled
-question) is in [`docs/evidence/g1.md`](docs/evidence/g1.md); every later
-result is recorded in [`docs/evidence/`](docs/evidence/).
+**Contents** · [What it is](#what-it-is-and-what-it-is-not) · [At a glance](#at-a-glance) · [How it works](#how-it-works) · [Quickstart](#quickstart) · [Loops](#validator-and-miner-loops) · [Data and evidence](#data-and-evidence) · [Deploy](#deploying-the-read-only-site) · [Tests](#tests-and-lint) · [Layout](#layout)
+
+## What it is, and what it is not
+
+TaoTell is a prediction subnet on Bittensor: miners submit one probability per
+question, validators score those forecasts against delayed ground truth, and
+weights and emissions reward calibration. The web board is a read-only window
+into the subnet; the miner entry point is the CLI.
+
+| What it is | What it is not |
+| --- | --- |
+| A Track 1 subnet: forecasts are the digital commodity; miner, validator, weights and emissions are the core. | Not a betting platform. No user funds, no outcome tokens, no order book. |
+| A public board and API: questions, consensus probabilities, settlements and track record. The board is read-only and the API is GET-only. | Not a market dashboard, chat app or TUI. No self-built wallet, staking or trading — Bittensor primitives only. |
+| A miner entry point in two paths: the CLI (always works) and a browser signing console that signs canonical Commit/Reveal records with the hotkey in the Polkadot.js extension and exports a receipt. | No custody anywhere: the console holds no key material, signs only with the hotkey the user connects, and never submits on the user's behalf. |
+| A reproducible evidence system: every question, submission and score is a signed record with a hash, and the store verifies as a journal. | No server-side signing and no seed phrase in the browser. |
+
+## At a glance
+
+| Fact | Detail |
+| --- | --- |
+| **Network** | Testnet **NetUID 674** is registered. The validator is UID 0 and three clearly labelled bootstrap miners are UID 1-3. |
+| **Questions** | Twenty official schema-2 questions live in `data/questions`, in two waves. |
+| **Waves** | Wave 1 opens 2026-12-17T00:00Z; wave 2 opens 2026-12-24T00:00Z. |
+| **Evidence** | [G1](docs/evidence/g1.md): registration, on-chain weights, one settled question. [G2](docs/evidence/g2.md): six-question runtime run, 18 scores, 6 evidence joins, weights revealed. |
+| **Live** | <https://taotell-site.vercel.app> — static, read-only, no CDN, font or environment secret. |
+| **License** | Apache License 2.0, Python 3.11-3.12. |
 
 ## Hackathon submission
 
@@ -30,26 +63,31 @@ in [`docs/video-script.md`](docs/video-script.md). The remaining HackQuest form
 fields (project URL, demo video link, prize wallet) are maintained outside this
 repository.
 
-## What it is
+## How it works
 
-- A Track 1 subnet: forecasts are the digital commodity; miner, validator,
-  weights and emissions are the core.
-- A public board and API: questions, consensus probabilities, settlements and
-  track record. The board is read-only and the API is GET-only.
-- A miner entry point in two paths: the CLI (always works) and a browser signing
-  console that signs canonical Commit/Reveal records with the hotkey in the
-  Polkadot.js extension and exports a receipt — no custody, no server-side
-  signing, no seed phrase in the browser.
-- A reproducible evidence system: every question, submission and score is a
-  signed record with a hash, and the store verifies as a journal.
+<p align="center"><img src="docs/assets/architecture.svg" alt="Architecture: four stages from sealed questions to miner commit and reveal, validator resolution and Brier scoring, and stake-weighted set_weights; the signed record store feeds the board, the GET-only JSON API and taotell verify --all"></p>
 
-## What it is not
+Four stages, one append-only record: questions are sealed before they open,
+miners commit a hash and reveal behind it, the validator resolves and scores,
+and only then does the chain see a weight vector. Nothing is rewritten on the
+way through — corrections append.
 
-- Not a betting platform. No user funds, no outcome tokens, no order book.
-- No self-built wallet, staking or trading. Bittensor primitives only.
-- Not a market dashboard, chat app or TUI.
-- No custody anywhere: the browser console holds no key material, signs only
-  with the hotkey the user connects, and never submits on the user's behalf.
+- **Solid arrow — signed record.** Commit, Reveal, Resolution and Score are
+  sr25519-signed and appended to `data/journal.jsonl`.
+- **Dashed arrow — read-only read.** The board, the JSON API and
+  `taotell verify --all` read the store and never write to it.
+- The mechanism itself is in [`docs/mechanism.md`](docs/mechanism.md) and
+  `src/taotell/subnet/`.
+
+1. **Questions.** Twenty sealed schema-2 questions in `data/questions`, each
+   with a source, a threshold, a window and a resolution rule.
+2. **Miners.** Commit `sha256(canonical_json(...))` before `closes_at`, then
+   reveal the probability and nonce before `reveal_ends_at`.
+3. **Validator.** Resolve at `resolves_at` from a pinned block or a closed
+   Gate.io candle, move the resolution `proposed → dispute window → finalized`,
+   and write an integer Brier score per miner.
+4. **Chain.** On Bittensor testnet NetUID 674, push the stake-weighted
+   `set_weights` vector once per weight interval; emissions follow the weights.
 
 ## Quickstart
 
@@ -77,6 +115,9 @@ uv run taotell serve --data data --web web --port 8080
 and `/health` return the contract envelopes. The same read-only API is frozen
 for the static site as `site/out/api/health.json`, with the same envelope as
 `taotell serve /health`.
+
+<p align="center"><img src="docs/assets/board-questions.png" alt="The question board page: 20 questions in two waves, pre-open, no forecasts and no settlements yet"></p>
+<p align="center"><sub>The question board on the production build — every question frozen with its rules, close time and consensus.</sub></p>
 
 Export the JSON the site is built from, then build the site:
 
@@ -123,7 +164,7 @@ A commit is valid only before `closes_at`; a reveal only until
 `reveal_ends_at`; a committed-but-unrevealed submission scores nothing and
 cools the miner out of the next round.
 
-### Validator and miner loops
+## Validator and miner loops
 
 The long-running processes live in `src/taotell/subnet/runtime.py`. The
 validator captures the pinned snapshot or exchange candle at `resolves_at`,
@@ -211,6 +252,7 @@ The runtime dependencies keep their own licenses: `bittensor` 11.3.8 and
 
 ```text
 docs/            product, interfaces, mechanism, questions, evidence
+docs/assets/     README screenshots and the architecture diagram
 src/taotell/
   subnet/        protocol, chain I/O, validator, miner, runtime
   mechanism/     questions, commit-reveal, Brier, settlement, records, attacks
