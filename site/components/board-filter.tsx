@@ -67,14 +67,18 @@ export function BoardFilter({ groups, total }: { groups: BoardGroup[]; total: nu
   const visibleCount = visible.reduce((sum, group) => sum + group.questions.length, 0);
   const active = filters.find((option) => option.key === filter) ?? filters[0];
 
-  // All shows one daily round in place and hides the rest behind one collapsed
-  // row, so the tournament waves keep their place however many days exist. The
-  // Daily filter is how a reader asks for the full history, so it expands every
-  // daily round and drops the disclosure entirely.
+  // Inline means not yet settled: every daily round with an unsettled question
+  // renders in date order up to the cap, so today's and tomorrow's rounds are
+  // visible without a disclosure. Settled history and the unsettled overflow
+  // each get one summary row. The Daily filter is how a reader asks for the
+  // full history, so it expands every daily round and drops the disclosures.
   const daily = visible.filter((group) => group.kind === "daily");
-  const { current: currentDaily, rest: earlierDaily } = splitDailyRounds(daily);
-  const historyQuestions = earlierDaily.reduce((sum, group) => sum + group.questions.length, 0);
-  const collapseDaily = filter === ALL && earlierDaily.length > 0;
+  const {
+    inline: inlineDaily,
+    earlier: earlierDaily,
+    upcoming: upcomingDaily,
+  } = splitDailyRounds(daily);
+  const collapseDaily = filter === ALL && daily.length > 0;
 
   const roundSection = (group: BoardGroup) => {
     const rows: TableRow[] = group.questions.map((row) => ({
@@ -121,27 +125,48 @@ export function BoardFilter({ groups, total }: { groups: BoardGroup[]; total: nu
     );
   };
 
-  const history = (
-    <details className="board-history" key="daily-history" data-daily-history>
-      <summary>
-        <span className="board-history__label">Earlier daily rounds</span>
-        <span className="board-history__sep" aria-hidden="true">
-          ·
-        </span>
-        <span className="board-history__meta">
-          {plural(earlierDaily.length, "round")} · {plural(historyQuestions, "question")}
-        </span>
-      </summary>
-      <div className="stack board-history__body">{earlierDaily.map(roundSection)}</div>
-    </details>
-  );
+  const disclosure = (key: string, label: string, rounds: BoardGroup[]) => {
+    const questions = rounds.reduce((sum, group) => sum + group.questions.length, 0);
+    return (
+      <details className="board-history" key={key} data-daily-history={key}>
+        <summary>
+          <span className="board-history__label">{label}</span>
+          <span className="board-history__sep" aria-hidden="true">
+            ·
+          </span>
+          <span className="board-history__meta">
+            {plural(rounds.length, "round")} · {plural(questions, "question")}
+          </span>
+        </summary>
+        <div className="stack board-history__body">{rounds.map(roundSection)}</div>
+      </details>
+    );
+  };
+
+  const dailyBlock: ReactNode[] = [];
+  if (collapseDaily) {
+    if (earlierDaily.length > 0) {
+      dailyBlock.push(disclosure("daily-earlier", "Earlier daily rounds", earlierDaily));
+    }
+    dailyBlock.push(...inlineDaily.map(roundSection));
+    if (upcomingDaily.length > 0) {
+      dailyBlock.push(disclosure("daily-upcoming", "Upcoming daily rounds", upcomingDaily));
+    }
+  }
 
   const renderBlocks = (): ReactNode[] => {
+    if (!collapseDaily) return visible.map(roundSection);
     const blocks: ReactNode[] = [];
+    let dailyPlaced = false;
     for (const group of visible) {
-      if (collapseDaily && group.kind === "daily" && group !== currentDaily) continue;
+      if (group.kind === "daily") {
+        if (!dailyPlaced) {
+          blocks.push(...dailyBlock);
+          dailyPlaced = true;
+        }
+        continue;
+      }
       blocks.push(roundSection(group));
-      if (collapseDaily && group === currentDaily) blocks.push(history);
     }
     return blocks;
   };
