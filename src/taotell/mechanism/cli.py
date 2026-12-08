@@ -86,7 +86,9 @@ def _fail(message: str) -> int:
 def cmd_question_add(store: Store, args: argparse.Namespace) -> int:
     raw = validate_question(json.loads(Path(args.file).read_text(encoding="utf-8")))
     sha = store.save_question(raw, overwrite=args.force)
-    store.journal_append("question_created", raw["id"], {"status": raw["status"]}, at=_now(args))
+    store.journal_append(
+        "question_created", raw["id"], {"status": raw["status"], "sha256": sha}, at=_now(args)
+    )
     _print({"ok": True, "question": raw, "sha256": sha})
     return 0
 

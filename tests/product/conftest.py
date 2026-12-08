@@ -212,6 +212,8 @@ def score_record(
     outcome: int,
     stake_rao: str,
     computed_at: str = "2026-12-21T00:07:00Z",
+    weight_bp: int = 3333,
+    supersedes: str | None = None,
 ) -> dict[str, Any]:
     brier_bp = ((probability_bp - outcome * 10_000) ** 2 + 5_000) // 10_000
     body = {
@@ -224,10 +226,13 @@ def score_record(
         "brier_bp": brier_bp,
         "score_bp": 10_000 - brier_bp,
         "stake_rao": stake_rao,
-        "weight_bp": 3333,
+        "weight_bp": weight_bp,
         "computed_at": computed_at,
         "resolution_id": _digest({"resolution": question_id}),
     }
+    if supersedes is not None:
+        # A rescored question appends the row again and names its predecessor.
+        body["supersedes"] = supersedes
     return {**body, "id": _digest(body)}
 
 

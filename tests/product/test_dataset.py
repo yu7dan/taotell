@@ -11,9 +11,12 @@ from .conftest import (
     CHAIN_QUESTION,
     HOTKEY_A,
     HOTKEY_D,
+    OBSERVED_AT,
     PRICE_QUESTION,
     REPO_ROOT,
+    build_settled,
     resolution_record,
+    score_record,
     write_json,
 )
 
@@ -183,3 +186,49 @@ def test_sealed_question_artifact_is_accepted(settled_data: Path, tmp_path: Path
     from taotell.api import views
 
     assert "sha256" not in views.question_view(dataset, CHAIN_QUESTION["id"])["question"]
+
+
+def test_superseded_score_is_not_a_second_forecast(tmp_path: Path) -> None:
+    """A rescored question reissues its rows; only the leaf counts (P1).
+
+    The validator appends a score with ``weight_bp`` 0 when it finalizes a
+    question and reissues the same row with the real weight once the weight
+    vector is computed, naming the earlier record in ``supersedes``. Counting
+    every revision made the rehearsal store export "Scored forecasts 62" for 31
+    revealed forecasts and gave each miner ``n = 22`` for eleven questions, so
+    the board keeps exactly one leaf score per (question, miner).
+    """
+    from taotell.api import views
+
+    root = build_settled(tmp_path / "data")
+    question_id = CHAIN_QUESTION["id"]
+    original = json.loads((root / "scores" / question_id / f"{HOTKEY_A}.json").read_text())
+    reissue = score_record(
+        question_id,
+        HOTKEY_A,
+        probability_bp=7200,
+        outcome=1,
+        stake_rao="12500000000",
+        computed_at="2026-12-21T00:09:00Z",
+        weight_bp=5000,
+        supersedes=original["id"],
+    )
+    # The validator appends both revisions to the record store, as the rehearsal
+    # store did: one row with weight_bp 0, then the reissue naming it.
+    for record in (original, reissue):
+        write_json(root / "records" / question_id / f"{record['id'].split(':', 1)[1]}.json", record)
+
+    dataset = Dataset.load(root, now=OBSERVED_AT)
+    rows = dataset.scores[question_id]
+    assert len(rows) == 3, "three miners, one leaf row each"
+    assert len(rows) == len(dataset.revealed(question_id)), "revealed == scored"
+    by_miner = {row["miner_hotkey"]: row for row in rows}
+    assert by_miner[HOTKEY_A]["weight"] == 0.5
+    assert by_miner[HOTKEY_A]["computed_at"] == "2026-12-21T00:09:00Z"
+
+    track = views.track_record(dataset, now=OBSERVED_AT)
+    assert track["scores"] == 3
+    leaderboard = {row["miner_hotkey"]: row for row in track["leaderboard"]}
+    assert leaderboard[HOTKEY_A]["n"] == 1
+    assert leaderboard[HOTKEY_A]["mean_brier"] == 0.0784
+    assert track["per_question"][0]["n"] == 3

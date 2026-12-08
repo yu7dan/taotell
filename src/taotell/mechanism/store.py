@@ -2,11 +2,20 @@
 
 Two layers, one owner each:
 
-* questions, snapshots and baselines are sealed documents (``sha256`` over the
-  canonical JSON body) written by :func:`write_sealed`;
+* question files are plain schema-2 documents: every reader — the validator,
+  the exporter and ``verify`` — validates that document against the question
+  schema, so the digest of a saved question is returned to the caller and
+  recorded beside it (the operator journal at creation, the signed evidence
+  join's ``question_sha256`` once it settles) instead of being written as an
+  extra ``sha256`` key the schema would reject;
+* snapshots and baselines are sealed documents (``sha256`` over the canonical
+  JSON body) written by :func:`write_sealed`;
 * commits, reveals, resolutions and scores are contract v2 records written by
   :class:`taotell.subnet.store.RecordStore` under ``data/records/<question_id>/``
   with the append-only ``data/journal.jsonl`` hash chain.
+
+Older stores seal their question files too. Every reader here still accepts
+that form (``unseal``), it is only never written any more.
 
 The old hand-written journal chain is gone; ``data/events.jsonl`` is a plain
 operator log and is never treated as evidence.
@@ -190,7 +199,24 @@ class Store:
 
     # -- questions ----------------------------------------------------------
     def save_question(self, payload: dict[str, Any], overwrite: bool = False) -> str:
-        return write_sealed(self.question_path(payload["id"]), payload, overwrite=overwrite)
+        """Write the schema-2 question document and return its digest.
+
+        The document is written unsealed on purpose: a question file is a
+        question, and the validator, the exporter and ``verify`` all validate
+        it against the question schema. An extra ``sha256`` key there made
+        ``taotell question add`` produce a question nothing could load
+        (``QuestionSchemaError: unknown keys ['sha256']``). The digest is
+        evidence *beside* the document: callers record it in the operator
+        journal, and the signed evidence join carries ``question_sha256`` once
+        the question settles.
+        """
+        if "sha256" in payload:
+            raise StoreError("question payload is sealed; pass the document itself")
+        path = self.question_path(payload["id"])
+        if path.exists() and not overwrite:
+            raise AlreadyExists(f"refusing to overwrite {path}")
+        _atomic_write(path, json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
+        return sha256_tag(canonical_bytes(payload))
 
     def load_question(self, question_id: str) -> dict[str, Any]:
         path = self.question_path(question_id)

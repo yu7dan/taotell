@@ -86,6 +86,23 @@ def _read_json(path: Path) -> dict[str, Any] | None:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def stored_question(raw: dict[str, Any]) -> dict[str, Any]:
+    """The question document inside a stored file.
+
+    New stores write a plain schema-2 document. Older stores wrap the same
+    document with a ``sha256`` seal; the seal is evidence about the document,
+    not a question field, so it is removed before anything validates the
+    question against its schema.
+    """
+    if "sha256" not in raw:
+        return raw
+    try:
+        from taotell.mechanism.store import unseal
+    except ImportError:  # no mechanism workstream on this branch: read as written
+        return raw
+    return unseal(raw)
+
+
 def load_questions(data_dir: Path) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Read ``<data>/questions/*.json``; returns ``(questions, errors)``."""
     directory = data_dir / "questions"
@@ -98,6 +115,11 @@ def load_questions(data_dir: Path) -> tuple[list[dict[str, Any]], list[dict[str,
             question = json.loads(path.read_text(encoding="utf-8"))
         except json.JSONDecodeError as error:
             errors.append({"question_file": str(path), "error": f"invalid JSON: {error}"})
+            continue
+        try:
+            question = stored_question(question)
+        except Exception as error:  # noqa: BLE001 - a bad artifact must not stop the loop
+            errors.append({"question_file": str(path), "error": f"{type(error).__name__}: {error}"})
             continue
         if question.get("schema") != SCHEMA:
             errors.append({"question_file": str(path), "error": "schema must be 2"})
