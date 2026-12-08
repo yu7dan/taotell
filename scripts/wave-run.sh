@@ -19,8 +19,13 @@
 # Miner roster: WAVE_MINERS is a space-separated list of wallet:hotkey:seed
 # entries that replaces the default three bootstrap miners, so a rehearsal can
 # run against fresh identities without editing this file. Unset, the roster is
-# the historical one (taotell:miner:1 miner2:default:2 miner3:default:3) and
-# behaviour is unchanged. start, stop and status all follow the same roster.
+# the one the last `start` persisted under <data>/runtime/miners, and with no
+# such file it is the historical three (taotell:miner:1 miner2:default:2
+# miner3:default:3) — so behaviour is unchanged on a data dir that was never
+# started with a custom roster. An explicit WAVE_MINERS always wins; start,
+# stop and status all resolve the roster the same way, and stop additionally
+# reaps whatever the pid directory records, so changing or dropping the
+# variable between commands cannot orphan a running miner.
 #
 #   WAVE_MINERS="fresh1:default:1 fresh2:default:2 fresh3:default:3" \
 #     scripts/wave-run.sh start --data data/local/fresh-dress --port 8095
@@ -67,30 +72,76 @@ else
   TAOTELL=(uv run taotell)
 fi
 
-MINERS=(
-  "taotell:miner:1"
-  "miner2:default:2"
-  "miner3:default:3"
-)
+DEFAULT_MINERS="taotell:miner:1 miner2:default:2 miner3:default:3"
+# The roster the last start used, so stop and status address those components
+# even when WAVE_MINERS is not exported in their environment.
+ROSTER_FILE="$RUNTIME/miners"
+
+# One wallet:hotkey:seed per line, blank lines and # comments ignored so an
+# operator can annotate the file. Prints the specs on one line.
+roster_file_specs() {
+  local line
+  [ -f "$ROSTER_FILE" ] || return 1
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+      ''|'#'*) continue ;;
+    esac
+    printf '%s ' "$line"
+  done <"$ROSTER_FILE"
+}
+
+ROSTER_SOURCE="default"
+ROSTER_SPECS="$DEFAULT_MINERS"
 if [ -n "${WAVE_MINERS:-}" ]; then
-  # shellcheck disable=SC2206 # the split on spaces is the point: one entry per miner
-  MINERS=($WAVE_MINERS)
+  ROSTER_SPECS="$WAVE_MINERS"
+  ROSTER_SOURCE="WAVE_MINERS"
+elif persisted="$(roster_file_specs)" && [ -n "${persisted// /}" ]; then
+  ROSTER_SPECS="${persisted% }"
+  ROSTER_SOURCE="$ROSTER_FILE"
 fi
+
+# miner-<seed> for one wallet:hotkey:seed entry; the entry is rejected when it
+# is not exactly three colon-separated fields with a numeric seed.
+miner_name_of() {
+  local spec="$1" wallet hotkey seed rest
+  IFS=':' read -r wallet hotkey seed rest <<<"$spec"
+  if [ -z "$wallet" ] || [ -z "$hotkey" ] || [ -z "$seed" ] || [ -n "${rest:-}" ]; then
+    echo "roster entry '$spec' is not wallet:hotkey:seed" >&2
+    return 1
+  fi
+  case "$seed" in
+    ''|*[!0-9]*) echo "roster entry '$spec': seed must be a number" >&2; return 1 ;;
+  esac
+  printf 'miner-%s\n' "$seed"
+}
 
 # Component names follow the seed, exactly as start has always named them
 # (miner-<seed>), so stop/status address the roster that was actually started.
-MINER_NAMES=()
-for spec in "${MINERS[@]}"; do
-  IFS=':' read -r _wallet _hotkey _seed _rest <<<"$spec"
-  if [ -z "$_wallet" ] || [ -z "$_hotkey" ] || [ -z "$_seed" ] || [ -n "${_rest:-}" ]; then
-    echo "WAVE_MINERS entry '$spec' is not wallet:hotkey:seed" >&2
-    exit 2
-  fi
-  case "$_seed" in
-    ''|*[!0-9]*) echo "WAVE_MINERS entry '$spec': seed must be a number" >&2; exit 2 ;;
+# A space-separated string, not an array: bash 3.2 treats an empty array as an
+# unbound variable under `set -u`.
+MINER_NAMES=""
+add_miner_name() {
+  case " $MINER_NAMES " in
+    *" $1 "*) return 0 ;;
   esac
-  MINER_NAMES+=("miner-$_seed")
+  MINER_NAMES="${MINER_NAMES:+$MINER_NAMES }$1"
+}
+
+for spec in $ROSTER_SPECS; do
+  if ! name="$(miner_name_of "$spec")"; then
+    # A bad WAVE_MINERS value is an operator error; a bad persisted line must
+    # not stop an operator from stopping the wave.
+    [ "$ROSTER_SOURCE" = "WAVE_MINERS" ] && exit 2
+    echo "ignoring that ${ROSTER_SOURCE} entry" >&2
+    continue
+  fi
+  add_miner_name "$name"
 done
+
+if [ "$ACTION" = "start" ] && [ -z "$MINER_NAMES" ]; then
+  echo "the miner roster is empty (WAVE_MINERS, $ROSTER_FILE or the default); refusing to start" >&2
+  exit 2
+fi
 
 now_iso() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
@@ -437,14 +488,18 @@ case "$ACTION" in
   start)
     mkdir -p "$LOGS" "$PIDS" "$RUNTIME"
     acquire_lock || exit 1
-    echo "[$(now_iso)] wave start: data=$DATA port=$PORT netuid=$NETUID dispute=${DISPUTE_SECONDS}s stub=${STUB:-none} miners=${MINERS[*]}" >>"$LOGS/supervisor.log"
+    # Persist the roster before launching anything: if a component fails halfway,
+    # stop still knows every name start was about to use.
+    # shellcheck disable=SC2086 # word splitting: one spec per line
+    printf '%s\n' $ROSTER_SPECS >"$ROSTER_FILE"
+    echo "[$(now_iso)] wave start: data=$DATA port=$PORT netuid=$NETUID dispute=${DISPUTE_SECONDS}s stub=${STUB:-none} miners=${ROSTER_SPECS} roster=${ROSTER_SOURCE}" >>"$LOGS/supervisor.log"
     if [ -z "$STUB" ] && ! ls "$DATA/questions"/*.json >/dev/null 2>&1; then
       echo "warning: no questions in $DATA/questions yet; the loops will idle until questions appear" >&2
     fi
     rc=0
     start_component validator || rc=1
     sleep 4
-    for spec in "${MINERS[@]}"; do
+    for spec in $ROSTER_SPECS; do
       IFS=':' read -r wallet hotkey seed <<<"$spec"
       start_component "miner-$seed" "$wallet" "$hotkey" "$seed" || rc=1
     done
@@ -455,10 +510,31 @@ case "$ACTION" in
     echo "validator heartbeat: $RUNTIME/validator.json; logs: $LOGS"
     ;;
   stop)
-    mkdir -p "$RUNTIME"
+    # logs/ too: the final supervisor.log line must not fail on a data dir that
+    # was never started from this checkout.
+    mkdir -p "$RUNTIME" "$LOGS"
     acquire_lock || exit 1
     rc=0
-    names=(validator "${MINER_NAMES[@]}")
+    # Stop every component start could have launched: the resolved roster plus
+    # every component the pid directory still records. A changed or missing
+    # WAVE_MINERS can therefore never leave a miner running.
+    COMPONENTS="validator"
+    add_component() {
+      case " $COMPONENTS " in
+        *" $1 "*) return 0 ;;
+      esac
+      COMPONENTS="$COMPONENTS $1"
+    }
+    for name in $MINER_NAMES; do add_component "$name"; done
+    for pid_file in "$PIDS"/*.pid; do
+      [ -e "$pid_file" ] || continue
+      name="$(basename "$pid_file" .pid)"
+      case "$name" in
+        caffeinate-*) continue ;;
+      esac
+      add_component "$name"
+    done
+    names=($COMPONENTS) # shellcheck disable=SC2206 # names are miner-<seed>/validator
     # identity first: never signal a pid that is not the recorded process
     for name in "${names[@]}"; do
       pid_identity "$PIDS/$name.pid"
@@ -494,7 +570,8 @@ case "$ACTION" in
     ;;
   status)
     status_component validator
-    for name in "${MINER_NAMES[@]}"; do status_component "$name"; done
+    for name in $MINER_NAMES; do status_component "$name"; done
+    echo "roster:    $ROSTER_SPECS (from $ROSTER_SOURCE)"
     echo "heartbeat: $RUNTIME/validator.json"
     echo "weights:   $RUNTIME/weights.json"
     ;;

@@ -103,6 +103,12 @@ PIDs are in `data/runtime/pids/`, logs in `data/runtime/logs/` (validator,
 miner-1/2/3, supervisor). On macOS each loop runs under `caffeinate -s` so the
 host does not sleep through a close; pass `--no-caffeinate` to disable.
 
+`WAVE_MINERS="wallet:hotkey:seed …"` replaces the default three miners. `start`
+writes the roster it used to `data/runtime/miners`, and `stop`/`status` read it
+when `WAVE_MINERS` is unset — and `stop` also reaps every component the pid
+directory records — so running `stop` in a shell without the variable still
+stops the whole wave instead of leaving the extra miners behind.
+
 Manual equivalent (one process each), if the supervisor is not used:
 
 ```sh
