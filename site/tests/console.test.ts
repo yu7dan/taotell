@@ -72,6 +72,7 @@ function row(overrides: Partial<QuestionRow> = {}): QuestionRow {
     category: "price",
     category_label: "Price",
     category_slug: "price",
+    series: "tournament",
     closes_at: "2026-12-23T12:00:00Z",
     closes_at_short: "2026-12-23T12:00Z",
     opens_at: "2026-12-17T00:00:00Z",

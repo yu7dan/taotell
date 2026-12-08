@@ -95,8 +95,8 @@ def test_verify_official_registry_is_pending_before_the_first_resolution():
     """The shipped registry verifies pre-open: 20 questions pending, no failures."""
     report = verify_all(Store.open(REPO_ROOT / "data"), now="2026-12-07T00:00:00Z")
     assert report["ok"] is True, [item["errors"] for item in report["reports"] if not item["ok"]]
-    assert report["n_questions"] == 20
-    assert report["n_pending"] == 20
+    assert report["n_questions"] == 24
+    assert report["n_pending"] == 24
     assert report["n_failed"] == 0
 
 

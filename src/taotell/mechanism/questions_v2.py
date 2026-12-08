@@ -39,6 +39,11 @@ ITEMS = ("SubnetworkN", "ValidatorPermit", "Emission", "Incentive")
 CATEGORIES = ("subnet-growth", "concentration", "validators", "emission", "price")
 STATUSES = ("draft", "open", "locked", "resolving", "resolved", "void", "archived")
 CHAIN_IDS = ("mainnet", "testnet", "test")
+# A question belongs to one of two public series. A file without ``series`` is a
+# tournament question: the three waves that existed before the field did stay
+# unchanged, so the field is additive rather than a migration.
+SERIES = ("tournament", "daily")
+DEFAULT_SERIES = "tournament"
 
 FORMULAS: dict[str, dict[str, str]] = {
     "emission_sum_rao": {"item": "Emission", "unit": "rao", "field": "emission_sum_rao"},
@@ -93,7 +98,9 @@ _QUESTION_KEYS = {
 # question's signed records belong to; it is required for questions whose
 # source has no chain of its own (exchange candles). It was added to the draft
 # registry before the questions opened, so it is immutable from ``open`` on.
-_QUESTION_OPTIONAL_KEYS = {"chain_id"}
+# ``series`` names the public series (tournament wave or daily round); omitting
+# it means ``tournament``, which is what every pre-existing file does.
+_QUESTION_OPTIONAL_KEYS = {"chain_id", "series"}
 
 _CHAIN_SOURCE_KEYS = {"kind", "chain_id", "pallet", "item", "netuid"}
 _EXCHANGE_SOURCE_KEYS = {"kind", "exchange", "pair", "interval", "candle_open", "field", "must_be_closed"}
@@ -176,6 +183,8 @@ def check_question(raw: dict[str, Any]) -> list[str]:
         errors.append(f"question.category: unknown {raw['category']!r}")
     if raw["status"] not in STATUSES:
         errors.append(f"question.status: unknown {raw['status']!r}")
+    if "series" in raw and raw["series"] not in SERIES:
+        errors.append(f"question.series: unknown {raw['series']!r}")
 
     opens = _check_utc(raw["opens_at"], "question.opens_at", errors)
     closes = _check_utc(raw["closes_at"], "question.closes_at", errors)

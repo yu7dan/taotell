@@ -142,7 +142,7 @@ const MECHANISM: { command: string; flags: string; what: string }[] = [
   {
     command: "questions-v2",
     flags: "--dir <dir> · --baseline <file>",
-    what: "Validate the twenty schema-2 questions and settle them against the pinned baseline.",
+    what: "Validate the schema-2 questions; the twenty tournament ones settle against the pinned baseline and the daily ones are listed as skipped.",
   },
   {
     command: "attacks",

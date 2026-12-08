@@ -61,11 +61,13 @@ Focus rings are always visible: `:focus-visible` gets a 2 px accent outline with
   RFC3339 — only the display layer is humanised.
 - **Stats** — Scheduled / Open / Locked / Settled / Miners / Forecasts, straight
   from the dataset.
-- **Wave groups** — one section per `opens_at` value. The header carries the count,
-  opening time, settle date and any later settle date:
+- **Wave groups** — one section per group, in exporter order: one per tournament
+  `opens_at` value and one per daily UTC opening date, labelled `Daily · 9 Dec
+  2026`. The header carries the count, opening time, settle date and any later
+  settle date:
   `Wave 1 · 10 questions · opens 2026-12-17T00:00Z · settles 2026-12-24 · 2 later on 2026-12-25`.
   Rows carry only category chip, title, close time, consensus and state, so the
-  opening time is not repeated twenty times.
+  opening time is not repeated on every row.
 - **Category chips** — one tinted class per category, dark text on a light tint:
   `cat-growth`, `cat-emission`, `cat-concentration`, `cat-validators`, `cat-price`.
 - **Status pills** — `Scheduled`, `Open`, `Locked`, `Resolving`, `Resolved`,
@@ -87,12 +89,12 @@ Focus rings are always visible: `:focus-visible` gets a 2 px accent outline with
 
 ## Pre-open and empty states
 
-The shipped build is the pre-open state: **20 questions, all `scheduled`, 0
-records, 0 miners**. The board therefore shows the wave headers and a single state
-pill per row (the consensus cell is just `—`; the status word is not repeated next
+The shipped build is the pre-open state: **24 questions (twenty tournament, four
+daily), all `scheduled`, 0 records, 0 miners**. The board therefore shows the
+round headers and a single state pill per row (the consensus cell is just `—`; the status word is not repeated next
 to it), the track record opens with *The public scoreboard for TaoTell forecasts.*
-and the factual empty state "No settled questions yet — wave 1 settles 24 Dec.
-Calibration, Brier and hit rate will appear here from signed records.", and each
+and the factual empty state "No settled questions yet — the next settlement is 9
+Dec. Calibration, Brier and hit rate will appear here from signed records.", and each
 question page shows the pre-open panel. If `data/questions` is empty the board
 renders a pre-open card (what happens next, how miners commit with the CLI, how a
 question settles) with the How it works / GitHub / Evidence links — never a fake

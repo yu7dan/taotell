@@ -52,9 +52,11 @@ metric, a fixed source and a fixed expiry:
   question with a real snapshot and a verified attestation.
 - G2 evidence: a multi-question runtime run on testnet with three miners,
   finalized scores and a non-zero on-chain weight row.
-- Twenty official questions in two waves: wave 1 opens 2026-12-17, wave 2 opens
-  2026-12-24. Sixteen chain questions and four price questions, all with a
-  pinned baseline at mainnet block 9659014.
+- Twenty tournament questions in two waves: wave 1 opens 2026-12-17, wave 2
+  opens 2026-12-24. Sixteen chain questions and four price questions, all with
+  a pinned baseline at mainnet block 9659014.
+- A four-question daily round on testnet netuid 674: two open 2026-12-09, two
+  open 2026-12-10, each closing at 12:00Z and resolving at 15:00Z the same day.
 - A read-only board and API: board, question detail, consensus, records,
   miner view and calibration. The site is a static build; no wallet connect,
   no write endpoint.

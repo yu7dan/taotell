@@ -1,0 +1,52 @@
+{
+  "category": "concentration",
+  "closes_at": "2026-12-10T12:00:00Z",
+  "id": "sn674-top1-emission-4500-20261210",
+  "opens_at": "2026-12-10T00:05:00Z",
+  "resolution_anchor": {
+    "at": "2026-12-10T15:00:00Z",
+    "chain_id": "test",
+    "kind": "block_time",
+    "selection": "first_block_at_or_after"
+  },
+  "resolution_rule": {
+    "args": {},
+    "kind": "formula",
+    "name": "emission_top1_share_bp",
+    "op": "<=",
+    "threshold": 4500,
+    "unit": "bp"
+  },
+  "resolution_source": {
+    "chain_id": "test",
+    "item": "Emission",
+    "kind": "chain",
+    "netuid": 674,
+    "pallet": "SubtensorModule"
+  },
+  "resolves_at": "2026-12-10T15:00:00Z",
+  "reveal_ends_at": "2026-12-10T13:00:00Z",
+  "schema": 2,
+  "series": "daily",
+  "status": "draft",
+  "title": "Will subnet 674 keep its top-1 emission share at or below 45.00% at 2026-12-10T15:00:00Z?",
+  "void_conditions": [
+    {
+      "at": "anchor",
+      "kind": "netuid_missing",
+      "netuid": 674
+    },
+    {
+      "at": "anchor",
+      "item": "Emission",
+      "kind": "storage_item_missing",
+      "netuid": 674
+    },
+    {
+      "at": "anchor",
+      "item": "Emission",
+      "kind": "undefined_share",
+      "netuid": 674
+    }
+  ]
+}

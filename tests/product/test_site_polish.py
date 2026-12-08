@@ -88,23 +88,80 @@ def test_board_groups_rows_by_wave_and_drops_the_per_row_open_time(tmp_path: Pat
     # the exact value stays copyable in the datetime attribute
     assert 'datetime="2026-12-17T00:00Z"' in html
     # every row still carries category, close time, consensus and status
-    assert html.count('class="qrow"') == 20
+    total = len(board["rows"])
+    assert html.count('class="qrow"') == total
     assert text.count("Closes 17 Dec 2026, 00:00 UTC") == 10
-    assert html.count('class="status status-scheduled"') == 20
+    assert html.count('class="status status-scheduled"') == total
     assert "pre-open" not in html
-    assert html.count('class="prob prob-empty"') == 20
+    assert html.count('class="prob prob-empty"') == total
+
+
+def test_daily_series_groups_under_daily_and_never_takes_a_wave_number(tmp_path: Path) -> None:
+    """A `series: "daily"` question gets a Daily group, never `Wave N`.
+
+    Tournament numbering counts tournament groups only, so a daily round that
+    opens before wave 1 does not shift the waves down.
+    """
+    from .conftest import write_json
+
+    root = tmp_path / "data"
+    write_json(
+        root / "questions" / "w1-q-20261224.json",
+        question("w1-q-20261224", "subnet-growth", "2026-12-17T00:00:00Z", "2026-12-24T00:00:00Z"),
+    )
+    daily_ids = [
+        "daily-a-20261209",
+        "daily-b-20261209",
+        "daily-c-20261210",
+    ]
+    for question_id, day in zip(daily_ids, ("2026-12-09", "2026-12-09", "2026-12-10")):
+        payload = question(
+            question_id,
+            "emission",
+            f"{day}T00:05:00Z",
+            f"{day}T15:00:00Z",
+        )
+        payload["series"] = "daily"
+        write_json(root / "questions" / f"{question_id}.json", payload)
+
+    dataset = Dataset.load(root, now=NOW)
+    board = views.board(dataset)
+    daily = [wave for wave in board["waves"] if wave["kind"] == "daily"]
+    tournament = [wave for wave in board["waves"] if wave["kind"] == "tournament"]
+    assert [wave["label"] for wave in daily] == ["Daily · 9 Dec 2026", "Daily · 10 Dec 2026"]
+    assert all("Wave" not in wave["label"] for wave in daily)
+    # one group per UTC opening date, two rows on the 9th and one on the 10th
+    assert [wave["questions"] for wave in daily] == [2, 1]
+    # the only tournament opening keeps the number Wave 1
+    assert [wave["label"] for wave in tournament] == ["Wave 1"]
+    for group in board["groups"]:
+        if group["kind"] == "daily":
+            assert group["rows"] and all(row["series"] == "daily" for row in group["rows"])
+        else:
+            assert group["rows"] and all(row["series"] == "tournament" for row in group["rows"])
+    assert views.question_view(dataset, daily_ids[0])["series"] == "daily"
+
+    html = render.render_board(board, generated=NOW)
+    assert "Daily · 9 Dec 2026" in html and "Daily · 10 Dec 2026" in html
+    assert "Wave 1" in html and "Wave 2" not in plain(html)
 
 
 def test_callout_sub_line_states_scores_cli_and_read_only() -> None:
-    # the shipped data has two settlement days in wave 1 (chain 24 Dec, price 25 Dec)
+    # the shipped data has a daily round first, then two tournament waves;
+    # the first score date comes from the earliest group, not from a constant
     dataset = Dataset.load(REPO_ROOT / "data", now=NOW)
-    html = render.render_board(views.board(dataset), generated=NOW)
+    board = views.board(dataset)
+    html = render.render_board(board, generated=NOW)
     text = plain(html)
-    assert "first scores 24–25 Dec 2026" in text
+    first = board["groups"][0]
+    assert first["kind"] == "daily"
+    assert f"first scores {render.human_date(first['settles'])}" in text
     assert "miners submit with the CLI" in text
     assert "the web is read-only" in text
-    # both days keep their exact value
-    assert 'datetime="2026-12-24"' in html and 'datetime="2026-12-25"' in html
+    # every settlement day of that group keeps its exact value
+    assert f'datetime="{first["settles"]}"' in html
+    for later in first["later"]:
+        assert f'datetime="{later["date"]}"' in html
 
 
 def test_callout_single_settlement_day_reads_as_one_date(tmp_path: Path) -> None:
@@ -116,10 +173,11 @@ def test_callout_single_settlement_day_reads_as_one_date(tmp_path: Path) -> None
 
 def test_empty_consensus_cell_is_labelled(tmp_path: Path) -> None:
     dataset = wave_store(tmp_path / "data")
-    html = render.render_board(views.board(dataset), generated=NOW)
+    board = views.board(dataset)
+    html = render.render_board(board, generated=NOW)
     assert 'class="prob prob-empty"' in html
     assert "no forecasts yet" in plain(html)
-    assert html.count("no forecasts yet") == 20
+    assert html.count("no forecasts yet") == len(board["rows"])
 
 
 def test_human_times_keep_the_exact_value(tmp_path: Path) -> None:
@@ -304,7 +362,7 @@ def test_scoreboard_empty_state_is_factual(tmp_path: Path) -> None:
     assert view["first_settlement"] == "24 Dec"
     html = render.render_track(view, generated=NOW)
     assert "<h1>The public scoreboard for TaoTell forecasts.</h1>" in html
-    assert "No settled questions yet — wave 1 settles 24 Dec." in html
+    assert "No settled questions yet — the next settlement is 24 Dec." in html
     assert "Calibration, Brier and hit rate will appear here from signed records." in html
     assert "reason to read the board" not in html
 

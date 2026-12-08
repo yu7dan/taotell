@@ -110,7 +110,8 @@ export default function AboutPage() {
                 <Pill tone="warn">in progress</Pill>
               </span>
               <span className="timeline__detail">
-                Two waves of twenty questions run on public testnet. The exit condition is mechanical:
+                Two waves of twenty tournament questions run on public testnet, with a four-question
+                daily round that settles the same day. The exit condition is mechanical:
                 both waves settled through the runtime, <span className="mono">taotell verify</span>{" "}
                 reporting no failing check after each settlement, and the weight vector revealed on
                 chain. The current build has {status.counts.questions} questions and{" "}
@@ -253,8 +254,9 @@ export default function AboutPage() {
 
       <Callout tone="plain" title="The honest version">
         <p>
-          TaoTell is a testnet subnet with twenty questions, a committed evidence set and a working
-          verifier. It is not on mainnet, has no external miners yet, and has no collusion defense.
+          TaoTell is a testnet subnet with twenty tournament questions and a daily round, a committed
+          evidence set and a working verifier. It is not on mainnet, has no external miners yet, and
+          has no collusion defense.
           The commercial model above is confirmed; the revenue and the mainnet registration are not.
         </p>
         <p>

@@ -84,8 +84,9 @@ export default function LegalPage() {
         <div className="grid grid-2">
           <Card title="Question data" meta="real chain state, read-only">
             <p>
-              The twenty official questions read mainnet finney at a pinned block or a closed Gate.io
-              candle. Reading public chain state is not a transaction and does not move funds. The
+              The twenty tournament questions read mainnet finney at a pinned block or a closed
+              Gate.io candle; the four daily questions read testnet netuid 674 at a block anchor.
+              Reading public chain state is not a transaction and does not move funds. The
               values are recorded in signed snapshots so they can be re-checked offline.
             </p>
           </Card>

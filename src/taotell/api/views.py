@@ -406,6 +406,7 @@ def _question_payload(question: dict[str, Any]) -> dict[str, Any]:
     """Contract fields only, no display helpers."""
     raw = dict(question["raw"])
     raw.pop("sha256", None)
+    raw["series"] = question_series(question)
     return raw
 
 
@@ -422,6 +423,7 @@ def question_view(dataset: Dataset, question_id: str) -> dict[str, Any] | None:
         "question": _question_payload(question),
         "status": question["display_status"],
         "status_label": status_label(question),
+        "series": question_series(question),
         "raw_status": question["raw_status"],
         "category_label": category_label(question.get("category", "")),
         "category_slug": category_slug(question.get("category", "")),
@@ -461,26 +463,46 @@ def question_view(dataset: Dataset, question_id: str) -> dict[str, Any] | None:
 
 
 def waves(dataset: Dataset) -> list[dict[str, Any]]:
-    """First-screen lines: one entry per wave, grouped by ``opens_at``.
+    """First-screen lines: one entry per group, with an explicit series kind.
 
-    Derived from the loaded question files, never hardcoded. Wave N is the Nth
-    distinct opening instant in ascending order, so a second wave is reported as
-    a second wave instead of being folded into the first. Within a wave the
-    settle date is the earliest resolve date; questions that settle later (the
-    price questions) are named with their own date, not rounded away.
+    Derived from the loaded question files, never hardcoded. A question's
+    ``series`` says which public series it belongs to; a file without the field
+    is a tournament question, so every file written before the field existed
+    groups exactly as it did before.
+
+    * tournament: one group per distinct ``opens_at``, labelled ``Wave N`` with
+      N counting tournament groups only (a daily round never takes a wave
+      number);
+    * daily: one group per UTC opening date, labelled ``Daily · 9 Dec 2026``.
+
+    Groups stay chronological by opening instant. Within a group the settle
+    date is the earliest resolve date; questions that settle later are named
+    with their own date, not rounded away.
     """
     if not dataset.questions:
         return []
 
-    groups: dict[str, list[dict[str, Any]]] = {}
+    grouped: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for question in dataset.questions.values():
-        opening = parse_utc(question.get("opens_at"))
-        key = format_utc(opening) if opening is not None else ""
-        groups.setdefault(key, []).append(question)
+        grouped.setdefault(_series_key(question), []).append(question)
+
+    def group_opening(item: tuple[tuple[str, str], list[dict[str, Any]]]) -> datetime:
+        instants = [
+            parse_utc(question.get("opens_at")) for question in item[1]
+        ]
+        known = [instant for instant in instants if instant is not None]
+        return min(known) if known else datetime.max.replace(tzinfo=UTC)
+
+    ordered = sorted(grouped.items(), key=lambda item: (group_opening(item), item[0]))
 
     result: list[dict[str, Any]] = []
-    for index, opening in enumerate(sorted(groups)):
-        questions = groups[opening]
+    wave_number = 0
+    for (kind, _key), questions in ordered:
+        openings = [
+            parse_utc(question.get("opens_at")) for question in questions
+        ]
+        known = [opening for opening in openings if opening is not None]
+        opening = min(known) if known else None
         settle_dates = sorted(
             format_utc(parse_utc(question.get("resolves_at")))[:10]
             for question in questions
@@ -490,10 +512,20 @@ def waves(dataset: Dataset) -> list[dict[str, Any]]:
         for date in settle_dates:
             counts[date] = counts.get(date, 0) + 1
         dates = sorted(counts)
+        if kind == "daily":
+            label = (
+                f"Daily · {opening.day} {opening.strftime('%b %Y')}"
+                if opening is not None
+                else "Daily"
+            )
+        else:
+            wave_number += 1
+            label = f"Wave {wave_number}"
         result.append(
             {
-                "label": f"Wave {index + 1}",
-                "opens_at": short_utc(opening) if opening else None,
+                "kind": kind,
+                "label": label,
+                "opens_at": short_utc(format_utc(opening)) if opening else None,
                 "questions": len(questions),
                 "settles": dates[0] if dates else None,
                 "later": [{"date": date, "questions": counts[date]} for date in dates[1:]],
@@ -502,10 +534,48 @@ def waves(dataset: Dataset) -> list[dict[str, Any]]:
     return result
 
 
-def next_event(dataset: Dataset, waves_list: list[dict[str, Any]]) -> dict[str, Any] | None:
-    """What the first screen should say next: upcoming wave, open wave, or settled.
+def question_series(question: dict[str, Any]) -> str:
+    """The public series a question belongs to; no field means tournament."""
+    return str(question.get("series") or "tournament")
 
-    Derived from the wave opening instants and the observation clock, so a
+
+def _series_key(question: dict[str, Any]) -> tuple[str, str]:
+    """The grouping key shared by ``waves()`` and ``board()``.
+
+    Tournament groups key on the exact opening instant; daily groups key on the
+    UTC opening date, so two questions in the same daily round stay together
+    even if their ``opens_at`` differ by a minute.
+    """
+    series = question_series(question)
+    opening = parse_utc(question.get("opens_at"))
+    if opening is None:
+        return (series, "")
+    if series == "daily":
+        return (series, opening.date().isoformat())
+    return (series, format_utc(opening))
+
+
+def _group_key(group: dict[str, Any]) -> tuple[str, str]:
+    """The same key derived from an exported group."""
+    return _series_key(
+        {
+            "series": group.get("kind"),
+            "opens_at": group.get("opens_at"),
+        }
+    )
+
+
+def _event_label(wave: dict[str, Any]) -> str:
+    """How the callout names a group: ``wave 1`` reads as prose, ``Daily · …``
+    is a printed label and is never lowercased into a wave."""
+    label = str(wave.get("label") or "")
+    return label.lower() if wave.get("kind", "tournament") == "tournament" else label
+
+
+def next_event(dataset: Dataset, waves_list: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """What the first screen should say next: upcoming round, open round, or settled.
+
+    Derived from the group opening instants and the observation clock, so a
     pre-open build and an in-wave build tell the truth instead of showing a
     countdown or a hardcoded date.
     """
@@ -513,16 +583,18 @@ def next_event(dataset: Dataset, waves_list: list[dict[str, Any]]) -> dict[str, 
     if not waves_list or observed is None:
         return None
     for wave in waves_list:
+        label = _event_label(wave)
         opens = parse_utc(wave.get("opens_at"))
         if opens is not None and observed < opens:
             return {
                 "kind": "upcoming",
+                "kind_label": wave.get("kind"),
                 "label": wave["label"],
                 "opens_at": wave.get("opens_at"),
                 "settles": wave.get("settles"),
                 "questions": wave["questions"],
                 "text": (
-                    f"Next: {wave['label'].lower()} opens {wave.get('opens_at')} · "
+                    f"Next: {label} opens {wave.get('opens_at')} · "
                     f"{wave['questions']} question{'s' if wave['questions'] != 1 else ''}"
                 ),
             }
@@ -530,22 +602,24 @@ def next_event(dataset: Dataset, waves_list: list[dict[str, Any]]) -> dict[str, 
         if settles is not None and observed <= settles:
             return {
                 "kind": "open",
+                "kind_label": wave.get("kind"),
                 "label": wave["label"],
                 "opens_at": wave.get("opens_at"),
                 "settles": wave.get("settles"),
                 "questions": wave["questions"],
                 "text": (
-                    f"Open now: {wave['label'].lower()} · {wave['questions']} "
+                    f"Open now: {label} · {wave['questions']} "
                     f"question{'s' if wave['questions'] != 1 else ''} · settles {wave.get('settles')}"
                 ),
             }
     return {
         "kind": "settled",
+        "kind_label": None,
         "label": None,
         "opens_at": None,
         "settles": None,
         "questions": 0,
-        "text": "Every wave has reached its settlement date; the track record has the results.",
+        "text": "Every question has reached its settlement date; the track record has the results.",
     }
 
 
@@ -625,7 +699,7 @@ def evidence_strip(dataset: Dataset) -> list[dict[str, str | None]]:
 
 
 def first_scores(waves_list: list[dict[str, Any]]) -> dict[str, str] | None:
-    """The first settlement dates of the first wave, in order (start/end)."""
+    """The settlement dates of the earliest group, in order (start/end)."""
     if not waves_list:
         return None
     first = waves_list[0]
@@ -650,6 +724,7 @@ def board(dataset: Dataset, *, now: str | None = None) -> dict[str, Any]:
                 "category": question["category"],
                 "category_label": category_label(question["category"]),
                 "category_slug": category_slug(question["category"]),
+                "series": question_series(question),
                 "closes_at": question.get("closes_at"),
                 "closes_at_short": short_utc(question.get("closes_at")),
                 "opens_at": question.get("opens_at"),
@@ -676,11 +751,11 @@ def board(dataset: Dataset, *, now: str | None = None) -> dict[str, Any]:
     waves_list = waves(dataset)
     groups: list[dict[str, Any]] = []
     for wave in waves_list:
-        opening = wave.get("opens_at")
+        key = _group_key(wave)
         groups.append(
             {
                 **wave,
-                "rows": [row for row in rows if row["opens_at"] and short_utc(row["opens_at"]) == opening],
+                "rows": [row for row in rows if _series_key(row) == key],
             }
         )
 

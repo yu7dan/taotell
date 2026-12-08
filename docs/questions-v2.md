@@ -7,7 +7,8 @@ implementation purposes. It is written against `docs/interfaces.md` v2 and the
 plan's two waves (wave 1 open 12/17, close 12/23; wave 2 open 12/24, close
 12/30).
 
-- Question files: `data/questions/*.json` (exactly 20 files, schema 2)
+- Question files: `data/questions/*.json` (24 files: twenty tournament + four
+  daily, schema 2)
 - Live smoke/demo artifacts: `data/demo/` (never in `data/questions`)
 - Baseline artifact: `data/baselines/mainnet/9659014.json`,
   sha256 `sha256:5a5d3576704cdcb1e0b9e5dea8d8b59e6f87e859b95728b564c704f59322bcf4`,
@@ -31,6 +32,21 @@ daily candle; nothing is copied from the old 12/04 scan.
 | "daily scan snapshot" as a source | one pinned block per baseline; settlement block is deterministic and recorded |
 | prose edge cases | structured `void_conditions` |
 
+## 1a. Question fields: `series`
+
+A question file carries the same fields as before, plus one optional field:
+
+| field | values | meaning |
+|---|---|---|
+| `series` | `"tournament"` (default) or `"daily"` | which public series the question belongs to |
+
+Omitting `series` means `"tournament"`, so every file written before the field
+existed keeps working untouched and keeps its wave number. `series` only
+selects the board grouping and the label a reader sees — `Wave N` for a
+tournament opening instant, `Daily · 9 Dec 2026` for a daily UTC opening date —
+and never changes the source, anchor, rule or window. `questions_v2.check_question`
+accepts exactly the two values and rejects anything else.
+
 ## 2. Time template
 
 ### Wave 1 (Q1–Q10)
@@ -52,6 +68,22 @@ daily candle; nothing is copied from the old 12/04 scan.
 | reveal_ends_at | 2026-12-30T18:00:00Z | 2026-12-30T18:00:00Z |
 | resolves_at | 2026-12-31T00:00:00Z | 2027-01-01T00:05:00Z |
 | anchor | first finalized block at/after resolves_at | daily candle opening 2026-12-31T00:00:00Z, closed at 2027-01-01T00:00:00Z |
+
+### Daily round
+
+| Phase | Daily questions |
+|---|---|
+| opens_at | 2026-12-09T00:05:00Z or 2026-12-10T00:05:00Z |
+| closes_at | same day 12:00:00Z |
+| reveal_ends_at | same day 13:00:00Z |
+| resolves_at | same day 15:00:00Z |
+| anchor | first block at/after `resolves_at` on chain `test` (netuid 674) |
+
+A daily round settles the same day: the question opens after midnight, closes at
+noon, reveals until 13:00Z and resolves from a chain-anchored block at 15:00Z.
+There is no price question in the daily round, because a Gate.io daily candle
+cannot be closed and settled at 15:00Z the same day; the daily questions read
+testnet netuid 674 storage instead.
 
 ### Settlement window for G3
 
@@ -405,8 +437,8 @@ btcusdt-close-48000-20270101        VOID exchange_candle_missing
 ```
 
 Question files are plain schema-2 JSON, not v1 sealed artifacts; they are
-validated and settled by `questions-v2`. The official registry directory has
-exactly twenty files. Signed live/demo artifacts live under `data/demo/` and are
+validated and settled by `questions-v2`. The official registry directory holds 24 files: the twenty tournament questions
+above plus the four daily questions in §10. Signed live/demo artifacts live under `data/demo/` and are
 verified separately with `--data data/demo verify --all`. The archived v1 demo
 under `data/archive/v1` still verifies with
 `--data data/archive/v1 verify --all`.
@@ -415,7 +447,7 @@ Tests:
 
 ```sh
 PYTHONPATH=src python -m pytest tests/mechanism/test_questions_v2.py tests/mechanism/test_baseline_v2.py -q
-# 292 passed, 1 skipped: full suite
+# the full suite passes; the only skips are the live-chain checks
 uv run pytest -q
 ```
 
@@ -466,3 +498,41 @@ implemented in `docs/interfaces.md` or the v1 pipeline yet.
   `subnet/`.
 - `docs/mechanism.md` keeps the v1 mechanism description and gains a v2
   selector section with the same formulas and worked examples.
+
+## 10. The daily round
+
+A second series runs beside the two tournament waves: two questions open each
+day at 00:05Z, close at 12:00Z, reveal until 13:00Z and resolve at 15:00Z the
+same day. Each file carries `"series": "daily"`, so the board gives it a
+`Daily · 9 Dec 2026` group instead of a wave number.
+
+The daily questions read testnet netuid 674 (`resolution_source.chain_id: "test"`,
+`resolution_anchor.chain_id: "test"`) and use the same v2 schema, formula
+registry and VOID conditions as the tournament questions. Thresholds are set
+against the G2 testnet block 8600468 (`docs/evidence/g2/data/snapshots/test/8600468.json`),
+which holds 4 registered UIDs of a 256 cap, 1 validator permit, 295.201647079
+TAO of emission and a 5,000 bp top-1 emission share:
+
+| id | selector | rule | unit | threshold | block 8600468 | baseline result |
+|---|---|---|---|---|---|---|
+| `sn674-uids-8-20261209` | `SubnetworkN`, 674 | `>=` | uids | 8 | 4 (cap 256) | NO |
+| `sn674-emission-300-20261209` | `Emission`, 674, `emission_sum_rao` | `>=` | rao | 300 000 000 000 | 295 201 647 079 | NO |
+| `sn674-validators-2-20261210` | `ValidatorPermit`, 674, `validator_permit_true_count` | `>=` | uids | 2 | 1 | NO |
+| `sn674-top1-emission-4500-20261210` | `Emission`, 674, `emission_top1_share_bp` | `<=` | bp | 4500 | 5000 | NO |
+
+Both sides stay reachable at every row: 8 UIDs is a doubling inside a 256-slot
+cap, 300 TAO is 1.6% above the current emission sum, a second validator is one
+registration away from the single permit, and a 4,500 bp top-1 share needs only
+a little dilution from the current 5,000 bp. None of the four is already decided
+by the block the files were written from.
+
+The daily files are ordinary registry questions, so the same validation applies:
+
+```sh
+PYTHONPATH=src python -m taotell.mechanism.cli questions-v2 --dir data/questions
+```
+
+The mainnet baseline at block 9659014 does not contain netuid 674, so
+`questions-v2 --baseline data/baselines/mainnet/9659014.json` checks and settles
+the twenty tournament questions and lists the four daily ids under
+`baseline_skipped`; that is the honest cross-check boundary, not a pass.

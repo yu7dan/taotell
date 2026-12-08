@@ -8,7 +8,7 @@ import { Stat } from "@/components/stat";
 import { Table } from "@/components/table";
 import { TrackRecordTabs } from "@/components/track-record-tabs";
 import { getScores, getStatus } from "@/lib/data";
-import { count, fixed, humanDate, shortHash, stamp } from "@/lib/format";
+import { count, fixed, humanDate, humanTime, shortHash, stamp } from "@/lib/format";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
@@ -24,11 +24,14 @@ export default function TrackRecordPage() {
   const empty = scores.settled_questions === 0;
 
   // The empty leaderboard names the same event the rest of the site names, so
-  // the sentence stays true when the wave date moves.
+  // the sentence stays true when a round date moves. A daily round is named as
+  // a round, never as a wave.
   const next = status.next_event;
-  const waveOpens = next?.opens_at
-    ? `${next.label ?? "Wave 1"} opens ${humanDate(next.opens_at)}`
-    : `the first wave opens ${scores.first_settlement ?? "soon"}`;
+  const roundOpens = next?.opens_at
+    ? next.kind_label === "daily"
+      ? `the daily round opens ${humanTime(next.opens_at)}`
+      : `${next.label ?? "Wave 1"} opens ${humanDate(next.opens_at)}`
+    : `the first round opens ${scores.first_settlement ?? "soon"}`;
 
   const questionRows = scores.per_question.map((row) => ({
     key: row.id,
@@ -123,7 +126,7 @@ export default function TrackRecordPage() {
               <EmptyState title="No settled questions yet">
                 <p>
                   The first official settlement is due{" "}
-                  {scores.first_settlement ?? "once a wave closes"}. Until a resolution record is
+                  {scores.first_settlement ?? "once a round closes"}. Until a resolution record is
                   final and the operator runs <code className="code--inline">taotell score</code>,
                   this page holds no numbers — an empty table here means exactly that, not a broken
                   one.
@@ -215,7 +218,7 @@ export default function TrackRecordPage() {
                 emptyRow={
                   <div className="miners-empty" data-miners="0">
                     <p className="miners-empty__title">
-                      No miners registered yet. {waveOpens}.
+                      No miners registered yet. {roundOpens}.
                     </p>
                     <p>
                       The table keeps its columns so the first row lands in the same place it will

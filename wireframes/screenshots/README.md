@@ -5,9 +5,10 @@ protocol on macOS (2026-12-06). Full page height, device scale factor 1.
 
 Two datasets are shown, and the difference matters:
 
-* the **official waves** — the twenty v2 question files committed in
-  `data/questions` (ten open 2026-12-17, ten open 2026-12-24), with the published
-  attack results in `data/attacks/results.json`;
+* the **official rounds** — the twenty-four v2 question files committed in
+  `data/questions` (ten tournament questions open 2026-12-17, ten open
+  2026-12-24, four daily questions open 2026-12-09 and 2026-12-10), with the
+  published attack results in `data/attacks/results.json`;
 * the **demo dataset** — `data/demo`, one captured live run used to show a settled
   question end to end. Every page carries a `DEMO DATASET` banner;
 * the **synthetic fixture** — `tests/product` fixtures, used only to exercise the
@@ -15,7 +16,7 @@ Two datasets are shown, and the difference matters:
 
 | file | width | build source |
 |---|---|---|
-| `board-1280.png` | 1280 | `data` observed at 2026-12-06: two-layer hero, pre-open callout, Commit → Reveal → Settle strip, evidence strip, and 20 `scheduled` questions grouped into two waves |
+| `board-1280.png` | 1280 | `data` observed at 2026-12-06: two-layer hero, pre-open callout, Commit → Reveal → Settle strip, evidence strip, and 20 `scheduled` tournament questions grouped into two waves |
 | `board-390.png` | 390 | same |
 | `question-1280.png` | 1280 | wave-2 question `sn58-uids-800-20261231` from `data`; scheduled, pre-open panel instead of an empty number, four rules, timeline |
 | `question-390.png` | 390 | same |
@@ -35,7 +36,8 @@ Two datasets are shown, and the difference matters:
 
 ## What each source is
 
-- `data/questions` holds twenty real question files in two waves, all still stored
+- `data/questions` holds twenty real tournament question files in two waves plus
+  four daily questions, all still stored
   as `status: draft`; the board derives `scheduled` from the clock and groups the
   rows into `Wave 1 opens 2026-12-17T00:00Z · 10 questions · settles 2026-12-24 ·
   2 later on 2026-12-25` and `Wave 2 opens 2026-12-24T00:00Z · 10 questions ·

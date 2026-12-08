@@ -311,7 +311,7 @@ def render_board(view: dict[str, Any], *, generated: str, banner: str | None = N
     callout = ""
     event = view.get("next_event")
     if event:
-        kicker = {"upcoming": "Pre-open", "open": "Wave open", "settled": "Settled"}.get(
+        kicker = {"upcoming": "Pre-open", "open": "Open now", "settled": "Settled"}.get(
             str(event.get("kind")), "Status"
         )
         questions = event.get("questions") or 0
@@ -677,7 +677,7 @@ def render_track(view: dict[str, Any], *, generated: str, banner: str | None = N
 </table>"""
     else:
         settles = (
-            f" — wave 1 settles {view['first_settlement']}"
+            f" — the next settlement is {view['first_settlement']}"
             if view.get("first_settlement")
             else ""
         )

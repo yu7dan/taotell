@@ -4,73 +4,91 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { count, plural } from "@/lib/format";
-import type { QuestionRow } from "@/lib/types";
+import type { QuestionRow, Series } from "@/lib/types";
 import { EmptyState } from "./empty-state";
 import { Pill, statusTone } from "./pill";
 import { Table, type TableRow } from "./table";
 import { Day, Time } from "./time";
 
 export type BoardGroup = {
+  /** `tournament` groups are waves; `daily` groups are one opening date. */
+  kind: Series;
   label: string;
   opens_at: string | null;
   settles: string | null;
+  /** Rows with no matching group render under "Unscheduled", outside the chips. */
+  unscheduled?: boolean;
   questions: QuestionRow[];
 };
 
-const FILTERS = ["all", "scheduled", "open", "locked", "settled"] as const;
-type Filter = (typeof FILTERS)[number];
+const ALL = "all";
+const DAILY = "daily";
 
-const FILTER_LABELS: Record<Filter, string> = {
-  all: "All",
-  scheduled: "Scheduled",
-  open: "Open",
-  locked: "Locked",
-  settled: "Settled",
-};
+type Filter = { key: string; label: string; count: number };
 
-function matches(row: QuestionRow, filter: Filter): boolean {
-  if (filter === "all") return true;
-  if (filter === "settled") return row.has_resolution || row.status === "resolved" || row.status === "void";
-  return row.status === filter;
+/** Chips are group names, not statuses: one `Daily` chip covers every daily
+ * day, however many days the exporter listed, and a daily group is never
+ * offered as a wave. */
+function filtersFor(groups: BoardGroup[], total: number): Filter[] {
+  const tournament = groups.filter((group) => group.kind !== "daily");
+  const daily = groups.filter((group) => group.kind === "daily");
+  const filters: Filter[] = [{ key: ALL, label: "All", count: total }];
+  for (const group of tournament) {
+    if (group.unscheduled) continue;
+    filters.push({ key: group.label, label: group.label, count: group.questions.length });
+  }
+  if (daily.length > 0) {
+    filters.push({
+      key: DAILY,
+      label: "Daily",
+      count: daily.reduce((sum, group) => sum + group.questions.length, 0),
+    });
+  }
+  return filters;
+}
+
+function matches(group: BoardGroup, row: QuestionRow, filter: string): boolean {
+  if (filter === ALL) return true;
+  if (filter === DAILY) return group.kind === "daily";
+  return group.label === filter;
 }
 
 export function BoardFilter({ groups, total }: { groups: BoardGroup[]; total: number }) {
-  const [filter, setFilter] = useState<Filter>("all");
+  const filters = filtersFor(groups, total);
+  const [filter, setFilter] = useState<string>(ALL);
 
   const visible = groups
     .map((group) => ({
       ...group,
-      questions: group.questions.filter((row) => matches(row, filter)),
+      questions: group.questions.filter((row) => matches(group, row, filter)),
     }))
     .filter((group) => group.questions.length > 0);
   const visibleCount = visible.reduce((sum, group) => sum + group.questions.length, 0);
+  const active = filters.find((option) => option.key === filter) ?? filters[0];
 
   return (
     <div className="stack-lg" data-board data-questions={total} data-visible={visibleCount}>
-      <div className="filter" role="group" aria-label="Filter questions">
-        {FILTERS.map((option) => {
-          const n = groups
-            .flatMap((group) => group.questions)
-            .filter((row) => matches(row, option)).length;
+      <div className="filter" role="group" aria-label="Filter questions by round">
+        {filters.map((option) => {
           return (
             <button
-              key={option}
+              key={option.key}
               type="button"
-              aria-pressed={filter === option}
-              onClick={() => setFilter(option)}
-              data-filter={option}
+              aria-pressed={filter === option.key}
+              onClick={() => setFilter(option.key)}
+              data-filter={option.key}
             >
-              {FILTER_LABELS[option]} <span className="filter__count">{count(n)}</span>
+              {option.label} <span className="filter__count">{count(option.count)}</span>
             </button>
           );
         })}
       </div>
 
       {visible.length === 0 ? (
-        <EmptyState title={`No questions are ${FILTER_LABELS[filter].toLowerCase()}`}>
+        <EmptyState title={`No questions in ${active.label}`}>
           <p>
-            The record store has {plural(total, "question")}, and none of them is in this state
-            right now. Switch the filter back to All to see every wave.
+            The record store has {plural(total, "question")}, and none of them is in this round
+            right now. Switch the filter back to All to see every round.
           </p>
         </EmptyState>
       ) : (
@@ -94,7 +112,12 @@ export function BoardFilter({ groups, total }: { groups: BoardGroup[]; total: nu
             numeric: [4],
           }));
           return (
-            <section className="stack" key={group.label} data-wave={group.label}>
+            <section
+              className="stack"
+              key={group.label}
+              data-round={group.label}
+              data-kind={group.kind}
+            >
               <div className="split">
                 <h2>{group.label}</h2>
                 <span className="small muted">
@@ -107,11 +130,11 @@ export function BoardFilter({ groups, total }: { groups: BoardGroup[]; total: nu
                 caption={`${group.label}: ${plural(group.questions.length, "question")} shown`}
                 head={["Question", "Status", "Consensus", "Closes (UTC)", "Forecasts"]}
                 rows={rows}
-                emptyNote="No question in this wave matches the filter."
+                emptyNote="No question in this round matches the filter."
               />
               {group.questions.every((row) => row.forecasts_total === 0) ? (
                 <p className="small muted">
-                  No forecasts yet in this wave: a pre-open question has nothing to show, and the
+                  No forecasts yet in this round: a pre-open question has nothing to show, and the
                   board does not invent a consensus.
                 </p>
               ) : null}
