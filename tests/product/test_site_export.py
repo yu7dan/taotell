@@ -29,8 +29,40 @@ NODE = shutil.which("node")
 
 
 def route_source(route: str) -> Path:
+    """The page source for a route, wherever its route group puts it.
+
+    Routes live under ``app/(site)/`` and ``app/(docs)/`` since the shell merge,
+    so a fixed ``app/<route>/page.tsx`` lookup would fail while a page exists.
+    Search the app tree for the route's own segment instead; the index is the
+    one page whose path has no route segment.
+    """
     relative = route.strip("/")
-    return SITE / "app" / relative / "page.tsx" if relative else SITE / "app" / "page.tsx"
+    if relative:
+        matches = sorted((SITE / "app").rglob(f"{relative}/page.tsx"))
+    else:
+        # The index is the shallowest page: app/page.tsx or app/(group)/page.tsx.
+        matches = sorted(
+            (SITE / "app").rglob("page.tsx"),
+            key=lambda path: (len(path.relative_to(SITE / "app").parts), str(path)),
+        )
+    assert matches, f"no page source for route {route!r}"
+    return matches[0]
+
+
+def built_page(route: str) -> Path:
+    """The exported HTML for a route, with or without Next's trailing slash."""
+    relative = route.strip("/")
+    if relative:
+        candidates = [
+            SITE / "out" / relative / "index.html",
+            SITE / "out" / f"{relative}.html",
+        ]
+    else:
+        candidates = [SITE / "out" / "index.html"]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    raise AssertionError(f"no built page for route {route!r}: {candidates}")
 
 
 def test_every_declared_route_has_a_page() -> None:
@@ -89,7 +121,7 @@ def test_forecast_transport_copy_has_no_extrinsic_claim() -> None:
         if re.search(r"signed extrinsic|submit the extrinsic|submit .* to the RPC", path.read_text(encoding="utf-8"))
     ]
     assert offenders == [], offenders
-    mine = (SITE / "app" / "mine" / "page.tsx").read_text(encoding="utf-8")
+    mine = route_source("/mine").read_text(encoding="utf-8")
     assert "taotell miner submit --file" in mine
     assert "hotkey" in mine.lower()
 
@@ -123,16 +155,39 @@ def test_first_screen_states_the_boundaries() -> None:
 
 @pytest.mark.skipif(not (SITE / "out" / "index.html").is_file(), reason="site has not been built")
 def test_human_times_with_machine_value() -> None:
-    """Reader-facing dates are human; the exact ISO value lives in <time datetime>."""
-    for relative in ("index.html", "board.html"):
-        html = (SITE / "out" / relative).read_text(encoding="utf-8")
+    """Reader-facing dates are human; the exact ISO value lives in <time datetime>.
+
+    The home page is a scroll film, not a timestamped board, so it carries no
+    `<time>` elements. The track record renders `<time>` rows only once a
+    question settles; in the current store it is an honest empty state. The
+    guard therefore runs on the pages that do render timestamps: the board and
+    a question page, plus the track record when the store has settled rows. An
+    empty track record supplies no dates, so it must state the empty state.
+    """
+    board = built_page("/board")
+    question_ids = re.findall(
+        r'href="/questions/([^"/]+)"', board.read_text(encoding="utf-8")
+    )
+    assert question_ids, "the board must link at least one question"
+    pages = ["/board", "/track-record", f"/questions/{question_ids[0]}"]
+    saw_dates = False
+    for route in pages:
+        page = built_page(route)
+        relative = page.relative_to(SITE / "out").as_posix()
+        html = page.read_text(encoding="utf-8")
         times = re.findall(r"<time ([^>]*)>([^<]*)</time>", html, re.IGNORECASE)
-        assert times, relative
+        if not times:
+            # An empty track record has no dates to format; it must say why.
+            assert route == "/track-record", relative
+            assert "empty__title" in html, relative
+            continue
+        saw_dates = True
         for attrs, text in times:
             assert re.search(r'datetime="', attrs, re.IGNORECASE), (relative, attrs)
             assert "T00:00" not in text, (relative, text)
         # the pre-open callout names the opening in words, not as a bare ISO string
         assert re.search(r"\d{1,2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2} UTC", html), relative
+    assert saw_dates, "no built page carried a <time> element"
 
 
 @pytest.mark.skipif(not (SITE / "out" / "index.html").is_file(), reason="site has not been built")
@@ -148,7 +203,13 @@ def test_no_internal_milestone_jargon_on_pages() -> None:
 def test_every_page_has_one_h1_and_a_sentence() -> None:
     pages = sorted((SITE / "out").rglob("*.html"))
     assert len(pages) >= 28
+    # The home page is the ledger scroll film; its one-sentence lede is the
+    # CSS-module class Next emits as `<hash>_heroSub`, not the plain `lede`.
+    ledger_lede = re.compile(r'class="[A-Za-z0-9_-]+_heroSub"')
     for page in pages:
         html = page.read_text(encoding="utf-8")
         assert html.count("<h1") == 1, page
+        if page.parent == SITE / "out" and page.name == "index.html":
+            assert ledger_lede.search(html), page
+            continue
         assert 'class="lede"' in html or 'class="empty__title"' in html or page.name == "404.html", page
