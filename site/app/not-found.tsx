@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { SiteFooter } from "@/components/site-footer";
+import { SiteHeader } from "@/components/site-header";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
@@ -12,7 +14,11 @@ export const metadata: Metadata = pageMetadata({
 
 export default function NotFound() {
   return (
-    <div className="stack-lg" data-page="not-found">
+    <div className="page">
+      <SiteHeader />
+      <main className="main" id="main">
+        <div className="wrap">
+          <div className="stack-lg" data-page="not-found">
       <section className="stack">
         <span className="eyebrow">404</span>
         <h1>That page is not here</h1>
@@ -86,7 +92,11 @@ export default function NotFound() {
             </ul>
           </div>
         </div>
-      </section>
+          </section>
+          </div>
+        </div>
+      </main>
+      <SiteFooter />
     </div>
   );
 }

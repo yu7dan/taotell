@@ -100,20 +100,81 @@ export const TRUST_ROUTES: RouteItem[] = [
   { href: "/legal", label: "Legal", milestone: 2 },
 ];
 
-export type FooterGroup = { title: string; items: RouteItem[] };
+/** One nav section: a group with a landing route and, when it has more than
+ * one destination, the links its menu (and the mobile drawer) lists. */
+export type NavGroup = { title: string; href: string; items?: RouteItem[] };
 
-export const FOOTER_GROUPS: FooterGroup[] = [
+/** The site header. Three groups and one GitHub link. `Docs` is a single link,
+ * so it renders without a menu; Product and About open on hover, click or
+ * keyboard. The order is Product → About → Docs → GitHub: Docs sits last in
+ * the reading order, immediately before the GitHub icon. */
+export const HEADER_GROUPS: NavGroup[] = [
   {
     title: "Product",
+    href: "/board",
     items: [
-      { href: "/board", label: "Question board", milestone: 1 },
+      { href: "/board", label: "Board", milestone: 1 },
       { href: "/track-record", label: "Track record", milestone: 1 },
-      { href: "/how-it-works", label: "How it works", milestone: 1 },
-      { href: "/mine", label: "Miner console", milestone: 1 },
+      { href: "/mine", label: "Run a miner", milestone: 1 },
     ],
   },
   {
-    title: "Documentation",
+    title: "About",
+    href: "/about",
+    items: [
+      { href: "/about", label: "About", milestone: 2 },
+      { href: "/evidence", label: "Evidence", milestone: 2 },
+      { href: "/security", label: "Security and limits", milestone: 2 },
+      { href: "/faq", label: "FAQ", milestone: 2 },
+    ],
+  },
+  { title: "Docs", href: "/docs" },
+];
+
+/** Which header section a route belongs to, so the active group is marked.
+ * `/evidence` and `/security` are items inside About since the merge, so the
+ * lookup only reads each group's own href and listed items. */
+export function sectionFor(pathname: string): string | null {
+  const here = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  for (const group of HEADER_GROUPS) {
+    const routes = [group.href, ...(group.items ?? []).map((item) => item.href)];
+    if (
+      routes.some(
+        (href) => here === href.split("#")[0] || here.startsWith(`${href.split("#")[0]}/`),
+      )
+    ) {
+      return group.title;
+    }
+  }
+  return null;
+}
+
+export type FooterGroup = { title: string; items: RouteItem[] };
+
+/** The footer shows the same three groups as the header, with the documentation
+ * column carrying the most-used pages instead of the single Docs link. About
+ * keeps its four header items and then the two pages that belong to it without
+ * a menu slot (Glossary, Legal), so no page becomes footer-orphaned. */
+export const FOOTER_GROUPS: FooterGroup[] = [
+  {
+    title: "Product",
+    items: (
+      HEADER_GROUPS.find((group) => group.title === "Product")?.items ?? []
+    ).map((item) => ({ ...item, label: item.label === "Board" ? "Question board" : item.label })),
+  },
+  {
+    title: "About",
+    items: [
+      { href: "/about", label: "Why TaoTell", milestone: 2 },
+      { href: "/evidence", label: "Evidence", milestone: 2 },
+      { href: "/security", label: "Security and limits", milestone: 2 },
+      { href: "/faq", label: "FAQ", milestone: 2 },
+      { href: "/glossary", label: "Glossary", milestone: 2 },
+      { href: "/legal", label: "Legal and licence", milestone: 2 },
+    ],
+  },
+  {
+    title: "Docs",
     items: [
       { href: "/docs", label: "Docs map", milestone: 2 },
       { href: "/docs/quickstart", label: "Miner quickstart", milestone: 1 },
@@ -122,24 +183,35 @@ export const FOOTER_GROUPS: FooterGroup[] = [
       { href: "/docs/verify", label: "Verify a score", milestone: 2 },
     ],
   },
-  {
-    title: "Evidence and trust",
-    items: [
-      { href: "/evidence", label: "Evidence", milestone: 2 },
-      { href: "/security", label: "Security and limits", milestone: 2 },
-      { href: "/legal", label: "Legal and licence", milestone: 2 },
-    ],
-  },
-  {
-    title: "About",
-    items: [
-      { href: "/about", label: "Why TaoTell", milestone: 2 },
-      { href: "/faq", label: "FAQ", milestone: 2 },
-      { href: "/glossary", label: "Glossary", milestone: 2 },
-      { href: "/docs/changelog", label: "Changelog", milestone: 2 },
-    ],
-  },
 ];
+
+/** The docs sidebar: the ten documentation routes in three reading groups. */
+export type DocsGroup = { title: string; items: RouteItem[] };
+
+const docRoute = (href: string): RouteItem => {
+  const found = DOCS_ROUTES.find((route) => route.href === href);
+  if (!found) throw new Error(`docs route not in DOCS_ROUTES: ${href}`);
+  return found;
+};
+
+export const DOCS_GROUPS: DocsGroup[] = [
+  { title: "Start", items: [docRoute("/docs"), docRoute("/docs/quickstart")] },
+  {
+    title: "Reference",
+    items: [
+      docRoute("/docs/miner"),
+      docRoute("/docs/validator"),
+      docRoute("/docs/cli"),
+      docRoute("/docs/api"),
+      docRoute("/docs/questions"),
+      docRoute("/docs/settlement"),
+    ],
+  },
+  { title: "Trust", items: [docRoute("/docs/verify"), docRoute("/docs/changelog")] },
+];
+
+/** The docs reading order (flattened), for breadcrumbs and previous/next. */
+export const DOCS_ORDER: RouteItem[] = DOCS_GROUPS.flatMap((group) => group.items);
 
 export function live<T extends { milestone: number }>(items: T[], milestone = MILESTONE): T[] {
   return items.filter((item) => item.milestone <= milestone);
