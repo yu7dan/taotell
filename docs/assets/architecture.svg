@@ -1,0 +1,151 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 540" width="1120" height="540" role="img" aria-labelledby="archTitle archDesc" shape-rendering="geometricPrecision">
+  <title id="archTitle">TaoTell architecture: questions, miners, validator, chain</title>
+  <desc id="archDesc">Four stages: sealed questions, miner commit and reveal, validator resolution and Brier scoring, and stake-weighted set_weights on Bittensor testnet NetUID 674. Every step writes to the signed record store, which feeds three read-only surfaces: the board, the JSON API and the verify command.</desc>
+
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="rgba(17,17,17,0.05)" stroke-width="1"/>
+    </pattern>
+    <marker id="solidHead" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1 1L7 4L1 7" fill="none" stroke="#111111" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="dashHead" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1 1L7 4L1 7" fill="none" stroke="rgba(17,17,17,0.5)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <style>
+    .eyebrow { font-family: "SFMono-Regular", Menlo, Consolas, monospace; font-size: 13px; font-weight: 500; letter-spacing: 1.4px; fill: rgba(17,17,17,0.62); }
+    .rule { stroke: rgba(17,17,17,0.16); stroke-width: 1; }
+    .card { fill: #fbfaf7; stroke: rgba(17,17,17,0.16); stroke-width: 1; }
+    .num { font-family: "SFMono-Regular", Menlo, Consolas, monospace; font-size: 13px; font-weight: 500; letter-spacing: 1px; fill: #0b6e4f; }
+    .label { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 20px; font-weight: 600; fill: #111111; }
+    .detail { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 13px; font-weight: 400; fill: rgba(17,17,17,0.62); }
+    .mono { font-family: "SFMono-Regular", Menlo, Consolas, monospace; font-size: 13px; font-weight: 400; fill: rgba(17,17,17,0.62); }
+    .title { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 15px; font-weight: 600; fill: #111111; }
+    .title-mono { font-family: "SFMono-Regular", Menlo, Consolas, monospace; font-size: 14px; font-weight: 500; fill: #111111; }
+    .accent { fill: #0b6e4f; }
+    .wordmark { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 13.5px; font-weight: 600; letter-spacing: 0.2px; fill: #111111; }
+  </style>
+
+  <rect width="1120" height="540" fill="#fbfaf7"/>
+  <rect width="1120" height="540" fill="url(#grid)"/>
+
+  <!-- header -->
+  <text class="eyebrow" x="56" y="52">PUBLIC FORECAST RECORD</text>
+  <text class="eyebrow" x="1064" y="52" text-anchor="end">BITTENSOR TESTNET · NETUID 674</text>
+  <line class="rule" x1="56" y1="70" x2="1064" y2="70"/>
+
+  <!-- stage 01: questions -->
+  <g>
+    <rect class="card" x="56" y="96" width="228" height="214" rx="10"/>
+    <rect x="74" y="113" width="7" height="7" fill="#0b6e4f"/>
+    <text class="num" x="90" y="121">01</text>
+    <text class="label" x="74" y="158">Questions</text>
+    <line class="rule" x1="74" y1="174" x2="266" y2="174"/>
+    <text class="mono" x="74" y="198">data/questions</text>
+    <text class="detail" x="74" y="220">20 sealed schema-2 questions</text>
+    <text class="detail" x="74" y="242">source · threshold · window</text>
+    <text class="detail" x="74" y="264">resolution rule</text>
+    <text class="detail" x="74" y="286">frozen once open</text>
+  </g>
+
+  <!-- stage 02: miners -->
+  <g>
+    <rect class="card" x="316" y="96" width="228" height="214" rx="10"/>
+    <rect x="334" y="113" width="7" height="7" fill="#0b6e4f"/>
+    <text class="num" x="350" y="121">02</text>
+    <text class="label" x="334" y="158">Miners</text>
+    <line class="rule" x1="334" y1="174" x2="526" y2="174"/>
+    <text class="detail" x="334" y="198">commit before <tspan class="mono">closes_at</tspan></text>
+    <text class="mono" x="334" y="220">sha256(canonical_json)</text>
+    <text class="detail" x="334" y="242">reveal probability + nonce</text>
+    <text class="detail" x="334" y="264">before <tspan class="mono">reveal_ends_at</tspan></text>
+    <text class="detail" x="334" y="286">missed reveal → cooldown</text>
+  </g>
+
+  <!-- stage 03: validator -->
+  <g>
+    <rect class="card" x="576" y="96" width="228" height="214" rx="10"/>
+    <rect x="594" y="113" width="7" height="7" fill="#0b6e4f"/>
+    <text class="num" x="610" y="121">03</text>
+    <text class="label" x="594" y="158">Validator</text>
+    <line class="rule" x1="594" y1="174" x2="786" y2="174"/>
+    <text class="detail" x="594" y="198">resolve at <tspan class="mono">resolves_at</tspan></text>
+    <text class="detail" x="594" y="220">pinned block or a closed</text>
+    <text class="detail" x="594" y="242">Gate.io candle</text>
+    <text class="detail" x="594" y="264">proposed → dispute →</text>
+    <text class="detail" x="594" y="286">finalized · Brier per miner</text>
+  </g>
+
+  <!-- stage 04: chain -->
+  <g>
+    <rect class="card" x="836" y="96" width="228" height="214" rx="10"/>
+    <rect x="854" y="113" width="7" height="7" fill="#0b6e4f"/>
+    <text class="num" x="870" y="121">04</text>
+    <text class="label" x="854" y="158">Chain</text>
+    <line class="rule" x1="854" y1="174" x2="1046" y2="174"/>
+    <text class="detail" x="854" y="198">Bittensor testnet</text>
+    <text class="detail" x="854" y="220">NetUID <tspan class="mono accent">674</tspan></text>
+    <text class="mono" x="854" y="242">set_weights</text>
+    <text class="detail" x="854" y="264">stake-weighted, once per</text>
+    <text class="detail" x="854" y="286">weight interval · emissions</text>
+  </g>
+
+  <!-- signed-record flow between stages -->
+  <g stroke="#111111" stroke-width="1.4" stroke-linecap="round">
+    <line x1="288" y1="203" x2="310" y2="203" marker-end="url(#solidHead)"/>
+    <line x1="548" y1="203" x2="570" y2="203" marker-end="url(#solidHead)"/>
+    <line x1="808" y1="203" x2="830" y2="203" marker-end="url(#solidHead)"/>
+  </g>
+
+  <!-- record store -->
+  <g>
+    <rect class="card" x="56" y="344" width="1008" height="64" rx="10"/>
+    <rect x="56" y="344" width="6" height="64" rx="3" fill="#0b6e4f"/>
+    <text class="title" x="80" y="372">Record store</text>
+    <text class="detail" x="80" y="392"><tspan class="mono">journal.jsonl</tspan> — sr25519-signed Commit · Reveal · Resolution · Score</text>
+    <text class="eyebrow" x="1050" y="378" text-anchor="end">APPEND-ONLY</text>
+  </g>
+
+  <!-- read-only surfaces, dashed reads -->
+  <g stroke="rgba(17,17,17,0.5)" stroke-width="1.3" stroke-dasharray="4 4" fill="none">
+    <path d="M213 408V438" marker-end="url(#dashHead)"/>
+    <path d="M559 408V438" marker-end="url(#dashHead)"/>
+    <path d="M905 408V438" marker-end="url(#dashHead)"/>
+  </g>
+  <g fill="#fbfaf7" stroke="rgba(17,17,17,0.5)" stroke-width="1.3">
+    <circle cx="213" cy="408" r="2.6"/>
+    <circle cx="559" cy="408" r="2.6"/>
+    <circle cx="905" cy="408" r="2.6"/>
+  </g>
+
+  <g>
+    <rect class="card" x="56" y="444" width="314" height="54" rx="8"/>
+    <text class="title" x="76" y="467">Board</text>
+    <text class="detail" x="76" y="486">questions, consensus, settlements</text>
+  </g>
+  <g>
+    <rect class="card" x="402" y="444" width="314" height="54" rx="8"/>
+    <text class="title" x="422" y="467">JSON API</text>
+    <text class="detail" x="422" y="486">GET-only, contract envelopes</text>
+  </g>
+  <g>
+    <rect class="card" x="748" y="444" width="314" height="54" rx="8"/>
+    <text class="title-mono" x="768" y="467">taotell verify --all</text>
+    <text class="detail" x="768" y="486">re-checks every signature</text>
+  </g>
+
+  <!-- legend -->
+  <g>
+    <line x1="56" y1="521" x2="86" y2="521" stroke="#111111" stroke-width="1.4" stroke-linecap="round" marker-end="url(#solidHead)"/>
+    <text class="detail" x="96" y="525">signed record</text>
+    <line x1="212" y1="521" x2="242" y2="521" stroke="rgba(17,17,17,0.5)" stroke-width="1.3" stroke-dasharray="4 4" stroke-linecap="round" marker-end="url(#dashHead)"/>
+    <text class="detail" x="252" y="525">read-only read</text>
+  </g>
+
+  <g>
+    <rect x="1006" y="514" width="6" height="6" fill="#0b6e4f"/>
+    <text class="wordmark" x="1064" y="525" text-anchor="end">TaoTell</text>
+  </g>
+</svg>
