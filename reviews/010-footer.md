@@ -48,10 +48,12 @@ asserts the four columns, their order, their sizes and that no href repeats
 - `padding-block: 32px 28px`, `44px 36px` at ≥760px; columns 1 / 2 / 4 at
   <480 / 480–759 / ≥760px, `gap: 24px`;
 - note area: `border-top`, `padding-top: 16px`, 13px / 1.5, line 1 full width
-  with the command as inline `<code>` (`overflow-wrap: anywhere`, so it wraps
-  instead of widening the page at 390), line 2 `display: flex` +
-  `space-between` + `flex-wrap`, which stacks the testnet note over the licence
-  below 640px;
+  with the command as inline `<code>` — the sentence itself keeps
+  `overflow-wrap: anywhere` so it wraps instead of widening the page, while the
+  code carries `white-space: nowrap` so the command is never split mid-command
+  (207.6px box in 312px of content at 360: one line, no overflow); line 2 is
+  `display: flex` + `space-between` + `flex-wrap`, which stacks the testnet note
+  over the licence below 640px;
 - no type above 15px anywhere in the footer (measured max = 15px).
 
 ## 2. Surface: paper on `/`, `--surface` everywhere else
@@ -173,7 +175,24 @@ of the page first), not a viewport guess.
    `/`; the `:has()` rule in §2 is the one addition this pass makes.
 6. **Left alone:** the `.site-footer { z-index: 50 }` that keeps the footer
    above the home page's fixed rail/controls, the shared link-underline
-   animation, `REPO_URL`, `live()` gating, the header. `site/README.md` still
-   describes the footer as "the same three groups as the header"; that sentence
-   is now stale but the file is documentation outside this task's scope, so it
-   was not edited.
+   animation, `REPO_URL`, `live()` gating, the header.
+
+## 9. Follow-up pass (same branch, commit after `0270e73`)
+
+- `site/README.md` §Shells described the footer as "the same three groups as
+  columns on every route (About also carries Glossary and Legal, which have no
+  menu slot)" — written for the pre-pass footer. It now names the four columns,
+  their items, the shared `live()` gate, the two 13px note lines and the
+  paper-on-`/`-only surface. The rest of the file was read for the same
+  three-group / logo-and-tagline description: line 86 ("The footer is the one
+  site footer") and lines 121–123 ("the build stamp the footer prints on every
+  page", still printed on note line 1) remain true and were left as they were.
+- `.site-footer__built code { white-space: nowrap }` keeps
+  `uv run taotell verify --all` on one line at 390 and 360 (it used to break as
+  "… `uv run` / `taotell verify --all`"). Measured on the served export: the
+  code box is 207.6px wide inside 312px of content at 360 and 342px at 390, one
+  line at both, right edge 99.5px inside the footer; `scrollWidth ===
+  clientWidth` still holds at 360, 390 and 1280 across 16 routes, with no
+  console errors. Footer geometry is unchanged (1280: gap to heading 45px,
+  height 339.5px; 390: 33px / 796.1px) and the six `shots/footer-*.png` crops
+  were re-shot from this build.

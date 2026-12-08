@@ -1616,6 +1616,7 @@ body:has([data-ledger]) .site-footer {
 
 .site-footer__built code {
   color: var(--ink-2);
+  white-space: nowrap; /* the verify command wraps as one unit, never mid-command */
 }
 
 /* Line 2: the testnet note on the left, the licence on the right. Below 640px
