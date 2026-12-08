@@ -71,7 +71,7 @@
   text-decoration: none;
 }
 .ledger :focus-visible {
-  outline: 2px solid var(--l-green);
+  outline: 2px solid var(--l-ink);
   outline-offset: 2px;
   border-radius: 0;
 }
@@ -80,75 +80,17 @@
   color: var(--l-paper);
 }
 
-/* ── chrome: top label + quiet route links ──────────────────── */
-.topbar {
-  position: fixed;
-  z-index: 40;
-  top: 0;
-  left: 0;
-  right: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 20px;
-  padding: 16px var(--l-label-x) 10px;
-  background: var(--l-paper);
-  font-family: var(--l-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.02em;
-  color: var(--l-ink-50);
-}
-.topMeta {
-  display: flex;
-  align-items: baseline;
-  gap: 7px;
-  white-space: nowrap;
-}
-.topMeta .brand {
-  color: var(--l-ink);
-  letter-spacing: 0.01em;
-}
-.topMeta .dash {
-  color: var(--l-ink-35);
-}
-.topRight {
-  display: flex;
-  align-items: baseline;
-  gap: 4px 18px;
-  flex-wrap: wrap;
-  margin-left: auto;
-}
-.topLinks {
-  display: flex;
-  align-items: baseline;
-  gap: 30px;
-  white-space: nowrap;
-}
-.topLinks a {
-  color: var(--l-ink-65);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  font-size: 9.5px;
-  border-bottom: 1px solid transparent;
-  padding-bottom: 1px;
-}
-.topLinks a:hover {
-  color: var(--l-ink);
-  border-bottom-color: var(--l-ink-22);
-}
-
 /* the pre-open sentence: one short line under the first-screen numbers */
 .preopenHero {
   display: block;
-  max-width: 60ch;
-  margin-top: 12px;
+  max-width: 62ch;
+  margin-top: clamp(10px, 2vh, 16px);
   font-family: var(--l-mono);
-  font-size: 9px;
+  font-size: clamp(10px, 0.95vw, 12px);
   line-height: 1.6;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--l-ink-35);
+  color: var(--l-ink-50);
 }
 
 /* ── chrome: left progress rail ─────────────────────────────── */
@@ -286,7 +228,7 @@
   padding: 7px 8px;
   letter-spacing: 0;
 }
-.ctlNarrow {
+.ctlIcon {
   display: none;
 }
 .ctl[aria-pressed="true"] {
@@ -330,15 +272,14 @@
   height: 100vh;
   height: 100svh;
 }
+/* The four long scenes carry three beats each, so they are deliberately long:
+   240vh gives each beat a screen of travel and a held frame at its end. */
 .sceneClaim,
 .sceneCommit,
-.sceneReveal {
-  height: 200vh;
-  height: 200svh;
-}
+.sceneReveal,
 .sceneScore {
-  height: 170vh;
-  height: 170svh;
+  height: 240vh;
+  height: 240svh;
 }
 
 .stage {
@@ -350,12 +291,30 @@
   flex-direction: column;
   justify-content: center;
   overflow: hidden;
-  padding: clamp(64px, 9vh, 96px) 0 clamp(54px, 7vh, 76px);
+  padding: clamp(36px, 4.4vh, 56px) 0 clamp(32px, 4vh, 52px);
 }
 
 .col {
   width: min(1040px, calc(100% - 220px));
   margin-inline: auto;
+}
+.rail,
+.controls {
+  transition: opacity 180ms ease;
+}
+.ledger[data-past="true"] .rail,
+.ledger[data-past="true"] .controls {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sceneHero .stage {
+  justify-content: flex-start;
+  /* the first screen is the header plus this stage: 72px desktop, 60px mobile */
+  height: calc(100vh - 72px);
+  height: calc(100svh - 72px);
+  padding-top: 0;
+  padding-bottom: 0;
 }
 .stageInner {
   position: relative;
@@ -378,10 +337,61 @@
   color: var(--l-green);
 }
 .sceneTitle {
-  font-size: clamp(22px, 2.7vw, 35px);
+  --l-ls: -0.03em;
+  font-size: clamp(56px, 7vw, 108px);
   font-weight: 600;
-  letter-spacing: -0.024em;
-  line-height: 1.08;
+  letter-spacing: -0.03em;
+  line-height: 0.98;
+  max-width: 16ch;
+}
+
+/* ── headline reveal, by line ─────────────────────────────── *
+ * One block per line: the block clips from the bottom, the inner span rises
+ * 24px, and the tracking settles from +0.01em to the title's own value. The
+ * scene's `data-enter` starts it; `--i` is the 80ms stagger. */
+.line {
+  display: block;
+  clip-path: inset(0 0 100% 0);
+  padding-bottom: 0.04em;
+  margin-bottom: -0.04em;
+}
+.lineIn {
+  display: block;
+  transform: translateY(24px);
+  letter-spacing: calc(var(--l-ls, 0em) + 0.01em);
+  will-change: transform;
+}
+.scene[data-enter="true"] .line {
+  clip-path: inset(0 0 0 0);
+  transition: clip-path 560ms cubic-bezier(0.16, 0.84, 0.28, 1);
+  transition-delay: calc(var(--i, 0) * 80ms);
+}
+.scene[data-enter="true"] .lineIn {
+  transform: none;
+  letter-spacing: var(--l-ls, 0em);
+  transition:
+    transform 560ms cubic-bezier(0.16, 0.84, 0.28, 1),
+    letter-spacing 560ms cubic-bezier(0.16, 0.84, 0.28, 1);
+  transition-delay: calc(var(--i, 0) * 80ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .line {
+    clip-path: none;
+  }
+  .lineIn {
+    transform: none;
+    letter-spacing: var(--l-ls, 0em);
+  }
+}
+@media (scripting: none) {
+  .line {
+    clip-path: none;
+  }
+  .lineIn {
+    transform: none;
+    letter-spacing: var(--l-ls, 0em);
+  }
 }
 
 .micro {
@@ -417,13 +427,13 @@
   align-items: start;
 }
 .splitClaim {
-  grid-template-columns: minmax(0, 1fr) 440px;
+  grid-template-columns: minmax(0, 1fr) clamp(440px, 40vw, 620px);
 }
 .splitCommit {
-  grid-template-columns: 440px minmax(0, 1fr);
+  grid-template-columns: clamp(440px, 40vw, 620px) minmax(0, 1fr);
 }
 .splitReveal {
-  grid-template-columns: minmax(0, 1fr) 460px;
+  grid-template-columns: minmax(0, 1fr) clamp(440px, 40vw, 620px);
 }
 
 /* ============================================================
@@ -431,12 +441,22 @@
    ============================================================ */
 .hero {
   display: grid;
-  grid-template-columns: minmax(0, 1.12fr) 420px;
-  gap: clamp(28px, 5vw, 72px);
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  align-items: start;
 }
-.heroCopy {
+.heroTop,
+.heroBottom {
   will-change: transform, opacity;
+}
+.heroBottom {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(440px, 40vw, 620px);
+  gap: clamp(24px, 4.4vw, 64px);
+  align-items: end;
+}
+.heroMeta {
+  min-width: 0;
 }
 .kicker {
   display: flex;
@@ -456,11 +476,12 @@
   display: inline-block;
 }
 .heroTitle {
-  font-size: clamp(36px, 9.4vw, 72px);
+  --l-ls: -0.03em;
+  font-size: clamp(88px, 12vw, 168px);
   font-weight: 600;
-  line-height: 1.02;
-  letter-spacing: -0.035em;
-  margin-bottom: clamp(16px, 2.6vh, 26px);
+  line-height: 0.92;
+  letter-spacing: -0.03em;
+  margin-bottom: 0;
 }
 .heroSub {
   font-size: clamp(14.5px, 1.35vw, 17px);
@@ -498,7 +519,7 @@
 }
 .statNum {
   font-family: var(--l-mono);
-  font-size: clamp(17px, 2.1vw, 23px);
+  font-size: clamp(40px, 5vw, 64px);
   font-weight: 500;
   line-height: 1.1;
   letter-spacing: -0.02em;
@@ -520,7 +541,17 @@
   position: relative;
   background: var(--l-paper);
   border: 1px solid var(--l-ink-22);
-  padding: 15px 16px 14px;
+  padding: clamp(30px, 2.8vw, 40px);
+  transition:
+    transform 180ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    box-shadow 180ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@media (hover: hover) {
+  /* a 1px paper lift and a 2px shadow: the card is picked up, not moved */
+  .card:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 0 rgb(17 17 17 / 8%);
+  }
 }
 .cardTop {
   display: flex;
@@ -578,10 +609,16 @@
 
 /* hero card */
 .cardHero {
+  display: flex;
+  flex-direction: column;
   margin-top: 0;
+  width: 100%;
+}
+.cardHero .cardLink {
+  margin-top: auto;
 }
 .cardHero .q {
-  font-size: clamp(15px, 1.55vw, 19px);
+  font-size: clamp(19px, 1.8vw, 24px);
   font-weight: 500;
   line-height: 1.35;
   letter-spacing: -0.012em;
@@ -592,22 +629,22 @@
 }
 .kv > div {
   display: grid;
-  grid-template-columns: 74px minmax(0, 1fr);
-  gap: 8px;
-  padding: 6px 0;
+  grid-template-columns: 108px minmax(0, 1fr);
+  gap: 10px;
+  padding: 9px 0;
   border-top: 1px solid var(--l-rule-soft);
 }
 .kv dt {
   font-family: var(--l-mono);
-  font-size: 8.5px;
+  font-size: 9.5px;
   letter-spacing: 0.13em;
   text-transform: uppercase;
   color: var(--l-ink-35);
-  padding-top: 2px;
+  padding-top: 3px;
 }
 .kv dd {
   font-family: var(--l-mono);
-  font-size: 11px;
+  font-size: clamp(14px, 1.15vw, 16px);
   line-height: 1.45;
   color: var(--l-ink-80);
   font-variant-numeric: tabular-nums;
@@ -722,7 +759,8 @@
 
 .recCard {
   border: 0;
-  padding: 15px 16px 13px;
+  width: 100%;
+  padding: 36px 38px 34px;
   background: var(--l-paper);
 }
 .recCard .edge {
@@ -768,10 +806,10 @@
 }
 .field {
   display: grid;
-  grid-template-columns: 94px minmax(0, 1fr) 12px;
-  gap: 10px;
+  grid-template-columns: 116px minmax(0, 1fr) 12px;
+  gap: 12px;
   align-items: center;
-  padding: 9px 0;
+  padding: 14px 0;
   border-top: 1px solid var(--l-rule-soft);
   will-change: transform, opacity;
 }
@@ -779,15 +817,29 @@
   border-top: 0;
 }
 .fieldK {
+  position: relative;
+  width: fit-content;
   font-family: var(--l-mono);
-  font-size: 8.5px;
+  font-size: clamp(10px, 0.8vw, 11px);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--l-ink-35);
 }
+/* the label rule draws with the row's own progress (`--u`) */
+.fieldK::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 1px;
+  background: var(--l-ink-35);
+  transform: scaleX(var(--u, 0));
+  transform-origin: left center;
+}
 .fieldV {
   font-family: var(--l-mono);
-  font-size: clamp(10.5px, 1.05vw, 12px);
+  font-size: clamp(15px, 1.2vw, 16px);
   line-height: 1.5;
   color: var(--l-ink);
   font-variant-numeric: tabular-nums;
@@ -801,11 +853,11 @@
   transform: scale(0);
 }
 .dense .field {
-  padding: 7px 0;
-  grid-template-columns: 84px minmax(0, 1fr) 12px;
+  padding: 11px 0;
+  grid-template-columns: 104px minmax(0, 1fr) 12px;
 }
 .dense .fieldV {
-  font-size: 11px;
+  font-size: clamp(13px, 1.05vw, 15px);
 }
 
 .status {
@@ -830,7 +882,12 @@
   position: relative;
 }
 .cardCommit {
+  display: flex;
+  flex-direction: column;
   padding-bottom: 16px;
+}
+.cardCommit .hashbox {
+  margin-top: auto;
 }
 .hashbox {
   margin-top: 12px;
@@ -871,6 +928,17 @@
   background: var(--l-green);
   vertical-align: -0.13em;
   opacity: 0;
+  transform-origin: left center;
+}
+/* the ink spreads outward as the stamp lands: a ring that grows and fades */
+.stamp::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border: 1px solid currentColor;
+  opacity: calc(0.45 * (1 - var(--s, 0)));
+  transform: scale(calc(0.92 + 0.1 * var(--s, 0)));
+  pointer-events: none;
 }
 .stamp {
   position: absolute;
@@ -923,13 +991,13 @@
 .flipwrap {
   position: relative;
   width: 100%;
-  max-width: 460px;
+  max-width: clamp(440px, 40vw, 620px);
   margin-left: auto;
 }
 .flip {
   position: relative;
   width: 100%;
-  height: clamp(290px, 42vh, 352px);
+  height: clamp(440px, 56vh, 600px);
   perspective: 1500px;
 }
 .flipInner {
@@ -945,7 +1013,7 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 15px 16px 16px;
+  padding: clamp(28px, 2.6vw, 38px);
   background: var(--l-paper);
   border: 1px solid var(--l-ink-22);
   -webkit-backface-visibility: hidden;
@@ -1026,6 +1094,10 @@
   right: -10px;
   bottom: -14px;
 }
+.stampReady {
+  right: -8px;
+  bottom: -12px;
+}
 
 /* ============================================================
    05 · score
@@ -1038,7 +1110,7 @@
 }
 .bignum {
   font-family: var(--l-mono);
-  font-size: clamp(52px, 7.6vw, 96px);
+  font-size: clamp(64px, 7.6vw, 112px);
   line-height: 0.95;
   letter-spacing: -0.055em;
   font-variant-numeric: tabular-nums;
@@ -1056,7 +1128,7 @@
 }
 .plot canvas {
   width: 100%;
-  height: clamp(120px, 23vh, 182px);
+  height: clamp(360px, 56vh, 600px);
   background: transparent;
 }
 .axis {
@@ -1109,12 +1181,13 @@
   max-width: none;
 }
 .endTitle {
-  font-size: clamp(28px, 4.2vw, 52px);
+  --l-ls: -0.03em;
+  font-size: clamp(56px, 7vw, 108px);
   font-weight: 600;
-  line-height: 1.06;
+  line-height: 0.98;
   letter-spacing: -0.03em;
-  max-width: 20ch;
-  margin-bottom: 14px;
+  max-width: 16ch;
+  margin-bottom: clamp(16px, 2.6vh, 26px);
 }
 .endCopy {
   max-width: 44ch;
@@ -1178,11 +1251,39 @@
   max-width: 72ch;
 }
 .endFoot a {
+  position: relative;
   color: var(--l-ink-65);
-  border-bottom: 1px solid var(--l-ink-22);
 }
-.endFoot a:hover {
+.endFoot a::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 1px;
+  background: var(--l-ink-22);
+  transform: scaleX(1);
+  transform-origin: left center;
+  transition: transform 160ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.endFoot a:hover,
+.endFoot a:focus-visible {
   color: var(--l-ink);
+}
+.endFoot a:hover::after,
+.endFoot a:focus-visible::after {
+  background: currentColor;
+}
+
+@media (min-width: 981px) {
+  .cardHero {
+    /* 55% of the hero stage (100vh - 72px), so the card clears the controls
+       on the 1280x800 gate instead of being cut by the fold */
+    min-height: clamp(360px, calc((100vh - 72px) * 0.55), 620px);
+  }
+  .cardCommit {
+    min-height: clamp(440px, 55vh, 620px);
+  }
 }
 
 /* ============================================================
@@ -1205,8 +1306,8 @@
   .splitReveal {
     grid-template-columns: minmax(0, 1fr) 420px;
   }
-  .hero {
-    grid-template-columns: minmax(0, 1fr) 390px;
+  .heroBottom {
+    grid-template-columns: minmax(0, 1fr) 410px;
   }
 }
 
@@ -1235,16 +1336,16 @@
   }
   .flipwrap {
     margin-left: 0;
-    max-width: 480px;
+    max-width: 560px;
   }
 
-  .hero {
+  .heroBottom {
     grid-template-columns: minmax(0, 1fr);
     gap: clamp(20px, 3.6vh, 34px);
     align-items: start;
   }
   .cardHero {
-    max-width: 460px;
+    max-width: 560px;
   }
   .scrollhint {
     margin-top: clamp(14px, 2.4vh, 22px);
@@ -1259,11 +1360,14 @@
     flex-direction: column;
   }
   .bignum {
-    font-size: clamp(52px, 13vw, 80px);
+    font-size: clamp(64px, 13vw, 96px);
   }
   .scoreNote {
     margin-top: 10px;
     max-width: none;
+  }
+  .plot canvas {
+    height: clamp(260px, 36vh, 420px);
   }
 }
 
@@ -1274,58 +1378,71 @@
     --l-label-x: 34px;
   }
   .stage {
-    padding-top: clamp(88px, 13vh, 112px);
-    padding-bottom: clamp(62px, 9vh, 84px);
+    padding-top: clamp(26px, 4vh, 40px);
+    padding-bottom: clamp(58px, 8vh, 74px);
   }
-  .topbar {
-    font-size: 9px;
-    gap: 3px 10px;
-    padding: 12px 12px 8px 34px;
+  .sceneHero .stage {
+    height: calc(100vh - 60px);
+    height: calc(100svh - 60px);
+    padding-top: 14px;
+    padding-bottom: 16px;
   }
-  .topMeta {
-    gap: 5px;
+  .hero {
+    gap: 10px;
   }
-  .topRight {
-    gap: 0;
+  .heroTitle {
+    /* the desktop clamp has an 88px floor; at 360–390 that would overflow, so
+       the same 12vw curve is used with a floor the column can hold */
+    font-size: clamp(44px, 12vw, 88px);
+  }
+  .heroSub {
+    font-size: 15px;
   }
   .preopenHero {
-    font-size: 8.5px;
+    font-size: 10px;
     margin-top: 10px;
   }
-  .topLinks {
-    gap: 18px;
-    margin-left: auto;
+  .card {
+    padding: 22px 20px;
   }
-  .topLinks a {
-    font-size: 9px;
-    letter-spacing: 0.08em;
+  .recCard {
+    padding: 22px 20px;
+  }
+  .kv > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    padding: 8px 0;
+  }
+  .kv dd {
+    font-size: 14px;
+  }
+  .face {
+    padding: 20px 18px;
   }
 
+  /* the rail has no room for six dots beside a 390px column: keep one thin
+     progress line at the very edge, clear of the 34px content gutter */
   .rail {
-    left: 10px;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    transform: none;
   }
   .railList {
-    gap: 12px;
-  }
-  .railItem {
-    grid-template-columns: 7px;
-    gap: 0;
-    padding: 2px;
-  }
-  .railItem .dot {
-    width: 7px;
-    height: 7px;
-  }
-  .railItem .dotI {
-    width: 3px;
-    height: 3px;
+    display: none;
   }
   .railTrack {
-    left: 3px;
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: var(--l-rule-soft);
   }
-  .railItem .num,
-  .railItem .lbl {
-    display: none;
+  .railFill {
+    left: 0;
+    right: 0;
   }
 
   .controls {
@@ -1334,23 +1451,27 @@
     gap: 3px;
   }
   .ctl {
-    font-size: 9px;
-    padding: 7px;
-    letter-spacing: 0.05em;
-    gap: 5px;
+    font-size: 12px;
+    line-height: 1;
+    padding: 7px 9px;
+    letter-spacing: 0;
+    gap: 4px;
   }
-  .ctlArrow {
-    padding: 7px;
-    font-size: 11px;
-  }
-  .ctlWide {
-    display: none;
-  }
-  .ctlNarrow {
+  .ctlIcon {
     display: inline;
   }
+  .ctlText {
+    display: none;
+  }
+  .led {
+    display: none;
+  }
+  .ctlArrow {
+    padding: 7px 9px;
+    font-size: 13px;
+  }
   .count {
-    font-size: 8.5px;
+    font-size: 9px;
     padding: 0 2px;
   }
   .sceneHead {
@@ -1358,7 +1479,7 @@
     margin-bottom: clamp(14px, 2.6vh, 22px);
   }
   .sceneTitle {
-    font-size: clamp(20px, 5.6vw, 26px);
+    font-size: clamp(40px, 9vw, 56px);
   }
   .sceneIdx {
     font-size: 9.5px;
@@ -1382,7 +1503,7 @@
   .fieldV {
     grid-column: 1;
     grid-row: 2;
-    font-size: 11px;
+    font-size: 15px;
   }
   .tick {
     grid-column: 2;
@@ -1537,10 +1658,10 @@
     margin-bottom: 16px;
   }
   .flip {
-    height: 300px;
+    height: clamp(380px, 52vh, 520px);
   }
   .field {
-    padding: 7px 0;
+    padding: 11px 0;
   }
   .hash {
     font-size: 10.5px;
@@ -1550,7 +1671,7 @@
     padding-top: 10px;
   }
   .plot canvas {
-    height: 118px;
+    height: clamp(320px, 50vh, 520px);
   }
 }
 
@@ -1622,6 +1743,22 @@
 .ledger[data-reduced="true"] .scrollhint {
   display: none;
 }
+.ledger[data-reduced="true"] .line {
+  clip-path: none;
+  transition: none;
+}
+.ledger[data-reduced="true"] .lineIn {
+  transform: none;
+  letter-spacing: var(--l-ls, 0em);
+  transition: none;
+}
+.ledger[data-reduced="true"] .card {
+  transition: none;
+}
+.ledger[data-reduced="true"] .card:hover {
+  transform: none;
+  box-shadow: none;
+}
 
 /* very short landscape: unpin and let each scene flow, so nothing is clipped */
 @media (max-height: 600px) and (orientation: landscape) {
@@ -1636,7 +1773,7 @@
     height: auto !important;
   }
   .flip {
-    height: 262px;
+    height: clamp(340px, 46vh, 480px);
   }
   .split {
     gap: 22px;
@@ -1646,13 +1783,8 @@
 /* ── the one place the ledger meets the shared page shell ───── *
  * This stylesheet is only loaded by the home route, and every rule below is
  * anchored on `.page:has(.ledger)` — the ledger root exists on no other page.
- * The home route is full-bleed: the shared header and footer (which would put
- * a second nav above the demo's top bar) step aside, the capped column opens
- * up, and body paper matches. Every other route keeps the shared chrome. */
-:global(.page):has(.ledger) > :global(.site-header),
-:global(.page):has(.ledger) > :global(.site-footer) {
-  display: none;
-}
+ * The home route is full-bleed: the capped column opens up and body paper
+ * matches. The shared site header and footer stay, like every other route. */
 :global(.page):has(.ledger) > :global(.main) {
   padding-block: 0;
   min-width: 0;
@@ -1683,7 +1815,9 @@
   position: relative;
 }
 .cardLink {
+  position: relative;
   display: block;
+  width: fit-content;
   margin-top: 8px;
   font-family: var(--l-mono);
   font-size: 8.5px;
@@ -1691,6 +1825,23 @@
   text-transform: uppercase;
   color: var(--l-ink-50);
 }
-.cardLink:hover {
+.cardLink::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 160ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.cardLink:hover,
+.cardLink:focus-visible {
   color: var(--l-ink);
+}
+.cardLink:hover::after,
+.cardLink:focus-visible::after {
+  transform: scaleX(1);
 }

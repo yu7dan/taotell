@@ -1,8 +1,5 @@
 import type { Metadata } from "next";
 
-import { SiteFooter } from "@/components/footer";
-import { SiteHeader } from "@/components/site-header";
-
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -39,13 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <a className="sr-only" href="#main">
           Skip to content
         </a>
-        <div className="page">
-          <SiteHeader />
-          <main className="main" id="main">
-            <div className="wrap">{children}</div>
-          </main>
-          <SiteFooter />
-        </div>
+        {children}
       </body>
     </html>
   );

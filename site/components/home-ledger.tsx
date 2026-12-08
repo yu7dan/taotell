@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 
 import styles from "./home-ledger.module.css";
 
@@ -19,6 +19,8 @@ export type LedgerProps = {
     fields: LedgerField[];
     /** sha-256 of the record payload shown on screen, 64 hex characters */
     hash: string;
+    /** the payload's size in bytes: the same bytes the hash is taken over */
+    payloadBytes: number;
     /** the instant the question resolves, printed next to its close */
     resolves: string;
   };
@@ -38,6 +40,16 @@ const N_DOTS = 130;
 const FILL = 0.76;
 const HASH_HEX = 64;
 
+/** The three beats of every long scene, in normalized scene progress: strike /
+ * write / turn, then the middle transformation, then the stamp. The gaps at
+ * the edges are deliberate — a beat never starts or ends exactly on a third, so
+ * a slow scroll can see the end state of each beat before the next begins. */
+const BEATS: ReadonlyArray<readonly [number, number]> = [
+  [0.02, 0.31],
+  [0.35, 0.64],
+  [0.68, 0.94],
+];
+
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const inv = (p: number, a: number, b: number) => clamp01((p - a) / (b - a));
 const quant = (v: number, n: number) => Math.round(v * n) / n;
@@ -47,6 +59,23 @@ const easeInOutCubic = (v: number) =>
   v < 0.5 ? 4 * v * v * v : 1 - Math.pow(-2 * v + 2, 3) / 2;
 const px = (v: number) => v.toFixed(2) + "px";
 const tr = (v: number) => v.toFixed(3).replace(/0+$/, "").replace(/\.$/, "") || "0";
+/** eased 0→1 across one of the three beats */
+const beat = (p: number, i: number) =>
+  easeInOutCubic(inv(p, BEATS[i][0], BEATS[i][1]));
+/** eased 0→1 across an explicit window inside a scene */
+const ease = (p: number, a: number, b: number) => easeInOutCubic(inv(p, a, b));
+
+/** One headline line. The block clips, the inner span rises 24px and settles
+ * its letter-spacing; `--i` sets the 80ms stagger and the scene's `data-enter`
+ * starts it, so the reveal reads the same at a slow scroll and a fast flick.
+ * With reduced motion the end state is the only state. */
+function Line({ children, i = 0 }: { children: ReactNode; i?: number }) {
+  return (
+    <span className={styles.line} style={{ "--i": i } as CSSProperties}>
+      <span className={styles.lineIn}>{children}</span>
+    </span>
+  );
+}
 
 /** One scroll-scrubbed page: six scenes, each a pure function of its progress.
  *
@@ -70,10 +99,12 @@ export function HomeLedger({ record, stats, next, buildStamp, repoUrl }: LedgerP
     const M = scenes.map(() => ({ top: 0, h: 0, range: 1 }));
 
     const recCard = $("[data-ref='recCard']");
-    const recFields = Array.from(recCard.querySelectorAll("[data-field]")).map((node) => ({
-      el: node as HTMLElement,
-      tick: node.querySelector("[data-tick-mark]") as HTMLElement,
-    }));
+    const fieldsOf = (card: HTMLElement) =>
+      Array.from(card.querySelectorAll("[data-field]")).map((node) => ({
+        el: node as HTMLElement,
+        tick: node.querySelector("[data-tick-mark]") as HTMLElement,
+      }));
+    const recFields = fieldsOf(recCard);
 
     const el = {
       heroCopy: $("[data-ref='heroCopy']"),
@@ -86,7 +117,11 @@ export function HomeLedger({ record, stats, next, buildStamp, repoUrl }: LedgerP
       hashOut: $("[data-ref='hashOut']"),
       hashCaret: $("[data-ref='hashCaret']"),
       stampCommitted: $("[data-ref='stampCommitted']"),
+      stampReady: $("[data-ref='stampReady']"),
+      commitCard: $("[data-ref='commitCard']"),
+      payloadSize: $("[data-ref='payloadSize']"),
       commitTicks: $$("[data-commit-tick]"),
+      statNums: $$("[data-stat]"),
       flipInner: $("[data-ref='flipInner']"),
       pctNum: $("[data-ref='pctNum']"),
       brierHint: $("[data-ref='brierHint']"),
@@ -105,17 +140,35 @@ export function HomeLedger({ record, stats, next, buildStamp, repoUrl }: LedgerP
     };
 
     const recEdges = [
-      { el: $("[data-edge='t']"), axis: "x" as const, a: 0.08, b: 0.19 },
-      { el: $("[data-edge='b']"), axis: "x" as const, a: 0.56, b: 0.66 },
-      { el: $("[data-edge='l']"), axis: "y" as const, a: 0.08, b: 0.2 },
-      { el: $("[data-edge='r']"), axis: "y" as const, a: 0.11, b: 0.23 },
+      { el: $("[data-edge='t']"), axis: "x" as const, a: 0.35, b: 0.45 },
+      { el: $("[data-edge='b']"), axis: "x" as const, a: 0.50, b: 0.60 },
+      { el: $("[data-edge='l']"), axis: "y" as const, a: 0.35, b: 0.47 },
+      { el: $("[data-edge='r']"), axis: "y" as const, a: 0.38, b: 0.50 },
     ];
+
+    const commitFields = el.commitCard ? fieldsOf(el.commitCard) : [];
+
+    /* the stats band counts with the same mechanical counter as the reveal and
+       score numbers: each node carries its final value in its own markup */
+    const statTargets = el.statNums.map((node) => {
+      const raw = (node.textContent ?? "").trim();
+      const digits = raw.replace(/[^0-9]/g, "");
+      return { node, target: digits ? Number(digits) : null };
+    });
+
+    /* one text write per change: a counter that only redraws when its value
+       moves cannot flicker between frames */
+    const lastText = new WeakMap<HTMLElement, string>();
+    const setText = (node: HTMLElement, text: string) => {
+      if (lastText.get(node) === text) return;
+      lastText.set(node, text);
+      node.textContent = text;
+    };
 
     const gridLines = $$("[data-grid]").map((node) => {
       const axis = node.dataset.grid === "x" ? ("x" as const) : ("y" as const);
       const i = Number(node.dataset.i ?? "1");
-      const t0 = axis === "y" ? 0.02 + (i - 1) * 0.026 : 0.05 + (i - 1) * 0.04;
-      return { el: node, axis, t0 };
+      return { el: node, axis, order: Math.max(0, i - 1) };
     });
 
     /* ── dot field (one small canvas) ─────────────────────────── */
@@ -159,7 +212,24 @@ export function HomeLedger({ record, stats, next, buildStamp, repoUrl }: LedgerP
       canvas.height = Math.round(cvH * dpr);
     }
 
-    function drawDots(p: number) {
+    /* The calibration curve through the binned dot targets, in the same
+       coordinates as the field. It is drawn left to right by clipping the
+       stroke to `curve` of the plot width, so a slow scroll builds it. */
+    const CURVE_BINS = 9;
+    const curveBins = (() => {
+      const sums = Array.from({ length: CURVE_BINS }, () => ({ x: 0, y: 0, n: 0 }));
+      for (const d of dots) {
+        const bin = Math.min(CURVE_BINS - 1, Math.floor(clamp01(d.tx) * CURVE_BINS));
+        sums[bin].x += d.tx;
+        sums[bin].y += d.ty;
+        sums[bin].n += 1;
+      }
+      return sums
+        .filter((bin) => bin.n > 0)
+        .map((bin) => ({ x: bin.x / bin.n, y: bin.y / bin.n }));
+    })();
+
+    function drawDots(p: number, curve: number) {
       if (!ctx || !cvW || !cvH) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, cvW, cvH);
@@ -180,6 +250,26 @@ export function HomeLedger({ record, stats, next, buildStamp, repoUrl }: LedgerP
       ctx.lineTo(cvW - padX, padY);
       ctx.stroke();
       ctx.restore();
+
+      /* beat 2: the curve forms, left to right */
+      if (curve > 0.001 && curveBins.length > 1) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(padX, 0, iw * clamp01(curve), cvH);
+        ctx.clip();
+        ctx.strokeStyle = "rgba(11,110,79,0.85)";
+        ctx.lineWidth = 1.5;
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        curveBins.forEach((bin, i) => {
+          const x = padX + bin.x * iw;
+          const y = cvH - padY - bin.y * ih;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        ctx.restore();
+      }
 
       for (const d of dots) {
         const s = easeOutCubic(quant(inv(p, d.t0, d.t0 + d.dur), 10));
@@ -217,7 +307,7 @@ export function HomeLedger({ record, stats, next, buildStamp, repoUrl }: LedgerP
     let override: boolean | null = null;
     let vh = 800;
 
-    const T = { sy: 0, intro: reduced ? 1 : 0, active: -1 };
+    const T = { sy: 0, intro: reduced ? 1 : 0, active: -1, past: false };
     let lastHashLen = -1;
     let lastPct = -1;
     let lastBrier = "";
@@ -244,7 +334,34 @@ export function HomeLedger({ record, stats, next, buildStamp, repoUrl }: LedgerP
       return a;
     }
 
+    /* one stamp: squash down from 1.42, ink spreading outward, opacity eased */
+    function stampIn(node: HTMLElement, u: number, tilt: number) {
+      const e = clamp01(u);
+      node.style.opacity = tr(Math.min(1, e * 1.35));
+      node.style.transform =
+        "rotate(" + (tilt * e).toFixed(1) + "deg) scale(" + (1.42 - 0.42 * e).toFixed(3) + ")";
+      node.style.setProperty("--s", e.toFixed(3));
+    }
+
+    /* one card row: 2px rise, opacity, and the label underline (via --u) */
+    function rowIn(node: HTMLElement, e: number, tick: HTMLElement | null) {
+      node.style.opacity = tr(e);
+      node.style.transform = "translate3d(0," + px((1 - e) * 2) + ",0)";
+      node.style.setProperty("--u", tr(e));
+      /* the tick grows with the row: no state flips from 0 to 1 in one frame */
+      if (tick) tick.style.transform = "scale(" + (e * e).toFixed(3) + ")";
+    }
+
     function render(y: number, sy: number, intro: number) {
+      /* Past the last scene the rail and the controls have nothing to point at
+         and would sit over the shared footer, so they step out of the way. */
+      const last = M[SCENES - 1];
+      const past = sy > last.top + last.range + 2;
+      if (past !== T.past) {
+        T.past = past;
+        root.dataset.past = past ? "true" : "false";
+      }
+
       /* normalized progress per scene */
       const P = new Array<number>(SCENES);
       for (let i = 0; i < SCENES; i++) {
@@ -263,107 +380,118 @@ export function HomeLedger({ record, stats, next, buildStamp, repoUrl }: LedgerP
       el.heroCard.style.transform =
         "translate3d(0," + px((1 - in2) * 22 - heroOut * 14) + ",0)";
 
-      /* ── 02 claim → record ───────────────────────────────── */
+      /* the stats band counts up with the same mechanical counter as the
+         reveal and score numbers */
+      const statU = easeOutCubic(clamp01((intro - 0.2) / 0.8));
+      for (const stat of statTargets) {
+        if (stat.target === null) continue;
+        setText(stat.node, Math.round(stat.target * statU).toLocaleString("en-US"));
+      }
+
+      /* ── 02 record: strike the claim → fields land → ready ─ */
       const p2 = P[1];
 
+      /* beat 1: the claim is struck through, then the note that says why */
+      el.strikes[0].style.transform =
+        "scaleX(" + quant(ease(p2, 0.02, 0.13), 14) + ")";
+      el.strikes[1].style.transform =
+        "scaleX(" + quant(ease(p2, 0.08, 0.19), 14) + ")";
+      const nn = ease(p2, 0.19, 0.29);
+      el.claimNote.style.opacity = tr(nn);
+      el.claimNote.style.transform = "translate3d(0," + px((1 - nn) * 2) + ",0)";
+
+      /* beat 2: the grid, the card's edges, then the four fields one by one */
       for (const g of gridLines) {
-        const v = quant(inv(p2, g.t0, g.t0 + 0.18), 10);
+        const v = quant(ease(p2, 0.34 + g.order * 0.015, 0.48 + g.order * 0.015), 10);
         g.el.style.transform =
           g.axis === "x" ? "scaleX(" + v + ")" : "scaleY(" + v + ")";
       }
-
-      el.strikes[0].style.transform = "scaleX(" + quant(inv(p2, 0.07, 0.2), 14) + ")";
-      el.strikes[1].style.transform = "scaleX(" + quant(inv(p2, 0.14, 0.27), 14) + ")";
-
-      const nn = quant(inv(p2, 0.32, 0.42), 4);
-      el.claimNote.style.opacity = tr(nn);
-      el.claimNote.style.transform = "translate3d(0," + px((1 - nn) * 8) + ",0)";
-
       for (const e of recEdges) {
-        const v = quant(inv(p2, e.a, e.b), 12);
+        const v = quant(ease(p2, e.a, e.b), 12);
         e.el.style.transform = e.axis === "x" ? "scaleX(" + v + ")" : "scaleY(" + v + ")";
       }
-
       for (let i = 0; i < recFields.length; i++) {
-        const f = recFields[i];
-        const t0 = 0.26 + i * 0.1;
-        const e = quant(inv(p2, t0, t0 + 0.09), 5);
-        f.el.style.opacity = tr(e);
-        f.el.style.transform = "translate3d(0," + px((1 - e) * 9) + ",0)";
-        f.tick.style.transform = "scale(" + (e >= 0.8 ? 1 : 0) + ")";
+        const t0 = 0.38 + i * 0.055;
+        rowIn(recFields[i].el, ease(p2, t0, t0 + 0.09), recFields[i].tick);
       }
 
-      const fv = quant(inv(p2, 0.62, 0.72), 4);
-      el.recFoot.style.opacity = tr(fv);
+      /* beat 3: the footer line, Draft → Ready, and the ready stamp */
+      const foot = ease(p2, 0.64, 0.72);
+      el.recFoot.style.opacity = tr(foot);
+      el.recFoot.style.transform = "translate3d(0," + px((1 - foot) * 2) + ",0)";
 
-      const ready = p2 >= 0.7;
-      el.pillDraft.style.opacity = ready ? "0" : "1";
-      el.pillReady.style.opacity = ready ? "1" : "0";
+      const ready = beat(p2, 2);
+      el.pillDraft.style.opacity = tr(1 - ready);
+      el.pillReady.style.opacity = tr(ready);
+      stampIn(el.stampReady, ease(p2, 0.76, 0.9), 9);
 
-      /* ── 03 commit ───────────────────────────────────────── */
+      /* ── 03 commit: payload writes → hash types → COMMITTED ─ */
       const p3 = P[2];
 
-      const hp = reduced ? 1 : inv(p3, 0.18, 0.74);
+      /* beat 1: the payload is written, one row at a time, and the byte count
+         runs with it */
+      for (let i = 0; i < commitFields.length; i++) {
+        const t0 = 0.03 + i * 0.06;
+        rowIn(commitFields[i].el, ease(p3, t0, t0 + 0.09), commitFields[i].tick);
+      }
+      const sizeU = beat(p3, 0);
+      setText(el.payloadSize, String(Math.round(record.payloadBytes * sizeU)));
+
+      /* beat 2: the hash types out, one hex character at a time */
+      const hp = reduced ? 1 : ease(p3, 0.35, 0.62);
       const nChars = Math.floor(hp * HASH_HEX);
       if (nChars !== lastHashLen) {
         if (nChars === HASH_HEX && lastHashLen >= 0 && lastHashLen < HASH_HEX) blip("key");
         el.hashOut.textContent = record.hash.slice(0, nChars);
         lastHashLen = nChars;
       }
-      el.hashCaret.style.opacity = nChars >= HASH_HEX ? "0" : "1";
+      /* the caret fades out over the last few characters instead of blinking off */
+      el.hashCaret.style.opacity = tr(clamp01(((1 - hp) / 0.08) * 1));
+      el.hashCaret.style.transform = "scaleX(1)";
 
-      const sc = quant(inv(p3, 0.82, 0.9), 6);
-      el.stampCommitted.style.opacity = sc > 0 ? "1" : "0";
-      el.stampCommitted.style.transform =
-        "rotate(" +
-        (-17 + 10 * sc).toFixed(1) +
-        "deg) scale(" +
-        (1.42 - 0.42 * sc).toFixed(3) +
-        ")";
+      /* beat 3: the stamp, and the three confirmations under it */
+      const sc = ease(p3, 0.74, 0.88);
+      stampIn(el.stampCommitted, sc, -17);
       if (sc > 0 && !stampOn) blip("stamp");
       stampOn = sc > 0;
 
       for (let i = 0; i < el.commitTicks.length; i++) {
-        const e = quant(inv(p3, 0.06 + i * 0.05, 0.14 + i * 0.05), 3);
-        el.commitTicks[i].style.opacity = tr(e);
-        el.commitTicks[i].style.transform = "translate3d(" + px((1 - e) * -10) + ",0,0)";
+        const u = ease(p3, 0.68 + i * 0.04, 0.8 + i * 0.04);
+        el.commitTicks[i].style.opacity = tr(u);
+        el.commitTicks[i].style.transform = "translate3d(" + px((1 - u) * 2) + ",0,0)";
       }
 
-      /* ── 04 reveal ───────────────────────────────────────── */
+      /* ── 04 reveal: sheet turns → number resolves → REVEALED ─ */
       const p4 = P[3];
-      const flip = easeInOutCubic(inv(p4, 0.08, 0.44));
+      const flip = beat(p4, 0);
       el.flipInner.style.transform = "rotateY(" + (flip * 180).toFixed(2) + "deg)";
 
-      const pct = Math.round(72 * easeOutCubic(inv(p4, 0.26, 0.46)));
+      const pct = Math.round(72 * beat(p4, 1));
       if (pct !== lastPct) {
         el.pctNum.textContent = String(pct);
         lastPct = pct;
       }
 
-      el.brierHint.style.opacity = tr(quant(inv(p4, 0.44, 0.54), 3));
+      const hint = ease(p4, 0.6, 0.68);
+      el.brierHint.style.opacity = tr(hint);
+      el.brierHint.style.transform = "translate3d(0," + px((1 - hint) * 2) + ",0)";
 
-      const sr = quant(inv(p4, 0.64, 0.73), 6);
-      el.stampRevealed.style.opacity = sr > 0 ? "1" : "0";
-      el.stampRevealed.style.transform =
-        "rotate(" +
-        (-16 + 9 * sr).toFixed(1) +
-        "deg) scale(" +
-        (1.44 - 0.44 * sr).toFixed(3) +
-        ")";
+      stampIn(el.stampRevealed, ease(p4, 0.74, 0.88), -16);
 
-      /* ── 05 score ────────────────────────────────────────── */
+      /* ── 05 score: dots fall → curve forms → number settles ── */
       const p5 = P[4];
-      const q = quant(easeOutCubic(inv(p5, 0.04, 0.6)), 68);
-      const brier = (0.0676 * q).toFixed(4);
+      const brier = (0.0676 * quant(beat(p5, 2), 68)).toFixed(4);
       if (brier !== lastBrier) {
         el.brierNum.textContent = brier;
         lastBrier = brier;
       }
-      el.scoreCaption.style.opacity = tr(quant(inv(p5, 0.3, 0.52), 4));
+      const cap = ease(p5, 0.71, 0.86);
+      el.scoreCaption.style.opacity = tr(cap);
+      el.scoreCaption.style.transform = "translate3d(0," + px((1 - cap) * 2) + ",0)";
 
       const sm = M[4];
       const scoreVisible = y + vh > sm.top + 1 && y < sm.top + sm.h - 1;
-      if (scoreVisible) drawDots(inv(p5, 0.04, 0.88));
+      if (scoreVisible) drawDots(beat(p5, 0), beat(p5, 1));
 
       /* ── chrome ──────────────────────────────────────────── */
       let active = 0;
@@ -382,6 +510,12 @@ export function HomeLedger({ record, stats, next, buildStamp, repoUrl }: LedgerP
           String(active + 1).padStart(2, "0") +
           "/" +
           String(SCENES).padStart(2, "0");
+        /* the headline of the scene that just pinned reveals by line: a
+           time-based stagger, so it reads the same at any scroll speed */
+        for (let i = 0; i < scenes.length; i++) {
+          if (i === active) scenes[i].dataset.enter = "true";
+          else delete scenes[i].dataset.enter;
+        }
       }
 
       const span = Math.max(1, M[SCENES - 1].top - M[0].top);
@@ -603,26 +737,6 @@ export function HomeLedger({ record, stats, next, buildStamp, repoUrl }: LedgerP
 
   return (
     <div className={styles.ledger} ref={rootRef} data-ledger data-reduced="false">
-      {/* ── top bar: brand, the testnet and pre-open line, three quiet routes */}
-      <div className={styles.topbar}>
-        <div className={styles.topMeta}>
-          <span className={styles.brand}>TaoTell</span>
-          <span className={styles.dash} aria-hidden="true">
-            —
-          </span>
-          <span className={styles.note}>testnet · NetUID {stats.netuid}</span>
-        </div>
-        <div className={styles.topRight}>
-          <nav className={styles.topLinks} aria-label="Site">
-            <Link href="/board">Board</Link>
-            <Link href="/docs">Docs</Link>
-            <a href={repoUrl} rel="noreferrer">
-              GitHub
-            </a>
-          </nav>
-        </div>
-      </div>
-
       {/* ── left progress rail */}
       <nav className={styles.rail} aria-label="Scenes">
         <div className={styles.railTrack} aria-hidden="true">
@@ -650,12 +764,31 @@ export function HomeLedger({ record, stats, next, buildStamp, repoUrl }: LedgerP
 
       {/* ── bottom-right controls */}
       <div className={styles.controls} role="group" aria-label="Reading controls">
-        <button className={styles.ctl} type="button" data-ref="btnReplay">
-          Replay
+        <button
+          className={styles.ctl}
+          type="button"
+          data-ref="btnReplay"
+          aria-label="Replay"
+          title="Replay the scene animation"
+        >
+          <span className={styles.ctlIcon} aria-hidden="true">
+            ↺
+          </span>
+          <span className={styles.ctlText}>Replay</span>
         </button>
-        <button className={styles.ctl} type="button" data-ref="btnSound" aria-pressed="false">
+        <button
+          className={styles.ctl}
+          type="button"
+          data-ref="btnSound"
+          aria-pressed="false"
+          aria-label="Sound"
+          title="Sound is off"
+        >
           <span className={styles.led} aria-hidden="true" />
-          Sound
+          <span className={styles.ctlIcon} aria-hidden="true">
+            ♪
+          </span>
+          <span className={styles.ctlText}>Sound</span>
         </button>
         <button
           className={styles.ctl}
@@ -666,8 +799,10 @@ export function HomeLedger({ record, stats, next, buildStamp, repoUrl }: LedgerP
           title="Reduced motion is off"
         >
           <span className={styles.led} aria-hidden="true" />
-          <span className={styles.ctlWide}>Reduced motion</span>
-          <span className={styles.ctlNarrow}>Motion</span>
+          <span className={styles.ctlIcon} aria-hidden="true">
+            ◐
+          </span>
+          <span className={styles.ctlText}>Reduced motion</span>
         </button>
         <span className={styles.count} data-ref="count" aria-hidden="true">
           01/06
@@ -700,80 +835,90 @@ export function HomeLedger({ record, stats, next, buildStamp, repoUrl }: LedgerP
         >
           <div className={styles.stage}>
             <div className={`${styles.col} ${styles.hero}`}>
-              <div className={styles.heroCopy} data-ref="heroCopy">
-                <p className={styles.kicker}>
-                  <span className={styles.sq} aria-hidden="true" />
-                  Prediction ledger
-                </p>
+              <div className={styles.heroTop} data-ref="heroCopy">
                 <h1 className={styles.heroTitle}>
-                  Every forecast,
-                  <br />
-                  on the record.
+                  <Line i={0}>Every forecast,</Line>
+                  <Line i={1}>on the record.</Line>
                 </h1>
-                <p className={styles.heroSub}>
-                  TaoTell is a ledger for predictions: every claim is hashed before the fact and
-                  scored after it.
-                </p>
-
-                <div className={styles.stats}>
-                  <div className={styles.stat}>
-                    <span className={styles.statNum}>{stats.questions}</span>
-                    <span className={styles.statLbl}>questions</span>
-                  </div>
-                  <div className={styles.stat}>
-                    <span className={styles.statNum}>{stats.settled}</span>
-                    <span className={styles.statLbl}>settled</span>
-                  </div>
-                  <div className={styles.stat}>
-                    <span className={styles.statNum}>{stats.netuid}</span>
-                    <span className={styles.statLbl}>testnet NetUID</span>
-                  </div>
-                </div>
-
-                <p className={styles.preopenHero}>{next}</p>
-
-                <p className={styles.scrollhint} aria-hidden="true">
-                  scroll ↓
-                </p>
               </div>
 
-              <article
-                className={`${styles.card} ${styles.cardHero}`}
-                data-ref="heroCard"
-                aria-label={`Scheduled question ${record.number}`}
-              >
-                <div className={styles.cardTop}>
-                  <span className={`${styles.pill} ${styles.pillLive}`}>
-                    <span className={styles.pdot} aria-hidden="true" />
-                    {record.statusLabel}
-                  </span>
-                  <span className={styles.monoId}>
-                    No. {record.number} · {record.wave}
-                  </span>
+              <div className={styles.heroBottom}>
+                <div className={styles.heroMeta}>
+                  <p className={styles.kicker}>
+                    <span className={styles.sq} aria-hidden="true" />
+                    Prediction ledger
+                  </p>
+                  <p className={styles.heroSub}>
+                    TaoTell is a ledger for predictions: every claim is hashed before the fact and
+                    scored after it.
+                  </p>
+
+                  <div className={styles.stats}>
+                    <div className={styles.stat}>
+                      <span className={styles.statNum} data-stat>
+                        {stats.questions}
+                      </span>
+                      <span className={styles.statLbl}>questions</span>
+                    </div>
+                    <div className={styles.stat}>
+                      <span className={styles.statNum} data-stat>
+                        {stats.settled}
+                      </span>
+                      <span className={styles.statLbl}>settled</span>
+                    </div>
+                    <div className={styles.stat}>
+                      <span className={styles.statNum} data-stat>
+                        {stats.netuid}
+                      </span>
+                      <span className={styles.statLbl}>testnet NetUID</span>
+                    </div>
+                  </div>
+
+                  <p className={styles.preopenHero}>{next}</p>
+
+                  <p className={styles.scrollhint} aria-hidden="true">
+                    scroll ↓
+                  </p>
                 </div>
-                <h2 className={styles.q}>{record.title}</h2>
-                <dl className={styles.kv}>
-                  <div>
-                    <dt>{labels[1]}</dt>
-                    <dd>{sourceValue}</dd>
+
+                <article
+                  className={`${styles.card} ${styles.cardHero}`}
+                  data-ref="heroCard"
+                  aria-label={`Scheduled question ${record.number}`}
+                >
+                  <div className={styles.cardTop}>
+                    <span className={`${styles.pill} ${styles.pillLive}`}>
+                      <span className={styles.pdot} aria-hidden="true" />
+                      {record.statusLabel}
+                    </span>
+                    <span className={styles.monoId}>
+                      No. {record.number} · {record.wave}
+                    </span>
                   </div>
-                  <div>
-                    <dt>{labels[2]}</dt>
-                    <dd>{thresholdValue}</dd>
+                  <h2 className={styles.q}>{record.title}</h2>
+                  <dl className={styles.kv}>
+                    <div>
+                      <dt>{labels[1]}</dt>
+                      <dd>{sourceValue}</dd>
+                    </div>
+                    <div>
+                      <dt>{labels[2]}</dt>
+                      <dd>{thresholdValue}</dd>
+                    </div>
+                    <div>
+                      <dt>{labels[3]}</dt>
+                      <dd>{windowValue}</dd>
+                    </div>
+                  </dl>
+                  <div className={styles.cardFoot}>
+                    <span className={styles.hashMini}>closes {record.closes}</span>
+                    <span className={styles.footNote}>resolves {record.resolves}</span>
                   </div>
-                  <div>
-                    <dt>{labels[3]}</dt>
-                    <dd>{windowValue}</dd>
-                  </div>
-                </dl>
-                <div className={styles.cardFoot}>
-                  <span className={styles.hashMini}>closes {record.closes}</span>
-                  <span className={styles.footNote}>resolves {record.resolves}</span>
-                </div>
-                <Link href={record.href} className={styles.cardLink}>
-                  Read the question record →
-                </Link>
-              </article>
+                  <Link href={record.href} className={styles.cardLink}>
+                    Read the question record →
+                  </Link>
+                </article>
+              </div>
             </div>
           </div>
         </section>
@@ -809,7 +954,7 @@ export function HomeLedger({ record, stats, next, buildStamp, repoUrl }: LedgerP
             <div className={`${styles.col} ${styles.stageInner}`}>
               <header className={styles.sceneHead}>
                 <span className={styles.sceneIdx}>02</span>
-                <h2 className={styles.sceneTitle}>A claim is not a record</h2>
+                <h2 className={styles.sceneTitle}><Line>A claim is not a record</Line></h2>
               </header>
 
               <div className={`${styles.split} ${styles.splitClaim}`}>
@@ -874,6 +1019,13 @@ export function HomeLedger({ record, stats, next, buildStamp, repoUrl }: LedgerP
                     <p className={`${styles.cardFoot} ${styles.cardFootMono}`} data-ref="recFoot">
                       Fields are fixed before the window closes.
                     </p>
+                    <span
+                      className={`${styles.stamp} ${styles.stampReady}`}
+                      data-ref="stampReady"
+                      aria-hidden="true"
+                    >
+                      Ready
+                    </span>
                   </article>
                 </div>
               </div>
@@ -892,12 +1044,15 @@ export function HomeLedger({ record, stats, next, buildStamp, repoUrl }: LedgerP
             <div className={`${styles.col} ${styles.stageInner}`}>
               <header className={styles.sceneHead}>
                 <span className={styles.sceneIdx}>03</span>
-                <h2 className={styles.sceneTitle}>Commit the payload</h2>
+                <h2 className={styles.sceneTitle}><Line>Commit the payload</Line></h2>
               </header>
 
               <div className={`${styles.split} ${styles.splitCommit}`}>
                 <div className={styles.cardwrap}>
-                  <article className={`${styles.card} ${styles.cardCommit}`}>
+                  <article
+                    className={`${styles.card} ${styles.cardCommit}`}
+                    data-ref="commitCard"
+                  >
                     <div className={styles.cardTop}>
                       <span className={styles.monoId}>Record · {record.number}</span>
                       <span className={`${styles.pill} ${styles.pillSealed}`}>Sealed</span>
@@ -905,7 +1060,7 @@ export function HomeLedger({ record, stats, next, buildStamp, repoUrl }: LedgerP
 
                     <div className={`${styles.fields} ${styles.dense}`}>
                       {record.fields.map((field) => (
-                        <div className={styles.field} key={field.label}>
+                        <div className={styles.field} key={field.label} data-field>
                           <span className={styles.fieldK}>{field.label}</span>
                           <span className={styles.fieldV}>{field.value}</span>
                           <i className={`${styles.tick}`} aria-hidden="true" data-tick-mark />
@@ -916,7 +1071,9 @@ export function HomeLedger({ record, stats, next, buildStamp, repoUrl }: LedgerP
                     <div className={styles.hashbox}>
                       <div className={styles.hashboxTop}>
                         <span>payload hash</span>
-                        <span>sha-256 · 64 hex</span>
+                        <span>
+                          sha-256 · 64 hex · <span data-ref="payloadSize">0</span> B
+                        </span>
                       </div>
                       <code className={styles.hash}>
                         <span className={styles.hashPrefix}>0x</span>
@@ -974,7 +1131,7 @@ export function HomeLedger({ record, stats, next, buildStamp, repoUrl }: LedgerP
             <div className={`${styles.col} ${styles.stageInner}`}>
               <header className={styles.sceneHead}>
                 <span className={styles.sceneIdx}>04</span>
-                <h2 className={styles.sceneTitle}>Reveal the number</h2>
+                <h2 className={styles.sceneTitle}><Line>Reveal the number</Line></h2>
               </header>
 
               <div className={`${styles.split} ${styles.splitReveal}`}>
@@ -1053,7 +1210,7 @@ export function HomeLedger({ record, stats, next, buildStamp, repoUrl }: LedgerP
             <div className={`${styles.col} ${styles.stageInner}`}>
               <header className={styles.sceneHead}>
                 <span className={styles.sceneIdx}>05</span>
-                <h2 className={styles.sceneTitle}>Score it</h2>
+                <h2 className={styles.sceneTitle}><Line>Score it</Line></h2>
               </header>
 
               <div className={styles.score}>
@@ -1106,10 +1263,10 @@ export function HomeLedger({ record, stats, next, buildStamp, repoUrl }: LedgerP
             <div className={`${styles.col} ${styles.stageInner} ${styles.end}`}>
               <header className={styles.sceneHead}>
                 <span className={styles.sceneIdx}>06</span>
-                <h2 className={styles.sceneTitle}>Open record</h2>
+                <h2 className={styles.sceneTitle}><Line>Open record</Line></h2>
               </header>
 
-              <h2 className={styles.endTitle}>The record is public.</h2>
+              <h2 className={styles.endTitle}><Line>The record is public.</Line></h2>
               <p className={`${styles.copy} ${styles.endCopy}`}>
                 Every claim, hash, reveal and score in one place — readable by anyone, editable by
                 no one.

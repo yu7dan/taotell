@@ -41,15 +41,15 @@ deploy serves, and it uses the same `GET /health` envelope as `taotell serve`
 
 | Route | Source | Data |
 | --- | --- | --- |
-| `/` | `app/page.tsx` + `components/home-ledger.tsx` | `status.json`, `questions.json` (the Wave 1 emission-sum question), `questions/<id>.json` |
-| `/board` | `app/board/page.tsx` + client filter | `questions.json` |
-| `/questions/[id]` | `app/questions/[id]/page.tsx` | `questions/<id>.json` |
-| `/track-record` | `app/track-record/page.tsx` | `scores.json` |
-| `/how-it-works` | `app/how-it-works/page.tsx` | `status.json` |
-| `/docs` + nine doc pages | `app/docs/**` | static copy, `status.json` where a fact is live |
-| `/evidence` | `app/evidence/page.tsx` | `status.json` (attacks, network, verify) |
-| `/security`, `/faq`, `/glossary`, `/legal`, `/about` | `app/<route>/page.tsx` | static copy, `status.json` where a fact is live |
-| `/mine` | `app/mine/page.tsx` + `components/mine-console.tsx` | `status.json`, `questions.json`, `questions/<id>.json` — client-side signing, no writes |
+| `/` | `app/(site)/page.tsx` + `components/home-ledger.tsx` | `status.json`, `questions.json` (the Wave 1 emission-sum question), `questions/<id>.json` |
+| `/board` | `app/(site)/board/page.tsx` + client filter | `questions.json` |
+| `/questions/[id]` | `app/(site)/questions/[id]/page.tsx` | `questions/<id>.json` |
+| `/track-record` | `app/(site)/track-record/page.tsx` + `components/track-record-tabs.tsx` | `scores.json`, `status.json` (the wave that opens the leaderboard) |
+| `/how-it-works` | `app/(site)/how-it-works/page.tsx` | `status.json` |
+| `/docs` + nine doc pages | `app/(docs)/docs/**` | static copy, `status.json` where a fact is live |
+| `/evidence` | `app/(site)/evidence/page.tsx` | `status.json` (attacks, network, verify) |
+| `/security`, `/faq`, `/glossary`, `/legal`, `/about` | `app/(site)/<route>/page.tsx` | static copy, `status.json` where a fact is live |
+| `/mine` | `app/(site)/mine/page.tsx` + `components/mine-console.tsx` | `status.json`, `questions.json`, `questions/<id>.json` — client-side signing, no writes |
 | `/api/health.json` | `scripts/export-api.mjs` | `build/api/health.json` from the live `/health` router |
 | `/assets/logo.png`, `logo.svg` | `public/assets/` | the same paths the old site used |
 | `404` | `app/not-found.tsx` | — |
@@ -58,6 +58,31 @@ deploy serves, and it uses the same `GET /health` envelope as `taotell serve`
 Nav and CTAs render from `lib/routes.ts` and are filtered by `MILESTONE`.
 `npm test` fails on an internal link with no built page, a missing docs route,
 missing page metadata, a second `<h1>`, or milestone jargon in page copy.
+
+## Shells
+
+Two route groups, two shells. They keep their URLs; the group only decides
+which chrome a page gets.
+
+- `components/site-header.tsx` is the one header, and `app/(site)/layout.tsx`
+  and `app/(docs)/layout.tsx` both render it: 72px desktop / 60px mobile,
+  max-width 1200, logo + wordmark, Product (Board, Track record, Run a miner),
+  About (About, Evidence, Security and limits, FAQ), the Docs link, then GitHub.
+  Product and About open on hover, click or keyboard; Docs is a single link and
+  sits immediately before the GitHub icon. The active section is marked with a
+  2px underline; `/questions/*` counts as Product and `/glossary`, `/legal`,
+  `/how-it-works` map to their nearest group. A menu near the right edge flips
+  to open leftward, so a hidden menu can never widen the document.
+  `components/site-footer.tsx` renders the same three groups as columns on every
+  route (About also carries Glossary and Legal, which have no menu slot).
+- `app/(docs)/layout.tsx` — the same header and footer, plus
+  `components/docs-shell.tsx`: a 240px sidebar with the ten docs in Start /
+  Reference / Trust, a 720px content column with a breadcrumb, a "Docs menu"
+  toggle and previous/next, and a 200px table of contents generated from the
+  page's own h2/h3. At 1200px and up all three columns show; 768–1199 collapses
+  the sidebar behind the toggle and hides the TOC; below 768 the sidebar is a
+  full drawer and the TOC is a collapsible block. There is no separate docs
+  header. The docs pages keep their own `h1` and metadata.
 
 ## The home page
 
@@ -79,8 +104,43 @@ instants.
   `.page:has(.ledger)`, which only `/` renders.
 - `prefers-reduced-motion` collapses each scene to one screen and paints the
   finished frame (full hash, stamps, 72%, 0.0676) with no travel.
-- The shared header and footer step aside on `/`; the closing frame carries the
-  build stamp the footer prints on every other page.
+- The four long scenes are 240vh (hero and board stay 100vh) and each is three
+  explicit beats driven by its own progress: record = strike the claim → fields
+  land → Ready stamp; commit = payload writes (with the byte count) → hash types
+  → Committed stamp; reveal = sheet turns → number resolves → Revealed stamp and
+  Brier; score = dots fall → calibration curve forms → number settles. Every
+  value is eased between beats; the last ~6% of each scene holds the end frame.
+- Numbers use one mechanical counter: the stats band, the payload size, the
+  percentage and the Brier score all step their digits from the same progress.
+  Headlines reveal by line (clip-path + 24px rise, 80ms stagger) when a scene
+  pins; card rows rise 2px with a 1px label rule drawn by `--u`; links draw
+  their underline over 160ms; focus-visible is an ink ring. All of it is
+  transform/opacity/clip-path, and reduced motion renders only the end state.
+- The shared site header and footer are on `/` too; the scene rail and the
+  scroll controls are the only extra chrome. The closing frame still carries the
+  build stamp the footer prints on every page.
+- Scale: the h1 is `clamp(88px, 12vw, 168px)` at `line-height: .92` and
+  `letter-spacing: -.03em` (a 12vw mobile curve takes over under 760px so 360px
+  has no overflow); section titles are `clamp(56px, 7vw, 108px)`; stats are
+  `clamp(40px, 5vw, 64px)`; the record, commit and reveal cards are
+  `clamp(440px, 40vw, 620px)` wide with 32–40px padding and 15–16px field text.
+  Scene heights are 100vh (hero, board) and 240vh (record, commit, reveal,
+  score); at 1280 every scene's main object is at least 440px tall.
+
+## Track record
+
+`/track-record` is one page with two tabs, Questions and Miners. The active tab
+is in the URL (`?tab=miners`; Questions is the bare `/track-record`), so a link
+can be shared, Back returns to the previous tab, and the state survives a
+reload. `components/track-record-tabs.tsx` reads the parameter after hydration
+and writes it with the History API — the static export needs no server route.
+
+Questions keeps the scoreboard: the four stats, mean Brier per question, the
+cumulative row and the arithmetic note. Miners renders the leaderboard table
+with its real column headers and, while the store has no miners, an empty state
+inside the table: "No miners registered yet. Wave 1 opens 17 Dec 2026." (the
+wave and date come from `status.next_event`). The table is not a blank box at
+390 either: the header labels stay visible above the empty row.
 
 ## Docs set
 
@@ -91,9 +151,9 @@ Nine pages plus the overview, defined once in `DOCS_ROUTES`
 `/docs/api`, `/docs/questions`, `/docs/settlement`, `/docs/verify`,
 `/docs/changelog`.
 
-`components/docs-nav.tsx` renders the same list in the sidebar of
-`app/docs/layout.tsx`; `scripts/check-build.mjs` asserts every docs page links
-all ten.
+`lib/routes.ts` also groups them as `DOCS_GROUPS` (Start / Reference / Trust)
+for the sidebar, and `DOCS_ORDER` for breadcrumbs and previous/next;
+`scripts/check-build.mjs` asserts every docs page links all ten.
 
 ## Data contract
 
@@ -116,9 +176,9 @@ disagree. Fields worth knowing:
 ## Design system
 
 One token layer in `app/globals.css`: type scale, spacing scale, one radius per
-role, one shadow, colour set. Components in `components/`: nav, footer, docs
-nav, card, stat, pill, table, timeline, code, callout, empty state, histogram,
-CTA.
+role, one shadow, colour set. Components in `components/`: site header, site
+footer, docs shell, card, stat, pill, table, timeline, code, callout, empty
+state, histogram, CTA.
 
 Gates: no horizontal overflow at 1280 or 390; tables stack into labelled rows
 below 640px; long hashes and commands wrap (`overflow-wrap: anywhere`); focus

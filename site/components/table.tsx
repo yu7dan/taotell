@@ -13,6 +13,7 @@ export function Table({
   rows,
   rowsAttribute = "rows",
   emptyNote,
+  emptyRow,
   className,
 }: {
   caption?: ReactNode;
@@ -20,6 +21,9 @@ export function Table({
   rows: TableRow[];
   rowsAttribute?: string;
   emptyNote?: ReactNode;
+  /** rendered inside the table body, under the real column headers, when there
+   * are no rows: a deliberate empty state instead of a blank box */
+  emptyRow?: ReactNode;
   className?: string;
 }) {
   if (rows.length === 0 && emptyNote) {
@@ -46,6 +50,13 @@ export function Table({
           </tr>
         </thead>
         <tbody>
+          {rows.length === 0 && emptyRow ? (
+            <tr>
+              <td className="table__empty" colSpan={head.length}>
+                {emptyRow}
+              </td>
+            </tr>
+          ) : null}
           {rows.map((row) => (
             <tr key={row.key}>
               {row.cells.map((cell, index) => (
