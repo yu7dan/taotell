@@ -147,17 +147,20 @@ It is no longer the deployed artifact: production serves `site/out`.
 
 ### Miner CLI
 
-Commit before close, reveal during the reveal window. `--keypair-uri` is an
-sr25519 keypair URI (a dev URI or a mnemonic; never commit a real secret).
+Commit before close, reveal during the reveal window. The signing key comes
+from a bittensor wallet on disk (`--wallet-name` / `--hotkey`, no mnemonic in
+the shell) or, for a development chain only, from an sr25519 URI
+(`--keypair-uri //Alice`; never a funded key, never a real secret).
 
 ```bash
 uv run taotell miner commit --question sn58-uids-600-20261224 \
-  --keypair-uri <sr25519-uri> --probability 0.72 \
-  --reason "one sentence" --nonce <nonce>
+  --wallet-name <wallet-name> --hotkey <hotkey> --probability 0.72 \
+  --reason "one sentence"
+# prints submission_id and nonce: keep both, the reveal needs them
 
 uv run taotell miner reveal --question sn58-uids-600-20261224 \
-  --keypair-uri <sr25519-uri> --submission-id <id> \
-  --probability 0.72 --reason "one sentence" --nonce <nonce>
+  --wallet-name <wallet-name> --hotkey <hotkey> --submission-id <printed-id> \
+  --probability 0.72 --reason "one sentence" --nonce <printed-nonce>
 
 uv run taotell miner status --hotkey <hotkey>
 ```
