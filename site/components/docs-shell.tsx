@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
+import { DocsSearch } from "@/components/docs-search";
 import { DOCS_GROUPS, DOCS_ORDER } from "@/lib/routes";
 
 type Heading = { id: string; text: string; level: number };
@@ -134,24 +135,7 @@ export function DocsShell({
             <span className="docs-brand__doc">Docs</span>
           </Link>
 
-          {/* A real form: Enter submits to /docs?q=…, so the field behaves like
-              a search box even though this build has no index to query. */}
-          <form className="docs-header__search" action="/docs" role="search">
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-              <circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" strokeWidth="1.4" />
-              <path d="M10.4 10.4L14 14" stroke="currentColor" strokeWidth="1.4" />
-            </svg>
-            <input
-              type="search"
-              name="q"
-              placeholder="Search docs"
-              aria-label="Search documentation"
-              title="Search is a placeholder in this build: Enter opens /docs?q=… and the sidebar lists every page."
-            />
-            <button type="submit" className="sr-only">
-              Search docs
-            </button>
-          </form>
+          <DocsSearch />
 
           <div className="docs-header__actions">
             <button

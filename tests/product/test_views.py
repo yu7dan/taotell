@@ -63,19 +63,25 @@ def test_question_view_rules_are_exactly_four_lines(settled_dataset: Dataset) ->
     assert [row["label"] for row in view["rules"]] == ["Source", "Anchor", "Rule", "Window"]
     source, anchor, rule, window = (row["value"] for row in view["rules"])
     assert "SubnetworkN" in source and "netuid 140" in source
-    assert "block_number" in anchor and "2026-12-20T00:00:00Z" in anchor
+    assert "block number" in anchor and "2026-12-20T00:00:00Z" in anchor
     assert ">= 300 UIDs" in rule and "counts as YES" in rule
     assert "Closes" not in window and "closes 2026-12-19T12:00:00Z" in window
     assert view["void_conditions"] and "netuid 140" in view["void_conditions"][0]
+    for row in view["rules"]:
+        assert "`" not in row["value"], row
 
 
 def test_price_question_renders_exchange_rules(settled_dataset: Dataset) -> None:
     view = views.question_view(settled_dataset, PRICE_QUESTION["id"])
     source, anchor, rule, _ = (row["value"] for row in view["rules"])
-    assert "gateio" in source and "TAO_USDT" in source and "candle" in source
-    assert "must_be_closed=true" in anchor
+    assert "Gate.io" in source and "TAO_USDT" in source and "candle" in source
+    assert "must_be_closed" not in anchor and "{" not in anchor
+    assert "opens 2026-12-24T00:00:00Z" in anchor and "must be closed" in anchor
     assert "150.00" in rule
     assert "candle at 2026-12-24T00:00:00Z" in view["void_conditions"][0]
+    for row in view["rules"]:
+        assert "`" not in row["value"], row
+        assert "();" not in row["value"], row
 
 
 def test_question_view_distribution_and_settlement(settled_dataset: Dataset) -> None:
@@ -253,5 +259,6 @@ def test_formula_rule_is_rendered_from_its_args(tmp_path) -> None:
     view = views.question_view(dataset, question["id"])
     rule = view["rules"][2]["value"]
     assert "incentive_top1_share_bp" in rule
-    assert "netuid=11" in rule
+    assert "netuid 11" in rule and "unit bp" in rule
+    assert "`" not in rule and "();" not in rule
     assert "zero denominator" in view["void_conditions"][0]

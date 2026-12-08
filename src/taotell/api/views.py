@@ -9,7 +9,6 @@ prints ``--`` with a sentence that says why.
 
 from __future__ import annotations
 
-import json
 from datetime import UTC, datetime
 from typing import Any
 
@@ -115,22 +114,35 @@ def percent(probability: float | None) -> str:
 
 # --- rules ------------------------------------------------------------------
 
+# The names readers see for a venue. The record itself keeps the API slug.
+EXCHANGE_LABELS = {"gateio": "Gate.io"}
+
+
+def exchange_label(exchange: Any) -> str:
+    name = str(exchange or "exchange")
+    return EXCHANGE_LABELS.get(name.lower(), name)
+
+
+def describe_fields(fields: dict[str, Any]) -> str:
+    """A fallback for a shape this module does not know: prose, never JSON."""
+    return ", ".join(f"{key} {value}" for key, value in sorted(fields.items()))
+
 
 def describe_source(question: dict[str, Any]) -> str:
     source = question["resolution_source"]
     kind = source.get("kind")
     if kind == "chain":
         return (
-            f"Subtensor storage `{source.get('pallet')}.{source.get('item')}` "
-            f"for netuid {source.get('netuid')} on chain `{source.get('chain_id')}`."
+            f"Subtensor storage item {source.get('pallet')}.{source.get('item')} "
+            f"for netuid {source.get('netuid')} on chain {source.get('chain_id')}."
         )
     if kind == "exchange":
         field = source.get("field", "close")
         return (
-            f"{source.get('exchange', 'exchange')} `{source.get('pair')}` daily candle, "
-            f"`{field}` field, candle opening {source.get('candle_open')}."
+            f"{exchange_label(source.get('exchange'))} {source.get('pair')} daily candle, "
+            f"using its {field} field, candle opening {source.get('candle_open')}."
         )
-    return json.dumps(source, sort_keys=True) if source else "not stated"
+    return f"Source fields: {describe_fields(source)}." if source else "not stated"
 
 
 def describe_anchor(question: dict[str, Any]) -> str:
@@ -138,15 +150,23 @@ def describe_anchor(question: dict[str, Any]) -> str:
     kind = anchor.get("kind")
     if kind == "block_time":
         return (
-            f"First block at or after {anchor.get('at')} on chain `{anchor.get('chain_id')}`; "
-            "the resolution record pins `block_number` and `block_hash`."
+            f"First block at or after {anchor.get('at')} on chain {anchor.get('chain_id')}; "
+            "the resolution record pins the block number and block hash."
         )
-    if kind == "candle_close":
-        return (
-            f"Candle whose open time equals {anchor.get('candle_open')}; "
-            f"`must_be_closed={str(anchor.get('must_be_closed', True)).lower()}`."
+    if kind in ("candle", "candle_close"):
+        source = question.get("resolution_source") or {}
+        exchange = (
+            exchange_label(source.get("exchange"))
+            if isinstance(source, dict) and source.get("exchange")
+            else ""
         )
-    return json.dumps(anchor, sort_keys=True) if anchor else "not stated"
+        interval = source.get("interval") if isinstance(source, dict) else None
+        cadence = "daily" if interval in (None, "1d") else str(interval)
+        what = " ".join(part for part in (exchange, cadence) if part)
+        closed = anchor.get("must_be_closed", True)
+        tail = "it must be closed." if closed else "it need not be closed."
+        return f"The {what} candle that opens {anchor.get('candle_open')}; {tail}"
+    return f"Anchor fields: {describe_fields(anchor)}." if anchor else "not stated"
 
 
 def describe_rule(question: dict[str, Any]) -> str:
@@ -156,14 +176,21 @@ def describe_rule(question: dict[str, Any]) -> str:
         unit = rule.get("unit")
         threshold = format_value(unit, rule.get("threshold"))
         op = rule.get("op")
-        text = f"`{op} {threshold}`"
         equality = "counts as YES" if op in (">=", "<=") else "counts as NO"
-        return f"{text} — a value exactly equal to the threshold {equality}."
+        return f"{op} {threshold} — a value exactly equal to the threshold {equality}."
     if kind == "formula":
+        name = rule.get("name")
         arguments = rule.get("args") or {}
-        rendered = ", ".join(f"{key}={value}" for key, value in sorted(arguments.items()))
-        return f"Formula `{rule.get('name')}` ({rendered}); defined in the mechanism docs with a worked example."
-    return json.dumps(rule, sort_keys=True) if rule else "not stated"
+        if arguments:
+            rendered = ", ".join(
+                f"{key} {value}" for key, value in sorted(arguments.items())
+            )
+            return (
+                f"Formula {name} with {rendered}; defined in the mechanism docs "
+                "with a worked example."
+            )
+        return f"Formula {name}, defined in the mechanism docs with a worked example."
+    return f"Rule fields: {describe_fields(rule)}." if rule else "not stated"
 
 
 def describe_window(question: dict[str, Any]) -> str:
@@ -179,12 +206,12 @@ def describe_void(condition: dict[str, Any]) -> str:
         return f"VOID if netuid {condition.get('netuid')} is missing from the pinned snapshot."
     if kind == "storage_item_missing":
         return (
-            f"VOID if storage item `{condition.get('item')}` is missing for "
+            f"VOID if storage item {condition.get('item')} is missing for "
             f"netuid {condition.get('netuid')}."
         )
     if kind == "undefined_share":
         return (
-            f"VOID if the share derived from `{condition.get('item')}` for netuid "
+            f"VOID if the share derived from {condition.get('item')} for netuid "
             f"{condition.get('netuid')} is undefined (zero denominator)."
         )
     if kind == "exchange_candle_missing":
@@ -197,7 +224,7 @@ def describe_void(condition: dict[str, Any]) -> str:
             f"VOID if the {condition.get('exchange')} {condition.get('pair')} candle at "
             f"{condition.get('candle_open')} is not closed at the anchor."
         )
-    return json.dumps(condition, sort_keys=True)
+    return f"VOID if {describe_fields(condition)}."
 
 
 def rules(question: dict[str, Any]) -> list[dict[str, str]]:
@@ -419,16 +446,16 @@ def question_view(dataset: Dataset, question_id: str) -> dict[str, Any] | None:
                 "the Polkadot.js extension and exports a receipt. No custody, no server-side signing."
             ),
             "commit": (
-                f"taotell miner commit --question {question_id} "
+                f"uv run taotell miner commit --question {question_id} "
                 '--wallet-name <wallet-name> --hotkey miner --probability-bp 7200 '
                 '--reason "<one sentence>"'
             ),
             "reveal": (
-                f"taotell miner reveal --question {question_id} "
+                f"uv run taotell miner reveal --question {question_id} "
                 "--wallet-name <wallet-name> --hotkey miner --submission-id <printed-id> "
                 '--probability-bp 7200 --reason "<one sentence>" --nonce <printed-nonce>'
             ),
-            "status": "taotell miner status --hotkey <hotkey>",
+            "status": "uv run taotell miner status --hotkey <hotkey>",
         },
     }
 

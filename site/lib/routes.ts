@@ -16,6 +16,8 @@ export type RouteItem = {
   /** the milestone that makes the route real */
   milestone: number;
   hint?: string;
+  /** words a reader would search for: the page's h1 and section titles */
+  keywords?: string;
 };
 
 export const NAV_ITEMS: RouteItem[] = [
@@ -26,68 +28,87 @@ export const NAV_ITEMS: RouteItem[] = [
   { href: "/docs", label: "Docs", milestone: 2, hint: "map, CLI, API, verification" },
 ];
 
-/** The ten documentation routes. The docs index and the check script both use
- * this list, so "the docs set" has one definition. */
+/** The ten documentation routes. The docs index, the docs search and the check
+ * script all use this list, so "the docs set" has one definition. */
 export const DOCS_ROUTES: RouteItem[] = [
   {
     href: "/docs",
     label: "Overview and map",
     milestone: 2,
     hint: "what is here and which page to read first",
+    keywords:
+      "documentation map reading order live in this build miners validators readers start reference trust",
   },
   {
     href: "/docs/quickstart",
     label: "Quickstart",
     milestone: 1,
     hint: "install to a revealed forecast",
+    keywords:
+      "zero to a submitted forecast install uv sync doctor wallet register commit reveal testnet tao",
   },
   {
     href: "/docs/miner",
     label: "Miner guide",
     milestone: 2,
     hint: "the loop, windows, scoring, rewards",
+    keywords:
+      "miner loop window steps utc missed reveal cooldown forecast score brier sign receipt rewards",
   },
   {
     href: "/docs/validator",
     label: "Validator guide",
     milestone: 2,
     hint: "run, resolve, score, set weights",
+    keywords:
+      "validator loop start signed steps resolve score weights consensus zero vector netuid 674",
   },
   {
     href: "/docs/cli",
     label: "CLI reference",
     milestone: 2,
     hint: "commands, flags, exit codes",
+    keywords:
+      "command reference taotell commands mechanism exit codes output flags doctor miner validator",
   },
   {
     href: "/docs/api",
     label: "JSON API",
     milestone: 2,
     hint: "read-only endpoints and envelopes",
+    keywords:
+      "read-only json api endpoints envelopes pagination limits forecast submitted static build json http",
   },
   {
     href: "/docs/questions",
     label: "Question schema",
     milestone: 2,
     hint: "sources, anchors, rules, VOID",
+    keywords:
+      "question written file fields rules units rounding value source anchors unobservable void official questions schema candle exchange gateio price pair interval must_be_closed",
   },
   {
     href: "/docs/settlement",
     label: "Settlement and scoring",
     milestone: 2,
     hint: "finality, Brier, weights, edge cases",
+    keywords:
+      "settlement scoring weights finality brier basis points weight vector consensus edge cases void dispute candle exchange price",
   },
   {
     href: "/docs/verify",
     label: "Verify a score",
     milestone: 2,
     hint: "re-derive one number from the repo",
+    keywords:
+      "verify score re-derive resolution end to end commands verifier checks reproduce repository",
   },
   {
     href: "/docs/changelog",
     label: "Changelog",
     milestone: 2,
     hint: "versioned changes and revisions",
+    keywords: "changelog revisions how a change ships versions history",
   },
 ];
 

@@ -117,8 +117,8 @@ export default function MinePage() {
             <Code
               label="Commit receipt, then the reveal receipt"
               blocks={[
-                "taotell miner submit --file taotell-commit-<question>-<id>.json \\\n  --store <path-to-store>",
-                "taotell miner submit --file taotell-reveal-<question>-<id>.json \\\n  --store <path-to-store>",
+                "uv run taotell miner submit --file taotell-commit-<question>-<id>.json \\\n  --store <path-to-store>",
+                "uv run taotell miner submit --file taotell-reveal-<question>-<id>.json \\\n  --store <path-to-store>",
               ]}
             />
             <p className="small muted">

@@ -98,23 +98,55 @@ export default async function QuestionPage({ params }: { params: Promise<Params>
             <dt>Question data</dt>
             <dd>
               {network.label}
-              {network.chain_id ? (
-                <>
-                  {" "}
-                  · <span className="mono">chain_id {network.chain_id}</span>
-                </>
-              ) : null}
               <br />
               <span className="small muted">{network.source}</span>
             </dd>
-            <dt>Genesis hash</dt>
-            <dd>
-              {network.genesis_hash ? (
-                <span className="mono">{shortHash(network.genesis_hash, 14, 8)}</span>
-              ) : (
-                <span className="muted">not a chain — an exchange candle resolves this question</span>
-              )}
-            </dd>
+            {network.kind === "exchange" ? (
+              <>
+                <dt>Signing domain (record domain)</dt>
+                <dd>
+                  {network.chain_id ? (
+                    <span className="mono">chain_id {network.chain_id}</span>
+                  ) : (
+                    "none"
+                  )}
+                  <br />
+                  <span className="small muted">
+                    the network the signed commit and reveal records belong to — not where this
+                    candle is read from
+                  </span>
+                </dd>
+                <dt>Signing-domain genesis</dt>
+                <dd>
+                  {network.genesis_hash ? (
+                    <span className="mono">{shortHash(network.genesis_hash, 14, 8)}</span>
+                  ) : (
+                    <span className="muted">not set for this domain</span>
+                  )}
+                  <br />
+                  <span className="small muted">the signing network, not the data source</span>
+                </dd>
+              </>
+            ) : (
+              <>
+                <dt>Chain</dt>
+                <dd>
+                  {network.chain_id ? (
+                    <span className="mono">chain_id {network.chain_id}</span>
+                  ) : (
+                    "none"
+                  )}
+                </dd>
+                <dt>Genesis hash</dt>
+                <dd>
+                  {network.genesis_hash ? (
+                    <span className="mono">{shortHash(network.genesis_hash, 14, 8)}</span>
+                  ) : (
+                    <span className="muted">not a chain — an exchange candle resolves this question</span>
+                  )}
+                </dd>
+              </>
+            )}
             <dt>Scoring subnet</dt>
             <dd>
               {detail.scoring_chain.label} · NetUID {status.network.netuid ?? "—"} · genesis{" "}
@@ -122,8 +154,9 @@ export default async function QuestionPage({ params }: { params: Promise<Params>
             </dd>
           </dl>
           <p className="small muted">
-            A signed commit names the chain it is about; the subnet only scores it. The two
-            networks above are never merged into one badge.
+            {network.kind === "exchange"
+              ? "The signing domain names the network each signed record belongs to; the value itself comes from the exchange candle above. The scoring subnet only scores those records."
+              : "A signed commit names the chain it is about; the subnet only scores it. The two networks above are never merged into one badge."}
           </p>
           {!network.signable && network.signable_note ? (
             <Callout tone="warn" title="Not signable under contract v2 yet">
