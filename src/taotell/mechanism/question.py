@@ -322,7 +322,9 @@ def persist(store: Any, question: Question) -> str:
 
     path = store.question_path(question.id)
     if path.exists():
-        previous = Question.from_dict(unseal(read_json(path)))
+        # Older stores seal the question file; new ones write the plain document.
+        raw = read_json(path)
+        previous = Question.from_dict(unseal(raw) if "sha256" in raw else raw)
         question.assert_unchanged(previous)
         return store.save_question(question.to_dict(), overwrite=True)
     return store.save_question(question.to_dict())

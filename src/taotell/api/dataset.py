@@ -311,6 +311,38 @@ def select_resolution(records: list[dict[str, Any]]) -> dict[str, Any] | None:
     return max(leaves or records, key=_resolution_rank)
 
 
+def _score_rank(record: dict[str, Any]) -> tuple[str, str]:
+    return (str(record.get("computed_at") or record_time(record)), str(record.get("id") or ""))
+
+
+def select_scores(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """One score per miner: follow ``supersedes`` to the leaf revision.
+
+    A rescored question appends a new score record that names the one it
+    ``supersedes``: the validator writes the row with ``weight_bp`` 0 when it
+    finalizes, then reissues it with the real weight once the weight vector is
+    computed. Counting every revision made the board claim "Scored forecasts
+    62" for 31 revealed forecasts and gave each miner ``n = 22`` for eleven
+    questions, so keep the leaves only — and the latest leaf per miner, in
+    case a store carries parallel branches.
+    """
+    if not records:
+        return []
+    superseded = {
+        record.get("supersedes")
+        for record in records
+        if isinstance(record.get("supersedes"), str) and record.get("supersedes")
+    }
+    leaves = [record for record in records if record.get("id") not in superseded]
+    latest: dict[str, dict[str, Any]] = {}
+    for record in leaves:
+        hotkey = str(record.get("miner_hotkey") or "")
+        current = latest.get(hotkey)
+        if current is None or _score_rank(record) > _score_rank(current):
+            latest[hotkey] = record
+    return sorted(latest.values(), key=lambda record: str(record.get("miner_hotkey") or ""))
+
+
 def normalize_resolution(record: dict[str, Any]) -> dict[str, Any]:
     observed = record.get("observed")
     if not isinstance(observed, dict):
@@ -439,6 +471,7 @@ class Dataset:
 
     def _load_scores(self) -> None:
         directory = self.root / "scores"
+        candidates: dict[str, list[dict[str, Any]]] = {}
         for path in self._json_files(directory):
             payload = self._read(path)
             if payload is None:
@@ -452,21 +485,22 @@ class Dataset:
                 rows = payload["scores"]
             else:
                 rows = [payload]
-            normalized: list[dict[str, Any]] = []
             for row in rows:
                 if not isinstance(row, dict) or not row.get("miner_hotkey"):
                     self.problems.append(f"{path}: score row without miner_hotkey")
                     continue
                 row.setdefault("question_id", question_id or path.parent.name)
-                normalized.append(normalize_score(row))
-            if not normalized:
-                continue
-            key = str(question_id or path.parent.name)
-            self.scores.setdefault(key, []).extend(normalized)
+                candidates.setdefault(str(question_id or path.parent.name), []).append(row)
         for question_id, records in self.records.items():
-            scored = [record for record in records if record.get("type") == "score"]
-            if scored:
-                self.scores[question_id] = [normalize_score(record) for record in scored]
+            for record in records:
+                if record.get("type") == "score":
+                    candidates.setdefault(question_id, []).append(record)
+        # One leaf score per (question, miner): superseded revisions are history,
+        # not extra forecasts (see select_scores).
+        for question_id, rows in candidates.items():
+            chosen = select_scores(rows)
+            if chosen:
+                self.scores[question_id] = [normalize_score(row) for row in chosen]
 
     def _load_submissions(self) -> None:
         """Mechanism-published submission artifacts, used when there are no commit records."""

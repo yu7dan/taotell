@@ -36,8 +36,11 @@ commit = sha256(canonical_json({
 }))
 ```
 
-`mechanism.store` writes sealed question/snapshot documents and delegates signed
-records to `subnet.store.RecordStore`. The hand-written journal hash chain was
+`mechanism.store` writes question files as plain schema-2 documents (the digest
+of a saved question is recorded beside it — in the operator log at creation and
+in the signed evidence join's `question_sha256` once it settles) and writes
+sealed snapshot/baseline documents; it delegates signed records to
+`subnet.store.RecordStore`. The hand-written journal hash chain was
 removed; `data/journal.jsonl` is now the contracted record journal, and
 `data/events.jsonl` is a non-evidence operator log.
 

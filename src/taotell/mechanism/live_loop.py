@@ -216,8 +216,13 @@ def run_live_loop(
         reveal_ends_at=reveal_ends_at,
         slug_suffix=slug,
     )
-    store.save_question(question)
-    store.journal_append("question_created", question["id"], {"status": "draft"}, at=format_utc(now_utc()))
+    sha = store.save_question(question)
+    store.journal_append(
+        "question_created",
+        question["id"],
+        {"status": "draft", "sha256": sha},
+        at=format_utc(now_utc()),
+    )
     _log(f"question {question['id']} closes at {question['closes_at']}, resolves at {question['resolves_at']}")
 
     seed = probability_seed or secrets.token_hex(8)

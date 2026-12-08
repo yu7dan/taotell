@@ -10,6 +10,7 @@ from helpers import (
     MINER_A,
     NONCE,
     OPEN_NOW,
+    OPERATOR,
     REASON_A,
     RESOLVE_NOW,
     SNAPSHOT_PATH,
@@ -304,3 +305,75 @@ def test_ss58_checksum_rejects_a_wrong_length_key():
         ss58_address(b"\x01" * 31)
     with pytest.raises(ValueError):
         ss58_address(b"\x01" * 32, prefix=128)
+
+
+def test_question_add_stores_a_document_the_validator_can_load(tmp_path, capsys):
+    """P1: `question add` used to write a sealed envelope nothing could load.
+
+    The validator, the exporter and `verify` all validate the question file
+    against the question schema, so the extra ``sha256`` key made the documented
+    authoring command unusable: ``QuestionSchemaError: unknown keys ['sha256']``,
+    the question never loaded, and every later ``verify --all`` failed on the
+    resolution that could never be written. The digest is evidence about the
+    document, so it is recorded beside it instead of inside it.
+    """
+    from taotell.mechanism.questions_v2 import check_question
+    from taotell.mechanism.store import Store
+    from taotell.mechanism.verify import verify_all
+    from taotell.subnet.runtime import RuntimeValidator, load_questions
+
+    data = tmp_path / "data"
+    question = chain_question()
+    question_file = tmp_path / "question.json"
+    question_file.write_text(json.dumps(question), encoding="utf-8")
+    code, out = run(
+        capsys,
+        ["--data", str(data), "question-add", "--file", str(question_file), "--now", OPEN_NOW],
+    )
+    assert code == 0 and out["ok"] is True
+
+    stored = json.loads((data / "questions" / f"{question['id']}.json").read_text(encoding="utf-8"))
+    assert "sha256" not in stored, "the file is the question, not a sealed envelope"
+    assert check_question(stored) == []
+
+    questions, errors = load_questions(data)
+    assert errors == []
+    assert [item["id"] for item in questions] == [question["id"]]
+
+    validator = RuntimeValidator(
+        data_dir=data,
+        network="test",
+        netuid=64,
+        wallet=object(),
+        operator=OPERATOR,
+        chain=object(),
+    )
+    assert question["id"] in validator.services
+    assert validator.question_errors == []
+
+    # The digest is not lost: it is printed and recorded beside the question.
+    events = [
+        json.loads(line) for line in (data / "events.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    created = [event for event in events if event["event"] == "question_created"]
+    assert created[-1]["data"]["sha256"] == out["sha256"]
+
+    # ... and verify stays green on the store the command produced.
+    report = verify_all(Store.open(data), now=OPEN_NOW)
+    assert report["ok"] is True
+    assert report["n_pending"] == 1
+    assert report["n_failed"] == 0
+
+
+def test_a_legacy_sealed_question_still_loads(tmp_path):
+    """Older stores seal the question file; the reader unwraps it."""
+    from taotell.mechanism.store import Store, write_sealed
+    from taotell.subnet.runtime import load_questions
+
+    data = tmp_path / "data"
+    question = chain_question()
+    write_sealed(Store.open(data).question_path(question["id"]), question)
+
+    questions, errors = load_questions(data)
+    assert errors == []
+    assert questions == [question]
