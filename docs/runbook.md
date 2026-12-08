@@ -104,7 +104,8 @@ miner-1/2/3, supervisor). On macOS each loop runs under `caffeinate -s` so the
 host does not sleep through a close; pass `--no-caffeinate` to disable.
 
 `WAVE_MINERS="wallet:hotkey:seed …"` replaces the default three miners. `start`
-writes the roster it used to `data/runtime/miners`, and `stop`/`status` read it
+writes the roster it used to `data/runtime/wave-miners` (the `runtime/miners/`
+directory next to it belongs to the miner loops), and `stop`/`status` read it
 when `WAVE_MINERS` is unset — and `stop` also reaps every component the pid
 directory records — so running `stop` in a shell without the variable still
 stops the whole wave instead of leaving the extra miners behind.

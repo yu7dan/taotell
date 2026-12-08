@@ -19,7 +19,8 @@
 # Miner roster: WAVE_MINERS is a space-separated list of wallet:hotkey:seed
 # entries that replaces the default three bootstrap miners, so a rehearsal can
 # run against fresh identities without editing this file. Unset, the roster is
-# the one the last `start` persisted under <data>/runtime/miners, and with no
+# the one the last `start` persisted under <data>/runtime/wave-miners (not
+# <data>/runtime/miners, which is the miners' own state directory), and with no
 # such file it is the historical three (taotell:miner:1 miner2:default:2
 # miner3:default:3) — so behaviour is unchanged on a data dir that was never
 # started with a custom roster. An explicit WAVE_MINERS always wins; start,
@@ -74,8 +75,25 @@ fi
 
 DEFAULT_MINERS="taotell:miner:1 miner2:default:2 miner3:default:3"
 # The roster the last start used, so stop and status address those components
-# even when WAVE_MINERS is not exported in their environment.
-ROSTER_FILE="$RUNTIME/miners"
+# even when WAVE_MINERS is not exported in their environment. It must not be a
+# name the runtime already owns: `<data>/runtime/miners/` is a directory of one
+# `<hotkey>.json` per miner (runtime.py `Miner.state_path`), so the roster lives
+# next to validator.json and pids/ as `<data>/runtime/wave-miners`.
+ROSTER_FILE="$RUNTIME/wave-miners"
+
+# One release wrote the roster to $RUNTIME/miners before it existed as a
+# directory here. A file at that path blocks the miner loop from creating its
+# state directory (*and* the roster would be lost), so move it out of the way —
+# but never touch that name when it is a directory (the runtime's own data).
+if [ -f "$RUNTIME/miners" ]; then
+  if [ -e "$ROSTER_FILE" ]; then
+    mv "$RUNTIME/miners" "$ROSTER_FILE.legacy"
+    echo "wave-run: moved the legacy roster file $RUNTIME/miners to $ROSTER_FILE.legacy" >&2
+  else
+    mv "$RUNTIME/miners" "$ROSTER_FILE"
+    echo "wave-run: moved the legacy roster file $RUNTIME/miners to $ROSTER_FILE" >&2
+  fi
+fi
 
 # One wallet:hotkey:seed per line, blank lines and # comments ignored so an
 # operator can annotate the file. Prints the specs on one line.
