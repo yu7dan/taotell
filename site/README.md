@@ -64,25 +64,27 @@ missing page metadata, a second `<h1>`, or milestone jargon in page copy.
 Two route groups, two shells. They keep their URLs; the group only decides
 which chrome a page gets.
 
-- `components/site-header.tsx` is the one header, and `app/(site)/layout.tsx`
-  and `app/(docs)/layout.tsx` both render it: 72px desktop / 60px mobile,
-  max-width 1200, logo + wordmark, Product (Board, Track record, Run a miner),
-  About (About, Evidence, Security and limits, FAQ), the Docs link, then GitHub.
-  Product and About open on hover, click or keyboard; Docs is a single link and
-  sits immediately before the GitHub icon. The active section is marked with a
-  2px underline; `/questions/*` counts as Product and `/glossary`, `/legal`,
-  `/how-it-works` map to their nearest group. A menu near the right edge flips
-  to open leftward, so a hidden menu can never widen the document.
+- `components/site-header.tsx` is the site header on every non-docs route
+  (`app/(site)/layout.tsx`): 72px desktop / 60px mobile, max-width 1200, logo +
+  wordmark, Product (Board, Track record, Run a miner), About (About, Evidence,
+  Security and limits, FAQ), the Docs link, then GitHub. Product and About open
+  on hover, click or keyboard; Docs is a single link and sits immediately before
+  the GitHub icon. The active section is marked with a 2px underline;
+  `/questions/*` counts as Product and `/glossary`, `/legal`, `/how-it-works`
+  map to their nearest group. A menu near the right edge flips to open
+  leftward, so a hidden menu can never widen the document.
   `components/site-footer.tsx` renders the same three groups as columns on every
   route (About also carries Glossary and Legal, which have no menu slot).
-- `app/(docs)/layout.tsx` — the same header and footer, plus
-  `components/docs-shell.tsx`: a 240px sidebar with the ten docs in Start /
-  Reference / Trust, a 720px content column with a breadcrumb, a "Docs menu"
-  toggle and previous/next, and a 200px table of contents generated from the
-  page's own h2/h3. At 1200px and up all three columns show; 768–1199 collapses
-  the sidebar behind the toggle and hides the TOC; below 768 the sidebar is a
-  full drawer and the TOC is a collapsible block. There is no separate docs
-  header. The docs pages keep their own `h1` and metadata.
+- `app/(docs)/layout.tsx` — `components/docs-shell.tsx`: its own 56px docs
+  header (logo + "TaoTell / Docs", a search field whose form submits to
+  `/docs?q=`, and "Back to site"), then a 240px sidebar with the ten docs in
+  Start / Reference / Trust, a 720px content column with a breadcrumb, a "Docs
+  menu" toggle and previous/next, and a 200px table of contents generated from
+  the page's own h2/h3. At 1200px and up all three columns show; 768–1199
+  collapses the sidebar behind the toggle and hides the TOC; below 768 the
+  sidebar is a drawer under the docs header and the TOC is a collapsible block.
+  The footer is the one site footer. The docs pages keep their own `h1` and
+  metadata.
 
 ## The home page
 

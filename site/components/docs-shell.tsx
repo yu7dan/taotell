@@ -119,6 +119,62 @@ export function DocsShell({
 
   return (
     <div className="docs-shell">
+      {/* The docs shell keeps its own 56px header: the same logo, type and
+          colour tokens as the site, but docs navigation (brand, search, Back
+          to site). The marketing routes keep the one site header. */}
+      <header className="docs-header">
+        <div className="docs-header__bar">
+          <Link href="/docs" className="docs-brand" aria-label="TaoTell Docs">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/assets/logo.svg" alt="" width={24} height={24} />
+            <span className="docs-brand__word">TaoTell</span>
+            <span className="docs-brand__sep" aria-hidden="true">
+              /
+            </span>
+            <span className="docs-brand__doc">Docs</span>
+          </Link>
+
+          {/* A real form: Enter submits to /docs?q=…, so the field behaves like
+              a search box even though this build has no index to query. */}
+          <form className="docs-header__search" action="/docs" role="search">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" strokeWidth="1.4" />
+              <path d="M10.4 10.4L14 14" stroke="currentColor" strokeWidth="1.4" />
+            </svg>
+            <input
+              type="search"
+              name="q"
+              placeholder="Search docs"
+              aria-label="Search documentation"
+              title="Search is a placeholder in this build: Enter opens /docs?q=… and the sidebar lists every page."
+            />
+            <button type="submit" className="sr-only">
+              Search docs
+            </button>
+          </form>
+
+          <div className="docs-header__actions">
+            <button
+              type="button"
+              className="docs-menu-toggle"
+              aria-expanded={navOpen}
+              aria-controls="docs-sidebar"
+              onClick={() => setNavOpen((open) => !open)}
+            >
+              <span aria-hidden="true" className="docs-menu-toggle__icon">
+                <i />
+                <i />
+                <i />
+              </span>
+              <span className="docs-menu-toggle__label">Docs menu</span>
+            </button>
+            <Link className="docs-back" href="/">
+              <span aria-hidden="true">←</span> Back to site
+            </Link>
+          </div>
+        </div>
+      </header>
+
       <div className="docs-scrim" data-open={navOpen ? "true" : undefined} onClick={() => setNavOpen(false)} aria-hidden="true" />
 
       <div className="docs-layout">
@@ -168,30 +224,6 @@ export function DocsShell({
         </aside>
 
         <div className="docs-content">
-          {/* The site header is the only header on every route, so the docs
-              sidebar's toggle lives here, where it belongs to this column. */}
-          <div className="docs-toolbar">
-            <button
-              type="button"
-              className="docs-menu-toggle"
-              aria-expanded={navOpen}
-              aria-controls="docs-sidebar"
-              onClick={() => setNavOpen((open) => !open)}
-            >
-              <span aria-hidden="true" className="docs-menu-toggle__icon">
-                <i />
-                <i />
-                <i />
-              </span>
-              <span className="docs-menu-toggle__label">Docs menu</span>
-            </button>
-            <p className="docs-toolbar__where">
-              <span className="mono">{group?.title ?? "Start"}</span>
-              <span aria-hidden="true"> · </span>
-              {current.label}
-            </p>
-          </div>
-
           <nav className="docs-crumbs" aria-label="Breadcrumb">
             <ol>
               <li>

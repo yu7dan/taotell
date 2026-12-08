@@ -1734,26 +1734,106 @@ kbd {
   background: var(--bg);
 }
 
-/* The docs column owns the sidebar toggle: the site header above it is the
-   same header every other route renders. */
-.docs-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-2) var(--sp-3);
-  margin-bottom: var(--sp-3);
-  padding-bottom: var(--sp-3);
-  border-bottom: 1px solid var(--line-soft);
+/* The docs shell's own 56px header: the same logo, type and colour tokens as
+   the site header, but docs navigation — brand, search, Back to site. */
+.docs-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
 }
 
-.docs-toolbar__where {
+.docs-header__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding-inline: var(--sp-4);
+  height: 56px;
+}
+
+.docs-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: var(--fs-2);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.docs-brand img {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+
+.docs-brand__sep {
+  color: var(--line);
+  font-weight: 400;
+}
+
+.docs-brand__doc {
+  color: var(--muted);
+  font-weight: 550;
+}
+
+/* The search is a real form: Enter goes to /docs?q=… (a labelled placeholder
+   until this build has an index). */
+.docs-header__search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--muted);
+  min-width: 0;
+}
+
+.docs-header__search input {
+  width: 160px;
+  max-width: 28vw;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
   font-size: var(--fs-1);
+  outline: none;
+}
+
+.docs-header__search input::placeholder {
   color: var(--muted);
 }
 
-.docs-toolbar__where .mono {
+.docs-header__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.docs-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   color: var(--ink-2);
+  text-decoration: none;
+  font-size: var(--fs-1);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.docs-back:hover {
+  color: var(--accent);
 }
 
 .docs-menu-toggle {
@@ -2066,21 +2146,18 @@ kbd {
     gap: var(--sp-6);
     padding-inline: var(--sp-5);
   }
-  .docs-toolbar {
-    display: none;
-  }
   .docs-side {
     position: sticky;
-    top: 16px;
-    max-height: calc(100vh - 32px);
+    top: 56px;
+    max-height: calc(100vh - 56px);
     overflow-y: auto;
     padding: 4px 12px 24px 0;
   }
   .docs-toc {
     display: block;
     position: sticky;
-    top: 16px;
-    max-height: calc(100vh - 32px);
+    top: 56px;
+    max-height: calc(100vh - 56px);
     overflow-y: auto;
     padding: 4px 0 24px 14px;
     border-left: 1px solid var(--line-soft);
@@ -2095,6 +2172,26 @@ kbd {
 @media (max-width: 767px) {
   .docs-toc-inline {
     display: block;
+  }
+  .docs-header__bar {
+    gap: 8px;
+  }
+  .docs-header__search {
+    order: 2;
+    margin-left: auto;
+    padding: 0 8px;
+  }
+  .docs-header__search input {
+    width: 84px;
+  }
+  .docs-brand__word,
+  .docs-brand__sep {
+    display: none;
+  }
+  .docs-header__actions {
+    order: 3;
+    margin-left: 0;
+    gap: 8px;
   }
   .docs-menu-toggle {
     display: inline-flex;
@@ -2111,10 +2208,10 @@ kbd {
   .docs-side {
     position: fixed;
     z-index: 70;
-    inset: 0;
+    inset: 56px 0 0;
     overflow-y: auto;
     display: none;
-    padding: var(--sp-6) var(--sp-5) var(--sp-8);
+    padding: var(--sp-4) var(--sp-5) var(--sp-8);
     border: 0;
     border-top: 1px solid var(--line);
     border-radius: 0;
@@ -2133,7 +2230,7 @@ kbd {
     display: block;
     position: fixed;
     z-index: 65;
-    inset: 0;
+    inset: 56px 0 0;
     background: rgb(15 23 32 / 38%);
   }
   .docs-layout {
