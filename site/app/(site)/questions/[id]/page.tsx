@@ -222,7 +222,7 @@ export default async function QuestionPage({ params }: { params: Promise<Params>
           <EmptyState title="Nothing scored yet">
             <p>
               Scores appear after the settlement finalizes and the operator runs{" "}
-              <code className="code--inline">taotell score</code>. The record is append-only, so a
+              <code className="code--inline">uv run taotell score</code>. The record is append-only, so a
               score never changes silently.
             </p>
           </EmptyState>

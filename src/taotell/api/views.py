@@ -59,6 +59,18 @@ STATUS_LABELS = {
     "awaiting": "Awaiting",
 }
 
+# Human words for the formula names in the registry, so the Rule line states the
+# predicate instead of only the formula. The raw name stays in parentheses and
+# an unknown name falls back to the formula sentence below.
+FORMULA_LABELS = {
+    "emission_sum_rao": "emission sum",
+    "emission_top1_share_bp": "top-1 emission share",
+    "incentive_top1_share_bp": "top-1 incentive share",
+    "validator_permit_true_count": "validator permit count",
+}
+
+OP_SYMBOLS = {">=": "≥", "<=": "≤", ">": ">", "<": "<"}
+
 
 def status_label(question: dict[str, Any]) -> str:
     """The lifecycle state as one word; the wave header carries the open time."""
@@ -181,6 +193,22 @@ def describe_rule(question: dict[str, Any]) -> str:
     if kind == "formula":
         name = rule.get("name")
         arguments = rule.get("args") or {}
+        label = FORMULA_LABELS.get(str(name))
+        if label is not None:
+            op = str(rule.get("op"))
+            threshold = format_value(rule.get("unit"), rule.get("threshold"))
+            symbol = OP_SYMBOLS.get(op, op)
+            equality = "counts as YES" if op in (">=", "<=") else "counts as NO"
+            subject = f"{label} ({name})"
+            if arguments:
+                rendered = ", ".join(
+                    f"{key} {value}" for key, value in sorted(arguments.items())
+                )
+                subject = f"{subject} with {rendered}"
+            return (
+                f"{subject} {symbol} {threshold} — a value exactly equal to the "
+                f"threshold {equality}."
+            )
         if arguments:
             rendered = ", ".join(
                 f"{key} {value}" for key, value in sorted(arguments.items())
