@@ -149,6 +149,52 @@ def test_wave_run_start_stop_is_idempotent_and_leaves_no_residue(tmp_path: Path)
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="wave-run is the macOS supervisor")
+def test_wave_run_stop_without_the_roster_variable_leaves_nothing_running(tmp_path: Path) -> None:
+    """`start` persists the roster it used, so a later bare `stop` cannot miss a miner.
+
+    WAVE_MINERS is read from the environment by each command. A four-miner start
+    followed by a `stop` without the variable used to leave the extra miners
+    running with their pid files still on disk — an orphan the next start would
+    not know about.
+    """
+    marker = "sleep 154"
+    four = "f1:default:1 f2:default:2 f3:default:3 f4:default:4"
+    base = {key: value for key, value in os.environ.items() if key != "WAVE_MINERS"}
+    try:
+        start = subprocess.run(
+            ["bash", str(WAVE_RUN), "start", "--data", str(tmp_path), "--no-caffeinate",
+             "--stub-command", marker],
+            capture_output=True, text=True, cwd=ROOT, timeout=60, check=False,
+            env={**base, "WAVE_MINERS": four},
+        )
+        assert start.returncode == 0, (start.stdout, start.stderr)
+        assert _wait_for(lambda: len(_processes(marker)) == 5), _processes(marker)
+        # the roster start used is on disk, one spec per line
+        assert (tmp_path / "runtime" / "miners").read_text(encoding="utf-8").split() == four.split()
+
+        # status and stop run without WAVE_MINERS: they follow the persisted roster
+        status = subprocess.run(
+            ["bash", str(WAVE_RUN), "status", "--data", str(tmp_path)],
+            capture_output=True, text=True, cwd=ROOT, timeout=60, check=False, env=base,
+        )
+        assert status.returncode == 0, (status.stdout, status.stderr)
+        for seed in (1, 2, 3, 4):
+            assert f"miner-{seed} running" in status.stdout, status.stdout
+
+        stop = subprocess.run(
+            ["bash", str(WAVE_RUN), "stop", "--data", str(tmp_path)],
+            capture_output=True, text=True, cwd=ROOT, timeout=120, check=False, env=base,
+        )
+        assert stop.returncode == 0, (stop.stdout, stop.stderr)
+        assert _wait_for(lambda: _processes(marker) == []), _processes(marker)
+        assert list((tmp_path / "runtime" / "pids").glob("*.pid")) == []
+    finally:
+        subprocess.run(["bash", str(WAVE_RUN), "stop", "--data", str(tmp_path)], cwd=ROOT,
+                       capture_output=True, check=False, env=base)
+        _kill_matching(marker)
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="wave-run is the macOS supervisor")
 def test_wave_run_stop_refuses_a_mismatched_pid(tmp_path: Path) -> None:
     """A stale pid file that now belongs to another process must not be killed."""
     stub = "sleep 137"
