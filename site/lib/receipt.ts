@@ -233,7 +233,7 @@ export function receiptText(receipt: Receipt): string {
 }
 
 export function submitCommand(fileName: string, storePath = "<path-to-store>"): string {
-  return `taotell miner submit --file ${fileName} --store ${storePath}`;
+  return `uv run taotell miner submit --file ${fileName} --store ${storePath}`;
 }
 
 /** 32 random bytes, lowercase hex: the contract's commit nonce. */

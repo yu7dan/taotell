@@ -859,7 +859,7 @@ export function MineConsole({
               </pre>
               <pre>
                 <code>{`# then, after closes_at, reveal with the commit receipt:
-taotell miner submit --file <reveal-receipt>.json --store <path-to-store>`}</code>
+uv run taotell miner submit --file <reveal-receipt>.json --store <path-to-store>`}</code>
               </pre>
             </div>
             <p className="small muted">

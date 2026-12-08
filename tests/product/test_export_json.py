@@ -254,6 +254,22 @@ def test_real_store_exports_every_question(tmp_path: Path) -> None:
     assert summary["question_files"] == len(dataset.questions)
     payload = read_export(out, "questions.json")
     assert {row["id"] for row in payload["questions"]} == set(dataset.questions)
+    # Display strings are prose, not exporter markup: every question page renders
+    # `rules[].value` verbatim, so a backtick, an empty formula call or a raw JSON
+    # anchor would reach the reader exactly as written.
+    for question_id in dataset.question_ids():
+        detail = read_export(out, f"questions/{question_id}.json")
+        assert [row["label"] for row in detail["rules"]] == [
+            "Source",
+            "Anchor",
+            "Rule",
+            "Window",
+        ]
+        for row in detail["rules"]:
+            value = row["value"]
+            assert "`" not in value, (question_id, row)
+            assert "();" not in value, (question_id, row)
+            assert not value.lstrip().startswith("{"), (question_id, row)
 
 
 def test_sample_settlement_reads_the_published_g1_store(tmp_path: Path) -> None:
