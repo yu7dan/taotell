@@ -1,22 +1,21 @@
-/** Which daily round the board shows inline.
+/** Which daily rounds the board renders inline and which go behind a summary.
  *
  * The exporter lists one board group per daily round, so by January the board
- * would carry thirty question tables before the tournament waves. The board
- * keeps one daily round in place and puts the rest behind a single collapsed
- * row, so these helpers decide which round is "current" and which rounds the
- * disclosure hides.
+ * would carry thirty question tables before the tournament waves. The rule is
+ * "inline = not yet settled, collapsed = settled history":
  *
- * A question is in flight while it is `open`, `locked` (closing), `resolving`
- * or `awaiting` its resolution. A `resolved` or `void` question is settled, and
- * a `scheduled` round is upcoming. The current round is therefore:
+ *   - every daily round with at least one unsettled question renders inline,
+ *     in date order, capped at the two earliest (a reader should see today's
+ *     and tomorrow's rounds without opening anything);
+ *   - unsettled rounds beyond that cap go behind one `Upcoming daily rounds`
+ *     disclosure;
+ *   - rounds whose questions are all settled go behind one
+ *     `Earlier daily rounds` disclosure.
  *
- *   1. the earliest daily round with a question in flight;
- *   2. otherwise the next upcoming daily round;
- *   3. otherwise the most recent daily round.
- *
- * A round with a settled question beside an open one is current, because the
- * in-flight question is what keeps it live. Tournament questions never take
- * part in this decision.
+ * `resolved` and `void` are settled; `scheduled`, `open`, `locked`,
+ * `resolving` and `awaiting` are not. A round with a settled question beside
+ * an unsettled one stays inline: the unsettled question still decides it.
+ * Tournament questions never take part in this decision.
  */
 
 export type DailyRound = {
@@ -26,8 +25,10 @@ export type DailyRound = {
   questions: { status: string }[];
 };
 
-const IN_FLIGHT = new Set(["open", "locked", "resolving", "awaiting"]);
-const UPCOMING = "scheduled";
+/** Inline is capped at today and tomorrow; everything else is a disclosure. */
+export const INLINE_DAILY_LIMIT = 2;
+
+const SETTLED = new Set(["resolved", "void"]);
 
 function openingInstant(round: DailyRound): string {
   return round.opens_at ?? "";
@@ -45,31 +46,22 @@ export function orderDailyRounds<T extends DailyRound>(rounds: T[]): T[] {
   });
 }
 
-export function pickCurrentDaily<T extends DailyRound>(rounds: T[]): T | null {
-  const ordered = orderDailyRounds(rounds);
-  if (ordered.length === 0) return null;
-
-  const inFlight = ordered.find((round) =>
-    round.questions.some((question) => IN_FLIGHT.has(question.status)),
-  );
-  if (inFlight) return inFlight;
-
-  const upcoming = ordered.find((round) =>
-    round.questions.some((question) => question.status === UPCOMING),
-  );
-  if (upcoming) return upcoming;
-
-  return ordered[ordered.length - 1];
+/** A round is settled history only when every question in it is settled. */
+export function isSettledDaily<T extends DailyRound>(round: T): boolean {
+  return round.questions.every((question) => SETTLED.has(question.status));
 }
 
-/** The inline round plus the rounds the collapsed row hides, in board order. */
+/** Inline rounds, settled history, and the unsettled overflow beyond the cap. */
 export function splitDailyRounds<T extends DailyRound>(rounds: T[]): {
-  current: T | null;
-  rest: T[];
+  inline: T[];
+  earlier: T[];
+  upcoming: T[];
 } {
-  const current = pickCurrentDaily(rounds);
+  const ordered = orderDailyRounds(rounds);
+  const unsettled = ordered.filter((round) => !isSettledDaily(round));
   return {
-    current,
-    rest: rounds.filter((round) => round !== current),
+    inline: unsettled.slice(0, INLINE_DAILY_LIMIT),
+    earlier: ordered.filter((round) => isSettledDaily(round)),
+    upcoming: unsettled.slice(INLINE_DAILY_LIMIT),
   };
 }
