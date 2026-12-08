@@ -15,6 +15,15 @@
 # Testing hook: --stub-command "sleep 100" (or WAVE_COMPONENT_STUB) replaces the
 # taotell argv for both components, so start/stop can be exercised without a
 # network. PIDs and logs live under <data>/runtime/{pids,logs}.
+#
+# Miner roster: WAVE_MINERS is a space-separated list of wallet:hotkey:seed
+# entries that replaces the default three bootstrap miners, so a rehearsal can
+# run against fresh identities without editing this file. Unset, the roster is
+# the historical one (taotell:miner:1 miner2:default:2 miner3:default:3) and
+# behaviour is unchanged. start, stop and status all follow the same roster.
+#
+#   WAVE_MINERS="fresh1:default:1 fresh2:default:2 fresh3:default:3" \
+#     scripts/wave-run.sh start --data data/local/fresh-dress --port 8095
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -63,6 +72,25 @@ MINERS=(
   "miner2:default:2"
   "miner3:default:3"
 )
+if [ -n "${WAVE_MINERS:-}" ]; then
+  # shellcheck disable=SC2206 # the split on spaces is the point: one entry per miner
+  MINERS=($WAVE_MINERS)
+fi
+
+# Component names follow the seed, exactly as start has always named them
+# (miner-<seed>), so stop/status address the roster that was actually started.
+MINER_NAMES=()
+for spec in "${MINERS[@]}"; do
+  IFS=':' read -r _wallet _hotkey _seed _rest <<<"$spec"
+  if [ -z "$_wallet" ] || [ -z "$_hotkey" ] || [ -z "$_seed" ] || [ -n "${_rest:-}" ]; then
+    echo "WAVE_MINERS entry '$spec' is not wallet:hotkey:seed" >&2
+    exit 2
+  fi
+  case "$_seed" in
+    ''|*[!0-9]*) echo "WAVE_MINERS entry '$spec': seed must be a number" >&2; exit 2 ;;
+  esac
+  MINER_NAMES+=("miner-$_seed")
+done
 
 now_iso() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
@@ -179,6 +207,22 @@ command_of_pid() {
   ps -ww -p "$1" -o command= 2>/dev/null
 }
 
+# Does the command line ps printed belong to the component we recorded? The
+# direct comparison is exact and is what ASCII paths always use. macOS ps
+# rewrites bytes outside printable ASCII as M-xx / M^X escapes whenever its
+# stdout is not a tty (cron, launchd, a script piping its output), so a --data
+# path under a non-ASCII directory never matched and every component was
+# reported as failed to start. The fallback collapses each escaped byte on the
+# ps side and each non-ASCII byte on the marker side to one placeholder, which
+# keeps the comparison meaningful without weakening it for ASCII paths.
+marker_matches() {
+  local cmd="$1" marker="$2" escaped normalised
+  [[ "$cmd" == *"$marker"* ]] && return 0
+  escaped="$(printf '%s' "$cmd" | LC_ALL=C sed -e 's/M\^./#/g' -e 's/M-./#/g')"
+  normalised="$(printf '%s' "$marker" | LC_ALL=C sed -e 's/[^ -~]/#/g')"
+  [ -n "$normalised" ] && [[ "$escaped" == *"$normalised"* ]]
+}
+
 write_pid_file() {
   local pid_file="$1" pid="$2" marker="$3"
   printf '%s|%s|%s\n' "$pid" "$(lstart_of_pid "$pid")" "$marker" >"$pid_file"
@@ -199,7 +243,7 @@ pid_identity() {
   current_cmd="$(command_of_pid "$pid")"
   if [ -z "$stored_lstart" ] || [ -z "$stored_marker" ] \
     || [ "$current_lstart" != "$stored_lstart" ] \
-    || [[ "$current_cmd" != *"$stored_marker"* ]]; then
+    || ! marker_matches "$current_cmd" "$stored_marker"; then
     return 2
   fi
   return 0
@@ -291,7 +335,13 @@ start_component() {
   if [ $? -ne 0 ]; then
     echo "$name failed to start (see $log_file)" >&2
     tail -n 3 "$log_file" 2>/dev/null | sed 's/^/  /' >&2 || true
-    rm -f "$pid_file" "$caff_file"
+    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+      # It is running but its identity could not be verified: keep the pid file
+      # so a stop can still reap the whole group instead of leaking it.
+      echo "$name pid $pid is alive but unverified; kept $pid_file for stop" >&2
+    else
+      rm -f "$pid_file" "$caff_file"
+    fi
     return 1
   fi
   if [ "$CAFFEINATE" = "1" ] && command -v caffeinate >/dev/null 2>&1; then
@@ -387,7 +437,7 @@ case "$ACTION" in
   start)
     mkdir -p "$LOGS" "$PIDS" "$RUNTIME"
     acquire_lock || exit 1
-    echo "[$(now_iso)] wave start: data=$DATA port=$PORT netuid=$NETUID dispute=${DISPUTE_SECONDS}s stub=${STUB:-none}" >>"$LOGS/supervisor.log"
+    echo "[$(now_iso)] wave start: data=$DATA port=$PORT netuid=$NETUID dispute=${DISPUTE_SECONDS}s stub=${STUB:-none} miners=${MINERS[*]}" >>"$LOGS/supervisor.log"
     if [ -z "$STUB" ] && ! ls "$DATA/questions"/*.json >/dev/null 2>&1; then
       echo "warning: no questions in $DATA/questions yet; the loops will idle until questions appear" >&2
     fi
@@ -408,7 +458,7 @@ case "$ACTION" in
     mkdir -p "$RUNTIME"
     acquire_lock || exit 1
     rc=0
-    names=(validator miner-1 miner-2 miner-3)
+    names=(validator "${MINER_NAMES[@]}")
     # identity first: never signal a pid that is not the recorded process
     for name in "${names[@]}"; do
       pid_identity "$PIDS/$name.pid"
@@ -444,7 +494,7 @@ case "$ACTION" in
     ;;
   status)
     status_component validator
-    for seed in 1 2 3; do status_component "miner-$seed"; done
+    for name in "${MINER_NAMES[@]}"; do status_component "$name"; done
     echo "heartbeat: $RUNTIME/validator.json"
     echo "weights:   $RUNTIME/weights.json"
     ;;
