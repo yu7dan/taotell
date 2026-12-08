@@ -2,10 +2,10 @@
  * The navigation model is the site's link contract.
  *
  * Every header and footer link renders from `lib/routes.ts`, so the shape
- * checked here is the shape the built pages get: three groups in one order,
- * Docs immediately before GitHub, Evidence and Security inside About (not as a
- * fourth top-level group), no separate Miners item, and one leaderboard tab as
- * the only home for miners. A regression here is a broken nav on 43 pages, so
+ * checked here is the shape the built pages get: four balanced footer columns,
+ * Docs immediately before GitHub in the header, Evidence and Security inside
+ * About (not as a fourth top-level group), no separate Miners item, and one
+ * leaderboard tab as the only home for miners. A regression here is a broken nav on 43 pages, so
  * it is asserted rather than described.
  *
  * Run: npm test  (or: node --test tests/nav.test.ts)
@@ -58,15 +58,21 @@ test("Evidence and Security are not a top-level group and mark About active", ()
   assert.equal(sectionFor("/docs/cli"), "Docs");
 });
 
-test("the footer mirrors the three header groups", () => {
+test("the footer is four balanced columns, not a copy of the header", () => {
   assert.deepEqual(
     FOOTER_GROUPS.map((group) => group.title),
-    ["Product", "About", "Docs"],
+    ["Product", "Docs", "Trust", "About"],
+  );
+  assert.deepEqual(
+    FOOTER_GROUPS.map((group) => group.items.length),
+    [3, 5, 3, 3],
   );
   const hrefs = FOOTER_GROUPS.flatMap((group) => group.items.map((item) => item.href));
-  for (const route of ["/board", "/track-record", "/mine", "/about", "/evidence", "/security", "/faq", "/glossary", "/legal", "/docs"]) {
+  for (const route of ["/board", "/track-record", "/mine", "/about", "/evidence", "/security", "/faq", "/glossary", "/legal", "/docs", "/docs/quickstart", "/docs/cli", "/docs/api", "/docs/verify"]) {
     assert.ok(hrefs.includes(route), `footer is missing ${route}`);
   }
+  // Every link belongs to exactly one column, so no page is linked twice.
+  assert.equal(new Set(hrefs).size, hrefs.length);
   // Miners is a tab, so no link may carry the old anchor.
   assert.ok(!hrefs.some((href) => href.includes("#miners")));
 });

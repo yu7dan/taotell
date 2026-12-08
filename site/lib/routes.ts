@@ -151,26 +151,18 @@ export function sectionFor(pathname: string): string | null {
 
 export type FooterGroup = { title: string; items: RouteItem[] };
 
-/** The footer shows the same three groups as the header, with the documentation
- * column carrying the most-used pages instead of the single Docs link. About
- * keeps its four header items and then the two pages that belong to it without
- * a menu slot (Glossary, Legal), so no page becomes footer-orphaned. */
+/** The footer's four columns. It is its own list — not derived from the header
+ * groups — so each column is self-consistent and roughly balanced (3 / 5 / 3 / 3
+ * items): Product is the read-and-run surface, Docs the four reference pages,
+ * Trust the guarantees, About the explanatory pages. Every page keeps exactly
+ * one home here, and `live()` gates on the same milestones as the header. */
 export const FOOTER_GROUPS: FooterGroup[] = [
   {
     title: "Product",
-    items: (
-      HEADER_GROUPS.find((group) => group.title === "Product")?.items ?? []
-    ).map((item) => ({ ...item, label: item.label === "Board" ? "Question board" : item.label })),
-  },
-  {
-    title: "About",
     items: [
-      { href: "/about", label: "Why TaoTell", milestone: 2 },
-      { href: "/evidence", label: "Evidence", milestone: 2 },
-      { href: "/security", label: "Security and limits", milestone: 2 },
-      { href: "/faq", label: "FAQ", milestone: 2 },
-      { href: "/glossary", label: "Glossary", milestone: 2 },
-      { href: "/legal", label: "Legal and licence", milestone: 2 },
+      { href: "/board", label: "Question board", milestone: 1 },
+      { href: "/track-record", label: "Track record", milestone: 1 },
+      { href: "/mine", label: "Run a miner", milestone: 1 },
     ],
   },
   {
@@ -181,6 +173,22 @@ export const FOOTER_GROUPS: FooterGroup[] = [
       { href: "/docs/cli", label: "CLI reference", milestone: 2 },
       { href: "/docs/api", label: "JSON API", milestone: 2 },
       { href: "/docs/verify", label: "Verify a score", milestone: 2 },
+    ],
+  },
+  {
+    title: "Trust",
+    items: [
+      { href: "/evidence", label: "Evidence", milestone: 2 },
+      { href: "/security", label: "Security and limits", milestone: 2 },
+      { href: "/legal", label: "Legal and licence", milestone: 2 },
+    ],
+  },
+  {
+    title: "About",
+    items: [
+      { href: "/about", label: "Why TaoTell", milestone: 2 },
+      { href: "/faq", label: "FAQ", milestone: 2 },
+      { href: "/glossary", label: "Glossary", milestone: 2 },
     ],
   },
 ];
