@@ -447,12 +447,12 @@ def question_view(dataset: Dataset, question_id: str) -> dict[str, Any] | None:
             ),
             "commit": (
                 f"uv run taotell miner commit --question {question_id} "
-                '--wallet-name <wallet-name> --hotkey miner --probability-bp 7200 '
+                '--wallet-name <wallet-name> --hotkey <hotkey> --probability-bp 7200 '
                 '--reason "<one sentence>"'
             ),
             "reveal": (
                 f"uv run taotell miner reveal --question {question_id} "
-                "--wallet-name <wallet-name> --hotkey miner --submission-id <printed-id> "
+                "--wallet-name <wallet-name> --hotkey <hotkey> --submission-id <printed-id> "
                 '--probability-bp 7200 --reason "<one sentence>" --nonce <printed-nonce>'
             ),
             "status": "uv run taotell miner status --hotkey <hotkey>",
