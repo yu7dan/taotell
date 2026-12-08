@@ -52,7 +52,7 @@ def by_id(question_id: str) -> dict:
     raise KeyError(question_id)
 
 
-def test_twenty_questions_load_and_validate():
+def test_twenty_four_questions_load_and_validate():
     expected_ids = {
         "sn42-uids-450-20261224",
         "sn58-uids-600-20261224",
@@ -74,6 +74,10 @@ def test_twenty_questions_load_and_validate():
         "sn18-top1-incentive-5500-20261231",
         "taousdt-close-160-20270101",
         "btcusdt-close-48000-20270101",
+        "sn674-uids-8-20261209",
+        "sn674-emission-300-20261209",
+        "sn674-validators-2-20261210",
+        "sn674-top1-emission-4500-20261210",
     }
     assert {question["id"] for question in QUESTIONS} == expected_ids
     for path in sorted(QUESTIONS_DIR.glob("*.json")):
@@ -83,8 +87,29 @@ def test_twenty_questions_load_and_validate():
         assert path.stem in expected_ids, path.name
     assert all(question["schema"] == 2 for question in QUESTIONS)
     assert all(question["status"] == "draft" for question in QUESTIONS)
-    # The official registry is exactly twenty files; live/demo runs live in data/demo.
-    assert len(list(QUESTIONS_DIR.glob("*.json"))) == 20
+    # The official registry is 24 files: twenty tournament questions in two
+    # waves plus the four-question daily round; live/demo runs live in data/demo.
+    assert len(list(QUESTIONS_DIR.glob("*.json"))) == 24
+    daily = [question for question in QUESTIONS if question.get("series") == "daily"]
+    tournament = [question for question in QUESTIONS if question.get("series") != "daily"]
+    assert len(daily) == 4 and len(tournament) == 20
+    # Omitting the field means tournament: the twenty files written before it
+    # existed are untouched and still load as tournament questions.
+    for path in sorted(QUESTIONS_DIR.glob("*.json")):
+        raw = __import__("json").loads(path.read_text(encoding="utf-8"))
+        if "sha256" in raw or raw.get("series") == "daily":
+            continue
+        assert "series" not in raw, path.name
+
+
+def test_series_accepts_only_tournament_and_daily():
+    base = copy.deepcopy(by_id("sn42-uids-450-20261224"))
+    base.pop("series", None)
+    assert check_question(base) == []
+    assert check_question({**base, "series": "tournament"}) == []
+    assert check_question({**base, "series": "daily"}) == []
+    errors = check_question({**base, "series": "weekly"})
+    assert any(error.startswith("question.series") for error in errors), errors
 
 
 def test_no_floats_in_questions_or_baseline():

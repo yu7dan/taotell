@@ -2,7 +2,7 @@
 
 The Python side no longer owns the published page. It owns the numbers:
 
-    build/questions.json        every board row, grouped into waves
+    build/questions.json        every board row, grouped into rounds (waves and daily dates)
     build/questions/<id>.json   one question: rules, window, forecasts, settlement
     build/scores.json           track record, calibration and leaderboard
     build/status.json           live state, network facts, evidence strip

@@ -273,8 +273,14 @@ def test_cli_validates_and_settles_the_v2_question_registry(capsys):
         ],
     )
     assert code == 0 and out["ok"] is True
-    assert out["count"] == 20 and len(out["settlements"]) == 20
+    assert out["count"] == 24 and len(out["settlements"]) == 20
     assert not any(out["baseline_checks"].values())
+    assert set(out["baseline_skipped"]) == {
+        "sn674-uids-8-20261209",
+        "sn674-emission-300-20261209",
+        "sn674-validators-2-20261210",
+        "sn674-top1-emission-4500-20261210",
+    }
     by_id = {item["question_id"]: item for item in out["settlements"]}
     assert by_id["sn42-uids-450-20261224"]["outcome"] == 0
     assert by_id["sn58-uids-600-20261224"]["outcome"] == 0

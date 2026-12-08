@@ -314,9 +314,27 @@ def cmd_questions_v2(store: Store, args: argparse.Namespace) -> int:
     if args.baseline:
         sealed = read_json(args.baseline)
         state = unseal(sealed)
-        checks = {question["id"]: check_against_baseline(question, state) for question in questions}
+        # A baseline is pinned on one chain. Questions from another series may
+        # read another chain (the daily round reads testnet 674), so they are
+        # named as skipped instead of being "settled" against a block that
+        # never held their netuid.
+        baseline_chain = sealed.get("chain_id") or state.get("chain_id")
+        checks: dict[str, list[str]] = {}
+        settlements: list[dict[str, Any]] = []
+        skipped: dict[str, str] = {}
+        for question in questions:
+            source = question.get("resolution_source") or {}
+            question_chain = question.get("chain_id") or source.get("chain_id")
+            if baseline_chain and question_chain and question_chain != baseline_chain:
+                skipped[question["id"]] = (
+                    f"question chain {question_chain} has no baseline at {args.baseline}"
+                )
+                continue
+            checks[question["id"]] = check_against_baseline(question, state)
+            settlements.append(settle(question, state))
         result["baseline_checks"] = checks
-        result["settlements"] = [settle(question, state) for question in questions]
+        result["settlements"] = settlements
+        result["baseline_skipped"] = skipped
         result["ok"] = not any(checks.values())
     _print(result)
     return 0 if result["ok"] else 1

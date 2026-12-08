@@ -41,8 +41,9 @@ into the subnet; the miner entry point is the CLI.
 | Fact | Detail |
 | --- | --- |
 | **Network** | Testnet **NetUID 674** is registered. The validator is UID 0 and three clearly labelled bootstrap miners are UID 1-3. |
-| **Questions** | Twenty official schema-2 questions live in `data/questions`, in two waves. |
+| **Questions** | Twenty tournament schema-2 questions live in `data/questions`, in two waves, plus a four-question daily round that settles the same day. |
 | **Waves** | Wave 1 opens 2026-12-17T00:00Z; wave 2 opens 2026-12-24T00:00Z. |
+| **Daily round** | Four questions open 2026-12-09T00:05Z and 2026-12-10T00:05Z on testnet netuid 674; each closes at 12:00Z, reveals until 13:00Z and resolves at 15:00Z the same day. |
 | **Evidence** | [G1](docs/evidence/g1.md): registration, on-chain weights, one settled question. [G2](docs/evidence/g2.md): six-question runtime run, 18 scores, 6 evidence joins, weights revealed. |
 | **Live** | <https://taotell-site.vercel.app> — static, read-only, no CDN, font or environment secret. |
 | **License** | Apache License 2.0, Python 3.11-3.12. |
@@ -52,8 +53,8 @@ into the subnet; the miner entry point is the CLI.
 TaoTell is built from scratch during the **2026 Bittensor Global Hackathon**
 (first commit 2026-12-06): no pre-existing code for this project, no prior
 awards, and no fork of another subnet. The subnet runs on testnet **NetUID 674**
-with twenty official questions, and the evidence is reproducible from this
-repository: G1 (registration, on-chain weights, one settled question) in
+with twenty tournament questions, a four-question daily round that settles the
+same day, and the evidence is reproducible from this repository: G1 (registration, on-chain weights, one settled question) in
 [`docs/evidence/g1.md`](docs/evidence/g1.md) and G2 (six-question runtime run,
 18 scores, 6 evidence joins, weights revealed) in
 [`docs/evidence/g2.md`](docs/evidence/g2.md).
@@ -79,7 +80,8 @@ way through — corrections append.
 - The mechanism itself is in [`docs/mechanism.md`](docs/mechanism.md) and
   `src/taotell/subnet/`.
 
-1. **Questions.** Twenty sealed schema-2 questions in `data/questions`, each
+1. **Questions.** Twenty tournament schema-2 questions in `data/questions`, in
+   two waves, plus a four-question daily round that settles the same day; each
    with a source, a threshold, a window and a resolution rule.
 2. **Miners.** Commit `sha256(canonical_json(...))` before `closes_at`, then
    reveal the probability and nonce before `reveal_ends_at`.
@@ -116,7 +118,7 @@ and `/health` return the contract envelopes. The same read-only API is frozen
 for the static site as `site/out/api/health.json`, with the same envelope as
 `taotell serve /health`.
 
-<p align="center"><img src="docs/assets/board-questions.png" alt="The question board page: 20 questions in two waves, pre-open, no forecasts and no settlements yet"></p>
+<p align="center"><img src="docs/assets/board-questions.png" alt="The question board page: twenty tournament questions in two waves plus a four-question daily round, pre-open, no forecasts and no settlements yet"></p>
 <p align="center"><sub>The question board on the production build — every question frozen with its rules, close time and consensus.</sub></p>
 
 Export the JSON the site is built from, then build the site:

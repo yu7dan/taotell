@@ -64,6 +64,7 @@ export default async function QuestionPage({ params }: { params: Promise<Params>
         <div className="cluster">
           <Pill tone={statusTone(detail.status)}>{detail.status_label}</Pill>
           <Pill tone="quiet">{detail.category_label}</Pill>
+          {detail.series === "daily" ? <Pill tone="quiet">Daily round</Pill> : null}
           <Pill tone="quiet">
             Settles <Day value={detail.settlement_date} />
           </Pill>

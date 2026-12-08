@@ -111,12 +111,12 @@ export default function MinerDocsPage() {
           <h2 id="windows">The windows, in UTC</h2>
           <span className="section__note">
             A round is the set of questions that share one <span className="mono">closes_at</span>.
-            These are the windows of the twenty official questions.
+            These are the windows of the tournament waves and the daily round.
           </span>
         </div>
         <Table
           caption="Times from docs/questions-v2.md §2. Each question file carries its own copy of these values."
-          head={["Wave", "Opens", "Commit closes", "Reveal ends", "Chain anchor", "Price anchor"]}
+          head={["Round", "Opens", "Commit closes", "Reveal ends", "Chain anchor", "Price anchor"]}
           rows={[
             {
               key: "wave-1",
@@ -138,6 +138,17 @@ export default function MinerDocsPage() {
                 <Time key="r" value="2026-12-30T18:00:00Z" />,
                 <Time key="a" value="2026-12-31T00:00:00Z" />,
                 <Time key="p" value="2027-01-01T00:05:00Z" />,
+              ],
+            },
+            {
+              key: "daily",
+              cells: [
+                "Daily · each day",
+                <Time key="o" value="2026-12-09T00:05:00Z" />,
+                <Time key="c" value="2026-12-09T12:00:00Z" />,
+                <Time key="r" value="2026-12-09T13:00:00Z" />,
+                <Time key="a" value="2026-12-09T15:00:00Z" />,
+                "—",
               ],
             },
           ]}

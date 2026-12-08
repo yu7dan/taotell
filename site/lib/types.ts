@@ -16,6 +16,10 @@ export type ChainRef = {
   role?: string;
 };
 
+/** The public series a question belongs to. A file without the field is a
+ * tournament question, so every pre-existing question keeps its series. */
+export type Series = "tournament" | "daily";
+
 export type QuestionNetwork = {
   kind: "chain" | "exchange" | "unknown";
   chain_id: string | null;
@@ -34,6 +38,7 @@ export type QuestionRow = {
   category: string;
   category_label: string;
   category_slug: string;
+  series: Series;
   closes_at: string | null;
   closes_at_short: string | null;
   opens_at: string | null;
@@ -49,6 +54,8 @@ export type QuestionRow = {
 };
 
 export type Wave = {
+  /** `tournament` groups are waves; `daily` groups are one opening date. */
+  kind: Series;
   label: string;
   opens_at: string | null;
   questions: number;
@@ -58,6 +65,7 @@ export type Wave = {
 
 export type NextEvent = {
   kind: "upcoming" | "open" | "settled";
+  kind_label: Series | null;
   label: string | null;
   opens_at: string | null;
   settles: string | null;
@@ -263,6 +271,8 @@ export type QuestionDetail = {
     closes_at: string;
     reveal_ends_at: string;
     resolves_at: string;
+    /** A file without `series` is a tournament question. */
+    series: Series;
     chain_id?: string;
     resolution_source: Record<string, unknown>;
     resolution_anchor: Record<string, unknown>;
@@ -272,6 +282,7 @@ export type QuestionDetail = {
   };
   status: string;
   status_label: string;
+  series: Series;
   raw_status: string;
   category_label: string;
   category_slug: string;

@@ -24,6 +24,10 @@ const FIELDS = [
   ["resolution_anchor", "The exact block or candle that is read, chosen deterministically."],
   ["resolution_rule", "The comparison: threshold or a named formula, with its unit and op."],
   ["void_conditions", "Structured predicates, not prose. Missing data becomes VOID, never a guess."],
+  [
+    "series",
+    'Optional: "tournament" (the default when omitted) or "daily". It only chooses the board group and label — Wave N or Daily · 9 Dec 2026 — never the source, anchor, rule or window.',
+  ],
   ["status", "The only field that may change after the question opens."],
 ];
 
@@ -122,7 +126,7 @@ export default function QuestionsDocsPage() {
               A formula name must exist in the validator registry{" "}
               <span className="mono">FORMULAS</span> in{" "}
               <span className="mono">src/taotell/mechanism/questions_v2.py</span>, and the formula
-              fixes the storage item and the unit. The four names used by the twenty questions are
+              fixes the storage item and the unit. The four names used by the questions are
               there; <span className="mono">docs/mechanism.md</span> describes the mechanism and
               points at the same code.
             </p>
@@ -171,7 +175,7 @@ export default function QuestionsDocsPage() {
               <span className="mono">{`{chain_id, pallet, item, netuid}`}</span>. The item must be a
               real Subtensor storage function: <span className="mono">SubnetworkN</span>,{" "}
               <span className="mono">ValidatorPermit</span>, <span className="mono">Emission</span>{" "}
-              or <span className="mono">Incentive</span> in these twenty questions.
+              or <span className="mono">Incentive</span> in these questions.
             </p>
             <p>
               The chain questions read <strong>mainnet finney</strong> at the baseline and at
@@ -270,14 +274,15 @@ export default function QuestionsDocsPage() {
 
       <section className="section" aria-labelledby="registry">
         <div className="section__head">
-          <h2 id="registry">The twenty official questions</h2>
+          <h2 id="registry">The official questions</h2>
           <span className="section__note">
-            Exactly twenty schema-2 files in <span className="mono">data/questions/</span>: ten per
-            wave, sixteen chain and four price.
+            Twenty-four schema-2 files in <span className="mono">data/questions/</span>: twenty
+            tournament questions in two waves (sixteen chain, four price) plus four daily questions
+            that read testnet netuid 674.
           </span>
         </div>
         <div className="grid grid-2">
-          <Card title="Baseline" meta="one pinned block for all twenty">
+          <Card title="Baseline" meta="one pinned block for the twenty tournament questions">
             <dl className="facts">
               <dt>Block</dt>
               <dd>9659014 on mainnet finney</dd>
@@ -305,10 +310,12 @@ export default function QuestionsDocsPage() {
               ]}
             />
             <p className="small muted">
-              All twenty validate. The sixteen chain questions settle against the pinned baseline;
-              the four price questions return{" "}
-              <span className="mono">VOID exchange_candle_missing</span>, because their settlement
-              candles do not exist yet. That is the honest baseline read, not a failure.
+              All twenty-four validate. The twenty tournament questions settle or VOID against the
+              pinned mainnet baseline: the sixteen chain questions read block 9659014, and the four
+              price questions return <span className="mono">VOID exchange_candle_missing</span>{" "}
+              because their settlement candles do not exist yet. The four daily questions are listed
+              as <span className="mono">baseline_skipped</span>, because that block has no netuid
+              674. That is the honest baseline read, not a failure.
             </p>
           </Card>
         </div>

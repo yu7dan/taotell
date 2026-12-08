@@ -202,7 +202,7 @@ export default function DocsOverviewPage() {
               <dt>Question data chain</dt>
               <dd>{status.chains.data.label}</dd>
               <dt>Questions</dt>
-              <dd>{count(status.counts.questions)} official questions in two waves</dd>
+              <dd>{count(status.counts.questions)} official questions: two tournament waves plus a daily round</dd>
               <dt>Settled</dt>
               <dd>{count(status.counts.settled)} official settlements at this build</dd>
             </dl>

@@ -121,7 +121,7 @@ export default function VerifyDocsPage() {
             },
           ]}
         />
-        <Card title="A real pre-open output" meta="2026-12-07, 20 questions, 0 settled">
+        <Card title="A real pre-open output" meta="2026-12-08, 24 questions, 0 settled">
           <p>
             The command exits 0 and prints this shape (the long arrays are abbreviated). This is the
             actual verifier output for the shipped registry before the first resolution, not a
@@ -130,7 +130,7 @@ export default function VerifyDocsPage() {
           <Code
             label="uv run taotell verify --all --data data"
             blocks={[
-              '{\n  "checked_at": "2026-12-07T16:00:00Z",\n  "n_failed": 0,\n  "n_pending": 20,\n  "n_questions": 20,\n  "ok": true,\n  "pending": ["btcusdt-close-45000-20261225", "… 19 more"],\n  "reports": ["… one report per question"]\n}',
+              '{\n  "checked_at": "2026-12-08T00:00:00Z",\n  "n_failed": 0,\n  "n_pending": 24,\n  "n_questions": 24,\n  "ok": true,\n  "pending": ["btcusdt-close-45000-20261225", "… 23 more"],\n  "reports": ["… one report per question"]\n}',
             ]}
           />
           <p className="small muted">

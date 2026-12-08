@@ -155,6 +155,9 @@ def normalize_question(raw: dict[str, Any]) -> dict[str, Any]:
         "id": raw["id"],
         "title": str(raw.get("title", "")),
         "category": str(raw.get("category", "")),
+        # A file without a series is a tournament question: the field is additive,
+        # so every question published before it existed keeps its meaning.
+        "series": str(raw.get("series") or "tournament"),
         "chain_id": raw.get("chain_id"),
         "raw_status": str(raw.get("status", "draft")),
         "display_status": "awaiting",
