@@ -1,16 +1,11 @@
 import { DocsShell } from "@/components/docs-shell";
 import { SiteFooter } from "@/components/site-footer";
-import { SiteHeader } from "@/components/site-header";
 
-/** The docs shell renders the one site header and the one site footer, like
- * every other route; inside them, the 240px sidebar, the 720px content column
- * and the 200px table of contents are generated from the page's own h2/h3
- * headings. The docs pages keep their own h1 and metadata. */
+/** The docs shell: its own 56px docs header (logo, "Docs", search, Back to
+ * site), a 240px sidebar with the ten docs in Start / Reference / Trust, a
+ * 720px content column with a breadcrumb and previous/next, and a 200px table
+ * of contents generated from the page's own h2/h3 headings. The marketing
+ * routes keep the one site header; the footer is shared by every route. */
 export default function DocsLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <>
-      <SiteHeader />
-      <DocsShell footer={<SiteFooter />}>{children}</DocsShell>
-    </>
-  );
+  return <DocsShell footer={<SiteFooter />}>{children}</DocsShell>;
 }

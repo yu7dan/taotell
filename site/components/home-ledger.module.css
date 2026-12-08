@@ -716,12 +716,16 @@
   font-size: clamp(15px, 2.05vw, 20px);
   font-style: italic;
   font-weight: 400;
-  line-height: 1.45;
+  /* room for the descenders: the strike sits on the x-height, and the extra
+     line-height plus the bottom padding keep g/y clear of the rule and of the
+     next line — no glyph is clipped or flattened by the strike */
+  line-height: 1.75;
   letter-spacing: -0.01em;
   color: var(--l-ink-80);
   transform: rotate(-0.7deg);
   transform-origin: left center;
   margin: 2px 0 0 -2px;
+  padding: 0.02em 0 0.16em;
 }
 .cl {
   position: relative;
@@ -739,7 +743,9 @@
   position: absolute;
   left: -3px;
   right: -3px;
-  top: 53%;
+  /* mid x-height of the 1.75 line box: 6.5px of paper above the baseline, so
+     the descenders stay whole below the rule instead of being sliced by it */
+  top: 50%;
   height: 2px;
   background: var(--l-ink);
   transform: scaleX(0);
@@ -944,6 +950,9 @@
   position: absolute;
   right: -12px;
   bottom: -14px;
+  box-shadow:
+    0 2px 0 rgb(17 17 17 / 8%),
+    0 6px 16px rgb(17 17 17 / 10%);
   font-family: var(--l-mono);
   font-size: 11.5px;
   font-weight: 700;
@@ -1090,9 +1099,11 @@
   padding-top: 9px;
   opacity: 0;
 }
+/* The reveal card's stamp lands fully inside the paper: the tilt is kept, the
+   whole stamp sits in the corner with a shadow, and nothing hangs in the air. */
 .stampRevealed {
-  right: -10px;
-  bottom: -14px;
+  right: 16px;
+  bottom: 20px;
 }
 .stampReady {
   right: -8px;
@@ -1575,12 +1586,7 @@
   }
   .stamp {
     font-size: 10px;
-    right: -6px;
-    bottom: -12px;
     letter-spacing: 0.2em;
-  }
-  .stampRevealed {
-    right: -6px;
   }
 
   .scoreCaption {
