@@ -4,7 +4,14 @@ from __future__ import annotations
 
 from taotell.api import Dataset, views
 
-from .conftest import CHAIN_QUESTION, HOTKEY_A, HOTKEY_C, HOTKEY_D, PRICE_QUESTION
+from .conftest import (
+    CHAIN_QUESTION,
+    HOTKEY_A,
+    HOTKEY_C,
+    HOTKEY_D,
+    PRICE_QUESTION,
+    REPO_ROOT,
+)
 
 
 def test_empty_board_has_no_rows_and_no_numbers(empty_dataset: Dataset) -> None:
@@ -69,6 +76,54 @@ def test_question_view_rules_are_exactly_four_lines(settled_dataset: Dataset) ->
     assert view["void_conditions"] and "netuid 140" in view["void_conditions"][0]
     for row in view["rules"]:
         assert "`" not in row["value"], row
+
+
+def test_formula_rule_states_the_predicate_not_only_the_formula_name() -> None:
+    dataset = Dataset.load(REPO_ROOT / "data", now="2026-12-08T00:00:00Z")
+    rules = {
+        question_id: next(
+            row["value"]
+            for row in views.question_view(dataset, question_id)["rules"]
+            if row["label"] == "Rule"
+        )
+        for question_id in (
+            "sn674-emission-300-20261209",
+            "sn674-top1-emission-4500-20261210",
+            "sn674-validators-2-20261210",
+            "sn18-top1-incentive-5500-20261231",
+        )
+    }
+    assert rules["sn674-emission-300-20261209"] == (
+        "emission sum (emission_sum_rao) ≥ 300 TAO — a value exactly equal to the "
+        "threshold counts as YES."
+    )
+    assert rules["sn674-top1-emission-4500-20261210"].startswith(
+        "top-1 emission share (emission_top1_share_bp) ≤ 45.00% — "
+    )
+    assert rules["sn674-validators-2-20261210"].startswith(
+        "validator permit count (validator_permit_true_count) ≥ 2 UIDs — "
+    )
+    assert rules["sn18-top1-incentive-5500-20261231"].startswith(
+        "top-1 incentive share (incentive_top1_share_bp) ≥ 55.00% — "
+    )
+
+
+def test_unknown_formula_keeps_the_formula_sentence() -> None:
+    question = {
+        **CHAIN_QUESTION,
+        "resolution_rule": {
+            "kind": "formula",
+            "name": "emission_per_uid_rao",
+            "unit": "rao",
+            "op": ">=",
+            "threshold": 1,
+            "args": {"netuid": 140},
+        },
+    }
+    assert views.describe_rule(question) == (
+        "Formula emission_per_uid_rao with netuid 140; defined in the mechanism docs "
+        "with a worked example."
+    )
 
 
 def test_price_question_renders_exchange_rules(settled_dataset: Dataset) -> None:
