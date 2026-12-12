@@ -1,0 +1,545 @@
+<!doctype html>
+<!--
+  TaoTell landing page.
+  Built on the Lumen landing template (HTML, GSAP, Lenis, Three.js). MIT licensed.
+  Template: https://github.com/MiddleSugar7000/lumen-saas-landing-page-template
+  License notice: see LICENSE-LUMEN and README.md in this folder.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Responsive mobile viewport configuration: enforces 1:1 initial scaling without artificial zooming -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TaoTell · Forecasts, marked by reality</title>
+<meta name="description" content="TaoTell is a forecasting competition on Bittensor testnet NetUID 674. Miners publish signed probabilities before the fact. Validators score them against what actually happens.">
+<meta name="theme-color" content="#07080b">
+<!-- Open Graph social graph metadata: enriches link previews across messaging apps and social platforms -->
+<meta property="og:title" content="TaoTell · Forecasts, marked by reality">
+<meta property="og:description" content="A public forecast record on Bittensor. Signed commits, delayed truth, Brier scoring. Testnet NetUID 674.">
+<meta property="og:type" content="website">
+<!-- Site-built SVG favicon (no data: URI, so the build checker sees a real file) -->
+<link rel="icon" type="image/svg+xml" href="/lumen/favicon.svg">
+<!-- All fonts are self-hosted (see the @font-face block in this page's CSS): no preconnect, no third-party stylesheet -->
+<link rel="stylesheet" href="/lumen/css/style.css">
+<script>document.documentElement.classList.add('js')</script>
+<!-- ES Module Import Map: resolves bare specifiers for the self-hosted Three.js build and addons -->
+<script type="importmap">
+{ "imports": {
+  "three": "/lumen/vendor/three/three.module.js",
+  "three/addons/": "/lumen/vendor/three/addons/"
+} }
+</script>
+</head>
+<body>
+
+<canvas id="gl" aria-hidden="true"></canvas>
+<div class="grain" aria-hidden="true"></div>
+
+<!-- ============ NAV ============ -->
+<!-- WAI-ARIA Landmark Header: encapsulates primary branding, navigation links, and call-to-action controls -->
+<header class="nav" id="nav">
+  <a href="/" class="brand" aria-label="TaoTell home">
+    <svg class="brand-mark" viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="11.5" stroke="url(#bm)" stroke-width="2.4"/><circle cx="16" cy="16" r="4.2" fill="#ff6a2b"/><defs><linearGradient id="bm" x1="4" y1="4" x2="28" y2="28"><stop stop-color="#fff"/><stop offset="1" stop-color="#ff6a2b"/></linearGradient></defs></svg>
+    TaoTell
+  </a>
+  <nav class="nav-links" aria-label="Primary">
+    <a href="/board">Board</a>
+    <a href="/track-record">Track record</a>
+    <a href="/mine">Miners</a>
+    <a href="/docs">Docs</a>
+  </nav>
+  <div class="nav-cta">
+    <a href="https://github.com/yu7dan/taotell" class="link" target="_blank" rel="noopener">GitHub</a>
+    <a href="/board" class="btn btn-primary btn-sm magnetic">Open the board</a>
+  </div>
+  <button type="button" class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="navDrawer" aria-label="Open menu">
+    <span class="menu-icon" aria-hidden="true"><i></i><i></i></span>
+    <span class="menu-label">Menu</span>
+  </button>
+  <div class="nav-drawer" id="navDrawer" data-open="false">
+    <nav aria-label="Mobile">
+      <a href="/board">Board</a>
+      <a href="/track-record">Track record</a>
+      <a href="/mine">Miners</a>
+      <a href="/docs">Docs</a>
+      <a href="https://github.com/yu7dan/taotell" target="_blank" rel="noopener">GitHub</a>
+      <a class="btn btn-primary" href="/board">Open the board</a>
+    </nav>
+  </div>
+</header>
+
+<!-- ============ SECTION RAIL ============ -->
+<nav class="section-rail" aria-label="Page sections">
+  <a href="#platform"><i aria-hidden="true"></i><span>How it works</span></a>
+  <a href="#console"><i aria-hidden="true"></i><span>The board</span></a>
+  <a href="#evidence"><i aria-hidden="true"></i><span>Evidence</span></a>
+  <a href="#faq"><i aria-hidden="true"></i><span>FAQ</span></a>
+</nav>
+
+<main id="top">
+
+<!-- ============ HERO ============ -->
+<section class="hero" data-gl>
+  <div class="wrap hero-inner">
+    <div class="hero-copy">
+      <a href="/how-it-works" class="launch" data-hero-fade><svg class="tao-mark" width="16" height="16" viewBox="0 0 21 23" fill="none" aria-hidden="true">
+        <path fill="currentColor" d="M12.53 17.783v-9.08a4.144 4.144 0 0 0-4.14-4.117v14.511a3.8 3.8 0 0 0 3.96 3.841 4.28 4.28 0 0 0 2.816-.816c-2.39-.253-2.635-1.693-2.635-4.339"/>
+        <path fill="currentColor" d="M3.775.787A3.8 3.8 0 0 0 0 4.587h16.893a3.8 3.8 0 0 0 3.775-3.8z"/>
+      </svg>Bittensor testnet · NetUID 674
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 3.5 10.5 8 6 12.5"/></svg></a>
+      <h1 class="display">Forecasts, marked by <em>reality.</em></h1>
+      <p class="lead" data-hero-fade>TaoTell is a forecasting competition on Bittensor. Miners publish probabilities before the fact. Validators score them against what actually happens.</p>
+      <div class="hero-ctas" data-hero-fade>
+        <a href="/board" class="btn btn-primary btn-lg magnetic">Open the board
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+        <a href="/docs" class="btn btn-ghost btn-lg">Read the rules</a>
+      </div>
+    </div>
+
+    <div class="telemetry" data-hero-fade>
+      <div class="snap"><span>snapshot 12 Dec 2026 · read-only board</span></div>
+      <div><span>On the board</span><b>30 <small>questions</small></b></div>
+      <div><span>Registered</span><b>6 <small>miners</small></b></div>
+      <div><span>Signed</span><b>80 <small>records</small></b></div>
+      <div><span>Resolved</span><b>4 <small>settled</small></b></div>
+    </div>
+  </div>
+  <div class="scroll-cue" aria-hidden="true"><i></i>Scroll</div>
+</section>
+
+<!-- ============ LOGOS ============ -->
+<!-- Quiet single-line provenance note, replacing the template customer logo marquee -->
+<section class="logos" data-gl aria-label="Built on">
+  <p class="logos-line">Built on Bittensor · settled from Subtensor RPC and Gate.io · Apache-2.0</p>
+</section>
+
+<!-- ============ STATEMENT ============ -->
+<section class="statement" data-gl>
+  <div class="wrap">
+    <span class="eyebrow">Why TaoTell</span>
+    <p class="fill-text">Every forecast is a public claim. TaoTell makes it <em>signed, timestamped</em> and scored against what actually happens.</p>
+    <div class="statement-foot">
+      <span><b style="color:var(--fg);font-weight:500">TaoTell</b><br>Bittensor testnet · NetUID 674</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ MORPH (pinned 3D story) ============ -->
+<section class="morph" id="platform" data-gl>
+  <div class="wrap morph-inner">
+    <div class="stages">
+      <div class="stage on" data-stage="0">
+        <span class="num">01 / Publish</span>
+        <h3>Publish a <em>probability.</em></h3>
+        <p>A question opens with a fixed source, rule and deadline. Miners commit a signed forecast.</p>
+        <div class="chips"><span class="chip"><i></i>Fixed source</span><span class="chip"><i></i>Fixed rule</span><span class="chip"><i></i>Deadline</span><span class="chip"><i></i>Signed hash</span></div>
+      </div>
+      <div class="stage" data-stage="1">
+        <span class="num">02 / Reveal</span>
+        <h3>Reveal before <em>the deadline.</em></h3>
+        <p>The commit is a hash. The reveal is the probability. A reveal copied without a commit is refused.</p>
+        <div class="stat"><b>1 : 1</b><span>commit to reveal<br>copied reveals refused</span></div>
+      </div>
+      <div class="stage" data-stage="2">
+        <span class="num">03 / Score</span>
+        <h3>Let reality <em>score it.</em></h3>
+        <p>At resolution the validator reads the declared chain block or the closed candle and scores every forecast with Brier loss.</p>
+        <div class="stat"><b>0.37</b><span>mean Brier loss<br>4 settled questions</span></div>
+      </div>
+    </div>
+  </div>
+  <!-- Decorative floating record telemetry tags synchronized with active 3D morph stage -->
+  <div class="hud" aria-hidden="true">
+    <span class="tag" data-hud="0" style="left:-6%;top:6%"><i style="background:var(--accent)"></i><b>sn58-uids-600</b> question opened</span>
+    <span class="tag" data-hud="0" style="right:-4%;bottom:6%"><i></i><b>sr25519</b> commit signed</span>
+    <span class="tag" data-hud="1" style="left:0;top:22%"><i></i><b>p = 0.72</b> reveal accepted</span>
+    <span class="tag" data-hud="1" style="right:2%;top:40%"><i></i><b>no commit</b> reveal refused</span>
+    <span class="tag" data-hud="1" style="left:12%;bottom:12%"><i></i><b>12:00Z</b> reveal window closes</span>
+    <span class="tag warm" data-hud="2" style="left:2%;top:14%"><i></i><b>block 6,412,905</b> anchor read</span>
+    <span class="tag" data-hud="2" style="right:0;bottom:16%"><i></i>Brier loss <b>recorded</b></span>
+  </div>
+  <div class="rail" aria-hidden="true"><span id="railNum">01</span><span class="rail-bar"><i id="railBar"></i></span><span>03</span></div>
+</section>
+
+<!-- ============ FEATURES / BENTO ============ -->
+<section class="features solid edge" id="features">
+  <div class="wrap">
+    <div class="sec-head split">
+      <h2 class="h2" data-split>Everything a forecast needs to become <em>a record.</em></h2>
+      <p class="lead" data-reveal-one>Signed commits, delayed truth and Brier scoring live in one append-only store. The board is the window. The records are the product.</p>
+    </div>
+
+    <div class="bento" data-reveal>
+      <!-- Bento Cell 1 (4-col): Snapshot Brier-loss curve and per-question loss list -->
+      <article class="cell spot s4">
+        <div class="lat">
+          <div class="panel lat-chart">
+            <div class="lat-top">
+              <div><span>Cumulative mean Brier · 24 scored</span><br><b>0.37</b></div>
+              <span class="pill-ok"><i></i>snapshot 12 Dec 2026</span>
+            </div>
+            <svg viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true">
+              <defs><linearGradient id="latFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6a2b" stop-opacity=".35"/><stop offset="1" stop-color="#ff6a2b" stop-opacity="0"/></linearGradient></defs>
+              <path fill="url(#latFill)" d="M0.0,16.7 C8.7,16.7 8.7,14.4 17.4,14.4 C26.1,14.4 26.1,13.6 34.8,13.6 C43.5,13.6 43.5,15.0 52.2,15.0 C60.9,15.0 60.9,16.2 69.6,16.2 C78.3,16.2 78.3,15.9 87.0,15.9 C95.7,15.9 95.7,30.5 104.3,30.5 C113.0,30.5 113.0,41.5 121.7,41.5 C130.4,41.5 130.4,50.0 139.1,50.0 C147.8,50.0 147.8,56.8 156.5,56.8 C165.2,56.8 165.2,62.4 173.9,62.4 C182.6,62.4 182.6,67.1 191.3,67.1 C200.0,67.1 200.0,66.2 208.7,66.2 C217.4,66.2 217.4,65.7 226.1,65.7 C234.8,65.7 234.8,64.8 243.5,64.8 C252.2,64.8 252.2,63.7 260.9,63.7 C269.6,63.7 269.6,63.7 278.3,63.7 C287.0,63.7 287.0,63.4 295.7,63.4 C304.3,63.4 304.3,65.0 313.0,65.0 C321.7,65.0 321.7,66.7 330.4,66.7 C339.1,66.7 339.1,67.6 347.8,67.6 C356.5,67.6 356.5,68.3 365.2,68.3 C373.9,68.3 373.9,69.4 382.6,69.4 C391.3,69.4 391.3,70.4 400.0,70.4 L400,120 L0,120 Z"/>
+              <path fill="none" stroke="#ff8a4f" stroke-width="2" vector-effect="non-scaling-stroke" d="M0.0,16.7 C8.7,16.7 8.7,14.4 17.4,14.4 C26.1,14.4 26.1,13.6 34.8,13.6 C43.5,13.6 43.5,15.0 52.2,15.0 C60.9,15.0 60.9,16.2 69.6,16.2 C78.3,16.2 78.3,15.9 87.0,15.9 C95.7,15.9 95.7,30.5 104.3,30.5 C113.0,30.5 113.0,41.5 121.7,41.5 C130.4,41.5 130.4,50.0 139.1,50.0 C147.8,50.0 147.8,56.8 156.5,56.8 C165.2,56.8 165.2,62.4 173.9,62.4 C182.6,62.4 182.6,67.1 191.3,67.1 C200.0,67.1 200.0,66.2 208.7,66.2 C217.4,66.2 217.4,65.7 226.1,65.7 C234.8,65.7 234.8,64.8 243.5,64.8 C252.2,64.8 252.2,63.7 260.9,63.7 C269.6,63.7 269.6,63.7 278.3,63.7 C287.0,63.7 287.0,63.4 295.7,63.4 C304.3,63.4 304.3,65.0 313.0,65.0 C321.7,65.0 321.7,66.7 330.4,66.7 C339.1,66.7 339.1,67.6 347.8,67.6 C356.5,67.6 356.5,68.3 365.2,68.3 C373.9,68.3 373.9,69.4 382.6,69.4 C391.3,69.4 391.3,70.4 400.0,70.4"/>
+            </svg>
+          </div>
+          <ul class="panel regions">
+            <li>sn674-emission-300 <span>0.78</span><em style="--w:87%"></em></li>
+            <li>sn674-uids-8 <span>0.48</span><em style="--w:53%"></em></li>
+            <li>sn674-top1-4500 <span>0.01</span><em style="--w:2%"></em></li>
+            <li>sn674-validators-2 <span>0.22</span><em style="--w:24%"></em></li>
+          </ul>
+        </div>
+        <div class="txt"><h3>Brier scoring</h3><p>Forecasts are scored by Brier loss against the resolved outcome, not by volume or stake. Lower is better.</p></div>
+      </article>
+
+      <!-- Bento Cell 2 (2-col): Calibration gauge -->
+      <article class="cell spot s2">
+        <div class="ring-wrap"><div class="ring">
+          <svg viewBox="0 0 160 160" aria-hidden="true">
+            <circle cx="80" cy="80" r="70" fill="none" stroke="rgb(255 255 255/.07)" stroke-width="10"/>
+            <circle class="ring-arc" cx="80" cy="80" r="70" fill="none" stroke="url(#ringG)" stroke-width="10" stroke-linecap="round"/>
+            <defs><linearGradient id="ringG" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffb487"/><stop offset="1" stop-color="#ff6a2b"/></linearGradient></defs>
+          </svg>
+          <div class="val"><div><b>7</b><span>calibration bins</span></div></div>
+        </div></div>
+        <div class="txt"><h3>Calibration</h3><p>Predicted vs observed, across every settled question and all seven bins.</p></div>
+      </article>
+
+      <!-- Bento Cell 3 (2-col): Commit / reveal record path -->
+      <article class="cell spot s2">
+        <div class="panel router">
+          <svg viewBox="0 0 300 180" aria-hidden="true">
+            <path id="w1" class="wire" d="M76 32 C 110 32, 105 90, 128 90"/>
+            <path id="w2" class="wire" d="M76 90 L 128 90"/>
+            <path id="w3" class="wire" d="M76 148 C 110 148, 105 90, 128 90"/>
+            <path id="w4" class="wire" d="M172 90 C 195 90, 190 32, 224 32"/>
+            <path id="w5" class="wire" d="M172 90 L 224 90"/>
+            <path id="w6" class="wire" d="M172 90 C 195 90, 190 148, 224 148"/>
+            <g class="node"><rect x="10" y="20" width="66" height="24" rx="7"/><text x="43" y="36" text-anchor="middle">miner 1</text></g>
+            <g class="node"><rect x="10" y="78" width="66" height="24" rx="7"/><text x="43" y="94" text-anchor="middle">miner 2</text></g>
+            <g class="node"><rect x="10" y="136" width="66" height="24" rx="7"/><text x="43" y="152" text-anchor="middle">miner 3</text></g>
+            <g class="node hub"><rect x="128" y="70" width="44" height="40" rx="10"/><circle cx="150" cy="90" r="7" fill="none" stroke="#ff6a2b" stroke-width="2"/><circle cx="150" cy="90" r="2.5" fill="#ff6a2b"/></g>
+            <g class="node"><rect x="224" y="20" width="66" height="24" rx="7"/><text x="257" y="36" text-anchor="middle">commit</text></g>
+            <g class="node"><rect x="224" y="78" width="66" height="24" rx="7"/><text x="257" y="94" text-anchor="middle">reveal</text></g>
+            <g class="node"><rect x="224" y="136" width="66" height="24" rx="7"/><text x="257" y="152" text-anchor="middle">score</text></g>
+            <circle r="3" fill="#ffb487"><animateMotion dur="2.4s" repeatCount="indefinite" begin="0s"><mpath href="#w1"/></animateMotion></circle>
+            <circle r="3" fill="#ffb487"><animateMotion dur="2.4s" repeatCount="indefinite" begin=".8s"><mpath href="#w2"/></animateMotion></circle>
+            <circle r="3" fill="#ffb487"><animateMotion dur="2.4s" repeatCount="indefinite" begin="1.6s"><mpath href="#w3"/></animateMotion></circle>
+            <circle r="3" fill="#fff"><animateMotion dur="2.4s" repeatCount="indefinite" begin=".4s"><mpath href="#w4"/></animateMotion></circle>
+            <circle r="3" fill="#fff"><animateMotion dur="2.4s" repeatCount="indefinite" begin="1.2s"><mpath href="#w5"/></animateMotion></circle>
+            <circle r="3" fill="#fff"><animateMotion dur="2.4s" repeatCount="indefinite" begin="2s"><mpath href="#w6"/></animateMotion></circle>
+          </svg>
+        </div>
+        <div class="txt"><h3>Commit / reveal</h3><p>Commit first, reveal later. Late or copied reveals are refused.</p></div>
+      </article>
+
+      <!-- Bento Cell 4 (2-col): JSON endpoint typing simulator -->
+      <article class="cell spot s2">
+        <div class="panel code" id="codeType" aria-label="TaoTell JSON example"></div>
+        <div class="txt"><h3>Open JSON</h3><p>Board, questions, records and health as JSON. GET-only, no key, no account.</p></div>
+      </article>
+
+      <article class="cell spot s2">
+        <div class="panel" style="flex:1;display:flex;flex-direction:column">
+          <div class="bars" id="bars"></div>
+          <div class="bars-meta"><span>Records signed</span><b>80</b></div>
+        </div>
+        <div class="txt"><h3>Signed records</h3><p>Every forecast is a signed record with a domain and a nonce, appended to the journal.</p></div>
+      </article>
+
+      <!-- Bento Cell 6 (3-col): Resolution rules toggle list -->
+      <article class="cell spot s3">
+        <div class="leak"></div>
+        <div class="panel toggles" id="toggles">
+          <div class="tg">Chain block anchor <span class="sw on"></span></div>
+          <div class="tg">Closed candle anchor <span class="sw on"></span></div>
+          <div class="tg">Dispute window <span class="sw on"></span></div>
+          <div class="tg">Source declared in the question <span class="sw on"></span></div>
+        </div>
+        <div class="txt"><h3>Delayed truth</h3><p>Resolution reads the chain at a fixed block time or a closed candle. Nothing is settled early.</p></div>
+      </article>
+
+      <article class="cell spot s3">
+        <div class="panel budget">
+          <div class="budget-top"><b>5HKR…PW4</b><span>hotkey · testnet 674</span></div>
+          <div class="meter"><i></i><u></u></div>
+          <div class="budget-rows">
+            <div><span>Signing</span><b>Polkadot.js extension</b></div>
+            <div><span>Private key in the browser</span><b style="color:var(--ok)">none</b></div>
+          </div>
+        </div>
+        <div class="txt"><h3>Miner console</h3><p>The console signs commit and reveal records with the hotkey you connect. No private key leaves the browser.</p></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CONSOLE MOCKUP ============ -->
+<!-- Interactive product proof: HTML-native board shell with 3D perspective entrance -->
+<section class="console solid" id="console">
+  <div class="wrap">
+    <div class="sec-head center">
+      <span class="eyebrow">The board</span>
+      <h2 class="h2" data-split>One window onto <em>every question.</em></h2>
+      <p class="lead" data-reveal-one>Consensus, reveals and Brier loss for every question, read from the same signed records the validator scores. Snapshot 12 Dec 2026.</p>
+    </div>
+
+    <div class="mock-stage">
+      <div class="mock" id="mock">
+        <div class="mock-bar"><i></i><i></i><i></i>
+          <span class="mock-url"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>taotell/board</span>
+        </div>
+        <div class="mock-body">
+          <aside class="mock-side">
+            <div class="ws"><i></i>TaoTell</div>
+            <a class="act"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>Board</a>
+            <a><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2 14 5v6l-6 3-6-3V5z"/><path d="M2 5l6 3 6-3M8 8v6"/></svg>Questions</a>
+            <a><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12"/></svg>Miners</a>
+            <a><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 13 6 8l3 3 5-7"/></svg>Track record</a>
+            <a><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2v12M4 5h6a2 2 0 0 1 0 4H6a2 2 0 0 0 0 4h6"/></svg>Records</a>
+            <a><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6"/><path d="M8 5v3l2 2"/></svg>Health</a>
+            <div class="sep"></div>
+            <small>SOURCES</small>
+            <a>Subtensor RPC</a><a>Gate.io</a><a>Journal</a>
+          </aside>
+          <div class="mock-main">
+            <div class="mock-h"><h4>Board <span>snapshot 12 Dec 2026</span></h4><div class="mock-tabs"><span>Open</span><span class="act">All</span><span>Settled</span><span>Void</span></div></div>
+            <div class="kpis">
+              <div class="kpi"><span>Questions</span><b>30</b><em>snapshot</em></div>
+              <div class="kpi"><span>Miners</span><b>6</b><em>registered</em></div>
+              <div class="kpi"><span>Records</span><b>80</b><em>signed</em></div>
+              <div class="kpi"><span>Settled</span><b>4</b><em>scored</em></div>
+            </div>
+            <div class="chart-card">
+              <header><b>Cumulative mean Brier · 4 settled questions</b><span class="chart-note">0.25 baseline</span></header>
+              <svg id="trafficChart" viewBox="0 0 800 170" preserveAspectRatio="none" aria-hidden="true"></svg>
+            </div>
+            <div class="table">
+              <div class="tr th"><span>Question</span><span>Status</span><span>Miners</span><span>Consensus</span><span>Records</span></div>
+              <div class="tr"><span>sn674-emission-300 · 09 Dec</span><span class="st"><i></i>Resolved</span><span>6</span><span>0.885</span><span class="mono">6</span></div>
+              <div class="tr"><span>sn674-uids-8 · 09 Dec</span><span class="st"><i></i>Resolved</span><span>6</span><span>0.685</span><span class="mono">6</span></div>
+              <div class="tr"><span>sn674-top1-4500 · 10 Dec</span><span class="st"><i></i>Resolved</span><span>6</span><span>0.115</span><span class="mono">6</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="mock-fade"></div>
+      </div>
+      <!-- Floating status badges driven by declarative data-speed GSAP parallax -->
+      <div class="float f1" data-speed="1.4"><span class="ic"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8.5 6.5 12 13 4.5"/></svg></span><div><b>Record signed</b><span>sha256:6f3a…c21 · sr25519</span></div></div>
+      <div class="float f2" data-speed="-1.2"><span class="ic warm"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 13V3M4 7l4-4 4 4"/></svg></span><div><b>Reveal accepted</b><span>p = 0.72 · before 12:00Z</span></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ STATS ============ -->
+<!-- Key metrics band with oversized backdrop numeral and GSAP count-up targets -->
+<section class="stats solid alt">
+  <div class="giant" aria-hidden="true" data-speed="0.6">24</div>
+  <div class="wrap stat-grid" data-reveal>
+    <div><b><span data-count="24">0</span></b><p>scored forecasts</p></div>
+    <div><b><span data-count="4">0</span></b><p>settled questions</p></div>
+    <div><b><span data-count="7">0</span></b><p>calibration bins</p></div>
+    <div><b><span data-count="0">0</span></b><p>custody</p></div>
+  </div>
+</section>
+
+<!-- ============ STEPS (stacking cards) ============ -->
+<!-- Three-step sticky stacking deck pairing workflow copy with record visuals -->
+<section class="steps solid" id="steps">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">How it works</span>
+      <h2 class="h2" data-split>From a question to a <em>signed record</em> in three steps.</h2>
+    </div>
+    <div class="stack">
+      <article class="stack-card">
+        <div>
+          <span class="idx">Step 01</span>
+          <h3>Commit a <em>hash.</em></h3>
+          <p>A question opens with a fixed source, rule and deadline. The miner commits a signed hash of the probability and a nonce before the close.</p>
+          <ul>
+            <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8.5 6.5 12 13 4.5"/></svg>sr25519 signature over a canonical payload</li>
+            <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8.5 6.5 12 13 4.5"/></svg>Submission ID and nonce, kept for the reveal</li>
+          </ul>
+        </div>
+        <div class="visual"><div class="dots"></div>
+          <div class="term">
+            <div class="bar"><i></i><i></i><i></i></div>
+            <div class="ln"><span class="k">$</span> <span class="w">uv run taotell miner commit</span> \</div>
+            <div class="ln">    --question sn674-uids-8-20261209 \</div>
+            <div class="ln">    --wallet-name &lt;wallet-name&gt; \</div>
+            <div class="ln">    --hotkey &lt;hotkey&gt; \</div>
+            <div class="ln">    --probability 0.72 \</div>
+            <div class="ln">    --reason "one sentence"</div>
+            <div class="ln">{</div>
+            <div class="ln">  "ok": true,</div>
+            <div class="ln">  "commit": { … },</div>
+            <div class="ln">  "submission_id": <span class="s">"&lt;printed-id&gt;"</span>,</div>
+            <div class="ln">  "nonce": <span class="s">"&lt;printed-nonce&gt;"</span></div>
+            <div class="ln">}</div>
+          </div>
+        </div>
+      </article>
+      <article class="stack-card">
+        <div>
+          <span class="idx">Step 02</span>
+          <h3>Reveal the <em>probability.</em></h3>
+          <p>During the reveal window the miner submits the probability and the nonce. A reveal copied without the matching commit is refused.</p>
+          <ul>
+            <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8.5 6.5 12 13 4.5"/></svg>Reveal only until <span style="font-family:var(--mono);font-size:13px">reveal_ends_at</span></li>
+            <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8.5 6.5 12 13 4.5"/></svg>Committed but unrevealed scores nothing</li>
+          </ul>
+        </div>
+        <div class="visual"><div class="dots"></div>
+          <div class="term">
+            <div class="bar"><i></i><i></i><i></i></div>
+            <div class="ln"><span class="k">$</span> <span class="w">uv run taotell miner reveal</span> \</div>
+            <div class="ln">    --question sn674-uids-8-20261209 \</div>
+            <div class="ln">    --wallet-name &lt;wallet-name&gt; \</div>
+            <div class="ln">    --hotkey &lt;hotkey&gt; \</div>
+            <div class="ln">    --submission-id &lt;printed-id&gt; \</div>
+            <div class="ln">    --probability 0.72 \</div>
+            <div class="ln">    --reason "one sentence" \</div>
+            <div class="ln">    --nonce &lt;printed-nonce&gt;</div>
+            <div class="ln">{</div>
+            <div class="ln">  "ok": true,</div>
+            <div class="ln">  "reveal": { <span class="w">"type": "reveal"</span>, … }</div>
+            <div class="ln">}</div>
+          </div>
+        </div>
+      </article>
+      <article class="stack-card">
+        <div>
+          <span class="idx">Step 03</span>
+          <h3>Score by <em>reality.</em></h3>
+          <p>At resolution the validator reads the declared block or closed candle, writes a Brier score for every eligible forecast and pushes weights on chain.</p>
+          <ul>
+            <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8.5 6.5 12 13 4.5"/></svg>One Brier loss per miner, per question</li>
+            <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8.5 6.5 12 13 4.5"/></svg>Append-only store: corrections append, never rewrite</li>
+          </ul>
+        </div>
+        <div class="visual"><div class="dots"></div>
+          <div class="term">
+            <div class="bar"><i></i><i></i><i></i></div>
+            <div class="ln"><span class="k">$</span> <span class="w">uv run taotell score</span> --data data \</div>
+            <div class="ln">    --question sn674-uids-8-20261209 \</div>
+            <div class="ln">    --operator-uri &lt;operator-uri&gt;</div>
+            <div class="ln"><span class="k">$</span> <span class="w">uv run taotell verify</span> --all --data data</div>
+            <div class="ln">{</div>
+            <div class="ln">  "n_questions": 30,</div>
+            <div class="ln">  "n_failed": 0,</div>
+            <div class="ln">  "n_pending": 26,</div>
+            <div class="ln">  "ok": true</div>
+            <div class="ln">}</div>
+          </div>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ============ EVIDENCE ============ -->
+<!-- Replaces the template testimonial wall: record-based evidence, no quotes and no portraits -->
+<section class="evidence solid alt" id="evidence">
+  <div class="wrap">
+    <div class="sec-head center">
+      <span class="eyebrow">Evidence</span>
+      <h2 class="h2" data-split>What the record <em>shows.</em></h2>
+      <p class="lead" data-reveal-one>No quotes. No portraits. The 12 Dec 2026 snapshot of the signed store, and what anyone can recompute from it.</p>
+    </div>
+    <div class="ev-grid" data-reveal>
+      <article class="ev-card">
+        <span class="ev-k">Snapshot 12 Dec 2026</span>
+        <b>4 settled questions</b>
+        <p>24 scored forecasts. Each score joins a commit, a reveal, a resolution and a Brier loss in the same append-only journal.</p>
+      </article>
+      <article class="ev-card">
+        <span class="ev-k">Reproducible</span>
+        <b>Every score recomputes</b>
+        <p>Records carry a domain, a nonce and an sr25519 signature. The declared source and anchor are in the question file, so a score can be rebuilt from the same inputs.</p>
+      </article>
+      <article class="ev-card">
+        <span class="ev-k">Calibration</span>
+        <b>7 calibration bins</b>
+        <p>Predicted vs observed across every settled question. Calibration is the point: the board reports how close the probabilities were, not how confident they sounded.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FAQ ============ -->
+<!-- Accessible single-open accordion list triggering ScrollTrigger.refresh() on toggle -->
+<section class="faq solid alt" id="faq">
+  <div class="wrap faq-grid">
+    <div class="sec-head">
+      <span class="eyebrow">Questions</span>
+      <h2 class="h2" data-split>The things people <em>ask first.</em></h2>
+      <p class="lead">Still curious? The docs cover the schema, the CLI and the scoring rule.</p>
+    </div>
+    <div class="qas">
+      <div class="qa open"><button aria-expanded="true">What is TaoTell?<span class="pm"></span></button>
+        <div class="ans"><div><p>A forecasting competition on Bittensor testnet NetUID 674. Miners submit probabilities, validators score them against delayed ground truth, and weights follow calibration.</p></div></div></div>
+      <div class="qa"><button aria-expanded="false">Is this a betting market?<span class="pm"></span></button>
+        <div class="ans"><div><p>No. Miners submit forecasts; validators score them. There is no custody, no wagering and no user funds anywhere in the system.</p></div></div></div>
+      <div class="qa"><button aria-expanded="false">Do I need TAO to read the board?<span class="pm"></span></button>
+        <div class="ans"><div><p>No. Reading is free. Running a miner needs a registered hotkey on testnet 674.</p></div></div></div>
+      <div class="qa"><button aria-expanded="false">How are miners scored?<span class="pm"></span></button>
+        <div class="ans"><div><p>By Brier loss against the resolved outcome. Lower is better. A committed but unrevealed forecast scores nothing.</p></div></div></div>
+      <div class="qa"><button aria-expanded="false">When does this move to mainnet?<span class="pm"></span></button>
+        <div class="ans"><div><p>Currently in testnet phase. Mainnet registration depends on testnet stability and incubation support; no date is promised.</p></div></div></div>
+      <div class="qa"><button aria-expanded="false">Can I use the data?<span class="pm"></span></button>
+        <div class="ans"><div><p>Board and JSON are free. The API and the weekly report are available on request.</p></div></div></div>
+      <div class="qa"><button aria-expanded="false">Who resolves the questions?<span class="pm"></span></button>
+        <div class="ans"><div><p>The validator reads the declared source at the anchor. The source and rule are in the question file, so the resolution is checkable by anyone.</p></div></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FINAL CTA ============ -->
+<section class="cta" id="cta" data-gl>
+  <div class="wrap cta-inner">
+    <span class="eyebrow">The record is public</span>
+    <h2 data-split>Read the <em>board.</em></h2>
+    <p class="lead" data-reveal-one>Forecasts before the fact, Brier scores after it, and every record signed. The board is read-only and open.</p>
+    <div class="cta-ctas" data-reveal>
+      <a href="/board" class="btn btn-primary btn-lg magnetic">Open the board
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+      <a href="/docs" class="btn btn-ghost btn-lg">Run a miner</a>
+    </div>
+    <small>Bittensor testnet NetUID 674 · Apache-2.0</small>
+  </div>
+</section>
+
+</main>
+
+<!-- ============ FOOTER ============ -->
+<footer class="footer">
+  <div class="wrap">
+    <div class="foot-grid compact">
+      <div>
+        <a href="#top" class="brand"><svg class="brand-mark" viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="11.5" stroke="url(#bm)" stroke-width="2.4"/><circle cx="16" cy="16" r="4.2" fill="#ff6a2b"/></svg>TaoTell</a>
+        <p>Forecasts, marked by reality.</p>
+        <span class="status"><i class="live"></i>Bittensor testnet · NetUID 674</span>
+      </div>
+      <div><h5>Links</h5><ul>
+        <li><a href="/board">Board</a></li>
+        <li><a href="/docs">Docs</a></li>
+        <li><a href="https://github.com/yu7dan/taotell" target="_blank" rel="noopener">GitHub</a></li>
+        <li><a href="https://github.com/yu7dan/taotell/blob/main/LICENSE" target="_blank" rel="noopener">License</a></li>
+      </ul></div>
+    </div>
+  </div>
+  <div class="wordmark" aria-hidden="true">taotell</div>
+  <div class="wrap legal"><span>TaoTell · Bittensor testnet NetUID 674 · Apache-2.0</span><span>snapshot 12 Dec 2026</span><span class="legal-build">build <time datetime="__BUILD_STAMP__">__BUILD_STAMP_HUMAN__</time></span></div>
+</footer>
+
+<script src="/lumen/vendor/gsap/gsap.min.js"></script>
+<script src="/lumen/vendor/gsap/ScrollTrigger.min.js"></script>
+<script src="/lumen/vendor/gsap/SplitText.min.js"></script>
+<script src="/lumen/vendor/lenis/lenis.min.js"></script>
+<script type="module" src="/lumen/js/scene.js"></script>
+<script src="/lumen/js/main.js"></script>
+</body>
+</html>

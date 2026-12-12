@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 
 import { BoardFilter, type BoardGroup } from "@/components/board-filter";
-import { Card } from "@/components/card";
 import { NextEventCallout } from "@/components/next-event";
 import { Stat } from "@/components/stat";
-import { getQuestions, getStatus } from "@/lib/data";
+import { getHealth, getQuestions, getStatus } from "@/lib/data";
 import { count, plural } from "@/lib/format";
 import { pageMetadata } from "@/lib/seo";
 
@@ -18,6 +17,10 @@ export const metadata: Metadata = pageMetadata({
 export default function BoardPage() {
   const payload = getQuestions();
   const status = getStatus();
+  // The four headline numbers come from the frozen `/health` envelope: the
+  // export states the size of the whole store there, so the cards cannot drift
+  // from the data the API serves.
+  const health = getHealth().data;
   const rows = payload.questions;
 
   // Groups come from the exporter, which knows the series: tournament waves key
@@ -49,48 +52,46 @@ export default function BoardPage() {
     });
   }
 
-  const { counts } = payload;
+  const dailyRounds = payload.waves.filter((wave) => wave.kind === "daily").length;
 
   return (
-    <div className="stack-lg" data-page="board">
-      <section className="stack">
-        <span className="eyebrow">Board</span>
+    <div className="lum-page" data-page="board">
+      <section className="lum-head">
+        <span className="lum-eyebrow">Board</span>
         <h1>Question board</h1>
-        <p className="lede">
+        <p className="lum-lede">
           Every TaoTell question in one place, grouped by round: each row is a frozen question
           with its rules, its close time and its consensus once forecasts are revealed.
         </p>
         <NextEventCallout event={payload.next_event} />
       </section>
 
-      <Card tone="surface">
-        <div className="grid grid-4">
-          <Stat label="Questions" value={count(counts.questions)} detail="two waves · daily round" />
-          <Stat
-            label="Scheduled"
-            value={count(counts.scheduled)}
-            detail={`${count(counts.open)} open · ${count(counts.locked)} locked`}
-          />
-          <Stat
-            label="Forecasts"
-            value={count(counts.forecasts)}
-            detail={`${plural(counts.miners, "miner")} in the record store`}
-          />
-          <Stat
-            label="Settled"
-            value={count(counts.settled)}
-            detail={
-              counts.settled === 0
-                ? `first settlement ${payload.next_event?.settles ?? "TBD"}`
-                : `${count(status.scoreboard.scores)} scored forecasts`
-            }
-          />
-        </div>
-      </Card>
+      <section className="lum-stats" aria-label="Record store">
+        <Stat
+          label="Questions"
+          value={count(health.questions)}
+          detail={`two waves · ${plural(dailyRounds, "daily round")}`}
+        />
+        <Stat
+          label="Miners"
+          value={count(health.miners)}
+          detail="forecasting in the record store"
+        />
+        <Stat
+          label="Records"
+          value={count(health.records)}
+          detail="signed commits, reveals and scores"
+        />
+        <Stat
+          label="Settled"
+          value={count(health.settled)}
+          detail={`${count(status.scoreboard.scores)} scored forecasts`}
+        />
+      </section>
 
       <BoardFilter groups={groups} total={rows.length} />
 
-      <p className="small muted">
+      <p className="lum-note">
         Status is computed at build time ({payload.generated_at}) from the question windows; a
         question that has not opened shows Scheduled, not Open. Newest record in the store:{" "}
         {payload.updated_at ?? "none"}.

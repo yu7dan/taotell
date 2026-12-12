@@ -120,44 +120,40 @@ export function DocsShell({
 
   return (
     <div className="docs-shell">
-      {/* The docs shell keeps its own 56px header: the same logo, type and
-          colour tokens as the site, but docs navigation (brand, search, Back
-          to site). The marketing routes keep the one site header. */}
-      <header className="docs-header">
-        <div className="docs-header__bar">
-          <Link href="/docs" className="docs-brand" aria-label="TaoTell Docs">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/assets/logo.svg" alt="" width={24} height={24} />
-            <span className="docs-brand__word">TaoTell</span>
-            <span className="docs-brand__sep" aria-hidden="true">
-              /
+      {/* The docs bar sits under the Lumen nav: the phone menu toggle on the
+          left, the current page in mono, then the search and the way back to
+          the site. It is not a second header — the nav above is the same one
+          the board uses. */}
+      <div className="docs-bar">
+        <div className="docs-bar__lead">
+          <button
+            type="button"
+            className="docs-menu-toggle"
+            aria-expanded={navOpen}
+            aria-controls="docs-sidebar"
+            onClick={() => setNavOpen((open) => !open)}
+          >
+            <span aria-hidden="true" className="docs-menu-toggle__icon">
+              <i />
+              <i />
+              <i />
             </span>
-            <span className="docs-brand__doc">Docs</span>
-          </Link>
-
-          <DocsSearch />
-
-          <div className="docs-header__actions">
-            <button
-              type="button"
-              className="docs-menu-toggle"
-              aria-expanded={navOpen}
-              aria-controls="docs-sidebar"
-              onClick={() => setNavOpen((open) => !open)}
-            >
-              <span aria-hidden="true" className="docs-menu-toggle__icon">
-                <i />
-                <i />
-                <i />
-              </span>
-              <span className="docs-menu-toggle__label">Docs menu</span>
-            </button>
-            <Link className="docs-back" href="/">
-              <span aria-hidden="true">←</span> Back to site
-            </Link>
-          </div>
+            <span className="docs-menu-toggle__label">Docs menu</span>
+          </button>
+          <span className="docs-bar__kicker">Docs</span>
+          <span className="docs-bar__page">{current.label}</span>
         </div>
-      </header>
+
+        <DocsSearch />
+
+        <div className="docs-bar__actions">
+          {/* `/` is the static Lumen document, so these links home are plain
+              anchors: a full page load, not an RSC fetch of a route that is not built. */}
+          <a className="docs-back" href="/">
+            <span aria-hidden="true">←</span> Back to site
+          </a>
+        </div>
+      </div>
 
       <div className="docs-scrim" data-open={navOpen ? "true" : undefined} onClick={() => setNavOpen(false)} aria-hidden="true" />
 
@@ -200,7 +196,7 @@ export function DocsShell({
                   <Link href="/glossary">Glossary</Link>
                 </li>
                 <li>
-                  <Link href="/">Back to the site</Link>
+                  <a href="/">Back to the site</a>
                 </li>
               </ul>
             </div>
@@ -211,7 +207,7 @@ export function DocsShell({
           <nav className="docs-crumbs" aria-label="Breadcrumb">
             <ol>
               <li>
-                <Link href="/">Home</Link>
+                <a href="/">Home</a>
               </li>
               <li>
                 <Link href="/docs">Docs</Link>
