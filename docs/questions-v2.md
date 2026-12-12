@@ -7,7 +7,7 @@ implementation purposes. It is written against `docs/interfaces.md` v2 and the
 plan's two waves (wave 1 open 12/17, close 12/23; wave 2 open 12/24, close
 12/30).
 
-- Question files: `data/questions/*.json` (24 files: twenty tournament + four
+- Question files: `data/questions/*.json` (30 files: twenty tournament + ten
   daily, schema 2)
 - Live smoke/demo artifacts: `data/demo/` (never in `data/questions`)
 - Baseline artifact: `data/baselines/mainnet/9659014.json`,
@@ -437,8 +437,8 @@ btcusdt-close-48000-20270101        VOID exchange_candle_missing
 ```
 
 Question files are plain schema-2 JSON, not v1 sealed artifacts; they are
-validated and settled by `questions-v2`. The official registry directory holds 24 files: the twenty tournament questions
-above plus the four daily questions in §10. Signed live/demo artifacts live under `data/demo/` and are
+validated and settled by `questions-v2`. The official registry directory holds 30 files: the twenty tournament questions
+above plus the ten daily questions in §10. Signed live/demo artifacts live under `data/demo/` and are
 verified separately with `--data data/demo verify --all`. The archived v1 demo
 under `data/archive/v1` still verifies with
 `--data data/archive/v1 verify --all`.
@@ -526,6 +526,35 @@ registration away from the single permit, and a 4,500 bp top-1 share needs only
 a little dilution from the current 5,000 bp. None of the four is already decided
 by the block the files were written from.
 
+### The resumed daily round (14–16 December)
+
+The series stopped after 10 December because no further question files were
+written, so the board carried no live daily round for three days. Six more daily
+questions reopen it: two per day for 14, 15 and 16 December, same window
+(00:05Z open, 12:00Z close, 13:00Z reveals end, 15:00Z resolve) and the same
+testnet netuid 674 sources. Thresholds are set against the finalized testnet
+head at block 8646398 (read 2026-12-12): 7 registered UIDs of a 256 cap, 7
+validator permits, 295.201647103 TAO of emission and an 8,618 bp top-1 emission
+share.
+
+| id | selector | rule | unit | threshold | block 8646398 | at the head |
+|---|---|---|---|---|---|---|
+| `sn674-top1-emission-8700-20261214` | `Emission`, 674, `emission_top1_share_bp` | `<=` | bp | 8700 | 8618 | 82 bp of room |
+| `sn674-uids-8-20261214` | `SubnetworkN`, 674 | `>=` | uids | 8 | 7 (cap 256) | one registration short |
+| `sn674-validators-7-20261215` | `ValidatorPermit`, 674, `validator_permit_true_count` | `>=` | uids | 7 | 7 | at the line |
+| `sn674-emission-295p2-20261215` | `Emission`, 674, `emission_sum_rao` | `>=` | rao | 295 200 000 000 | 295 201 647 103 | 0.0016 TAO of room |
+| `sn674-top1-emission-8900-20261216` | `Emission`, 674, `emission_top1_share_bp` | `<=` | bp | 8900 | 8618 | 282 bp of room |
+| `sn674-uids-7-20261216` | `SubnetworkN`, 674 | `>=` | uids | 7 | 7 (cap 256) | at the line |
+
+The two top-1 share rows are the ones that genuinely drift: the share settled at
+8,402 bp on 9 December and 8,500 bp on 10 December and read 8,618 bp on 12
+December, so 8,700 bp on 14 December and 8,900 bp on 16 December sit inside a
+few days of the observed movement. The count rows straddle 7 at the line: a
+single deregistration turns them to NO and a single registration is what the
+8-UID row on 14 December is waiting for. The emission row is the
+finest threshold the daily naming convention has used so far (295.2 rather
+than 295 or 300 TAO), 0.0016 TAO below the current sum.
+
 The daily files are ordinary registry questions, so the same validation applies:
 
 ```sh
@@ -534,5 +563,5 @@ PYTHONPATH=src python -m taotell.mechanism.cli questions-v2 --dir data/questions
 
 The mainnet baseline at block 9659014 does not contain netuid 674, so
 `questions-v2 --baseline data/baselines/mainnet/9659014.json` checks and settles
-the twenty tournament questions and lists the four daily ids under
+the twenty tournament questions and lists the ten daily ids under
 `baseline_skipped`; that is the honest cross-check boundary, not a pass.

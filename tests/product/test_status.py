@@ -282,24 +282,27 @@ def test_twenty_questions_are_two_waves(tmp_path: Path) -> None:
     assert "<dt>Scheduled</dt><dd>20</dd>" in html
 
 
-def test_official_data_is_twenty_tournament_questions_plus_a_daily_round() -> None:
+def test_official_data_is_twenty_tournament_questions_plus_daily_rounds() -> None:
     from .conftest import REPO_ROOT
 
     dataset = Dataset.load(REPO_ROOT / "data", now="2026-12-06T00:00:00Z")  # before wave 1 opens
-    assert len(dataset.questions) == 24
+    assert len(dataset.questions) == 30
     board = views.board(dataset)
-    assert board["counts"]["questions"] == 24
-    assert board["counts"]["scheduled"] == 24
+    assert board["counts"]["questions"] == 30
+    assert board["counts"]["scheduled"] == 30
     assert [
         (wave["kind"], wave["label"], wave["questions"], wave["opens_at"], wave["settles"])
         for wave in board["waves"]
     ] == [
         ("daily", "Daily · 9 Dec 2026", 2, "2026-12-09T00:05Z", "2026-12-09"),
         ("daily", "Daily · 10 Dec 2026", 2, "2026-12-10T00:05Z", "2026-12-10"),
+        ("daily", "Daily · 14 Dec 2026", 2, "2026-12-14T00:05Z", "2026-12-14"),
+        ("daily", "Daily · 15 Dec 2026", 2, "2026-12-15T00:05Z", "2026-12-15"),
+        ("daily", "Daily · 16 Dec 2026", 2, "2026-12-16T00:05Z", "2026-12-16"),
         ("tournament", "Wave 1", 10, "2026-12-17T00:00Z", "2026-12-24"),
         ("tournament", "Wave 2", 10, "2026-12-24T00:00Z", "2026-12-31"),
     ]
-    assert board["waves"][3]["later"] == [{"date": "2027-01-01", "questions": 2}]
+    assert board["waves"][6]["later"] == [{"date": "2027-01-01", "questions": 2}]
     # a daily group is never called a wave and never renumbers one
     daily = [wave for wave in board["waves"] if wave["kind"] == "daily"]
     assert daily and all("Wave" not in wave["label"] for wave in daily)

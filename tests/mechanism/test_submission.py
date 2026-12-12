@@ -239,14 +239,14 @@ def test_question_chain_id_is_the_shared_protocol_rule():
 
 
 def test_registry_questions_declare_a_signature_domain():
-    """All twenty-four questions name the network their signed records belong to.
+    """All thirty questions name the network their signed records belong to.
 
     ``reviews/001-price-question-chain-id.md``: a venue question declares the
     domain in its frozen document instead of the mechanism inventing one. The
-    daily round is chain-kind, so its domain comes from ``resolution_source``.
+    daily series is chain-kind, so its domain comes from ``resolution_source``.
     """
     paths = sorted((REPO_ROOT / "data" / "questions").glob("*.json"))
-    assert len(paths) == 24
+    assert len(paths) == 30
     venue_questions = 0
     daily_questions = 0
     for path in paths:
@@ -262,7 +262,7 @@ def test_registry_questions_declare_a_signature_domain():
         assert question_chain_id(question) == "mainnet"
         assert "chain_id" not in source
     assert venue_questions == 4
-    assert daily_questions == 4
+    assert daily_questions == 10
 
 
 def test_venue_question_without_a_declared_domain_is_refused():
