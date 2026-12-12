@@ -21,8 +21,8 @@ export function LumenBrand({
         className="lumen-brand__mark"
         src="/assets/eye-mark.png"
         alt=""
-        width={52}
-        height={34}
+        width={64}
+        height={42}
       />
       <span className="lumen-brand__word">TaoTell</span>
     </>
