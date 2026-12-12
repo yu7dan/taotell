@@ -20,6 +20,7 @@ export const metadata: Metadata = {
     icon: [
       { url: "/assets/logo.svg", type: "image/svg+xml" },
       { url: "/assets/logo.png", sizes: "512x512", type: "image/png" },
+      { url: "/assets/logo-32.png", sizes: "32x32", type: "image/png" },
     ],
   },
   openGraph: {

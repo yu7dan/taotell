@@ -44,7 +44,7 @@ export function LumenHeader() {
   return (
     <header className="lumen-nav" data-open={drawerOpen ? "true" : undefined}>
       <div className="lumen-nav__bar">
-        <LumenBrand markId="lumen-mark-nav" />
+        <LumenBrand />
 
         <nav className="lumen-nav__links" aria-label="Primary">
           {LUMEN_NAV.map((item) => (

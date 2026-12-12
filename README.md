@@ -1,4 +1,4 @@
-<p align="center"><img src="site/public/assets/logo.svg" width="88" height="88" alt="TaoTell"></p>
+<p align="center"><img src="site/public/assets/logo.svg" width="88" height="88" alt="TaoTell logo: an abstract eye with an orange star"></p>
 <h1 align="center">TaoTell</h1>
 <p align="center"><strong>A public forecast record for Bittensor.</strong><br>
 Every claim is hashed before the fact and scored after it.</p>
