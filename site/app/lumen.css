@@ -268,9 +268,13 @@ html:has(.lumen-theme) {
   color: var(--fg);
 }
 
+/* The D1 eye is a 340x223 transparent PNG; these are its display bounds, so
+   it is never stretched by the flex row it sits in. */
 .lumen-theme .lumen-brand__mark {
-  width: 26px;
-  height: 26px;
+  display: block;
+  width: 52px;
+  height: 34px;
+  object-fit: contain;
 }
 
 .lumen-theme .lumen-nav__links {
