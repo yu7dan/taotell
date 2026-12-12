@@ -272,8 +272,8 @@ html:has(.lumen-theme) {
    it is never stretched by the flex row it sits in. */
 .lumen-theme .lumen-brand__mark {
   display: block;
-  width: 52px;
-  height: 34px;
+  width: 64px;
+  height: 42px;
   object-fit: contain;
 }
 
