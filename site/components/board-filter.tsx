@@ -25,6 +25,24 @@ export type BoardGroup = {
 const ALL = "all";
 const DAILY = "daily";
 
+/** The lifecycle segment. `resolving` is a closed question awaiting finality,
+ * so it sits with `locked`; `scheduled`, `awaiting` and `void` are none of the
+ * three and show under All, which is where a reader meets them first. */
+type StatusKey = "all" | "open" | "locked" | "resolved";
+
+const STATUS_OPTIONS: { key: StatusKey; label: string }[] = [
+  { key: "all", label: "All" },
+  { key: "open", label: "Open" },
+  { key: "locked", label: "Locked" },
+  { key: "resolved", label: "Resolved" },
+];
+
+function matchesStatus(row: QuestionRow, status: StatusKey): boolean {
+  if (status === "all") return true;
+  if (status === "locked") return row.status === "locked" || row.status === "resolving";
+  return row.status === status;
+}
+
 type Filter = { key: string; label: string; count: number };
 
 /** Chips are group names, not statuses: one `Daily` chip covers every daily
@@ -33,7 +51,7 @@ type Filter = { key: string; label: string; count: number };
 function filtersFor(groups: BoardGroup[], total: number): Filter[] {
   const tournament = groups.filter((group) => group.kind !== "daily");
   const daily = groups.filter((group) => group.kind === "daily");
-  const filters: Filter[] = [{ key: ALL, label: "All", count: total }];
+  const filters: Filter[] = [{ key: ALL, label: "All rounds", count: total }];
   for (const group of tournament) {
     if (group.unscheduled) continue;
     filters.push({ key: group.label, label: group.label, count: group.questions.length });
@@ -56,16 +74,33 @@ function matches(group: BoardGroup, row: QuestionRow, filter: string): boolean {
 
 export function BoardFilter({ groups, total }: { groups: BoardGroup[]; total: number }) {
   const filters = filtersFor(groups, total);
+  const [status, setStatus] = useState<StatusKey>("all");
   const [filter, setFilter] = useState<string>(ALL);
+
+  const allRows = groups.flatMap((group) => group.questions);
+  const statusCounts = STATUS_OPTIONS.reduce<Record<StatusKey, number>>(
+    (sums, option) => {
+      sums[option.key] =
+        option.key === "all"
+          ? allRows.length
+          : allRows.filter((row) => matchesStatus(row, option.key)).length;
+      return sums;
+    },
+    { all: 0, open: 0, locked: 0, resolved: 0 },
+  );
+  const scheduled = allRows.filter((row) => row.status === "scheduled").length;
 
   const visible = groups
     .map((group) => ({
       ...group,
-      questions: group.questions.filter((row) => matches(group, row, filter)),
+      questions: group.questions.filter(
+        (row) => matches(group, row, filter) && matchesStatus(row, status),
+      ),
     }))
     .filter((group) => group.questions.length > 0);
   const visibleCount = visible.reduce((sum, group) => sum + group.questions.length, 0);
   const active = filters.find((option) => option.key === filter) ?? filters[0];
+  const activeStatus = STATUS_OPTIONS.find((option) => option.key === status) ?? STATUS_OPTIONS[0];
 
   // Inline means not yet settled: every daily round with an unsettled question
   // renders in date order up to the cap, so today's and tomorrow's rounds are
@@ -93,17 +128,23 @@ export function BoardFilter({ groups, total }: { groups: BoardGroup[]; total: nu
         <Pill key="status" tone={statusTone(row.status)}>
           {row.status_label}
         </Pill>,
-        row.consensus === null ? "—" : row.consensus_pct,
+        row.consensus === null ? (
+          <span className="lum-dash" key="consensus">
+            —
+          </span>
+        ) : (
+          row.consensus_pct
+        ),
         row.closes_at_short ?? "—",
         count(row.forecasts_total),
       ],
       numeric: [4],
     }));
     return (
-      <section className="stack" key={group.label} data-round={group.label} data-kind={group.kind}>
-        <div className="split">
+      <section className="stack lum-round" key={group.label} data-round={group.label} data-kind={group.kind}>
+        <div className="lum-round__head">
           <h2>{group.label}</h2>
-          <span className="small muted">
+          <span className="lum-round__meta">
             opens <Time value={group.opens_at} /> · settles <Day value={group.settles} /> ·{" "}
             {plural(group.questions.length, "question")}
           </span>
@@ -116,7 +157,7 @@ export function BoardFilter({ groups, total }: { groups: BoardGroup[]; total: nu
           emptyNote="No question in this round matches the filter."
         />
         {group.questions.every((row) => row.forecasts_total === 0) ? (
-          <p className="small muted">
+          <p className="lum-round__note">
             No forecasts yet in this round: a pre-open question has nothing to show, and the
             board does not invent a consensus.
           </p>
@@ -171,11 +212,42 @@ export function BoardFilter({ groups, total }: { groups: BoardGroup[]; total: nu
     return blocks;
   };
 
+  const emptyHint = () => {
+    if (status === "all") {
+      return `The record store has ${plural(total, "question")}, and none of them is in this round right now. Switch the round back to All rounds to see every group.`;
+    }
+    if (status === "open" && scheduled > 0) {
+      return `The record store has ${plural(total, "question")}; none is taking commits right now, and ${plural(scheduled, "question")} has not opened yet. Scheduled questions show under All.`;
+    }
+    if (status === "open") {
+      return `The record store has ${plural(total, "question")}, and no question is taking commits right now. Switch the segment back to All to see every question.`;
+    }
+    if (status === "locked" && scheduled > 0) {
+      return `No question has closed and is waiting on settlement, and ${plural(scheduled, "question")} has not opened yet. Scheduled questions show under All.`;
+    }
+    return `The record store has ${plural(total, "question")}, and none of them is ${activeStatus.label.toLowerCase()} in ${active.label}. Switch the segment back to All to see every question.`;
+  };
+
   return (
-    <div className="stack-lg" data-board data-questions={total} data-visible={visibleCount}>
-      <div className="filter" role="group" aria-label="Filter questions by round">
-        {filters.map((option) => {
-          return (
+    <div className="lum-board" data-board data-questions={total} data-visible={visibleCount}>
+      <div className="lum-filters">
+        <div className="lum-seg" role="group" aria-label="Filter questions by status">
+          {STATUS_OPTIONS.map((option) => (
+            <button
+              key={option.key}
+              type="button"
+              aria-pressed={status === option.key}
+              onClick={() => setStatus(option.key)}
+              data-status-filter={option.key}
+            >
+              {option.label}
+              <span className="lum-seg__count">{count(statusCounts[option.key])}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="lum-chips" role="group" aria-label="Filter questions by round">
+          {filters.map((option) => (
             <button
               key={option.key}
               type="button"
@@ -183,18 +255,21 @@ export function BoardFilter({ groups, total }: { groups: BoardGroup[]; total: nu
               onClick={() => setFilter(option.key)}
               data-filter={option.key}
             >
-              {option.label} <span className="filter__count">{count(option.count)}</span>
+              {option.label} <span className="lum-chips__count">{count(option.count)}</span>
             </button>
-          );
-        })}
+          ))}
+        </div>
       </div>
 
       {visible.length === 0 ? (
-        <EmptyState title={`No questions in ${active.label}`}>
-          <p>
-            The record store has {plural(total, "question")}, and none of them is in this round
-            right now. Switch the filter back to All to see every round.
-          </p>
+        <EmptyState
+          title={
+            status === "all"
+              ? `No questions in ${active.label}`
+              : `No ${activeStatus.label.toLowerCase()} questions in ${active.label}`
+          }
+        >
+          <p>{emptyHint()}</p>
         </EmptyState>
       ) : (
         renderBlocks()

@@ -288,3 +288,38 @@ export const PAGE_ROUTES: string[] = [
 ];
 
 export const REPO_URL = "https://github.com/yu7dan/taotell";
+
+/** The Lumen shell's top nav: four flat page links, then GitHub and one
+ * primary CTA. No dropdown, no group and no in-page anchor — every entry is a
+ * whole route, so the nav reads the same on the board and in the docs. The
+ * legacy `HEADER_GROUPS` above still drives the pages that keep the old shell. */
+export const LUMEN_NAV: { href: string; label: string }[] = [
+  { href: "/board", label: "Board" },
+  { href: "/track-record", label: "Track record" },
+  { href: "/mine", label: "Miners" },
+  { href: "/docs", label: "Docs" },
+];
+
+/** One flat row of links for the compact Lumen footer. License and GitHub are
+ * external, so they open in a new tab; the rest are built routes. */
+export const LUMEN_FOOTER_LINKS: { href: string; label: string; external?: boolean }[] = [
+  { href: "/board", label: "Board" },
+  { href: "/track-record", label: "Track record" },
+  { href: "/mine", label: "Miners" },
+  { href: "/docs", label: "Docs" },
+  { href: "/about", label: "About" },
+  { href: "/evidence", label: "Evidence" },
+  { href: "/security", label: "Security" },
+  { href: "/faq", label: "FAQ" },
+  { href: REPO_URL, label: "GitHub", external: true },
+  { href: `${REPO_URL}/blob/main/LICENSE`, label: "License", external: true },
+];
+
+/** Which Lumen nav entry is the current page; `null` when none is. */
+export function lumenNavFor(pathname: string): string | null {
+  const here = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  const found = LUMEN_NAV.find(
+    (item) => here === item.href || here.startsWith(`${item.href}/`),
+  );
+  return found?.href ?? null;
+}

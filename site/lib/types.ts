@@ -87,6 +87,25 @@ export type Counts = {
   miners: number;
 };
 
+/** The frozen `GET /health` envelope (`build/api/health.json`, also shipped as
+ * `out/api/health.json`). It is the one place the export states the size of the
+ * whole record store — questions, miners, signed records and settlements — so
+ * a headline stat card reads it instead of counting a projection and hoping. */
+export type HealthPayload = {
+  ok: boolean;
+  updated_at: string | null;
+  next_cursor: string | null;
+  data: {
+    status: string;
+    questions: number;
+    records: number;
+    settled: number;
+    miners: number;
+    skipped_files: number;
+    updated_at: string | null;
+  };
+};
+
 export type EvidenceItem = {
   kind: string;
   label: string;

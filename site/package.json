@@ -7,7 +7,7 @@
     "export:data": "node scripts/export-data.mjs",
     "export:api": "node scripts/export-api.mjs",
     "dev": "npm run export:data && next dev",
-    "build": "npm run export:data && next build && npm run export:api",
+    "build": "npm run export:data && next build && npm run export:api && node scripts/build-home.mjs",
     "start": "npx serve out",
     "test": "node scripts/check-build.mjs && npm run test:unit",
     "typecheck": "tsc --noEmit",

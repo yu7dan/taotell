@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { SiteFooter } from "@/components/site-footer";
-import { SiteHeader } from "@/components/site-header";
+import { LumenFooter } from "@/components/lumen-footer";
+import { LumenHeader } from "@/components/lumen-header";
+import { lumenFontClass } from "@/lib/lumen-fonts";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
@@ -14,8 +15,8 @@ export const metadata: Metadata = pageMetadata({
 
 export default function NotFound() {
   return (
-    <div className="page">
-      <SiteHeader />
+    <div className={`lumen-theme ${lumenFontClass}`}>
+      <LumenHeader />
       <main className="main" id="main">
         <div className="wrap">
           <div className="stack-lg" data-page="not-found">
@@ -61,7 +62,7 @@ export default function NotFound() {
             <h3>Understand it</h3>
             <ul className="link-list">
               <li>
-                <Link href="/">The front page</Link>
+                <a href="/">The front page</a>
               </li>
               <li>
                 <Link href="/how-it-works">How it works</Link>
@@ -96,7 +97,7 @@ export default function NotFound() {
           </div>
         </div>
       </main>
-      <SiteFooter />
+      <LumenFooter />
     </div>
   );
 }

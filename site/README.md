@@ -41,18 +41,18 @@ deploy serves, and it uses the same `GET /health` envelope as `taotell serve`
 
 | Route | Source | Data |
 | --- | --- | --- |
-| `/` | `app/(site)/page.tsx` + `components/home-ledger.tsx` | `status.json`, `questions.json` (the Wave 1 emission-sum question), `questions/<id>.json` |
-| `/board` | `app/(site)/board/page.tsx` + client filter | `questions.json` |
+| `/` | `home/index.html` (static Lumen page) + `scripts/build-home.mjs` | the 12 Dec snapshot copy inside `home/index.html`; the build stamp is injected from `status.json` |
+| `/board` | `app/(lumen)/board/page.tsx` + client filter | `questions.json`, `api/health.json` for the stat cards |
 | `/questions/[id]` | `app/(site)/questions/[id]/page.tsx` | `questions/<id>.json` |
 | `/track-record` | `app/(site)/track-record/page.tsx` + `components/track-record-tabs.tsx` | `scores.json`, `status.json` (the wave that opens the leaderboard) |
 | `/how-it-works` | `app/(site)/how-it-works/page.tsx` | `status.json` |
-| `/docs` + nine doc pages | `app/(docs)/docs/**` | static copy, `status.json` where a fact is live |
+| `/docs` + nine doc pages | `app/(docs)/docs/**` (Lumen docs shell) | static copy, `status.json` where a fact is live |
 | `/evidence` | `app/(site)/evidence/page.tsx` | `status.json` (attacks, network, verify) |
 | `/security`, `/faq`, `/glossary`, `/legal`, `/about` | `app/(site)/<route>/page.tsx` | static copy, `status.json` where a fact is live |
 | `/mine` | `app/(site)/mine/page.tsx` + `components/mine-console.tsx` | `status.json`, `questions.json`, `questions/<id>.json` — client-side signing, no writes |
 | `/api/health.json` | `scripts/export-api.mjs` | `build/api/health.json` from the live `/health` router |
 | `/assets/logo.png`, `logo.svg` | `public/assets/` | the same paths the old site used |
-| `404` | `app/not-found.tsx` | — |
+| `404` | `app/not-found.tsx` (Lumen wrapper) | — |
 | `/sitemap.xml`, `/robots.txt` | `app/sitemap.ts`, `app/robots.ts` | `PAGE_ROUTES` + question ids |
 
 Nav and CTAs render from `lib/routes.ts` and are filtered by `MILESTONE`.
@@ -61,80 +61,49 @@ missing page metadata, a second `<h1>`, or milestone jargon in page copy.
 
 ## Shells
 
-Two route groups, two shells. They keep their URLs; the group only decides
-which chrome a page gets.
+One design language, three surfaces. The URLs never changed.
 
-- `components/site-header.tsx` is the site header on every non-docs route
-  (`app/(site)/layout.tsx`): 72px desktop / 60px mobile, max-width 1200, logo +
-  wordmark, Product (Board, Track record, Run a miner), About (About, Evidence,
-  Security and limits, FAQ), the Docs link, then GitHub. Product and About open
-  on hover, click or keyboard; Docs is a single link and sits immediately before
-  the GitHub icon. The active section is marked with a 2px underline;
-  `/questions/*` counts as Product and `/glossary`, `/legal`, `/how-it-works`
-  map to their nearest group. A menu near the right edge flips to open
-  leftward, so a hidden menu can never widen the document.
-  `components/site-footer.tsx` is the one footer on every route, marketing and
-  docs alike: no logo and no tagline, four equal columns from `FOOTER_GROUPS`
-  (Product: Question board, Track record, Run a miner; Docs: Docs map, Miner
-  quickstart, CLI reference, JSON API, Verify a score; Trust: Evidence, Security
-  and limits, Legal and licence; About: Why TaoTell, FAQ, Glossary), each gated
-  by the same `live()` milestone as the header, then a hairline and two 13px
-  note lines — the record/build stamp with the verify command, and the
-  read-only testnet plus licence line. On `/` only the footer takes the
-  ledger's paper surface; every other route keeps `--surface`.
-- `app/(docs)/layout.tsx` — `components/docs-shell.tsx`: its own 56px docs
-  header (logo + "TaoTell / Docs", a search field whose form submits to
-  `/docs?q=`, and "Back to site"), then a 240px sidebar with the ten docs in
-  Start / Reference / Trust, a 720px content column with a breadcrumb, a "Docs
-  menu" toggle and previous/next, and a 200px table of contents generated from
-  the page's own h2/h3. At 1200px and up all three columns show; 768–1199
-  collapses the sidebar behind the toggle and hides the TOC; below 768 the
-  sidebar is a drawer under the docs header and the TOC is a collapsible block.
-  The footer is the one site footer. The docs pages keep their own `h1` and
-  metadata.
+- `/` is a standalone static Lumen page in `home/`. It carries its own
+  stylesheet, scene, GSAP/Lenis choreography and fonts; `scripts/build-home.mjs`
+  copies the assets to `out/lumen/`, injects the build stamp and writes
+  `out/index.html`. It is not a Next route, so client-side navigation from it is
+  a full page load.
+- Every Next route renders the same dark Lumen chrome. `app/(site)/layout.tsx`
+  and `app/(lumen)/layout.tsx` both mount `components/lumen-header.tsx` +
+  `components/lumen-footer.tsx` inside `.lumen-theme`; `app/lumen.css` maps the
+  legacy tokens (`--ink`, `--bg`, `--surface`, `--accent`, …) onto the Lumen
+  palette, so the older content components (tables, cards, callouts, the signing
+  console) come out dark without a second stylesheet. `components/site-header.tsx`
+  and `components/site-footer.tsx` are kept for reference but no longer mounted.
+- `app/(docs)/layout.tsx` — `components/docs-shell.tsx`: the same floating nav
+  and palette, plus a docs-specific 240px sidebar, search field, content column
+  and TOC. The ten docs routes keep their own `h1` and metadata.
 
 ## The home page
 
-`/` is the ledger: six scroll scenes (start, record, commit, reveal, score,
-board) on one sticky stage, driven by scroll position. The question card, the
-record lines, the payload hash and the first-screen numbers all come from the
-same build JSON as the board; only the 72% and 0.0676 are labelled samples. The
-card's window, close and resolve lines are all computed from that one question's
-`opens_at`, `closes_at` and `resolves_at` — the card carries no hand-written
-instants.
+`/` is the Lumen landing page: a Three.js chrome scene behind one scroll
+story — hero (Forecasts, marked by reality) → statement → the three-stage
+commit/reveal/score story → the bento and board console → evidence → FAQ → CTA.
+The right-edge rail is the only in-page anchor navigation; the top nav contains
+whole pages only.
 
-- `components/home-ledger.tsx` is the one client component: a single effect
-  collects refs, caches the scene geometry on resize and writes transforms from
-  one `render()` per frame. Arrow keys step scenes; `R` replays; `M` toggles
-  reduced motion; sound is off until the reader turns it on.
-- `components/home-ledger.module.css` is the page's only stylesheet. CSS
-  Modules hash every class and the tokens are prefixed `--l-`, so nothing here
-  can reach another route. The few `:global()` rules are anchored on
-  `.page:has(.ledger)`, which only `/` renders.
-- `prefers-reduced-motion` collapses each scene to one screen and paints the
-  finished frame (full hash, stamps, 72%, 0.0676) with no travel.
-- The four long scenes are 240vh (hero and board stay 100vh) and each is three
-  explicit beats driven by its own progress: record = strike the claim → fields
-  land → Ready stamp; commit = payload writes (with the byte count) → hash types
-  → Committed stamp; reveal = sheet turns → number resolves → Revealed stamp and
-  Brier; score = dots fall → calibration curve forms → number settles. Every
-  value is eased between beats; the last ~6% of each scene holds the end frame.
-- Numbers use one mechanical counter: the stats band, the payload size, the
-  percentage and the Brier score all step their digits from the same progress.
-  Headlines reveal by line (clip-path + 24px rise, 80ms stagger) when a scene
-  pins; card rows rise 2px with a 1px label rule drawn by `--u`; links draw
-  their underline over 160ms; focus-visible is an ink ring. All of it is
-  transform/opacity/clip-path, and reduced motion renders only the end state.
-- The shared site header and footer are on `/` too; the scene rail and the
-  scroll controls are the only extra chrome. The closing frame still carries the
-  build stamp the footer prints on every page.
-- Scale: the h1 is `clamp(88px, 12vw, 168px)` at `line-height: .92` and
-  `letter-spacing: -.03em` (a 12vw mobile curve takes over under 760px so 360px
-  has no overflow); section titles are `clamp(56px, 7vw, 108px)`; stats are
-  `clamp(40px, 5vw, 64px)`; the record, commit and reveal cards are
-  `clamp(440px, 40vw, 620px)` wide with 32–40px padding and 15–16px field text.
-  Scene heights are 100vh (hero, board) and 240vh (record, commit, reveal,
-  score); at 1280 every scene's main object is at least 440px tall.
+- Source: `home/index.html`, `home/css/style.css`, `home/js/main.js`,
+  `home/js/scene.js`. The Lumen MIT notice is in `home/LICENSE-LUMEN`.
+- Build: `npm run build` = `export:data && next build && export:api &&
+  node scripts/build-home.mjs`. The script asserts the four deploy-critical
+  files (`out/index.html`, `out/api/health.json`, `out/assets/logo.png`,
+  `out/sitemap.xml`) exist.
+- Numbers are the 12 Dec 2026 snapshot and are copy, not live counters:
+  30 questions / 6 miners / 80 records / 4 settled; the area chart plots the
+  real cumulative Brier series 0.7805, 0.629841, 0.424472, 0.372362 against a
+  dotted 0.25 baseline.
+- Runtime is self-hosted: Geist / Geist Mono / Instrument Serif in
+  `home/fonts`, GSAP + ScrollTrigger + SplitText + Lenis + Three.js (and the
+  four postprocessing addons) under `home/vendor`. The page makes no
+  third-party request; `scripts/check-build.mjs` rejects any external script.
+- `js/main.js` and `js/scene.js` read `prefers-reduced-motion: reduce` and keep
+  the stage logic without the travel. The final legal row carries the build
+  stamp injected at build time.
 
 ## Track record
 

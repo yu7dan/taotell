@@ -149,11 +149,13 @@ export function SiteHeader() {
   return (
     <header className="site-header" data-active-section={active ?? undefined}>
       <div className="site-header__bar">
-        <Link href="/" className="site-brand" aria-label="TaoTell home">
+        {/* The root is the static Lumen document, not a Next route: a plain
+            anchor loads it, where a Link would prefetch a payload that is not built. */}
+        <a href="/" className="site-brand" aria-label="TaoTell home">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="site-brand__logo" src="/assets/logo.svg" alt="" width={28} height={28} />
           <span className="site-brand__word">TaoTell</span>
-        </Link>
+        </a>
 
         <nav className="site-nav" aria-label="Main" ref={navRef}>
           <ul className="site-nav__list">

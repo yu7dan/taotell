@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 
 import "./globals.css";
+// The Lumen theme is scoped to `.lumen-theme` (the board and docs route
+// groups), so this import cannot change a page that keeps the legacy shell.
+import "./lumen.css";
 
 export const metadata: Metadata = {
   title: {

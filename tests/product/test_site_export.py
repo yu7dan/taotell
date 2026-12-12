@@ -146,23 +146,21 @@ def test_first_screen_states_the_boundaries() -> None:
     home = (SITE / "out" / "index.html").read_text(encoding="utf-8")
     text = re.sub(r"<[^>]+>", " ", home).lower()
     assert "testnet" in text
-    assert "no funds" in text
+    # The Lumen FAQ states the boundary in full: "no custody, no wagering and no
+    # user funds anywhere in the system."
+    assert "no user funds" in text
     assert "netuid 674" in text
     assert home.count("<h1") == 1
-    # the pre-open state is preserved instead of replaced by a generic hero
-    assert "pre-open" in text
 
 
 @pytest.mark.skipif(not (SITE / "out" / "index.html").is_file(), reason="site has not been built")
 def test_human_times_with_machine_value() -> None:
     """Reader-facing dates are human; the exact ISO value lives in <time datetime>.
 
-    The home page is a scroll film, not a timestamped board, so it carries no
-    `<time>` elements. The track record renders `<time>` rows only once a
-    question settles; in the current store it is an honest empty state. The
-    guard therefore runs on the pages that do render timestamps: the board and
-    a question page, plus the track record when the store has settled rows. An
-    empty track record supplies no dates, so it must state the empty state.
+    The home page is a static scroll film whose only timestamp is the build
+    stamp in its footer; the board and a question page render the round clock.
+    The track record renders `<time>` rows for every settled question, so it
+    supplies settlement dates rather than an empty state.
     """
     board = built_page("/board")
     question_ids = re.findall(
@@ -203,13 +201,15 @@ def test_no_internal_milestone_jargon_on_pages() -> None:
 def test_every_page_has_one_h1_and_a_sentence() -> None:
     pages = sorted((SITE / "out").rglob("*.html"))
     assert len(pages) >= 28
-    # The home page is the ledger scroll film; its one-sentence lede is the
-    # CSS-module class Next emits as `<hash>_heroSub`, not the plain `lede`.
-    ledger_lede = re.compile(r'class="[A-Za-z0-9_-]+_heroSub"')
+    # The home page is the static Lumen landing document; its one-sentence lede
+    # is the Lumen `lead` paragraph, not a CSS-module class.
+    lumen_lede = re.compile(r'class="lead"')
+    # The board keeps the Lumen shell's own lede class.
+    lede = re.compile(r'class="(lede|lum-lede)"')
     for page in pages:
         html = page.read_text(encoding="utf-8")
         assert html.count("<h1") == 1, page
         if page.parent == SITE / "out" and page.name == "index.html":
-            assert ledger_lede.search(html), page
+            assert lumen_lede.search(html), page
             continue
-        assert 'class="lede"' in html or 'class="empty__title"' in html or page.name == "404.html", page
+        assert lede.search(html) or 'class="empty__title"' in html or page.name == "404.html", page

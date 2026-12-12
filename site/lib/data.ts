@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import type {
+  HealthPayload,
   QuestionDetail,
   QuestionsPayload,
   ScoresPayload,
@@ -37,6 +38,7 @@ function readJson<T>(relative: string): T {
 let statusCache: StatusPayload | null = null;
 let questionsCache: QuestionsPayload | null = null;
 let scoresCache: ScoresPayload | null = null;
+let healthCache: HealthPayload | null = null;
 
 export function getStatus(): StatusPayload {
   statusCache ??= readJson<StatusPayload>("status.json");
@@ -51,6 +53,14 @@ export function getQuestions(): QuestionsPayload {
 export function getScores(): ScoresPayload {
   scoresCache ??= readJson<ScoresPayload>("scores.json");
   return scoresCache;
+}
+
+/** The frozen `/health` envelope the exporter writes next to the other JSON.
+ * It states the whole store's size (questions, miners, signed records,
+ * settlements) in one place, which is what the board's four stat cards show. */
+export function getHealth(): HealthPayload {
+  healthCache ??= readJson<HealthPayload>(path.join("api", "health.json"));
+  return healthCache;
 }
 
 export function getQuestionIds(): string[] {

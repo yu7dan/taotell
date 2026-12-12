@@ -17,8 +17,8 @@ Every claim is hashed before the fact and scored after it.</p>
   <img alt="Status: testnet" src="https://img.shields.io/badge/Status-testnet-111111?style=flat-square">
 </p>
 
-<p align="center"><img src="docs/assets/hero-home.png" alt="The TaoTell home page: the large claim 'Every forecast, on the record', the six-scene rail and a scheduled question record"></p>
-<p align="center"><sub>The live board — six scroll scenes from question to settlement.</sub></p>
+<p align="center"><img src="docs/assets/hero-home.png" alt="The TaoTell home page: 'Forecasts, marked by reality' over the Bittensor chrome scene, with the 30 questions / 6 miners / 80 records / 4 settled telemetry band"></p>
+<p align="center"><sub>The landing page — one scroll story from a question to a scored forecast.</sub></p>
 
 **Contents** · [What it is](#what-it-is-and-what-it-is-not) · [At a glance](#at-a-glance) · [How it works](#how-it-works) · [Quickstart](#quickstart) · [Loops](#validator-and-miner-loops) · [Data and evidence](#data-and-evidence) · [Deploy](#deploying-the-read-only-site) · [Tests](#tests-and-lint) · [Layout](#layout)
 
@@ -41,9 +41,9 @@ into the subnet; the miner entry point is the CLI.
 | Fact | Detail |
 | --- | --- |
 | **Network** | Testnet **NetUID 674** is registered. The validator is UID 0 and three clearly labelled bootstrap miners are UID 1-3. |
-| **Questions** | Twenty tournament schema-2 questions live in `data/questions`, in two waves, plus a four-question daily round that settles the same day. |
+| **Questions** | Thirty schema-2 questions live in `data/questions`: twenty tournament questions in two waves, plus five two-question daily rounds (9, 10, 14, 15 and 16 Dec 2026). Four are settled and 26 are scheduled. |
 | **Waves** | Wave 1 opens 2026-12-17T00:00Z; wave 2 opens 2026-12-24T00:00Z. |
-| **Daily round** | Four questions open 2026-12-09T00:05Z and 2026-12-10T00:05Z on testnet netuid 674; each closes at 12:00Z, reveals until 13:00Z and resolves at 15:00Z the same day. |
+| **Daily rounds** | Each round opens 00:05Z and settles the same day on testnet netuid 674: closes 12:00Z, reveals until 13:00Z, resolves 15:00Z. 9 and 10 Dec are settled; 14, 15 and 16 Dec are scheduled. |
 | **Evidence** | [G1](docs/evidence/g1.md): registration, on-chain weights, one settled question. [G2](docs/evidence/g2.md): six-question runtime run, 18 scores, 6 evidence joins, weights revealed. |
 | **Live** | <https://taotell-site.vercel.app> — static, read-only, no CDN, font or environment secret. |
 | **License** | Apache License 2.0, Python 3.11-3.12. |
@@ -53,8 +53,8 @@ into the subnet; the miner entry point is the CLI.
 TaoTell is built from scratch during the **2026 Bittensor Global Hackathon**
 (first commit 2026-12-06): no pre-existing code for this project, no prior
 awards, and no fork of another subnet. The subnet runs on testnet **NetUID 674**
-with twenty tournament questions, a four-question daily round that settles the
-same day, and the evidence is reproducible from this repository: G1 (registration, on-chain weights, one settled question) in
+with twenty tournament questions and five two-question daily rounds that settle
+the same day, and the evidence is reproducible from this repository: G1 (registration, on-chain weights, one settled question) in
 [`docs/evidence/g1.md`](docs/evidence/g1.md) and G2 (six-question runtime run,
 18 scores, 6 evidence joins, weights revealed) in
 [`docs/evidence/g2.md`](docs/evidence/g2.md).

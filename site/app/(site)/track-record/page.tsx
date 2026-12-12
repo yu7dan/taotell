@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/empty-state";
 import { Pill } from "@/components/pill";
 import { Stat } from "@/components/stat";
 import { Table } from "@/components/table";
+import { Time } from "@/components/time";
 import { TrackRecordTabs } from "@/components/track-record-tabs";
 import { getScores, getStatus } from "@/lib/data";
 import { count, fixed, humanDate, humanTime, shortHash, stamp } from "@/lib/format";
@@ -44,7 +45,7 @@ export default function TrackRecordPage() {
       row.outcome === 1 ? "YES" : "NO",
       count(row.n),
       fixed(row.mean_brier, 4),
-      stamp(row.at),
+      <Time key="settled" value={row.at} />,
     ],
     numeric: [3, 4],
   }));
@@ -57,7 +58,7 @@ export default function TrackRecordPage() {
         {point.question_id}
       </span>,
       fixed(point.mean_brier, 4),
-      stamp(point.at),
+      <Time key="settled" value={point.at} />,
     ],
     numeric: [0, 2],
   }));
@@ -141,6 +142,7 @@ export default function TrackRecordPage() {
             <Card title="Mean Brier per question" meta="lower is better">
               {questionRows.length > 0 ? (
                 <Table
+                  className="table--scores"
                   caption="Mean Brier across the revealed, scored forecasts for each settled question."
                   head={["Question", "Category", "Outcome", "Scores", "Mean Brier", "Settled"]}
                   rows={questionRows}
@@ -155,6 +157,7 @@ export default function TrackRecordPage() {
             <Card title="Cumulative" meta="running mean Brier, one point per settled question">
               {cumulativeRows.length > 0 ? (
                 <Table
+                  className="table--cumulative"
                   head={["#", "Question", "Cumulative mean Brier", "Settled"]}
                   rows={cumulativeRows}
                 />
@@ -212,6 +215,7 @@ export default function TrackRecordPage() {
               meta={`min ${scores.min_ranked_questions} finalized questions to rank`}
             >
               <Table
+                className="table--miners"
                 caption="Ranked by mean score; an unranked row has too few settled questions to count."
                 head={["Hotkey", "Scored", "Mean Brier", "Mean score", "Ranked"]}
                 rows={leaderRows}
