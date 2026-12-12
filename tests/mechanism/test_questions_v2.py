@@ -52,7 +52,7 @@ def by_id(question_id: str) -> dict:
     raise KeyError(question_id)
 
 
-def test_twenty_four_questions_load_and_validate():
+def test_thirty_questions_load_and_validate():
     expected_ids = {
         "sn42-uids-450-20261224",
         "sn58-uids-600-20261224",
@@ -78,6 +78,12 @@ def test_twenty_four_questions_load_and_validate():
         "sn674-emission-300-20261209",
         "sn674-validators-2-20261210",
         "sn674-top1-emission-4500-20261210",
+        "sn674-top1-emission-8700-20261214",
+        "sn674-uids-8-20261214",
+        "sn674-validators-7-20261215",
+        "sn674-emission-295p2-20261215",
+        "sn674-top1-emission-8900-20261216",
+        "sn674-uids-7-20261216",
     }
     assert {question["id"] for question in QUESTIONS} == expected_ids
     for path in sorted(QUESTIONS_DIR.glob("*.json")):
@@ -87,12 +93,13 @@ def test_twenty_four_questions_load_and_validate():
         assert path.stem in expected_ids, path.name
     assert all(question["schema"] == 2 for question in QUESTIONS)
     assert all(question["status"] == "draft" for question in QUESTIONS)
-    # The official registry is 24 files: twenty tournament questions in two
-    # waves plus the four-question daily round; live/demo runs live in data/demo.
-    assert len(list(QUESTIONS_DIR.glob("*.json"))) == 24
+    # The official registry is 30 files: twenty tournament questions in two
+    # waves plus a ten-question daily series (9-10 Dec, then 14-16 Dec after the
+    # round resumed); live/demo runs live in data/demo.
+    assert len(list(QUESTIONS_DIR.glob("*.json"))) == 30
     daily = [question for question in QUESTIONS if question.get("series") == "daily"]
     tournament = [question for question in QUESTIONS if question.get("series") != "daily"]
-    assert len(daily) == 4 and len(tournament) == 20
+    assert len(daily) == 10 and len(tournament) == 20
     # Omitting the field means tournament: the twenty files written before it
     # existed are untouched and still load as tournament questions.
     for path in sorted(QUESTIONS_DIR.glob("*.json")):

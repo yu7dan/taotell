@@ -1,0 +1,46 @@
+{
+  "category": "emission",
+  "closes_at": "2026-12-15T12:00:00Z",
+  "id": "sn674-emission-295p2-20261215",
+  "opens_at": "2026-12-15T00:05:00Z",
+  "resolution_anchor": {
+    "at": "2026-12-15T15:00:00Z",
+    "chain_id": "test",
+    "kind": "block_time",
+    "selection": "first_block_at_or_after"
+  },
+  "resolution_rule": {
+    "args": {},
+    "kind": "formula",
+    "name": "emission_sum_rao",
+    "op": ">=",
+    "threshold": 295200000000,
+    "unit": "rao"
+  },
+  "resolution_source": {
+    "chain_id": "test",
+    "item": "Emission",
+    "kind": "chain",
+    "netuid": 674,
+    "pallet": "SubtensorModule"
+  },
+  "resolves_at": "2026-12-15T15:00:00Z",
+  "reveal_ends_at": "2026-12-15T13:00:00Z",
+  "schema": 2,
+  "series": "daily",
+  "status": "draft",
+  "title": "Will subnet 674 keep at least 295.2 TAO of emission at 2026-12-15T15:00:00Z?",
+  "void_conditions": [
+    {
+      "at": "anchor",
+      "kind": "netuid_missing",
+      "netuid": 674
+    },
+    {
+      "at": "anchor",
+      "item": "Emission",
+      "kind": "storage_item_missing",
+      "netuid": 674
+    }
+  ]
+}
