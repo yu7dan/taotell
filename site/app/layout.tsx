@@ -18,9 +18,9 @@ export const metadata: Metadata = {
   // shared links and the HackQuest draft all point at that exact path.
   icons: {
     icon: [
-      { url: "/assets/logo.svg", type: "image/svg+xml" },
-      { url: "/assets/logo.png", sizes: "512x512", type: "image/png" },
-      { url: "/assets/logo-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/assets/logo.svg?v=2", type: "image/svg+xml" },
+      { url: "/assets/logo.png?v=2", sizes: "512x512", type: "image/png" },
+      { url: "/assets/logo-32.png?v=2", sizes: "32x32", type: "image/png" },
     ],
   },
   openGraph: {
