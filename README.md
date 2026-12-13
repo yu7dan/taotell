@@ -118,8 +118,8 @@ and `/health` return the contract envelopes. The same read-only API is frozen
 for the static site as `site/out/api/health.json`, with the same envelope as
 `taotell serve /health`.
 
-<p align="center"><img src="docs/assets/board-questions.png" alt="The question board page: twenty tournament questions in two waves plus a four-question daily round, pre-open, no forecasts and no settlements yet"></p>
-<p align="center"><sub>The question board on the production build — every question frozen with its rules, close time and consensus.</sub></p>
+<p align="center"><img src="docs/assets/board-questions.png" alt="The question board on the production build: 30 questions across two tournament waves and five daily rounds, four settled, each row frozen with its rules, close time and consensus"></p>
+<p align="center"><sub>The question board on the production build — 30 questions, five daily rounds, four settled; every question frozen with its rules, close time and consensus.</sub></p>
 
 Export the JSON the site is built from, then build the site:
 
