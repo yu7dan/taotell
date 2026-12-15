@@ -605,10 +605,14 @@ class ValidatorService:
         return self.confirm_resolution(resolution["id"], now=moment)
 
     def _write_scores(self, resolution: dict[str, Any], moment: datetime) -> list[dict[str, Any]]:
-        return self.ensure_scores(resolution, now=moment)
+        return self.ensure_scores(resolution, now=moment, sync_weights=True)
 
     def ensure_scores(
-        self, resolution: dict[str, Any] | None = None, *, now: datetime | None = None
+        self,
+        resolution: dict[str, Any] | None = None,
+        *,
+        now: datetime | None = None,
+        sync_weights: bool = False,
     ) -> list[dict[str, Any]]:
         """Write any missing score rows for a finalized resolution; idempotent.
 
@@ -616,6 +620,11 @@ class ValidatorService:
         If a score write fails midway, the next tick calls this again: already
         written (miner, resolution) rows are skipped and only the missing ones
         are appended, so the store heals without duplicate score records.
+
+        A healthy finalized question (every revealed submission already has a
+        score row for this ``resolution_id``) returns before loading the
+        snapshot or recomputing weights, so per-tick recovery is cheap and does
+        not append score weight corrections as time decay moves.
         """
         finalized = resolution or self.finalized_resolution()
         if finalized is None:
@@ -631,32 +640,24 @@ class ValidatorService:
             for record in self.store.records(question_id, {"score"})
             if record.get("resolution_id") == finalized.get("id")
         }
-        rows: list[tuple[dict[str, Any], dict[str, Any], int, int]] = []
-        for commit, reveal in self.revealed_submissions(question_id):
-            probability_bp = int(reveal["probability_bp"])
-            rows.append(
-                (
-                    commit,
-                    reveal,
-                    probability_bp,
-                    brier_bp(probability_bp, int(finalized["outcome"])),
-                )
-            )
+        revealed = self.revealed_submissions(question_id)
+        revealed_hotkeys = {commit["miner_hotkey"] for commit, _ in revealed}
+        if not sync_weights and revealed_hotkeys <= existing:
+            # Healthy path: no snapshot load, no weights() call, no writes.
+            return []
         snapshot = Snapshot.load(finalized["source_snapshot"]["path"])
         snapshot.check(finalized["source_snapshot"])
         # Identity for scoring: the delivery subnet (674) when the runtime
         # supplies it, otherwise the question's own anchored metagraph.
         metagraph = self.scoring_identity.metagraph() if self.scoring_identity else snapshot.metagraph()
         stakes = {hotkey: int(row.get("alpha_stake_rao", 0)) for hotkey, row in metagraph.items()}
-        # Score rows are written with the weight that the frozen §6 rule assigns
-        # once this question is included (aggregate over every finalized
-        # question in the store, so eligibility is real, not per question).
-        rows = [row for row in rows if row[0]["miner_hotkey"] in metagraph]
         written: list[dict[str, Any]] = []
-        for commit, _reveal, probability_bp, brier in rows:
+        for commit, reveal in revealed:
             hotkey = commit["miner_hotkey"]
-            if hotkey in existing:
+            if hotkey not in metagraph or hotkey in existing:
                 continue
+            probability_bp = int(reveal["probability_bp"])
+            brier = brier_bp(probability_bp, int(finalized["outcome"]))
             score_record = {
                 "type": "score",
                 "schema": SCHEMA,
@@ -679,10 +680,11 @@ class ValidatorService:
             existing.add(hotkey)
             written.append(sealed)
 
-        # The §6 weight vector depends on the whole finalized history, so every
-        # score (older questions included) is reissued when its weight changes:
-        # append-only, the new record supersedes the previous one.
-        if rows:
+        # Sync the §6 weight vector only when rows were actually written or a
+        # fresh finalize explicitly asked for it. Recomputing weights on every
+        # healthy tick would be O(N^2) and would append score corrections as
+        # the time decay changes the target weight_bp.
+        if written or sync_weights:
             weights = self.weights(now=moment)
             self._sync_score_weights(weights, moment)
         return written

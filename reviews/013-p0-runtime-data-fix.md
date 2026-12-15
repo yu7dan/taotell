@@ -344,3 +344,33 @@ scripts/migrate-live.sh rollback
   `src/taotell/api/render.py`): captions/empty states now say scored questions
   where they describe score rows/cumulative tables, keeping settled vs scored
   wording consistent.
+
+## Addendum 2: omp delta review P1-2b + P2 (third commit series)
+
+- **P1-2b narrow score recovery** (`src/taotell/subnet/validator.py`):
+  `ValidatorService.ensure_scores(resolution, sync_weights=False)` now checks
+  the already-written `(miner, resolution_id)` score rows against
+  `revealed_submissions` first. A healthy finalized question (every revealed
+  submission already has a score row) returns `[]` before loading the
+  snapshot/metagraph and before calling `weights()` or `_sync_score_weights()`.
+  Only when missing score rows are actually written (or a fresh finalize calls
+  `_write_scores(..., sync_weights=True)`) does it recompute weights and sync
+  `weight_bp`, so `_advance_question`'s per-tick recovery no longer does O(N²)
+  weight recomputation or appends time-decay weight corrections every tick.
+  Regression test extended:
+  `test_finalized_score_write_failure_recovers_next_tick_without_duplicates`
+  asserts the recovery tick syncs once, a direct `ensure_scores` on the healthy
+  question calls no `weights()`, a further tick adds no score record and no
+  `_sync_score_weights()` call.
+- **P2 tick snapshots** (`src/taotell/subnet/runtime.py`):
+  `_tick_body` passes its tick `questions`/`services` snapshot into
+  `_advance_question` → `_propose` (question registry lookup) and into
+  `_push_weights`, so weights use the same services snapshot whose
+  `scoring_identity` was set at tick start instead of a fresh mid-tick snapshot.
+  Direct unit-test calls to `_push_weights(now, head)` still default to a snapshot.
+- Verification: `uv run ruff check .` clean; offline full suite
+  `uv run pytest -q --ignore=tests/mechanism/test_live_gate.py`:
+  **553 passed, 2 skipped**; full `uv run pytest -q` had only
+  `tests/mechanism/test_live_gate.py` network failures (Gate.io SSL EOF on this
+  host; rerun left 2-3 live-network failures, unrelated to these changes);
+  `npm --prefix site test` (check-build + 39 tests) and `npx tsc --noEmit` pass.

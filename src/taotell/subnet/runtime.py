@@ -701,7 +701,7 @@ class RuntimeValidator:
             service.scoring_identity = scoring_identity
         for question_id, service in list(services.items()):
             try:
-                changed = await self._advance_question(service, now)
+                changed = await self._advance_question(service, now, questions)
                 proposed += int(changed["proposed"])
                 finalized += int(changed["finalized"])
             except PriceResolutionPending:
@@ -719,7 +719,7 @@ class RuntimeValidator:
                 self._join_evidence(question_id)
         weights_report: dict[str, Any]
         try:
-            weights_report = await self._push_weights(now, head)
+            weights_report = await self._push_weights(now, head, services)
         except Exception as error:  # noqa: BLE001 - a weights write/chain fault must not fail the tick
             message = f"{type(error).__name__}: {error}"
             self.errors.append({"question_id": None, "error": f"weights: {message}"})
@@ -736,7 +736,10 @@ class RuntimeValidator:
         }
 
     async def _advance_question(
-        self, service: ValidatorService, now: datetime
+        self,
+        service: ValidatorService,
+        now: datetime,
+        questions: dict[str, dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         question = service.question
         changed = {"proposed": False, "finalized": False}
@@ -744,14 +747,16 @@ class RuntimeValidator:
         if finalized is not None:
             # Self-heal a finalize whose score write failed: the finalized
             # record is already durable, so retry only the missing score rows
-            # (idempotent; existing scores are not duplicated).
+            # (idempotent; existing scores are not duplicated). A healthy
+            # finalized question returns immediately without loading snapshots
+            # or recomputing weights.
             service.ensure_scores(finalized, now=now)
             return changed
         pending = service.proposed_resolution()
         if pending is None:
             if now < parse_utc(question["resolves_at"]):
                 return changed
-            if not await self._propose(service, now):
+            if not await self._propose(service, now, questions):
                 return changed
             changed["proposed"] = True
             pending = service.proposed_resolution()
@@ -796,7 +801,12 @@ class RuntimeValidator:
                 }
             )
 
-    async def _propose(self, service: ValidatorService, now: datetime) -> bool:
+    async def _propose(
+        self,
+        service: ValidatorService,
+        now: datetime,
+        questions: dict[str, dict[str, Any]] | None = None,
+    ) -> bool:
         question = service.question
         source = question.get("resolution_source") or {}
         kind = source.get("kind")
@@ -835,7 +845,9 @@ class RuntimeValidator:
 
             # settle() validates the registry question, so hand it the file as
             # written (the service copy has an injected top-level chain_id).
-            registry_question = self.questions_snapshot().get(question["id"], question)
+            registry_question = (questions if questions is not None else self.questions_snapshot()).get(
+                question["id"], question
+            )
             settlement = settle_from_snapshot(registry_question, document)
             value = settlement["observed_value"]
             observed = {
@@ -1089,8 +1101,15 @@ class RuntimeValidator:
         ]
         return True
 
-    async def _push_weights(self, now: datetime, head: dict[str, Any]) -> dict[str, Any]:
-        service = next(iter(self.services_snapshot().values()), None)
+    async def _push_weights(
+        self,
+        now: datetime,
+        head: dict[str, Any],
+        services: dict[str, ValidatorService] | None = None,
+    ) -> dict[str, Any]:
+        if services is None:
+            services = self.services_snapshot()
+        service = next(iter(services.values()), None)
         if service is None:
             return {"pushed": False, "reason": "no questions"}
         weights = service.weights(now=now)
