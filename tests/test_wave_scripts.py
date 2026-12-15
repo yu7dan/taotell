@@ -658,6 +658,10 @@ exit 0
         encoding="utf-8",
     )
     launchctl.chmod(launchctl.stat().st_mode | stat.S_IXUSR)
+    for name, body in (("pgrep", "#!/usr/bin/env bash\nexit 1\n"), ("screen", "#!/usr/bin/env bash\nexit 0\n")):
+        stub = bin_dir / name
+        stub.write_text(body, encoding="utf-8")
+        stub.chmod(stub.stat().st_mode | stat.S_IXUSR)
     home = tmp_path / "home"
     plist_dir = home / "Library" / "LaunchAgents"
     plist_dir.mkdir(parents=True)
@@ -676,7 +680,9 @@ exit 0
     }
 
 
-def _run_migrate(fixture: dict[str, Path], *args: str) -> subprocess.CompletedProcess[str]:
+def _run_migrate(
+    fixture: dict[str, Path], *args: str, skip_legacy: bool = True
+) -> subprocess.CompletedProcess[str]:
     env = os.environ.copy()
     env.update(
         {
@@ -686,17 +692,19 @@ def _run_migrate(fixture: dict[str, Path], *args: str) -> subprocess.CompletedPr
             "TAOTELL_LIVE_ROOT_FILE": str(fixture["pointer"]),
         }
     )
+    command = [
+        "bash",
+        str(ROOT / "scripts" / "migrate-live.sh"),
+        *args,
+        "--live-root",
+        str(fixture["live"]),
+        "--source-root",
+        str(fixture["source"]),
+    ]
+    if skip_legacy:
+        command.append("--skip-legacy-stop")
     return subprocess.run(
-        [
-            "bash",
-            str(ROOT / "scripts" / "migrate-live.sh"),
-            *args,
-            "--live-root",
-            str(fixture["live"]),
-            "--source-root",
-            str(fixture["source"]),
-            "--skip-legacy-stop",
-        ],
+        command,
         capture_output=True,
         text=True,
         cwd=ROOT,
@@ -854,3 +862,102 @@ def test_wave_run_caffeinate_is_detached_in_its_own_group_and_stopped(tmp_path: 
             cwd=ROOT, capture_output=True, check=False,
         )
         _kill_matching(marker)
+
+
+def test_migrate_live_refuses_running_source_or_live_wave(tmp_path: Path) -> None:
+    """migrate --force/initial must hard-stop and verify runners before touching data."""
+    fixture = _migration_fixture(tmp_path)
+    source_script = fixture["source"] / "scripts" / "wave-run.sh"
+    source_before = _tree_bytes(fixture["data"])
+
+    def stop_removing_script() -> None:
+        source_script.write_text(
+            """#!/usr/bin/env bash
+printf '%s\\n' "$*" >> "$(cd "$(dirname "$0")/.." && pwd)/wave-run.calls"
+if [ "$1" = "stop" ]; then
+  data=""
+  shift
+  while [ $# -gt 0 ]; do
+    if [ "$1" = "--data" ]; then data="$2"; shift 2; else shift; fi
+  done
+  if [ -n "$data" ]; then rm -f "$data/runtime/pids"/*.pid; fi
+fi
+exit 0
+""",
+            encoding="utf-8",
+        )
+
+    # 1. source wave stop exits non-zero: abort BEFORE copying anything.
+    source_script.write_text("#!/usr/bin/env bash\necho stop-failed >&2\nexit 1\n", encoding="utf-8")
+    failed = _run_migrate(fixture, "migrate", skip_legacy=False)
+    assert failed.returncode == 1, (failed.stdout, failed.stderr)
+    assert "failed to stop the source wave" in failed.stderr
+    assert not fixture["live"].exists()
+    assert _tree_bytes(fixture["data"]) == source_before
+
+    # 2. stop reports success but leaves a live pid: still refuse.
+    sleeper = subprocess.Popen(["sleep", "30"])
+    try:
+        source_script.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+        (fixture["data"] / "runtime" / "pids" / "validator.pid").write_text(
+            f"{sleeper.pid}||still-running\n", encoding="utf-8"
+        )
+        still = _run_migrate(fixture, "migrate", skip_legacy=False)
+        assert still.returncode == 1, (still.stdout, still.stderr)
+        assert "still has a live process" in still.stderr
+        assert "refusing to copy data" in still.stderr
+        assert not fixture["live"].exists()
+        assert {
+            k: v for k, v in _tree_bytes(fixture["data"]).items() if not k.startswith("runtime/pids/")
+        } == {
+            k: v for k, v in source_before.items() if not k.startswith("runtime/pids/")
+        }
+    finally:
+        sleeper.kill()
+        sleeper.wait(timeout=10)
+
+    # 3. proper stop removes pids; initial migrate now succeeds.
+    stop_removing_script()
+    ok = _run_migrate(fixture, "migrate", skip_legacy=False)
+    assert ok.returncode == 0, (ok.stdout, ok.stderr)
+    assert list((fixture["data"] / "runtime" / "pids").glob("*.pid")) == []
+    live_data = fixture["live"] / "data"
+    assert (live_data / "records" / "q1" / "rec1.json").exists()
+    live_record = live_data / "records" / "q1" / "live-only.json"
+    live_record.write_text('{"live":true}\n', encoding="utf-8")
+
+    # 4. --force refresh refuses when the live-root stop fails.
+    live_script = fixture["live"] / "scripts" / "wave-run.sh"
+    live_script.write_text("#!/usr/bin/env bash\necho live-stop-failed >&2\nexit 1\n", encoding="utf-8")
+    failed_live = _run_migrate(fixture, "migrate", "--force", skip_legacy=False)
+    assert failed_live.returncode == 1, (failed_live.stdout, failed_live.stderr)
+    assert "could not stop the live wave" in failed_live.stderr
+    assert live_record.read_text(encoding="utf-8") == '{"live":true}\n'
+
+    # 5. --force refresh refuses when a live-root pid is still alive.
+    sleeper = subprocess.Popen(["sleep", "30"])
+    try:
+        live_script.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+        live_pids = live_data / "runtime" / "pids"
+        live_pids.mkdir(parents=True, exist_ok=True)
+        (live_pids / "miner-1.pid").write_text(f"{sleeper.pid}||live\n", encoding="utf-8")
+        still_live = _run_migrate(fixture, "migrate", "--force", skip_legacy=False)
+        assert still_live.returncode == 1, (still_live.stdout, still_live.stderr)
+        assert "still has a live process" in still_live.stderr
+        assert "refusing to refresh while the live-root wave is still running" in still_live.stderr
+        assert live_record.read_text(encoding="utf-8") == '{"live":true}\n'
+    finally:
+        sleeper.kill()
+        sleeper.wait(timeout=10)
+
+    # 6. Once stopped/clean, refresh proceeds and preserves live records.
+    live_script.write_text(
+        """#!/usr/bin/env bash
+printf '%s\\n' "$*" >> "$(cd "$(dirname "$0")/.." && pwd)/wave-run.calls"
+exit 0
+""",
+        encoding="utf-8",
+    )
+    refreshed = _run_migrate(fixture, "migrate", "--force", skip_legacy=False)
+    assert refreshed.returncode == 0, (refreshed.stdout, refreshed.stderr)
+    assert live_record.read_text(encoding="utf-8") == '{"live":true}\n'

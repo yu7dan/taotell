@@ -697,7 +697,7 @@ from zero scored questions, and this page will not draw a sample one.</div>"""
         brier = """<div class="empty"><strong>No Brier history yet.</strong>
 One point per scored question, in settlement order.</div>"""
         history = """<div class="empty"><strong>No reproducible records yet.</strong>
-Every settled question will list its outcome, forecast count and mean Brier here.</div>"""
+Every scored question will list its outcome, forecast count and mean Brier here.</div>"""
 
     category_rows = "".join(
         f"<tr><td data-label=\"Category\">{esc(row['category_label'])}</td>"
@@ -715,7 +715,7 @@ Every settled question will list its outcome, forecast count and mean Brier here
 <p class="note">Hit rate counts a forecast as correct when it is on the same side of 50% as the
 outcome. It is a coarse measure next to Brier; both come from the same scored records.</p>"""
         if view["categories"]
-        else '<div class="empty"><strong>No category history yet.</strong>Hit rate needs settled questions.</div>'
+        else '<div class="empty"><strong>No category history yet.</strong>Hit rate needs scored questions.</div>'
     )
 
     leaderboard_rows = "".join(

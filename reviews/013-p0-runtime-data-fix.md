@@ -305,3 +305,42 @@ scripts/migrate-live.sh rollback
   (the path used by `npm run build`); direct `taotell build-site --data
   "$LIVE_ROOT/data"` without `--sample` finds no sample next to live data
   (`sample_settlement=false`). Use `--sample docs/evidence/g1/data` if needed.
+
+## Addendum: omp final-review P1 fixes (second commit series)
+
+- **P1-1 concurrent hot reload** (`src/taotell/subnet/runtime.py`):
+  `RuntimeValidator.reload_questions` now serializes under `_questions_lock`,
+  builds complete local `questions`/`services`/`question_errors` dicts and swaps
+  them atomically; `snapshot()`, `services_snapshot()` and
+  `questions_snapshot()` give tick, heartbeat, weights, `_propose` and the
+  ThreadingHTTPServer stable snapshots that are never mutated in place. HTTP
+  intake reloads an unknown id only when
+  `data/questions/<id>.json` exists (path-traversal shaped ids rejected), so
+  arbitrary unknown ids return 404 without rescanning. Test:
+  `test_concurrent_question_reload_http_intake_tick_no_404_no_lost_questions`
+  races a publisher thread, three HTTP commit threads and a tick thread over 12
+  new questions: no 404/RuntimeError, all 12 questions present with exactly one
+  commit each, and an unknown-id POST does not call reload until its file exists.
+- **P1-2 finalized score recovery** (`src/taotell/subnet/validator.py`,
+  `runtime.py`): `_write_scores` delegates to idempotent
+  `ValidatorService.ensure_scores`; it skips `(miner, resolution)` rows already
+  written, appends only missing score records, and re-syncs weights. When
+  `_advance_question` sees an already-finalized resolution it calls
+  `ensure_scores` before returning, so a finalized record whose scoring failed
+  is healed on the next tick. Test:
+  `test_finalized_score_write_failure_recovers_next_tick_without_duplicates`
+  fails `_write_scores` once after finalization, verifies next tick writes
+  exactly one score, `verify_all` is green, and a third tick does not duplicate.
+- **P1-4 migration stop safety** (`scripts/migrate-live.sh`):
+  `stop_legacy_runner` no longer swallows source `wave-run.sh stop` failure
+  with `|| true`; it aborts before copying. Added `assert_no_live_wave_pids`:
+  any recorded pid that is still alive blocks initial `migrate` and `--force`
+  refresh (source and live-root respectively); legacy `wave-keepalive` screen or
+  `/tmp/wave-keepalive.sh` still running also aborts. Tests:
+  `test_migrate_live_refuses_running_source_or_live_wave` covers source stop
+  failure, source pid left alive, --force live-root stop failure, --force live
+  pid left alive, and successful migration/refresh when stopped cleanly.
+- **P2 copy** (`site/app/(site)/track-record/page.tsx`,
+  `src/taotell/api/render.py`): captions/empty states now say scored questions
+  where they describe score rows/cumulative tables, keeping settled vs scored
+  wording consistent.
