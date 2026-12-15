@@ -81,7 +81,11 @@ uv run taotell question list --data "$DATA" | head
   (two per round on 9/10/14/15/16 Dec; opens 00:05Z, closes 12:00Z) and 20
   tournament questions in two waves (Wave 1 opens 2026-12-17T00:00Z, Wave 2
   opens 2026-12-24T00:00Z). New daily files appear in the live data's
-  `questions/` while the loops run; do not restart the loops to load them.
+  `questions/` while the loops run; do not restart the loops to load them. If
+  the question-authoring step writes to the repo copy instead, copy new
+  read-only files into the live root before they open:
+  `scripts/migrate-live.sh sync-registry` (existing live files and all live
+  records/runtime state are preserved; `migrate --force` also syncs them).
 - The wallets exist and the validator hotkey is registered on 674.
 - The **launchd** proxy environment is set in `~/.config/taotell/wave.env`
   (`https_proxy`/`http_proxy`/`all_proxy`); `scripts/wave-launchd.sh` sources it

@@ -10,6 +10,7 @@
 #
 #   scripts/migrate-live.sh plan     [--live-root DIR] [--source-root DIR]
 #   scripts/migrate-live.sh migrate  [--live-root DIR] [--source-root DIR] [--force] [--install]
+#   scripts/migrate-live.sh sync-registry [--live-root DIR] [--source-root DIR]
 #   scripts/migrate-live.sh verify   [--live-root DIR]
 #   scripts/migrate-live.sh rollback [--live-root DIR] [--source-root DIR]
 #
@@ -53,7 +54,7 @@ usage() {
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    plan|migrate|verify|rollback) ACTION="$1"; shift ;;
+    plan|migrate|sync-registry|verify|rollback) ACTION="$1"; shift ;;
     --live-root) LIVE_ROOT="$2"; shift 2 ;;
     --source-root) SOURCE_ROOT="$2"; shift 2 ;;
     --data-source) DATA_SOURCE="$2"; shift 2 ;;
@@ -478,6 +479,24 @@ migration complete:
 EOF
 }
 
+do_sync_registry() {
+  need_safe_live_root
+  check_source
+  if [ ! -d "$LIVE_ROOT/data/questions" ]; then
+    echo "migrate-live: no live root data at $LIVE_ROOT/data; run migrate first" >&2
+    exit 1
+  fi
+  local before after
+  for registry in questions baselines; do
+    [ -d "$DATA_SOURCE/$registry" ] || continue
+    before="$(dir_file_count "$LIVE_ROOT/data/$registry")"
+    copy_tree "$registry" "$DATA_SOURCE/$registry/" "$LIVE_ROOT/data/$registry/" --ignore-existing
+    after="$(dir_file_count "$LIVE_ROOT/data/$registry")"
+    echo "$registry: $before -> $after files (existing live files kept)"
+  done
+  echo "registry synced; running miners/validator hot-reload questions on their next tick"
+}
+
 do_verify() {
   need_safe_live_root
   local ok=0
@@ -558,6 +577,7 @@ EOF
 case "$ACTION" in
   plan) do_plan ;;
   migrate) do_migrate ;;
+  sync-registry) do_sync_registry ;;
   verify) do_verify ;;
   rollback) do_rollback ;;
 esac

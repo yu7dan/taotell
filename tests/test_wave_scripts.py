@@ -783,6 +783,14 @@ def test_migrate_live_copies_preserves_data_syncs_registry_and_rolls_back(tmp_pa
     assert "launchctl bootout gui/" in reload_calls
     assert "launchctl bootstrap gui/" in reload_calls
 
+    # sync-registry copies a newly published question without touching live records.
+    newest = sorted((ROOT / "data" / "questions").glob("*.json"))[3]
+    shutil.copy2(newest, fixture["data"] / "questions" / newest.name)
+    sync = _run_migrate(fixture, "sync-registry")
+    assert sync.returncode == 0, (sync.stdout, sync.stderr)
+    assert (live_data / "questions" / newest.name).exists()
+    assert live_record.read_text(encoding="utf-8") == '{"live":true}\n'
+
     # Rollback restores the previous LaunchAgent and keeps live data/tree.
     rollback = _run_migrate(fixture, "rollback")
     assert rollback.returncode == 0, (rollback.stdout, rollback.stderr)
