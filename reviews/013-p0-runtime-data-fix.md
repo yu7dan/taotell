@@ -374,3 +374,17 @@ scripts/migrate-live.sh rollback
   `tests/mechanism/test_live_gate.py` network failures (Gate.io SSL EOF on this
   host; rerun left 2-3 live-network failures, unrelated to these changes);
   `npm --prefix site test` (check-build + 39 tests) and `npx tsc --noEmit` pass.
+
+## Addendum 3: host live-root test isolation
+
+- `tests/product/test_cli.py` gets an autouse fixture that clears
+  `TAOTELL_DATA_DIR` and stubs `taotell.api.paths.live_root_candidates` to an
+  empty list, so delegated-command tests asserting the default `--data data`
+  argument do not depend on this host's `~/.config/taotell/live-root`. The
+  production resolver behavior remains covered by `test_export_json.py`
+  (`test_default_data_dir_env_then_live_root_pointer_then_fallback` and
+  `test_cli_build_site_default_follows_live_root_pointer`).
+- Verified on a host with the live-root pointer present:
+  `HTTPS_PROXY=http://127.0.0.1:7897 HTTP_PROXY=http://127.0.0.1:7897
+  NO_PROXY=127.0.0.1,localhost uv run pytest -q` -> **558 passed, 2 skipped**;
+  `npm --prefix site test` (check-build + 39 tests) and `npx tsc --noEmit` pass.

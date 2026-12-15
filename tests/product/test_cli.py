@@ -30,6 +30,21 @@ COMMANDS = (
 )
 
 
+@pytest.fixture(autouse=True)
+def _isolate_default_data_dir(monkeypatch):
+    """Keep CLI default-data assertions independent of this host's live-root.
+
+    Production ``resolve_default_data_dir`` follows ``TAOTELL_DATA_DIR`` and
+    ``~/.config/taotell/live-root`` (covered by test_export_json); here the
+    default should be the plain ``data`` argument these tests forward.
+    """
+    from taotell.api import paths as api_paths
+
+    monkeypatch.delenv("TAOTELL_DATA_DIR", raising=False)
+    monkeypatch.setenv("TAOTELL_LIVE_ROOT_FILE", "/nonexistent/taotell-live-root")
+    monkeypatch.setattr(api_paths, "live_root_candidates", list)
+
+
 def test_version(capsys) -> None:
     with pytest.raises(SystemExit) as caught:
         cli.main(["--version"])
