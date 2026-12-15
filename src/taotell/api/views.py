@@ -300,6 +300,27 @@ def timeline(question: dict[str, Any], resolution: dict[str, Any] | None, has_sc
     reached_open = status in ("open", "locked", "resolving", "resolved", "void")
     reached_close = status in ("locked", "resolving", "resolved", "void")
     reached_resolve = status in ("resolving", "resolved", "void")
+    finalized = resolution is not None and resolution.get("status") in ("finalized", "settled")
+    if has_scores:
+        scored_step = {
+            "label": "Scored",
+            "at": (resolution or {}).get("finalized_at"),
+            "state": "done",
+        }
+    elif finalized:
+        # Finalized with zero scored forecasts (nobody revealed / VOID): the
+        # settlement is done, but the page must not claim a pending score step.
+        scored_step = {
+            "label": "Settled (no scored forecasts)",
+            "at": (resolution or {}).get("finalized_at"),
+            "state": "done",
+        }
+    else:
+        scored_step = {
+            "label": "Scored",
+            "at": (resolution or {}).get("finalized_at"),
+            "state": "pending",
+        }
     steps = [
         {"label": "Open", "at": question.get("opens_at"), "state": "done" if reached_open else "pending"},
         {"label": "Close", "at": question.get("closes_at"), "state": "done" if reached_close else "pending"},
@@ -313,11 +334,7 @@ def timeline(question: dict[str, Any], resolution: dict[str, Any] | None, has_sc
             "at": question.get("resolves_at"),
             "state": "done" if resolution is not None else ("active" if reached_resolve else "pending"),
         },
-        {
-            "label": "Scored",
-            "at": (resolution or {}).get("finalized_at"),
-            "state": "done" if has_scores else "pending",
-        },
+        scored_step,
     ]
     return steps
 
@@ -773,6 +790,7 @@ def board(dataset: Dataset, *, now: str | None = None) -> dict[str, Any]:
     # what the track record can actually show; `resolved`/`void` above are the
     # per-question display states.
     counts["settled"] = len(dataset.settled())
+    counts["scored_questions"] = _scored_question_count(dataset)
     counts["forecasts"] = sum(row["participants"] for row in rows)
     counts["miners"] = len(dataset.miners())
 
@@ -824,6 +842,23 @@ def _calibration_bins(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
             }
         )
     return bins
+
+
+def _scored_question_count(dataset: Dataset) -> int:
+    """Settled questions that actually have at least one scored forecast.
+
+    `settled` counts every finalized resolution (including zero-forecast
+    rounds); `scored_questions` counts the subset that can appear in the score
+    tables and cumulative series. Keeping the two separate means a zero-
+    forecast settlement is reported as settled, never as a fake score row.
+    """
+    return sum(
+        1
+        for question_id in dataset.settled()
+        if any(
+            row.get("outcome") in (0, 1) for row in dataset.scores.get(question_id, [])
+        )
+    )
 
 
 def track_record(dataset: Dataset, *, now: str | None = None) -> dict[str, Any]:
@@ -913,7 +948,8 @@ def track_record(dataset: Dataset, *, now: str | None = None) -> dict[str, Any]:
         "hero_title": SCOREBOARD_TITLE,
         "hero_subhead": SCOREBOARD_SUBHEAD,
         "first_settlement": first_settlement,
-        "settled_questions": len(per_question),
+        "settled_questions": len(settled_ids),
+        "scored_questions": len(per_question),
         "scores": len(scored_rows),
         "min_ranked_questions": MIN_RANKED_QUESTIONS,
         "calibration": _calibration_bins(scored_rows),
@@ -1061,6 +1097,7 @@ def health(dataset: Dataset) -> dict[str, Any]:
         "questions": len(dataset.questions),
         "records": sum(len(rows) for rows in dataset.records.values()),
         "settled": len(dataset.settled()),
+        "scored_questions": _scored_question_count(dataset),
         "miners": len(dataset.miners()),
         "skipped_files": len(dataset.problems),
         "updated_at": dataset.updated_at(),

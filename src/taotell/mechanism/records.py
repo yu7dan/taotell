@@ -91,7 +91,20 @@ def record_question(store: Store, question_id: str, *, now: str | None = None) -
     if resolution is None:
         raise RecordError(f"{question_id} has no resolution")
     if scores is None:
-        raise RecordError(f"{question_id} has no scores; run score first")
+        # A finalized question nobody revealed has a truthful empty score set:
+        # there is nothing to score, and we must not invent Score records. A
+        # question with revealed submissions but no scores is still an error.
+        if resolution.get("status") in ("finalized", "settled") and (
+            resolution.get("void") or not revealed_submissions(store, question)
+        ):
+            scores = compute_question_scores(
+                question,
+                resolution,
+                [],
+                computed_at=now or format_utc(datetime.now().astimezone()),
+            )
+        else:
+            raise RecordError(f"{question_id} has no scores; run score first")
     recorded_at = now or format_utc(datetime.now().astimezone())
     parse_utc(recorded_at)
     payload = {

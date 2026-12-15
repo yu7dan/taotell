@@ -35,8 +35,14 @@ as the live API (`taotell.api.server.route("/health")`) and copied to
 same envelope as `taotell serve /health` and the old `web/api/health.json`:
 
 ```json
-{"ok": true, "data": {"status": "ok", "questions": 20, "records": 0, "settled": 0, "miners": 0, "skipped_files": 0, "updated_at": null}, "updated_at": null, "next_cursor": null}
+{"ok": true, "data": {"status": "ok", "questions": 30, "records": 84, "settled": 6, "scored_questions": 4, "miners": 6, "skipped_files": 0, "updated_at": null}, "updated_at": null, "next_cursor": null}
 ```
+
+Here `settled` counts every finalized resolution (including zero-forecast rounds)
+and `scored_questions` counts the settled subset that actually has scored
+forecasts; `scores.json` carries the same two fields (`settled_questions` and
+`scored_questions`) and its `per_question` / `cumulative` arrays only contain
+scored questions.
 
 It is a snapshot: `updated_at` is the newest record time in the store, not the
 time of the request.
@@ -51,11 +57,17 @@ npm run build          # export:data -> next build -> export:api -> site/out
 ```
 
 `npm run export:data` runs `scripts/build_site.py --data ../data --out ../build
---format json`. That export is the publish contract and is deterministic for a
+--format json` (or the migrated live-root data when `TAOTELL_DATA_DIR` / the
+`~/.config/taotell/live-root` pointer exists). That export is the publish contract and is deterministic for a
 given store and clock; `--now` pins the observation instant for a reproducible
 build. Without `--now`, `status.json` and every page footer carry the **real
 build time** — a production build must not reuse the old pinned
 `2026-12-06T00:00:00Z` value (the check script rejects it).
+
+`scripts/deploy-vercel.sh` sources `~/.config/taotell/wave.env` (proxy and
+`TAOTELL_DATA_DIR`) or follows the live-root pointer, builds from the live
+store, runs `npm test` (`check-build.mjs` + unit tests) against the **fresh**
+build before uploading, and refuses to deploy if those checks fail.
 
 `npm run build` then renders the pages and runs `scripts/export-api.mjs`, which
 copies the frozen `build/api/health.json` to `site/out/api/health.json`. The

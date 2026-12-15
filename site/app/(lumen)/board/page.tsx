@@ -85,7 +85,7 @@ export default function BoardPage() {
         <Stat
           label="Settled"
           value={count(health.settled)}
-          detail={`${count(status.scoreboard.scores)} scored forecasts`}
+          detail={`${count(health.scored_questions)} scored questions · ${count(status.scoreboard.scores)} scored forecasts`}
         />
       </section>
 

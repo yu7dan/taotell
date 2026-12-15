@@ -217,6 +217,18 @@ def _verify_question(store: Store, question_id: str, *, checked_at: str) -> dict
                 "pending: scores are written only after the resolution is finalized",
                 pending=True,
             )
+        elif (
+            resolution is not None
+            and resolution.get("status") in ("finalized", "settled")
+            and (resolution.get("void") or not revealed_submissions(store, question))
+        ):
+            # A finalized question with zero revealed submissions (or VOID) legitimately
+            # has zero Score records. Revealed-but-unscored still fails below.
+            checks.add(
+                "scores_present",
+                True,
+                "finalized with 0 revealed submissions; no scores exist",
+            )
         else:
             checks.add("scores_present", False, "no scores")
             errors.append("no scores")

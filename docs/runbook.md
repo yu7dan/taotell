@@ -1,45 +1,93 @@
 # Live Wave Runbook
 
 The live waves run on a single host. There is no VPS: the read-only site is a
-static build, and the validator plus three bootstrap miners are local
-processes. This runbook is for the operator during 12/17-01/09.
+static build, and the validator plus the live miner roster are local processes.
+This runbook is for the operator during 12/16-01/09.
+
+## Live root (macOS TCC — read this first)
+
+macOS TCC denies launchd / background processes read, write and atomic rename
+under `~/Desktop`, `~/Documents` and `~/Downloads` (`PermissionError: [Errno 1]
+Operation not permitted`). The repo checkout lives on Desktop, so the live wave
+must run from a **non-TCC live-root** such as
+`~/Library/Application Support/TaoTell/live`, holding its own copy of
+`scripts/`, `.venv/` and `data/`. Retrying writes or running from a foreground
+shell does not survive the next lock/logout/tccd restart; the old screen
+`wave-keepalive` died this way on 12/15 04:00 CST.
+
+```sh
+# On the merged main checkout, from an interactive (TCC-authorized) shell:
+scripts/migrate-live.sh plan
+scripts/migrate-live.sh migrate --install   # copies code+data, uv sync, writes plist + wave.env
+scripts/migrate-live.sh verify              # launchd probe: read/replace/import in live root
+scripts/migrate-live.sh rollback            # stop/unload, restore old plist, keep data
+```
+
+`migrate` copies (never moves or deletes) the source `data/`: records, journal,
+events, evidence, snapshots, questions, baselines and runtime state (stale pids
+and locks are excluded). It stops the old source wave and quits the legacy
+`screen` session `wave-keepalive`. It writes the live-root pointer
+`~/.config/taotell/live-root`, so site builds pick up the live data
+automatically. Details and rollback copy commands are printed by the script.
 
 ## What runs
 
-- one validator loop: `taotell validator run --data data --network test
+- one validator loop: `taotell validator run --data "$LIVE_ROOT/data" --network test
   --netuid 674 --wallet-name taotell --hotkey validator --port 8091
   --dispute-seconds 7200 --poll 30`
-- three miner loops, each posting to the validator:
-  `taotell miner run --data data --validator-url http://127.0.0.1:8091
+- the miner loops in `<data>/runtime/wave-miners`, each posting to the validator:
+  `taotell miner run --data "$LIVE_ROOT/data" --validator-url http://127.0.0.1:8091
   --wallet-name <wallet> --hotkey <hotkey> --seed <n> --poll 30`
-- wallet/hotkey pairs: `taotell/miner` (seed 1), `miner2/default` (seed 2),
-  `miner3/default` (seed 3)
+- the live roster on this host has six identities (the three bootstrap keys
+  `taotell/miner` seed 1, `miner2/default` seed 2, `miner3/default` seed 3 plus
+  `fresh1/default` seed 4, `fresh2/default` seed 5, `fresh3/default` seed 6);
+  without a persisted roster `wave-run.sh` defaults to the three bootstrap keys.
 
 The validator reads chain questions on the chain named in the question
 (`mainnet` -> `finney`, `test` -> `test`) and pushes weights on testnet 674.
 Price questions are the same: their value comes from the Gate.io candle, but
 their anchor block is read from the question's declared `chain_id` (`mainnet`
--> `finney`), never from the delivery network. The three miners are bootstrap
-identities, clearly labelled; they are not external users.
+-> `finney`), never from the delivery network. The bootstrap miners are
+bootstrap identities, clearly labelled; they are not external users.
 
-The process must stay awake. Wrap the group in `caffeinate -s` (or a launchd
-agent with KeepAlive) so the host does not sleep through a close or a
-resolution.
+Both loops hot-reload `<data>/questions/*.json` on every tick, so a daily
+question published while they run is committed without a restart. A missed
+commit/reveal window is not recovered: a late validator tick still proposes,
+waits its dispute window and finalizes with zero forecasts/scores, honestly
+(no synthetic forecast/score is written).
 
-## Pre-flight (12/16)
+The process must stay awake. `wave-run.sh` runs the group under `caffeinate -s`
+so the host does not sleep through a close or a resolution.
+
+## Pre-flight (must finish before the next daily open at 00:05Z)
+
+The 12/16 daily round opens **2026-12-16T00:05Z** (08:05 CST) and closes
+12:00Z (20:00 CST), so the 20:00 CST checkpoint is at its close — too late to
+catch 12/16. Run the pre-flight and load the launchd agent **before 00:05Z**
+(e.g. 12/15 17:00Z / 12/16 01:00 CST) so the 12/16 daily and 12/17 Wave 1 are
+both live. The 12/16 20:00 CST slot is the final Wave-1 check, not the first
+start.
 
 ```sh
+LIVE_ROOT="$(cat ~/.config/taotell/live-root)"
+DATA="$LIVE_ROOT/data"
 uv run pytest -q
 uv run ruff check .
-uv run taotell doctor --network test
-uv run taotell question list --data data | head
+uv run taotell doctor --network test --data "$DATA"
+uv run taotell question list --data "$DATA" | head
 ```
 
-- `data/questions` has exactly 20 files, all schema 2, wave 1 opens
-  2026-12-17T00:00Z, wave 2 opens 2026-12-24T00:00Z.
-- The three wallets exist and the validator hotkey is registered on 674.
-- The proxy environment is set for the process (`https_proxy`/`all_proxy`);
-  bittensor needs `python-socks` for a SOCKS proxy.
+- `data/questions` has 30 tracked files, all schema 2: 10 daily questions
+  (two per round on 9/10/14/15/16 Dec; opens 00:05Z, closes 12:00Z) and 20
+  tournament questions in two waves (Wave 1 opens 2026-12-17T00:00Z, Wave 2
+  opens 2026-12-24T00:00Z). New daily files appear in the live data's
+  `questions/` while the loops run; do not restart the loops to load them.
+- The wallets exist and the validator hotkey is registered on 674.
+- The **launchd** proxy environment is set in `~/.config/taotell/wave.env`
+  (`https_proxy`/`http_proxy`/`all_proxy`); `scripts/wave-launchd.sh` sources it
+  before `wave-run.sh`, because launchd starts with a minimal environment.
+  bittensor needs `python-socks` for a SOCKS proxy. Re-run the probes below from
+  the live venv with that env sourced (or via `launchctl`) when validating.
 - Testnet balance is enough for weight fees (the current wallet has ~2 TAO).
 - **Mainnet RPC works from this host.** Price questions are registered and
   scored on testnet 674, but their settlement anchor is a `mainnet` block, so
@@ -88,63 +136,75 @@ uv run taotell question list --data data | head
 
 ## Start and stop
 
-`scripts/wave-run.sh` owns the process group (one validator + three miners).
-It is idempotent: a repeated `start` never stacks a second process, so a cron or
-launchd watchdog can call it freely.
+Run the live wave from the **live root**, never from the Desktop checkout. All
+scripts below resolve `<data>` from `--data` or `TAOTELL_DATA_DIR`:
 
 ```sh
-scripts/wave-run.sh start          # defaults: data, testnet 674, port 8091, 7200s dispute
-scripts/wave-run.sh status
-scripts/wave-run.sh stop
-scripts/wave-run.sh start --data data/local/wave-dress --port 8093 --dispute-seconds 10  # rehearsal
+LIVE_ROOT="$(cat ~/.config/taotell/live-root)"
+export TAOTELL_DATA_DIR="$LIVE_ROOT/data"
+bash "$LIVE_ROOT/scripts/wave-run.sh" start   # testnet 674, port 8091, 7200s dispute
+bash "$LIVE_ROOT/scripts/wave-run.sh" status
+bash "$LIVE_ROOT/scripts/wave-run.sh" stop
+bash "$LIVE_ROOT/scripts/wave-run.sh" start --data "$LIVE_ROOT/data/local/wave-dress" --port 8093 --dispute-seconds 10  # rehearsal
 ```
 
-PIDs are in `data/runtime/pids/`, logs in `data/runtime/logs/` (validator,
-miner-1/2/3, supervisor). On macOS each loop runs under `caffeinate -s` so the
-host does not sleep through a close; pass `--no-caffeinate` to disable.
+`wave-run.sh` owns the process group (one validator + the roster's miners). It
+is idempotent: a repeated `start` never stacks a second process, so the launchd
+watchdog can call it freely. PIDs are in `<data>/runtime/pids/`, logs in
+`<data>/runtime/logs/` (validator, miner-<seed>, supervisor). On macOS each
+loop runs under `caffeinate -s` so the host does not sleep through a close;
+pass `--no-caffeinate` to disable. Running `wave-run.sh` against a path under
+`~/Desktop` prints a TCC warning: that start may work interactively but the
+launchd watchdog will fail with EPERM after a lock/logout (as on 12/15).
 
 `WAVE_MINERS="wallet:hotkey:seed …"` replaces the default three miners. `start`
-writes the roster it used to `data/runtime/wave-miners` (the `runtime/miners/`
+writes the roster it used to `<data>/runtime/wave-miners` (the `runtime/miners/`
 directory next to it belongs to the miner loops), and `stop`/`status` read it
 when `WAVE_MINERS` is unset — and `stop` also reaps every component the pid
 directory records — so running `stop` in a shell without the variable still
-stops the whole wave instead of leaving the extra miners behind.
+stops the whole wave instead of leaving the extra miners behind. The live host
+currently persists six identities (the three bootstrap plus fresh1-3).
 
-Manual equivalent (one process each), if the supervisor is not used:
+### Keeping it alive (macOS launchd)
 
-```sh
-caffeinate -s uv run taotell validator run --data data --network test \
-  --netuid 674 --wallet-name taotell --hotkey validator \
-  --port 8091 --dispute-seconds 7200 --poll 30
-uv run taotell miner run --data data --validator-url http://127.0.0.1:8091 \
-  --wallet-name taotell --hotkey miner --seed 1 --poll 30
-uv run taotell miner run --data data --validator-url http://127.0.0.1:8091 \
-  --wallet-name miner2 --hotkey default --seed 2 --poll 30
-uv run taotell miner run --data data --validator-url http://127.0.0.1:8091 \
-  --wallet-name miner3 --hotkey default --seed 3 --poll 30
-```
-
-### Keeping it alive (macOS)
-
-`deploy/launchd/com.taotell.wave.plist.template` runs `wave-run.sh start` at
-load and every 300s; because `start` is idempotent, the interval is a watchdog,
-not a duplicate launcher.
+`deploy/launchd/com.taotell.wave.plist.template` runs
+`<live-root>/scripts/wave-launchd.sh start` at load and every 300s. Because
+`start` is idempotent, the interval is a watchdog, not a duplicate launcher.
+`wave-launchd.sh` sources `~/.config/taotell/wave.env` first (proxy variables
+and `TAOTELL_DATA_DIR`); launchd's own environment is minimal, which is why the
+old plist without a proxy failed chain calls.
 
 ```sh
-ROOT=$(pwd)
-sed "s|__ROOT__|$ROOT|g" deploy/launchd/com.taotell.wave.plist.template \
-  > ~/Library/LaunchAgents/com.taotell.wave.plist
-launchctl load -w ~/Library/LaunchAgents/com.taotell.wave.plist
+# Preferred: prepare live root, plist, env file, backup old agent and load it.
+scripts/migrate-live.sh migrate --install
+scripts/migrate-live.sh verify
 launchctl print gui/$(id -u)/com.taotell.wave | head
+tail -n 20 /tmp/taotell-wave.err.log
 ```
 
-Unload the agent (or run `wave-run.sh stop`) before a manual restart. If the
-host reboots, `RunAtLoad` restarts the group; state files resume (a missed
-commit or reveal window cannot be recovered).
+Manual replacement is only safe when `__ROOT__` is the non-TCC live root (see
+the template header). Unload the agent (or run `wave-run.sh stop`) before a
+manual restart. If the host reboots or the session locks, `RunAtLoad` restarts
+the group from the live root; state files resume (a missed commit or reveal
+window cannot be recovered).
+
+Cleanup of the old keepalive (why 12/14→12/15 died silently): a screen session
+named `wave-keepalive` from 12/9 kept calling the Desktop checkout every 5
+minutes after its `/tmp/wave-keepalive.sh` was deleted; after the 12/15 04:00
+CST lock/tccd restart it logged `Operation not permitted` forever. `migrate`
+quits it; to check manually:
+
+```sh
+screen -ls | grep wave-keepalive
+screen -S wave-keepalive -X quit
+pgrep -fl wave-keepalive || true
+```
 
 ## Health check
 
 ```sh
+LIVE_ROOT="$(cat ~/.config/taotell/live-root)"
+export TAOTELL_DATA_DIR="$LIVE_ROOT/data"
 scripts/wave-status.sh                 # human summary; exit 1 when unhealthy
 scripts/wave-status.sh --json          # same data, machine readable
 scripts/wave-status.sh --chain         # also reads Weights[674] + pending commits
@@ -153,7 +213,7 @@ scripts/wave-status.sh --chain --network test   # network for the chain read (de
 
 It reports the heartbeat age (`last_poll_at`), per-question lifecycle counts
 (scheduled/open/locked/resolving/finalized/scored/void/price_waiting), runtime
-and evidence-join errors, the last weight push (`data/runtime/weights.json`:
+and evidence-join errors, the last weight push (`<data>/runtime/weights.json`:
 extrinsic, block, reveal round) and each miner's last commit/reveal. A stale
 heartbeat (older than `--max-age`, default 180s) or a non-empty `errors` list
 exits non-zero, so cron/launchd can alert on it.
@@ -161,15 +221,47 @@ exits non-zero, so cron/launchd can alert on it.
 ## Daily check (09:00 Asia/Shanghai)
 
 ```sh
-cat data/runtime/validator.json            # ok, head, finalized, errors
-cat data/runtime/weights.json              # last push, extrinsic, u16
-cat data/runtime/miners/*.json             # per-miner committed/revealed
-uv run taotell verify --all --data data    # must be ok=true
+LIVE_ROOT="$(cat ~/.config/taotell/live-root)"
+DATA="$LIVE_ROOT/data"
+cat "$DATA/runtime/validator.json"            # ok, head, finalized, errors
+cat "$DATA/runtime/weights.json"              # last push, extrinsic, u16
+cat "$DATA/runtime/miners"/*.json             # per-miner committed/revealed
+uv run taotell verify --all --data "$DATA"    # must be ok=true
+uv run taotell doctor --network test --data "$DATA"
 ```
 
 Also read the on-chain row (`Weights[674]`) and the timelocked commit state; a
 pending commit is normal until its drand round, but the runtime must not
 re-commit while it is pending.
+
+### Daily site rebuild / deploy must read the live data
+
+After migration the repo `data/` is an old copy; the live store is under
+`$LIVE_ROOT/data`. `scripts/migrate-live.sh` writes
+`~/.config/taotell/live-root` and `~/.config/taotell/wave.env` (with
+`TAOTELL_DATA_DIR`), and all three export paths follow it:
+
+- `scripts/deploy-vercel.sh` sources `~/.config/taotell/wave.env` and falls back
+  to the live-root pointer, prints `building ... with data <path>`, and exports
+  `TAOTELL_DATA_DIR` to `npm run build`.
+- `site/scripts/export-data.mjs` defaults to `TAOTELL_DATA_DIR`, then the
+  live-root pointer / `~/Library/Application Support/TaoTell/live/data`, then
+  repo `data/`.
+- `scripts/build_site.py` and `taotell build-site` do the same pointer fallback.
+
+```sh
+LIVE_ROOT="$(cat ~/.config/taotell/live-root)"
+TAOTELL_DATA_DIR="$LIVE_ROOT/data" scripts/deploy-vercel.sh
+# or, if the deploy job cannot source the env file:
+TAOTELL_DATA_DIR="$LIVE_ROOT/data" npm --prefix site run build
+TAOTELL_DATA_DIR="$LIVE_ROOT/data" npm --prefix site test
+```
+
+Before deploying, check `build/api/health.json` shows the live `${DATA}` counts
+(`settled`, `scored_questions`, `records`) and an `updated_at` from the current
+build — never the stale repo copy. If the 08:20 rebuild runs as a launchd/cron
+job, it must launch from the live root (or source `wave.env`) for the same TCC
+reason; an interactive/TCC-authorized shell in the repo works.
 
 ## Settlement calendar
 
@@ -184,39 +276,67 @@ re-commit while it is pending.
 
 After each settlement: rebuild the site **without** `--now` so lifecycle status
 follows the clock, run the static-API checks, and redeploy the static build.
-The committed `web/` is a pinned snapshot, not a live view.
+Use the live data dir (`TAOTELL_DATA_DIR="$LIVE_ROOT/data"` or the pointer — see
+"Daily site rebuild / deploy"). The committed `web/` is a pinned snapshot, not
+a live view.
 
 ## Wave checkpoints (CST = UTC+8)
 
 | When (CST) | When (UTC) | Do |
 |---|---|---|
-| 12/16 20:00 | 12/16 12:00 | Pre-flight (above): tests, ruff, doctor, 20 questions, wallets, proxy, balance |
-| **12/17 08:00** | 12/17 00:00 | Wave 1 opens. `scripts/wave-run.sh start`; confirm `scripts/wave-status.sh` shows 10 `open` (wave 1) and 10 `scheduled` (wave 2) |
+| 12/16 01:00 | 12/15 17:00 | **Migrate + pre-flight before the 12/16 daily open**: `migrate-live.sh migrate --install`, `verify`, tests, ruff, doctor on live data, 30 questions, wallets, proxy probes. Do not wait until 20:00 CST. |
+| **12/16 08:05** | 12/16 00:05 | 12/16 daily opens (closes 12:00Z). Confirm `wave-status.sh` shows both 12/16 questions `open` and miners commit without a restart. |
+| 12/16 20:00 | 12/16 12:00 | 12/16 daily closes; final Wave-1 pre-flight check (balance, proxy, 30 questions). |
+| **12/17 08:00** | 12/17 00:00 | Wave 1 opens. Confirm `wave-status.sh` shows 10 `open` (wave 1) and 10 `scheduled` (wave 2); 6 miners commit all 10. |
 | 12/23 20:00 | 12/23 12:00 | Wave 1 close. `wave-status.sh` must show 10 `locked`; watch commits stop, then 10 `resolving` |
 | 12/23 23:00 | 12/23 15:00 | Reveals land; `wave-status.sh` shows reveal counts per miner, no errors |
 | **12/24 08:00** | 12/24 00:00 | Wave 2 opens. `wave-status.sh` shows the second 10 `open`; miners commit only after `opens_at` |
-| 12/24 10:00 | 12/24 02:00 | Wave 1 chain questions finalized (2h dispute). Expect 10 `finalized`/`scored`; run `uv run taotell verify --all --data data`; check `data/runtime/weights.json` and `wave-status.sh --chain` |
-| 12/25 10:05 | 12/25 02:05 | Wave 1 price questions finalized (candle 12/24 close + 2h). Price settlements go through `price_waiting` -> finalized; verify again |
-| 12/30 20:00 | 12/30 12:00 | Wave 2 close; 12/31 02:00Z chain finalize; 12/31 10:00 CST verify |
-| 01/01 10:05 | 01/01 02:05 | Wave 2 price questions finalized (candle 12/31 close + 2h); final verify and site rebuild |
+| 12/24 10:00 | 12/24 02:00 | Wave 1 chain questions finalized (2h dispute): **8 chain questions × 6 miners = 48 scores** (the 2 price questions resolve on 12/25). Run `uv run taotell verify --all --data "$DATA"`; check `$DATA/runtime/weights.json` and `wave-status.sh --chain` |
+| 12/25 10:05 | 12/25 02:05 | Wave 1 price questions finalized (candle 12/24 close + 2h): +12 scores = 60 total for Wave 1. Price settlements go through `price_waiting` -> finalized; verify and rebuild/deploy with live data |
+| 12/30 20:00 | 12/30 12:00 | Wave 2 close; 12/31 02:00Z chain finalize (8 × 6 = 48 scores); 12/31 10:00 CST verify |
+| 01/01 10:05 | 01/01 02:05 | Wave 2 price questions finalized (candle 12/31 close + 2h; +12 scores); final verify and site rebuild with live data |
 | 01/12 23:59 | 01/12 15:59 | HackQuest submission deadline (CST); freeze code, no functional edits after this |
 
 Per-checkpoint commands:
 
 ```sh
-scripts/wave-status.sh --max-age 180          # exit non-zero = act
-scripts/wave-status.sh --chain                # weights row / pending commit
-uv run taotell verify --all --data data       # n_questions=20, ok=true after each settlement
-uv run taotell score --data data --question <id>   # only if a question is missing scores
-uv run taotell resolve --data data --question <id> --snapshot <path>  # only for a manual redo
+LIVE_ROOT="$(cat ~/.config/taotell/live-root)"
+DATA="$LIVE_ROOT/data"
+TAOTELL_DATA_DIR="$DATA" scripts/wave-status.sh --max-age 180   # exit non-zero = act
+TAOTELL_DATA_DIR="$DATA" scripts/wave-status.sh --chain        # weights row / pending commit
+uv run taotell verify --all --data "$DATA"                     # n_questions=30; ok=true after each settlement
+uv run taotell score --data "$DATA" --question <id>             # only if a question is missing scores
+uv run taotell resolve --data "$DATA" --question <id> --snapshot <path>  # only for a manual redo
 ```
 
-Never run a second validator against `data/`: two writers would race the journal
+Never run a second validator against `$DATA`: two writers would race the journal
 (the store serialises appends, but two loops would both try to resolve and push
-weights).
+weights). Also confirm the old Desktop runner is gone (`screen -ls`,
+`pgrep -fl wave-keepalive`) before starting the live-root wave.
 
 ## Incidents
 
+- **macOS TCC / `PermissionError: [Errno 1] Operation not permitted` on
+  `validator.json.tmp -> validator.json` or `miners/<hotkey>.json`**: the runner
+  is reading/writing under `~/Desktop`/`~/Documents`/`~/Downloads` from
+  launchd/screen/cron. A foreground start masks it until the next lock/logout or
+  tccd restart (this stopped all 7 processes on 12/15 04:00 CST). Do not retry
+  the write; migrate to the live root (`scripts/migrate-live.sh migrate
+  --install`), verify with `scripts/migrate-live.sh verify`, and clean up the
+  old `wave-keepalive` screen. Runtime writes now use unique temp files + fsync
+  and report a TCC hint, and the loops stay alive and surface the error in the
+  heartbeat/status instead of exiting silently.
+- **Legacy screen `wave-keepalive`**: `/tmp/wave-keepalive.sh` was deleted but
+  its daemon survived and looped `wave-run.sh` every 5 min; stop it with
+  `screen -S wave-keepalive -X quit` before starting the live-root wave so two
+  runners cannot write the same/old data.
+- **Finalized with zero forecasts**: a daily round whose commit/reveal window
+  passed while the validator was down is still proposed at the historical
+  anchor and finalized after the dispute window; it has 0 commits/0 scores and
+  the evidence join records `n_scores: 0` truthfully. `verify` accepts zero
+  revealed submissions with no score records, still fails revealed-but-unscored
+  or missing-evidence cases, and scores.json counts it in `settled_questions`
+  but not in `scored_questions`/`per_question`/`cumulative`.
 - Host slept or rebooted: restart the loops; state files resume. A missed
   commit window cannot be recovered; a missed reveal is a no-score.
 - RPC rate limit: the runtime retries with backoff; do not run a second
@@ -266,8 +386,9 @@ weights).
 
 ## Evidence to keep
 
-- `data/records/<question>/` (signed commits, reveals, resolutions, scores)
-- `data/snapshots/<chain>/` and `data/snapshots/<chain>/price/`
-- `data/journal.jsonl` and `data/runtime/weights.json`
-- `taotell verify --all --data data` output after each settlement
+- `$LIVE_ROOT/data/records/<question>/` (signed commits, reveals, resolutions, scores)
+- `$LIVE_ROOT/data/snapshots/<chain>/` and `$LIVE_ROOT/data/snapshots/<chain>/price/`
+- `$LIVE_ROOT/data/journal.jsonl`, `$LIVE_ROOT/data/events.jsonl` and `$LIVE_ROOT/data/runtime/weights.json`
+- `$LIVE_ROOT/data/evidence/<question>.json` (including truthful `n_scores: 0` joins)
+- `uv run taotell verify --all --data "$LIVE_ROOT/data"` output after each settlement
 - `docs/evidence/g1.md` and `docs/evidence/g2.md` for the pre-wave chain runs

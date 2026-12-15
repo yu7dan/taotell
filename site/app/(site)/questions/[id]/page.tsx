@@ -218,6 +218,13 @@ export default async function QuestionPage({ params }: { params: Promise<Params>
             head={["Miner hotkey", "Probability", "Brier", "Score"]}
             rows={scoreRows}
           />
+        ) : settlement && (settlement.status === "finalized" || settlement.status === "settled") ? (
+          <EmptyState title="No scored forecasts">
+            <p>
+              This question settled with no revealed forecasts, so no score rows exist. It counts as
+              settled, not scored — no placeholder score is ever written.
+            </p>
+          </EmptyState>
         ) : (
           <EmptyState title="Nothing scored yet">
             <p>

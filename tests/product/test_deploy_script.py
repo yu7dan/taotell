@@ -105,7 +105,8 @@ def test_uses_the_global_vercel_when_present(tmp_path: Path) -> None:
     log = calls(tmp_path)
     assert log[0] == "vercel whoami"
     assert log[1] == "npm run build"
-    assert log[2] == "vercel --prod --yes --name taotell-site"
+    assert log[2] == "npm test"
+    assert log[3] == "vercel --prod --yes --name taotell-site"
     assert "via vercel" in result.stdout
 
 
@@ -117,7 +118,8 @@ def test_falls_back_to_npx_without_a_global_cli(tmp_path: Path) -> None:
     log = calls(tmp_path)
     assert log[0] == "npx --yes vercel whoami"
     assert log[1] == "npm run build"
-    assert log[2] == "npx --yes vercel --prod --yes --name taotell-site"
+    assert log[2] == "npm test"
+    assert log[3] == "npx --yes vercel --prod --yes --name taotell-site"
     assert "via npx --yes vercel" in result.stdout
 
 
@@ -146,6 +148,25 @@ def test_stops_without_the_deployed_files(tmp_path: Path) -> None:
     result = run_script(bin_dir, fixture, tmp_path)
     assert result.returncode == 1
     assert "api/health.json is missing" in result.stderr
+    assert "vercel --prod" not in " ".join(calls(tmp_path))
+
+
+def test_stops_before_upload_when_fresh_build_checks_fail(tmp_path: Path) -> None:
+    fixture = make_fixture(tmp_path)
+    bin_dir = make_bin(tmp_path, vercel=True, npx=False)
+    npm = bin_dir / "npm"
+    npm.write_text(
+        """#!/usr/bin/env bash
+printf 'npm %s\\n' "$*" >> "__LOG__"
+if [ "$1" = "test" ]; then exit 1; fi
+exit 0
+""".replace("__LOG__", str(tmp_path / "calls.log")),
+        encoding="utf-8",
+    )
+    npm.chmod(npm.stat().st_mode | stat.S_IXUSR)
+    result = run_script(bin_dir, fixture, tmp_path)
+    assert result.returncode == 1
+    assert "fresh build failed its checks" in result.stderr
     assert "vercel --prod" not in " ".join(calls(tmp_path))
 
 

@@ -12,7 +12,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-DATA="data"
+DATA="${TAOTELL_DATA_DIR:-data}"
 MAX_AGE=180
 CHAIN=0
 JSON=0

@@ -9,20 +9,21 @@ import { Table } from "@/components/table";
 import { Time } from "@/components/time";
 import { TrackRecordTabs } from "@/components/track-record-tabs";
 import { getScores, getStatus } from "@/lib/data";
-import { count, fixed, humanDate, humanTime, shortHash, stamp } from "@/lib/format";
+import { count, fixed, humanDate, humanTime, shortHash } from "@/lib/format";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
   title: "Track record",
   description:
-    "The public TaoTell scoreboard: mean Brier per settled question, cumulative score and the miner leaderboard, all recomputable from signed records.",
+    "The public TaoTell scoreboard: mean Brier per scored question, cumulative score and the miner leaderboard, all recomputable from signed records.",
   path: "/track-record",
 });
 
 export default function TrackRecordPage() {
   const scores = getScores();
   const status = getStatus();
-  const empty = scores.settled_questions === 0;
+  const empty = scores.scored_questions === 0;
+  const zeroScore = scores.settled_questions - scores.scored_questions;
 
   // The empty leaderboard names the same event the rest of the site names, so
   // the sentence stays true when a round date moves. A daily round is named as
@@ -84,6 +85,7 @@ export default function TrackRecordPage() {
       className="stack-lg"
       data-page="track-record"
       data-settled={scores.settled_questions}
+      data-scored={scores.scored_questions}
       data-scores={scores.scores}
     >
       <section className="stack">
@@ -106,6 +108,15 @@ export default function TrackRecordPage() {
                   detail={`first settlement ${scores.first_settlement ?? "TBD"}`}
                 />
                 <Stat
+                  label="Scored questions"
+                  value={count(scores.scored_questions)}
+                  detail={
+                    zeroScore > 0
+                      ? `${zeroScore} settled with no forecasts`
+                      : "settled questions with a score"
+                  }
+                />
+                <Stat
                   label="Scored forecasts"
                   value={count(scores.scores)}
                   detail="one score per revealed forecast"
@@ -115,16 +126,11 @@ export default function TrackRecordPage() {
                   value={count(scores.leaderboard.length)}
                   detail={`ranked from ${scores.min_ranked_questions} finalized questions`}
                 />
-                <Stat
-                  label="Build"
-                  value={stamp(scores.generated_at)}
-                  detail={`newest record ${scores.updated_at ?? "none"}`}
-                />
               </div>
             </Card>
 
             {empty ? (
-              <EmptyState title="No settled questions yet">
+              <EmptyState title="No scored questions yet">
                 <p>
                   The first official settlement is due{" "}
                   {scores.first_settlement ?? "once a round closes"}. Until a resolution record is
@@ -133,13 +139,23 @@ export default function TrackRecordPage() {
                   one.
                 </p>
                 <p className="small">
+                  {scores.settled_questions > 0
+                    ? `${scores.settled_questions} settled question(s) had no forecasts, so they add no score rows. `
+                    : ""}
                   A worked settlement does exist: the G1 evidence run, shown step by step on{" "}
                   <a href="/how-it-works#settlement-sample">how it works</a>.
                 </p>
               </EmptyState>
+            ) : zeroScore > 0 ? (
+              <p className="small muted" data-zero-score={zeroScore}>
+                {scores.settled_questions} questions are settled; {scores.scored_questions} have scored
+                forecasts. {zeroScore} settled{" "}
+                {zeroScore === 1 ? "question had" : "questions had"} no forecasts and therefore no
+                score rows (settled, not scored).
+              </p>
             ) : null}
 
-            <Card title="Mean Brier per question" meta="lower is better">
+            <Card title="Mean Brier per question" meta={`lower is better · ${scores.scored_questions} scored of ${scores.settled_questions} settled`}>
               {questionRows.length > 0 ? (
                 <Table
                   className="table--scores"
@@ -154,7 +170,7 @@ export default function TrackRecordPage() {
               )}
             </Card>
 
-            <Card title="Cumulative" meta="running mean Brier, one point per settled question">
+            <Card title="Cumulative" meta="running mean Brier, one point per scored question">
               {cumulativeRows.length > 0 ? (
                 <Table
                   className="table--cumulative"
@@ -176,9 +192,9 @@ export default function TrackRecordPage() {
                   <dt>Question score</dt>
                   <dd>1 − Brier, in basis points (9600 bp = 0.96).</dd>
                   <dt>Per question</dt>
-                  <dd>Mean Brier over that question&apos;s scored forecasts.</dd>
+                  <dd>Mean Brier over that scored question&apos;s scored forecasts.</dd>
                   <dt>Cumulative</dt>
-                  <dd>Running mean across settled questions, oldest first.</dd>
+                  <dd>Running mean across scored questions, oldest first.</dd>
                   <dt>Weights</dt>
                   <dd>
                     Stake-weighted, time-decayed score; eligible from {scores.min_ranked_questions}{" "}

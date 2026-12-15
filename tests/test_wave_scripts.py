@@ -11,6 +11,7 @@ import json
 import os
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import time
@@ -547,3 +548,300 @@ def test_evidence_script_never_clears_without_the_flag() -> None:
         assert list((path / "questions").glob("*.json"))
     finally:
         shutil.rmtree(path, ignore_errors=True)
+
+
+def test_wave_status_defaults_to_taotell_data_dir(tmp_path: Path) -> None:
+    _write_heartbeat(tmp_path)
+    env = os.environ.copy()
+    env["TAOTELL_DATA_DIR"] = str(tmp_path)
+    result = subprocess.run(
+        ["bash", str(WAVE_STATUS), "--max-age", "600", "--json"],
+        capture_output=True, text=True, cwd=ROOT, timeout=60, check=False, env=env,
+    )
+    assert result.returncode == 0, (result.stdout, result.stderr)
+    payload = json.loads(result.stdout)
+    assert payload["ok"] is True
+    assert Path(payload["data"]) == tmp_path
+
+
+def test_migrate_live_refuses_a_tcc_protected_live_root(tmp_path: Path) -> None:
+    script = ROOT / "scripts" / "migrate-live.sh"
+    protected = Path.home() / "Desktop" / f"taotell-live-test-{tmp_path.name}"
+    result = subprocess.run(
+        ["bash", str(script), "plan", "--live-root", str(protected)],
+        capture_output=True, text=True, cwd=ROOT, timeout=60, check=False,
+    )
+    assert result.returncode == 2, (result.stdout, result.stderr)
+    assert "TCC-protected" in result.stderr
+
+
+def test_migrate_live_plan_names_the_non_tcc_layout(tmp_path: Path) -> None:
+    script = ROOT / "scripts" / "migrate-live.sh"
+    live_root = tmp_path / "Application Support" / "TaoTell" / "live"
+    result = subprocess.run(
+        ["bash", str(script), "plan", "--live-root", str(live_root)],
+        capture_output=True, text=True, cwd=ROOT, timeout=60, check=False,
+    )
+    assert result.returncode == 0, (result.stdout, result.stderr)
+    assert f"live root   : {live_root}" in result.stdout
+    assert "wave-keepalive" in result.stdout
+    assert "rsync" in result.stdout
+    assert not live_root.exists()  # plan is read-only
+
+
+def _migration_fixture(tmp_path: Path) -> dict[str, Path]:
+    source = tmp_path / "source"
+    (source / "scripts").mkdir(parents=True)
+    (source / "src").mkdir(parents=True)
+    (source / "deploy" / "launchd").mkdir(parents=True)
+    (source / "scripts" / "wave-run.sh").write_text(
+        '#!/bin/bash\nprintf \'%s\\n\' "$*" >> "$(cd "$(dirname "$0")/.." && pwd)/wave-run.calls"\nexit 0\n',
+        encoding="utf-8",
+    )
+    (source / "scripts" / "wave-launchd.sh").write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
+    (source / "src" / "taotell_marker.py").write_text("# live code\n", encoding="utf-8")
+    shutil.copy2(
+        ROOT / "deploy" / "launchd" / "com.taotell.wave.plist.template",
+        source / "deploy" / "launchd" / "com.taotell.wave.plist.template",
+    )
+    data = source / "data"
+    for sub in ("questions", "records", "evidence", "snapshots/test", "baselines", "runtime/miners", "runtime/pids"):
+        (data / sub).mkdir(parents=True, exist_ok=True)
+    qsrc = sorted((ROOT / "data" / "questions").glob("*.json"))[:2]
+    for path in qsrc:
+        shutil.copy2(path, data / "questions" / path.name)
+    (data / "records" / "q1").mkdir(parents=True)
+    (data / "records" / "q1" / "rec1.json").write_text('{"id":"r1"}\n', encoding="utf-8")
+    (data / "journal.jsonl").write_text('{"line":1}\n', encoding="utf-8")
+    (data / "events.jsonl").write_text('{"event":1}\n', encoding="utf-8")
+    (data / "evidence" / "q1.json").write_text('{"n_scores":0}\n', encoding="utf-8")
+    (data / "snapshots" / "test" / "1-q1.json").write_text('{"snapshot":1}\n', encoding="utf-8")
+    (data / "baselines" / "mainnet.json").write_text('{"baseline":1}\n', encoding="utf-8")
+    (data / "runtime" / "validator.json").write_text('{"ok":false}\n', encoding="utf-8")
+    (data / "runtime" / "weights.json").write_text('{"pushed":false}\n', encoding="utf-8")
+    (data / "runtime" / "wave-miners").write_text("taotell:miner:1\n", encoding="utf-8")
+    (data / "runtime" / "miners" / "hotkey.json").write_text('{"hotkey":"h"}\n', encoding="utf-8")
+    (data / "runtime" / "pids" / "old.pid").write_text("999999|stale|marker\n", encoding="utf-8")
+    (data / "runtime" / "validator.json.tmp").write_text("stale tmp\n", encoding="utf-8")
+    (data / "runtime" / ".wave.lock").mkdir()
+    (data / "runtime" / ".wave.lock" / "holder").write_text("1|x\n", encoding="utf-8")
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    log = tmp_path / "calls.log"
+    uv = bin_dir / "uv"
+    uv.write_text(
+        """#!/usr/bin/env bash
+echo "uv $*" >> "__LOG__"
+mkdir -p .venv/bin
+printf '#!/usr/bin/env bash\\nexit 0\\n' > .venv/bin/taotell
+printf '#!/usr/bin/env bash\\nexit 0\\n' > .venv/bin/python
+chmod +x .venv/bin/taotell .venv/bin/python
+exit 0
+""".replace("__LOG__", str(log)),
+        encoding="utf-8",
+    )
+    uv.chmod(uv.stat().st_mode | stat.S_IXUSR)
+    launchctl = bin_dir / "launchctl"
+    loaded_state = tmp_path / "launchd.loaded"
+    launchctl.write_text(
+        """#!/usr/bin/env bash
+echo "launchctl $*" >> "__LOG__"
+case "$1" in
+  print) [ -f "__STATE__" ] && exit 0 || exit 1 ;;
+  bootstrap) touch "__STATE__"; exit 0 ;;
+  bootout|unload|remove) rm -f "__STATE__"; exit 0 ;;
+  load) touch "__STATE__"; exit 0 ;;
+esac
+exit 0
+""".replace("__LOG__", str(log)).replace("__STATE__", str(loaded_state)),
+        encoding="utf-8",
+    )
+    launchctl.chmod(launchctl.stat().st_mode | stat.S_IXUSR)
+    home = tmp_path / "home"
+    plist_dir = home / "Library" / "LaunchAgents"
+    plist_dir.mkdir(parents=True)
+    old_plist = plist_dir / "com.taotell.wave.plist"
+    old_plist.write_text("<plist>old-worker</plist>\n", encoding="utf-8")
+    return {
+        "source": source,
+        "data": data,
+        "live": tmp_path / "Application Support" / "TaoTell-test" / "live",
+        "home": home,
+        "bin": bin_dir,
+        "log": log,
+        "old_plist": old_plist,
+        "env": tmp_path / "wave.env",
+        "pointer": tmp_path / "live-root",
+    }
+
+
+def _run_migrate(fixture: dict[str, Path], *args: str) -> subprocess.CompletedProcess[str]:
+    env = os.environ.copy()
+    env.update(
+        {
+            "HOME": str(fixture["home"]),
+            "PATH": f"{fixture['bin']}:/usr/bin:/bin:/usr/sbin:/sbin",
+            "TAOTELL_WAVE_ENV": str(fixture["env"]),
+            "TAOTELL_LIVE_ROOT_FILE": str(fixture["pointer"]),
+        }
+    )
+    return subprocess.run(
+        [
+            "bash",
+            str(ROOT / "scripts" / "migrate-live.sh"),
+            *args,
+            "--live-root",
+            str(fixture["live"]),
+            "--source-root",
+            str(fixture["source"]),
+            "--skip-legacy-stop",
+        ],
+        capture_output=True,
+        text=True,
+        cwd=ROOT,
+        env=env,
+        timeout=120,
+        check=False,
+    )
+
+
+def _tree_bytes(root: Path) -> dict[str, bytes]:
+    return {
+        path.relative_to(root).as_posix(): path.read_bytes()
+        for path in sorted(root.rglob("*"))
+        if path.is_file()
+    }
+
+
+def test_migrate_live_copies_preserves_data_syncs_registry_and_rolls_back(tmp_path: Path) -> None:
+    fixture = _migration_fixture(tmp_path)
+    source_before = _tree_bytes(fixture["data"])
+
+    result = _run_migrate(fixture, "migrate", "--install")
+    assert result.returncode == 0, (result.stdout, result.stderr)
+    live_data = fixture["live"] / "data"
+
+    # Preserved byte-for-byte: records, journal, events, evidence, snapshots,
+    # questions, baselines, wave-miners, runtime/miners and runtime state.
+    for relative in (
+        "records/q1/rec1.json",
+        "journal.jsonl",
+        "events.jsonl",
+        "evidence/q1.json",
+        "snapshots/test/1-q1.json",
+        "baselines/mainnet.json",
+        "runtime/validator.json",
+        "runtime/weights.json",
+        "runtime/wave-miners",
+        "runtime/miners/hotkey.json",
+    ):
+        assert (live_data / relative).read_bytes() == (fixture["data"] / relative).read_bytes(), relative
+    assert sorted(p.name for p in (live_data / "questions").glob("*.json")) == sorted(
+        p.name for p in (fixture["data"] / "questions").glob("*.json")
+    )
+    # Stale pids, locks and tmp files are not carried over.
+    assert list((live_data / "runtime" / "pids").iterdir()) == []
+    assert not (live_data / "runtime" / ".wave.lock").exists()
+    assert not (live_data / "runtime" / "validator.json.tmp").exists()
+    # Source data untouched.
+    assert _tree_bytes(fixture["data"]) == source_before
+
+    plist_text = (fixture["live"] / "com.taotell.wave.plist").read_text(encoding="utf-8")
+    assert f"{fixture['live']}/scripts/wave-launchd.sh" in plist_text
+    assert f"{fixture['live']}/data" in plist_text
+    assert "__ROOT__" not in plist_text
+    assert (fixture["live"] / ".venv" / "bin" / "taotell").exists()
+    assert str(fixture["live"]) in fixture["env"].read_text(encoding="utf-8")
+    assert fixture["pointer"].read_text(encoding="utf-8").strip() == str(fixture["live"])
+    # --install backed up the old plist and installed the new one.
+    assert (fixture["home"] / "Library" / "LaunchAgents" / "com.taotell.wave.plist").read_text(
+        encoding="utf-8"
+    ) == plist_text
+    backup = Path((fixture["live"] / ".launchd-backup").read_text(encoding="utf-8").strip())
+    assert backup.read_text(encoding="utf-8") == "<plist>old-worker</plist>\n"
+
+    # Refresh (--force): live runtime state is preserved, while new read-only
+    # questions/baselines from the source registry appear without restarting.
+    live_record = live_data / "records" / "q1" / "live-only.json"
+    live_record.write_text('{"live":true}\n', encoding="utf-8")
+    with (live_data / "journal.jsonl").open("a", encoding="utf-8") as handle:
+        handle.write('{"line":2}\n')
+    new_question = sorted((ROOT / "data" / "questions").glob("*.json"))[2]
+    shutil.copy2(new_question, fixture["data"] / "questions" / new_question.name)
+    (fixture["data"] / "baselines" / "new-baseline.json").write_text('{"b":2}\n', encoding="utf-8")
+    refresh = _run_migrate(fixture, "migrate", "--force")
+    assert refresh.returncode == 0, (refresh.stdout, refresh.stderr)
+    assert (live_data / "questions" / new_question.name).exists()
+    assert (live_data / "baselines" / "new-baseline.json").exists()
+    assert live_record.read_text(encoding="utf-8") == '{"live":true}\n'
+    assert '{"line":2}' in (live_data / "journal.jsonl").read_text(encoding="utf-8")
+    # A refresh stopped the live-root wave (if any) before replacing code, and
+    # reloaded the existing LaunchAgent after the refresh.
+    assert "stop --data" in (fixture["live"] / "wave-run.calls").read_text(encoding="utf-8")
+    reload_calls = fixture["log"].read_text(encoding="utf-8")
+    assert "launchctl bootout gui/" in reload_calls
+    assert "launchctl bootstrap gui/" in reload_calls
+
+    # Rollback restores the previous LaunchAgent and keeps live data/tree.
+    rollback = _run_migrate(fixture, "rollback")
+    assert rollback.returncode == 0, (rollback.stdout, rollback.stderr)
+    assert (fixture["home"] / "Library" / "LaunchAgents" / "com.taotell.wave.plist").read_text(
+        encoding="utf-8"
+    ) == "<plist>old-worker</plist>\n"
+    assert live_record.exists()
+    assert not fixture["pointer"].exists()
+    calls = fixture["log"].read_text(encoding="utf-8")
+    assert "uv sync" in calls
+    assert "launchctl bootstrap" in calls
+    assert "launchctl bootout" in calls
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS caffeinate/session semantics")
+def test_wave_run_caffeinate_is_detached_in_its_own_group_and_stopped(tmp_path: Path) -> None:
+    marker = "sleep 188"
+    try:
+        start = subprocess.run(
+            ["bash", str(WAVE_RUN), "start", "--data", str(tmp_path), "--stub-command", marker],
+            capture_output=True, text=True, cwd=ROOT, timeout=60, check=False,
+        )
+        assert start.returncode == 0, (start.stdout, start.stderr)
+        assert _wait_for(lambda: len(_processes(marker)) == 4), _processes(marker)
+        caff_file = tmp_path / "runtime" / "pids" / "caffeinate-validator.pid"
+        assert _wait_for(lambda: caff_file.exists()), "no caffeinate pid file"
+        caff_pid = int(caff_file.read_text(encoding="utf-8").split("|")[0])
+        assert _wait_for(
+            lambda: "caffeinate" in subprocess.run(
+                ["ps", "-ww", "-p", str(caff_pid), "-o", "command="],
+                capture_output=True, text=True, check=False,
+            ).stdout
+        ), "caffeinate command not visible"
+        command = subprocess.run(
+            ["ps", "-ww", "-p", str(caff_pid), "-o", "command="],
+            capture_output=True, text=True, check=False,
+        ).stdout
+        assert "-s -w" in command
+        pgid = subprocess.run(
+            ["ps", "-o", "pgid=", "-p", str(caff_pid)],
+            capture_output=True, text=True, check=False,
+        ).stdout.strip()
+        assert pgid == str(caff_pid)  # session_exec: own process group, survives job exit
+
+        stop = subprocess.run(
+            ["bash", str(WAVE_RUN), "stop", "--data", str(tmp_path)],
+            capture_output=True, text=True, cwd=ROOT, timeout=120, check=False,
+        )
+        assert stop.returncode == 0, (stop.stdout, stop.stderr)
+        assert _wait_for(lambda: _processes(marker) == []), _processes(marker)
+        assert _wait_for(
+            lambda: subprocess.run(
+                ["kill", "-0", str(caff_pid)], capture_output=True, check=False
+            ).returncode != 0
+        ), "caffeinate still alive after stop"
+        assert not caff_file.exists()
+    finally:
+        subprocess.run(
+            ["bash", str(WAVE_RUN), "stop", "--data", str(tmp_path)],
+            cwd=ROOT, capture_output=True, check=False,
+        )
+        _kill_matching(marker)

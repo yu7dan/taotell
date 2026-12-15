@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import copy
 import json
+import shutil
+import subprocess
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -22,6 +24,27 @@ from taotell.mechanism.submission import commit, new_submission_id, reveal
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SNAPSHOT_PATH = REPO_ROOT / "data" / "snapshots" / "2026-12-05.json"
+
+
+def copy_tracked_questions(destination: Path) -> Path:
+    """Copy the git-tracked question registry into a temp store without live records."""
+    source = REPO_ROOT / "data" / "questions"
+    target = destination / "questions"
+    target.mkdir(parents=True, exist_ok=True)
+    tracked = subprocess.run(
+        ["git", "-C", str(REPO_ROOT), "ls-files", "-z", "data/questions"],
+        capture_output=True,
+        check=False,
+    )
+    names = [
+        item.decode("utf-8") for item in tracked.stdout.split(b"\0") if item
+    ] if tracked.returncode == 0 else []
+    paths = [REPO_ROOT / name for name in names if (REPO_ROOT / name).is_file()]
+    if not paths:
+        paths = sorted(source.glob("*.json"))
+    for path in paths:
+        shutil.copy2(path, target / path.name)
+    return destination
 
 OPEN_NOW = "2026-12-05T22:10:00Z"
 CLOSE_NOW = "2026-12-05T22:41:00Z"

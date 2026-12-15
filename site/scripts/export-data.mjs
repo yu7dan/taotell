@@ -9,12 +9,39 @@
  */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 const siteDir = path.resolve(import.meta.dirname, "..");
 const root = path.resolve(siteDir, "..");
-const dataDir = process.env.TAOTELL_DATA_DIR ?? path.join(root, "data");
 const buildDir = process.env.TAOTELL_BUILD_DIR ?? path.join(root, "build");
+
+/** Where the live record store is.
+ *
+ * An explicit TAOTELL_DATA_DIR always wins. Otherwise prefer the migrated
+ * macOS non-TCC live-root (pointer written by scripts/migrate-live.sh, then
+ * the default Application Support path) so a rebuild never silently renders
+ * the stale repo copy of data/ after the runtime moved out of Desktop. Falls
+ * back to the repo data/ on an unmigrated checkout (and in fresh checkouts).
+ */
+function resolveDataDir() {
+  if (process.env.TAOTELL_DATA_DIR) return process.env.TAOTELL_DATA_DIR;
+  const candidates = [];
+  const pointer = process.env.TAOTELL_LIVE_ROOT_FILE ?? path.join(os.homedir(), ".config", "taotell", "live-root");
+  try {
+    const liveRoot = fs.readFileSync(pointer, "utf8").trim();
+    if (liveRoot) candidates.push(path.join(liveRoot, "data"));
+  } catch {
+    // no pointer yet
+  }
+  candidates.push(path.join(os.homedir(), "Library", "Application Support", "TaoTell", "live", "data"));
+  for (const candidate of candidates) {
+    if (fs.existsSync(path.join(candidate, "questions"))) return candidate;
+  }
+  return path.join(root, "data");
+}
+
+const dataDir = resolveDataDir();
 
 const scriptArgs = [
   "scripts/build_site.py",

@@ -38,7 +38,7 @@ cd "$ROOT"
 ACTION="${1:-status}"
 [ $# -gt 0 ] && shift
 
-DATA="data"
+DATA="${TAOTELL_DATA_DIR:-data}"
 PORT=8091
 NETWORK="test"
 NETUID=674
@@ -65,6 +65,25 @@ done
 RUNTIME="$DATA/runtime"
 LOGS="$RUNTIME/logs"
 PIDS="$RUNTIME/pids"
+
+# macOS TCC blocks launchd/background processes from reading or replacing files
+# under Desktop/Documents/Downloads. The live wave must run from a non-TCC
+# live-root (scripts/migrate-live.sh) so its scripts, venv and data live
+# together outside those folders; warn loudly here because an interactive
+# start works while the next launchd/keepalive start fails with EPERM. Resolve
+# relative --data paths and symlinks before comparing so `--data data` from a
+# Desktop checkout is caught too.
+DATA_ABS="$DATA"
+case "$DATA_ABS" in
+  /*) ;;
+  *) DATA_ABS="$PWD/$DATA_ABS" ;;
+esac
+DATA_REAL="$(/usr/bin/python3 -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$DATA_ABS" 2>/dev/null || printf '%s' "$DATA_ABS")"
+case "$DATA_REAL" in
+  "$HOME/Desktop"|"$HOME/Desktop"/*|"$HOME/Documents"|"$HOME/Documents"/*|"$HOME/Downloads"|"$HOME/Downloads"/*)
+    echo "wave-run: warning: data dir '$DATA_REAL' is under a macOS TCC-protected folder; launchd/background processes get Operation not permitted. Move the live tree with scripts/migrate-live.sh (TAOTELL_DATA_DIR)." >&2
+    ;;
+esac
 
 # The taotell entry point as an argv array (a path or "uv run taotell").
 if [ -x ".venv/bin/taotell" ]; then
@@ -415,8 +434,12 @@ start_component() {
   fi
   if [ "$CAFFEINATE" = "1" ] && command -v caffeinate >/dev/null 2>&1; then
     # -w waits for the component pid; the watcher exits by itself if the
-    # component dies and is also stopped explicitly on `stop`
-    caffeinate -s -w "$pid" >/dev/null 2>&1 &
+    # component dies and is also stopped explicitly on `stop`. Give it its own
+    # session (session_exec setsid) exactly like the components: a plain
+    # background child stays in the launchd job's process group and is killed
+    # when the one-shot `wave-run.sh start` job exits, leaving the host free to
+    # sleep through a close.
+    nohup /usr/bin/python3 "$ROOT/scripts/session_exec.py" "$(command -v caffeinate)" -s -w "$pid" >/dev/null 2>&1 &
     write_pid_file "$caff_file" "$!" "caffeinate -s -w $pid"
   fi
   echo "$name started (pid $pid, log $log_file)"

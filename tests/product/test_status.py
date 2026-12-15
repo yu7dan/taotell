@@ -282,10 +282,13 @@ def test_twenty_questions_are_two_waves(tmp_path: Path) -> None:
     assert "<dt>Scheduled</dt><dd>20</dd>" in html
 
 
-def test_official_data_is_twenty_tournament_questions_plus_daily_rounds() -> None:
-    from .conftest import REPO_ROOT
+def test_official_data_is_twenty_tournament_questions_plus_daily_rounds(tmp_path: Path) -> None:
+    from .conftest import copy_official_questions
 
-    dataset = Dataset.load(REPO_ROOT / "data", now="2026-12-06T00:00:00Z")  # before wave 1 opens
+    # Isolated copy of the tracked registry: the live data/ directory also has
+    # untracked settlement records, which would turn these questions resolved.
+    root = copy_official_questions(tmp_path / "data")
+    dataset = Dataset.load(root, now="2026-12-06T00:00:00Z")  # before wave 1 opens
     assert len(dataset.questions) == 30
     board = views.board(dataset)
     assert board["counts"]["questions"] == 30

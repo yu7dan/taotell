@@ -75,13 +75,14 @@ def test_scores_file_matches_the_track_record(settled_dataset: Dataset, exported
     payload = read_export(exported["out"], "scores.json")
     track = views.track_record(settled_dataset, now=OBSERVED_AT)
     assert payload["settled_questions"] == track["settled_questions"] == 1
+    assert payload["scored_questions"] == track["scored_questions"] == 1
     assert payload["scores"] == track["scores"] == 3
     assert payload["per_question"] == track["per_question"]
     assert payload["leaderboard"] == track["leaderboard"]
     assert payload["calibration"] == track["calibration"]
     assert payload["min_ranked_questions"] == track["min_ranked_questions"]
     # the cumulative series is derived, never a second reading of the store
-    assert len(payload["cumulative"]) == payload["settled_questions"]
+    assert len(payload["cumulative"]) == payload["scored_questions"]
     assert payload["cumulative"][0]["mean_brier"] == payload["per_question"][0]["mean_brier"]
 
 
@@ -336,3 +337,104 @@ def test_settled_fixture_has_a_resolution_and_scores(settled_data: Path) -> None
     assert dataset.settled() == [CHAIN_QUESTION["id"]]
     scores = dataset.scores[CHAIN_QUESTION["id"]]
     assert {row["miner_hotkey"] for row in scores} == {HOTKEY_A, "5GYZJnTTe9FikD9xnpARDhdJFGNeap3KaU5U4pjJvCTEjohn", "5Gmz73uKijcMgdzpnGcxrFDUgNdnCdndKsCC5vzHne6FYbps"}
+
+
+def test_zero_forecast_settlement_is_settled_but_not_scored(tmp_path: Path) -> None:
+    """settled counts finalized resolutions; scored_questions counts only scored ones."""
+    from .conftest import build_settled, resolution_record, write_json
+
+    root = build_settled(tmp_path / "data")
+    zero_id = "sn140-uids-301-20261220"
+    zero_question = {
+        **CHAIN_QUESTION,
+        "id": zero_id,
+        "title": "Will subnet 140 have at least 301 registered UIDs at 2026-12-20T00:00:00Z?",
+    }
+    write_json(root / "questions" / f"{zero_id}.json", zero_question)
+    zero_resolution = resolution_record(zero_id, outcome=1, observed="301")
+    write_json(
+        root / "resolutions" / zero_id / f"{zero_resolution['id'].split(':', 1)[1]}.json",
+        zero_resolution,
+    )
+    dataset = Dataset.load(root, now=OBSERVED_AT)
+    assert set(dataset.settled()) == {CHAIN_QUESTION["id"], zero_id}
+    assert dataset.scores.get(zero_id, []) == []
+
+    out = tmp_path / "build"
+    summary = export.write_export(root, out, now=OBSERVED_AT)
+    status = read_export(out, "status.json")
+    scores = read_export(out, "scores.json")
+    health = read_export(out, "api/health.json")
+
+    # Fixture has 2 settled resolutions; only CHAIN_QUESTION has 3 scored forecasts.
+    assert status["counts"]["settled"] == 2
+    assert status["counts"]["scored_questions"] == 1
+    assert status["scoreboard"]["settled_questions"] == 2
+    assert status["scoreboard"]["scored_questions"] == 1
+    assert status["scoreboard"]["scores"] == 3
+    assert scores["settled_questions"] == 2
+    assert scores["scored_questions"] == 1
+    assert scores["scores"] == 3
+    assert len(scores["per_question"]) == 1
+    assert [row["id"] for row in scores["per_question"]] == [CHAIN_QUESTION["id"]]
+    assert len(scores["cumulative"]) == 1
+    assert all(row["id"] != zero_id for row in scores["per_question"])
+    assert health["data"]["settled"] == 2
+    assert health["data"]["scored_questions"] == 1
+    assert summary["settled"] == 2
+    # The zero-forecast settlement has no fabricated score file or score rows.
+    assert not (root / "scores" / zero_id).exists()
+    track = views.track_record(dataset, now=OBSERVED_AT)
+    assert track["settled_questions"] == 2
+    assert track["scored_questions"] == 1
+    assert len(track["per_question"]) == 1
+
+
+def test_default_data_dir_env_then_live_root_pointer_then_fallback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from taotell.api.paths import resolve_default_data_dir
+
+    monkeypatch.delenv("TAOTELL_DATA_DIR", raising=False)
+    monkeypatch.delenv("TAOTELL_LIVE_ROOT_FILE", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    assert resolve_default_data_dir("/repo/data") == "/repo/data"
+
+    live = tmp_path / "live-root"
+    (live / "data" / "questions").mkdir(parents=True)
+    (live / "data" / "questions" / "q.json").write_text("{}\n", encoding="utf-8")
+    pointer = tmp_path / "home" / ".config" / "taotell" / "live-root"
+    pointer.parent.mkdir(parents=True)
+    pointer.write_text(str(live) + "\n", encoding="utf-8")
+    assert resolve_default_data_dir("/repo/data") == str(live / "data")
+
+    other = tmp_path / "other-root"
+    (other / "data" / "questions").mkdir(parents=True)
+    monkeypatch.setenv("TAOTELL_LIVE_ROOT_FILE", str(tmp_path / "pointer-override"))
+    (tmp_path / "pointer-override").write_text(str(other), encoding="utf-8")
+    assert resolve_default_data_dir("/repo/data") == str(other / "data")
+
+    monkeypatch.setenv("TAOTELL_DATA_DIR", str(tmp_path / "explicit"))
+    assert resolve_default_data_dir("/repo/data") == str(tmp_path / "explicit")
+
+
+def test_cli_build_site_default_follows_live_root_pointer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    from .conftest import build_settled
+
+    live = tmp_path / "live-root"
+    build_settled(live / "data")
+    monkeypatch.delenv("TAOTELL_DATA_DIR", raising=False)
+    monkeypatch.delenv("TAOTELL_LIVE_ROOT_FILE", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    pointer = tmp_path / "home" / ".config" / "taotell" / "live-root"
+    pointer.parent.mkdir(parents=True)
+    pointer.write_text(str(live), encoding="utf-8")
+
+    out = tmp_path / "out"
+    code = cli.main(["build-site", "--out", str(out), "--format", "json", "--now", OBSERVED_AT])
+    assert code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["questions"] == 2
+    assert payload["settled"] == 1

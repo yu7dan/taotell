@@ -94,6 +94,16 @@ if [ "$PREPARE_ONLY" = "1" ]; then
   exit 0
 fi
 
+# The validator heartbeat's questions.scored counts (question, miner) score
+# records, so ten questions need 10 x roster-size scores: the historical three
+# miners need 30, the live six-miner roster needs 60. Waiting for a hard-coded
+# 30 would stop a six-miner rehearsal after five questions, before scoring, and
+# would also hide a missing miner. Derive the roster size the same way
+# wave-run.sh resolves it for this fresh data dir (WAVE_MINERS, else default 3).
+ROSTER_COUNT=$(printf '%s\n' "${WAVE_MINERS:-taotell:miner:1 miner2:default:2 miner3:default:3}" | wc -w | tr -d ' ')
+[ "$ROSTER_COUNT" -ge 1 ] 2>/dev/null || ROSTER_COUNT=3
+EXPECTED_SCORED=$((10 * ROSTER_COUNT))
+
 if ! bash scripts/wave-run.sh start --data "$DATA" --port "$PORT" --netuid "$NETUID" \
   --dispute-seconds 10 --poll 5 --no-caffeinate; then
   echo "wave-dress: supervisor failed to start; stopping and aborting" >&2
@@ -118,7 +128,7 @@ payload = json.loads(heartbeat.read_text())
 print(payload.get("questions", {}).get("scored", 0))
 PYCOUNT
 )
-  if [ "${scored:-0}" -ge 30 ]; then
+  if [ "${scored:-0}" -ge "$EXPECTED_SCORED" ]; then
     break
   fi
 done

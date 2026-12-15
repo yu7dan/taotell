@@ -83,6 +83,7 @@ export type Counts = {
   void: number;
   awaiting: number;
   settled: number;
+  scored_questions: number;
   forecasts: number;
   miners: number;
 };
@@ -100,6 +101,7 @@ export type HealthPayload = {
     questions: number;
     records: number;
     settled: number;
+    scored_questions: number;
     miners: number;
     skipped_files: number;
     updated_at: string | null;
@@ -177,6 +179,7 @@ export type StatusPayload = {
   evidence: EvidenceItem[];
   scoreboard: {
     settled_questions: number;
+    scored_questions: number;
     scores: number;
     first_settlement: string | null;
   };
@@ -244,7 +247,10 @@ export type ScoresPayload = {
   label: string | null;
   updated_at: string | null;
   now: string | null;
+  /** Finalized resolutions (including zero-forecast rounds). */
   settled_questions: number;
+  /** Settled questions with at least one scored forecast; matches per_question/cumulative. */
+  scored_questions: number;
   scores: number;
   min_ranked_questions: number;
   first_settlement: string | null;

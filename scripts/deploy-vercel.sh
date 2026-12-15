@@ -24,6 +24,34 @@ SITE="${TAOTELL_SITE_DIR:-$ROOT/site}"
 OUT="${TAOTELL_OUT_DIR:-$SITE/out}"
 CONFIG="${TAOTELL_VERCEL_CONFIG:-$ROOT/vercel.json}"
 
+# The live runtime may have been migrated to a macOS non-TCC live-root
+# (~/Library/Application Support/TaoTell/live/data); repo data/ is then an old
+# copy. Source the same env file the launchd wave uses and, if it does not name
+# TAOTELL_DATA_DIR, follow ~/.config/taotell/live-root so the daily rebuild
+# always renders the live store (settlements, daily commits, health.json).
+WAVE_ENV="${TAOTELL_WAVE_ENV:-$HOME/.config/taotell/wave.env}"
+if [ -f "$WAVE_ENV" ]; then
+    set +u
+    # shellcheck disable=SC1090
+    . "$WAVE_ENV"
+    set -u
+fi
+if [ -z "${TAOTELL_DATA_DIR:-}" ] && [ -f "$HOME/.config/taotell/live-root" ]; then
+    live_root="$(cat "$HOME/.config/taotell/live-root" 2>/dev/null || true)"
+    if [ -n "$live_root" ] && [ -d "$live_root/data/questions" ]; then
+        TAOTELL_DATA_DIR="$live_root/data"
+    fi
+fi
+if [ -z "${TAOTELL_DATA_DIR:-}" ] && [ -d "$HOME/Library/Application Support/TaoTell/live/data/questions" ]; then
+    TAOTELL_DATA_DIR="$HOME/Library/Application Support/TaoTell/live/data"
+fi
+TAOTELL_DATA_DIR="${TAOTELL_DATA_DIR:-$ROOT/data}"
+if [ ! -d "$TAOTELL_DATA_DIR/questions" ]; then
+    printf 'deploy-vercel: data dir %s has no questions/ (set TAOTELL_DATA_DIR)\n' "$TAOTELL_DATA_DIR" >&2
+    exit 1
+fi
+export TAOTELL_DATA_DIR
+
 die() {
     printf 'deploy-vercel: %s\n' "$1" >&2
     exit 1
@@ -48,13 +76,19 @@ fi
 # The Python exporter writes build/*.json and build/api/health.json first;
 # `npm run build` then renders site/out. The build stamp is the real build time
 # (TAOTELL_NOW is only for a deliberately reproducible build).
-printf 'building %s ...\n' "$SITE"
+printf 'building %s with data %s ...\n' "$SITE" "$TAOTELL_DATA_DIR"
 ( cd "$SITE" && npm run build )
 
 [ -f "$OUT/index.html" ] || die "site/out/index.html is missing after the build"
 [ -f "$OUT/api/health.json" ] || die "site/out/api/health.json is missing; check the export:api step"
 [ -f "$OUT/assets/logo.png" ] || die "site/out/assets/logo.png is missing; the logo path must not change"
 [ -f "$OUT/sitemap.xml" ] || die "site/out/sitemap.xml is missing after the build"
+
+# Validate the fresh build (counts, health.json, page/JSON agreement, unit
+# checks) BEFORE uploading: an old out/ passing earlier tests does not prove
+# the new export from live data is consistent.
+printf 'checking the fresh build ...\n'
+( cd "$SITE" && npm test ) || die "fresh build failed its checks; not deploying"
 
 TMP="$(mktemp -d)"
 cleanup() { rm -rf "$TMP"; }
