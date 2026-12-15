@@ -807,7 +807,8 @@ def test_migrate_live_copies_preserves_data_syncs_registry_and_rolls_back(tmp_pa
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="macOS caffeinate/session semantics")
 def test_wave_run_caffeinate_is_detached_in_its_own_group_and_stopped(tmp_path: Path) -> None:
-    marker = "sleep 188"
+    # Unique fractional seconds so a concurrent test run cannot be counted too.
+    marker = f"sleep 188.{uuid.uuid4().int % 1000000}"
     try:
         start = subprocess.run(
             ["bash", str(WAVE_RUN), "start", "--data", str(tmp_path), "--stub-command", marker],
