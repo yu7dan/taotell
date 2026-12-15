@@ -1994,16 +1994,41 @@ def test_finalized_score_write_failure_recovers_next_tick_without_duplicates(
         assert service.store.records(item["id"], {"score"}) == []
         assert any("simulated score write failure" in e["error"] for e in first["errors"])
 
+        sync_calls = {"n": 0}
+        weight_calls = {"n": 0}
+        original_sync = ValidatorService._sync_score_weights
+        original_weights = ValidatorService.weights
+
+        def spy_sync(self: Any, weights: Any, moment: datetime) -> Any:
+            sync_calls["n"] += 1
+            return original_sync(self, weights, moment)
+
+        def spy_weights(self: Any, now: datetime | None = None) -> Any:
+            weight_calls["n"] += 1
+            return original_weights(self, now=now)
+
+        monkeypatch.setattr(ValidatorService, "_sync_score_weights", spy_sync)
+        monkeypatch.setattr(ValidatorService, "weights", spy_weights)
+
         second = validator.tick(T0 + timedelta(minutes=31))
         scores = service.store.records(item["id"], {"score"})
         assert len(scores) == 1
         assert not any("simulated score write failure" in e["error"] for e in second["errors"])
+        # The recovery tick wrote the missing row and synced weights exactly once.
+        assert sync_calls["n"] == 1
         report = verify_all(Store.open(tmp_path))
         assert report["ok"] is True, [r["errors"] for r in report["reports"] if not r["ok"]]
 
-        # A further tick must not duplicate the recovered score record.
+        # A healthy finalized question takes the lightweight path: no snapshot,
+        # no weights(), no _sync_score_weights(), no extra score record.
+        before_weights = weight_calls["n"]
+        assert service.ensure_scores(service.finalized_resolution()) == []
+        assert weight_calls["n"] == before_weights
         validator.tick(T0 + timedelta(minutes=32))
+        assert sync_calls["n"] == 1
         assert len(service.store.records(item["id"], {"score"})) == 1
+        # Only the validator's once-per-tick _push_weights() may call weights().
+        assert weight_calls["n"] - before_weights <= 2
     finally:
         server.shutdown()
 
