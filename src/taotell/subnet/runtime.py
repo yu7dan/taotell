@@ -517,6 +517,9 @@ class RuntimeValidator:
     _scoring_unavailable: bool = field(default=False, init=False)
     chain_ports: dict[str, ChainPort] = field(default_factory=dict, init=False)
     _weights_pushed_at: str | None = field(default=None, init=False)
+    # tick reloads and the ThreadingHTTPServer intake run concurrently; swap the
+    # question/service maps atomically under this lock and read snapshots.
+    _questions_lock: threading.RLock = field(default_factory=threading.RLock, init=False, repr=False)
 
     def __post_init__(self) -> None:
         self.data_dir = Path(self.data_dir)
@@ -544,43 +547,78 @@ class RuntimeValidator:
         return self.chain_ports[key]
 
     def reload_questions(self) -> None:
-        questions, errors = load_questions(self.data_dir)
-        self.question_errors = errors
-        self.questions = {}
-        self.services = {}
-        for question in questions:
-            try:
-                from taotell.mechanism.questions_v2 import check_question
+        # Serialize reloads and build complete local dicts before swapping. A
+        # stale concurrent reload can otherwise overwrite a newer snapshot and
+        # make an already-published question look unknown (HTTP 404).
+        with self._questions_lock:
+            questions, errors = load_questions(self.data_dir)
+            question_errors = list(errors)
+            new_questions: dict[str, dict[str, Any]] = {}
+            new_services: dict[str, ValidatorService] = {}
+            for question in questions:
+                try:
+                    from taotell.mechanism.questions_v2 import check_question
 
-                validation_errors = check_question(question)
-            except ImportError:
-                validation_errors = []
-            if validation_errors:
-                self.question_errors.append(
-                    {
-                        "question_id": question.get("id"),
-                        "error": "QuestionSchemaError: " + "; ".join(validation_errors),
-                    }
-                )
-                continue
-            # A runtime-built question may omit the domain; the shim only fills
-            # a chain-sourced one from --network (an exchange question must
-            # declare its own domain, see runtime_question).
-            effective = runtime_question(question, self.network)
-            try:
-                service = ValidatorService(
-                    question=effective,
-                    store=self.store,
-                    operator=self.operator,
-                    dispute_window=self.dispute_window,
-                )
-            except Exception as error:  # noqa: BLE001 - one bad question must not stop the loop
-                self.question_errors.append(
-                    {"question_id": question.get("id"), "error": f"{type(error).__name__}: {error}"}
-                )
-                continue
-            self.questions[question["id"]] = question
-            self.services[question["id"]] = service
+                    validation_errors = check_question(question)
+                except ImportError:
+                    validation_errors = []
+                if validation_errors:
+                    question_errors.append(
+                        {
+                            "question_id": question.get("id"),
+                            "error": "QuestionSchemaError: " + "; ".join(validation_errors),
+                        }
+                    )
+                    continue
+                # A runtime-built question may omit the domain; the shim only fills
+                # a chain-sourced one from --network (an exchange question must
+                # declare its own domain, see runtime_question).
+                effective = runtime_question(question, self.network)
+                try:
+                    service = ValidatorService(
+                        question=effective,
+                        store=self.store,
+                        operator=self.operator,
+                        dispute_window=self.dispute_window,
+                    )
+                except Exception as error:  # noqa: BLE001 - one bad question must not stop the loop
+                    question_errors.append(
+                        {"question_id": question.get("id"), "error": f"{type(error).__name__}: {error}"}
+                    )
+                    continue
+                new_questions[question["id"]] = question
+                new_services[question["id"]] = service
+            self.questions = new_questions
+            self.services = new_services
+            self.question_errors = question_errors
+
+    def snapshot(self) -> tuple[dict[str, dict[str, Any]], dict[str, ValidatorService], list[dict[str, Any]]]:
+        """A stable (questions, services, question_errors) snapshot.
+
+        The dicts are replaced, never mutated after publication, so iterating a
+        returned snapshot is safe even if a reload swaps in a newer one.
+        """
+        with self._questions_lock:
+            return self.questions, self.services, list(self.question_errors)
+
+    def services_snapshot(self) -> dict[str, ValidatorService]:
+        with self._questions_lock:
+            return self.services
+
+    def questions_snapshot(self) -> dict[str, dict[str, Any]]:
+        with self._questions_lock:
+            return self.questions
+
+    def _question_file_exists(self, question_id: Any) -> bool:
+        """Whether an unknown HTTP id names an actual file in questions/."""
+        if not isinstance(question_id, str) or not question_id:
+            return False
+        if "/" in question_id or "\\" in question_id or ".." in question_id:
+            return False
+        try:
+            return (self.data_dir / "questions" / f"{question_id}.json").is_file()
+        except OSError:
+            return False
 
     # --- loop -------------------------------------------------------------
 
@@ -609,8 +647,9 @@ class RuntimeValidator:
     def tick(self, now: datetime | None = None) -> dict[str, Any]:
         moment = now or self.clock()
         self.reload_questions()
-        self.errors = list(self.question_errors)
-        report = asyncio.run(self._tick_async(moment))
+        questions, services, question_errors = self.snapshot()
+        self.errors = list(question_errors)
+        report = asyncio.run(self._tick_async(moment, questions, services))
         try:
             self._write_heartbeat(moment, report)
         except Exception as error:  # noqa: BLE001 - keep polling and report the write failure
@@ -620,12 +659,19 @@ class RuntimeValidator:
             report["errors"] = self.errors
         return report
 
-    async def _tick_async(self, now: datetime) -> dict[str, Any]:
+    async def _tick_async(
+        self,
+        now: datetime,
+        questions: dict[str, dict[str, Any]] | None = None,
+        services: dict[str, ValidatorService] | None = None,
+    ) -> dict[str, Any]:
+        if questions is None or services is None:
+            questions, services, _ = self.snapshot()
         # The connection is reused inside one tick (a wave tick makes dozens of
         # reads) but must be dropped before the next asyncio.run(); a websocket
         # is bound to the loop that opened it.
         try:
-            return await self._tick_body(now)
+            return await self._tick_body(now, questions, services)
         finally:
             ports = [self.chain, *self.chain_ports.values()]
             for port in ports:
@@ -639,14 +685,21 @@ class RuntimeValidator:
                         {"question_id": None, "error": f"port reset: {type(error).__name__}: {error}"}
                     )
 
-    async def _tick_body(self, now: datetime) -> dict[str, Any]:
+    async def _tick_body(
+        self,
+        now: datetime,
+        questions: dict[str, dict[str, Any]] | None = None,
+        services: dict[str, ValidatorService] | None = None,
+    ) -> dict[str, Any]:
+        if questions is None or services is None:
+            questions, services, _ = self.snapshot()
         head = await self.chain.head()
         scoring_identity = await self._scoring_identity(now)
         proposed = 0
         finalized = 0
-        for service in self.services.values():
+        for service in services.values():
             service.scoring_identity = scoring_identity
-        for question_id, service in list(self.services.items()):
+        for question_id, service in list(services.items()):
             try:
                 changed = await self._advance_question(service, now)
                 proposed += int(changed["proposed"])
@@ -661,7 +714,7 @@ class RuntimeValidator:
                 self.errors.append(
                     {"question_id": question_id, "error": f"{type(error).__name__}: {error}"}
                 )
-        for question_id, service in self.services.items():
+        for question_id, service in services.items():
             if service.finalized_resolution() is not None:
                 self._join_evidence(question_id)
         weights_report: dict[str, Any]
@@ -677,7 +730,7 @@ class RuntimeValidator:
             "proposed": proposed,
             "finalized": finalized,
             "weights": weights,
-            "questions": self._question_counts(now),
+            "questions": self._question_counts(now, services),
             "errors": self.errors,
             "checked_at": format_utc(now),
         }
@@ -687,7 +740,12 @@ class RuntimeValidator:
     ) -> dict[str, Any]:
         question = service.question
         changed = {"proposed": False, "finalized": False}
-        if service.finalized_resolution() is not None:
+        finalized = service.finalized_resolution()
+        if finalized is not None:
+            # Self-heal a finalize whose score write failed: the finalized
+            # record is already durable, so retry only the missing score rows
+            # (idempotent; existing scores are not duplicated).
+            service.ensure_scores(finalized, now=now)
             return changed
         pending = service.proposed_resolution()
         if pending is None:
@@ -777,7 +835,7 @@ class RuntimeValidator:
 
             # settle() validates the registry question, so hand it the file as
             # written (the service copy has an injected top-level chain_id).
-            registry_question = self.questions.get(question["id"], question)
+            registry_question = self.questions_snapshot().get(question["id"], question)
             settlement = settle_from_snapshot(registry_question, document)
             value = settlement["observed_value"]
             observed = {
@@ -1032,7 +1090,7 @@ class RuntimeValidator:
         return True
 
     async def _push_weights(self, now: datetime, head: dict[str, Any]) -> dict[str, Any]:
-        service = next(iter(self.services.values()), None)
+        service = next(iter(self.services_snapshot().values()), None)
         if service is None:
             return {"pushed": False, "reason": "no questions"}
         weights = service.weights(now=now)
@@ -1138,9 +1196,13 @@ class RuntimeValidator:
         self._scoring_unavailable = False
         return identity
 
-    def _question_counts(self, now: datetime) -> dict[str, Any]:
-        counts = {"total": len(self.services), "open": 0, "pending": 0, "finalized": 0, "scored": 0}
-        for service in self.services.values():
+    def _question_counts(
+        self, now: datetime, services: dict[str, ValidatorService] | None = None
+    ) -> dict[str, Any]:
+        if services is None:
+            services = self.services_snapshot()
+        counts = {"total": len(services), "open": 0, "pending": 0, "finalized": 0, "scored": 0}
+        for service in services.values():
             question = service.question
             if parse_utc(question["opens_at"]) <= now < parse_utc(question["closes_at"]):
                 counts["open"] += 1
@@ -1155,6 +1217,7 @@ class RuntimeValidator:
         return counts
 
     def _write_heartbeat(self, now: datetime, report: dict[str, Any]) -> None:
+        _, services, _ = self.snapshot()
         heartbeat = {
             "schema": RUNTIME_SCHEMA,
             "ok": not self.errors,
@@ -1170,13 +1233,13 @@ class RuntimeValidator:
                     "question_id": question_id,
                     "dispute_window_ends_at": record["dispute_window_ends_at"],
                 }
-                for question_id, service in self.services.items()
+                for question_id, service in services.items()
                 if service.finalized_resolution() is None
                 and (record := service.proposed_resolution()) is not None
             ],
             "finalized": [
                 {"question_id": question_id, "resolution_id": record["id"]}
-                for question_id, service in self.services.items()
+                for question_id, service in services.items()
                 if (record := service.finalized_resolution()) is not None
             ],
             "price_resolution_pending": [item["question_id"] for item in self.price_pending],
@@ -1230,12 +1293,14 @@ def _make_runtime_handler(runtime: RuntimeValidator) -> Callable[..., BaseHTTPRe
             return
 
         def _service(self, question_id: str) -> ValidatorService | None:
-            service = runtime.services.get(question_id)
-            if service is None and question_id:
-                # A question published while the validator is running must be
-                # accepted on the next commit/reveal even before the next tick.
+            _, services, _ = runtime.snapshot()
+            service = services.get(question_id)
+            if service is None and runtime._question_file_exists(question_id):
+                # Only a real question file may trigger a reload; an arbitrary
+                # unknown id must not force a full rescan on every request.
                 runtime.reload_questions()
-                service = runtime.services.get(question_id)
+                _, services, _ = runtime.snapshot()
+                service = services.get(question_id)
             return service
 
         def do_GET(self) -> None:

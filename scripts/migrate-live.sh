@@ -101,6 +101,21 @@ check_source() {
   fi
 }
 
+assert_no_live_wave_pids() {
+  local pids_dir="$1" label="$2" pid_file pid live=0
+  if ! ls "$pids_dir"/*.pid >/dev/null 2>&1; then
+    return 0
+  fi
+  for pid_file in "$pids_dir"/*.pid; do
+    pid="$(cut -d'|' -f1 "$pid_file" 2>/dev/null)"
+    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+      echo "migrate-live: $label still has a live process (pid $pid in $pid_file); refusing to continue" >&2
+      live=1
+    fi
+  done
+  [ "$live" = "0" ]
+}
+
 stop_legacy_runner() {
   if [ "$SKIP_LEGACY_STOP" = "1" ]; then
     echo "legacy stop skipped (--skip-legacy-stop)"
@@ -108,22 +123,36 @@ stop_legacy_runner() {
   fi
   # The old screen daemon (/tmp/wave-keepalive.sh, script now deleted) loses
   # Desktop TCC and loops forever; a wave-run supervisor in the source tree may
-  # also still own old pids. Stop both so the new live root cannot be doubled.
+  # also still own old pids. Stop both and verify they are actually gone before
+  # copying data, so the live root cannot be doubled.
   if [ -d "$DATA_SOURCE/runtime/pids" ] && ls "$DATA_SOURCE/runtime/pids"/*.pid >/dev/null 2>&1; then
     echo "stopping wave recorded under $DATA_SOURCE ..."
-    /bin/bash "$SOURCE_ROOT/scripts/wave-run.sh" stop --data "$DATA_SOURCE" >/dev/null 2>&1 || true
+    local stop_output
+    if ! stop_output="$(/bin/bash "$SOURCE_ROOT/scripts/wave-run.sh" stop --data "$DATA_SOURCE" 2>&1)"; then
+      echo "migrate-live: failed to stop the source wave: ${stop_output:-wave-run.sh stop failed}" >&2
+      return 1
+    fi
+  fi
+  if ! assert_no_live_wave_pids "$DATA_SOURCE/runtime/pids" "source data"; then
+    return 1
   fi
   if command -v screen >/dev/null 2>&1 && screen -ls 2>/dev/null | grep -q '[0-9][0-9]*\.wave-keepalive'; then
     echo "quitting legacy screen session wave-keepalive ..."
-    screen -S wave-keepalive -X quit >/dev/null 2>&1 || true
+    if ! screen -S wave-keepalive -X quit >/dev/null 2>&1; then
+      echo "migrate-live: failed to quit legacy screen session wave-keepalive" >&2
+      return 1
+    fi
     sleep 1
   fi
-  if pgrep -f '/tmp/wave-keepalive.sh' >/dev/null 2>&1; then
-    echo "warning: a /tmp/wave-keepalive.sh process still matches; remove it before starting the live wave" >&2
-  fi
   if command -v screen >/dev/null 2>&1 && screen -ls 2>/dev/null | grep -q '[0-9][0-9]*\.wave-keepalive'; then
-    echo "warning: screen session wave-keepalive is still listed" >&2
+    echo "migrate-live: screen session wave-keepalive is still running; quit it before migrating" >&2
+    return 1
   fi
+  if pgrep -f '/tmp/wave-keepalive.sh' >/dev/null 2>&1; then
+    echo "migrate-live: a /tmp/wave-keepalive.sh process is still running; stop it before migrating" >&2
+    return 1
+  fi
+  return 0
 }
 
 copy_tree() {
@@ -351,10 +380,15 @@ do_migrate() {
     # launchd watchdog) first, then refresh; --install reloads the agent below.
     if [ -f "$LIVE_ROOT/scripts/wave-run.sh" ]; then
       echo "stopping the live wave in $LIVE_ROOT before refresh ..."
-      if ! /bin/bash "$LIVE_ROOT/scripts/wave-run.sh" stop --data "$LIVE_ROOT/data" >/dev/null 2>&1; then
-        echo "migrate-live: could not stop the live wave; refusing to refresh a running tree" >&2
+      local live_stop_output
+      if ! live_stop_output="$(/bin/bash "$LIVE_ROOT/scripts/wave-run.sh" stop --data "$LIVE_ROOT/data" 2>&1)"; then
+        echo "migrate-live: could not stop the live wave: ${live_stop_output:-wave-run.sh stop failed}; refusing to refresh a running tree" >&2
         exit 1
       fi
+    fi
+    if ! assert_no_live_wave_pids "$LIVE_ROOT/data/runtime/pids" "live-root data"; then
+      echo "migrate-live: refusing to refresh while the live-root wave is still running" >&2
+      exit 1
     fi
     if launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1; then
       echo "pausing launchd $LABEL during refresh ..."
@@ -362,7 +396,14 @@ do_migrate() {
       reload_existing=1
     fi
   fi
-  stop_legacy_runner
+  if ! stop_legacy_runner; then
+    echo "migrate-live: source/legacy runner is still active; refusing to copy data" >&2
+    exit 1
+  fi
+  if ! assert_no_live_wave_pids "$DATA_SOURCE/runtime/pids" "source data"; then
+    echo "migrate-live: refusing to copy data while source wave processes are alive" >&2
+    exit 1
+  fi
   mkdir -p "$LIVE_ROOT/data/runtime/pids" "$LIVE_ROOT/data/runtime/logs"
   echo "copying runtime code ..."
   copy_tree src "$SOURCE_ROOT/src" "$LIVE_ROOT/src"

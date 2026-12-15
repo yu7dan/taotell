@@ -9,7 +9,10 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import json
+import os
 import sys
+import threading
+import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -1954,3 +1957,182 @@ def test_validator_tick_survives_heartbeat_write_failure(
     monkeypatch.setattr(runtime, "_write_json", broken)
     report = validator.tick(T0 + timedelta(seconds=1))
     assert any("heartbeat write failed" in entry["error"] for entry in report["errors"])
+
+
+def test_finalized_score_write_failure_recovers_next_tick_without_duplicates(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Finalized record stays durable when scoring fails; next tick heals scores."""
+    from taotell.mechanism.store import Store
+    from taotell.mechanism.verify import verify_all
+    from taotell.subnet.validator import ValidatorService
+
+    item = question(0)
+    write_questions(tmp_path, [item])
+    operator = Keypair.create_from_seed(bytes([71]) * 32)
+    chain = FakeChain(hotkeys={})
+    validator = make_runtime(tmp_path, chain, operator)
+    server = runtime.RuntimeHTTPServer(validator, port=0).start()
+    try:
+        miner = make_miner(1, tmp_path, server.url, chain)
+        assert [a["action"] for a in miner.tick(T0 + timedelta(seconds=10))["actions"]] == ["commit"]
+        assert [a["action"] for a in miner.tick(T0 + timedelta(seconds=61))["actions"]] == ["reveal"]
+
+        original = ValidatorService._write_scores
+        calls = {"n": 0}
+
+        def flaky(self: Any, resolution: dict[str, Any], moment: datetime) -> list[dict[str, Any]]:
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise RuntimeError("simulated score write failure")
+            return original(self, resolution, moment)
+
+        monkeypatch.setattr(ValidatorService, "_write_scores", flaky)
+        first = validator.tick(T0 + timedelta(minutes=30))
+        service = validator.services_snapshot()[item["id"]]
+        assert service.finalized_resolution() is not None
+        assert service.store.records(item["id"], {"score"}) == []
+        assert any("simulated score write failure" in e["error"] for e in first["errors"])
+
+        second = validator.tick(T0 + timedelta(minutes=31))
+        scores = service.store.records(item["id"], {"score"})
+        assert len(scores) == 1
+        assert not any("simulated score write failure" in e["error"] for e in second["errors"])
+        report = verify_all(Store.open(tmp_path))
+        assert report["ok"] is True, [r["errors"] for r in report["reports"] if not r["ok"]]
+
+        # A further tick must not duplicate the recovered score record.
+        validator.tick(T0 + timedelta(minutes=32))
+        assert len(service.store.records(item["id"], {"score"})) == 1
+    finally:
+        server.shutdown()
+
+
+def test_concurrent_question_reload_http_intake_tick_no_404_no_lost_questions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Publishing questions, HTTP commits and validator ticks may race safely."""
+    base = question(0)
+    write_questions(tmp_path, [base])
+    operator = Keypair.create_from_seed(bytes([72]) * 32)
+    chain = FakeChain(hotkeys={})
+    validator = runtime.RuntimeValidator(
+        data_dir=tmp_path,
+        network="test",
+        netuid=42,
+        wallet=object(),
+        operator=operator,
+        dispute_window=timedelta(0),
+        chain=as_port(chain),
+    )
+    server = runtime.RuntimeHTTPServer(validator, port=0).start()
+    try:
+        miner_key = Keypair.create_from_seed(bytes([73]) * 32)
+        chain.hotkeys[miner_key.ss58_address] = {"coldkey": "5ColdConcurrent", "stake_rao": 10 * 10**9}
+        new_questions = []
+        for index in range(1, 13):
+            item = question(100 + index)
+            item["id"] = f"rt-concurrent-{index}-20261214"
+            new_questions.append(item)
+
+        errors: list[tuple[str, str]] = []
+        committed: list[str] = []
+        committed_lock = threading.Lock()
+
+        def publish() -> None:
+            try:
+                for item in new_questions:
+                    path = tmp_path / "questions" / f"{item['id']}.json"
+                    temporary = path.with_suffix(".tmp")
+                    temporary.write_text(json.dumps(item), encoding="utf-8")
+                    os.replace(temporary, path)
+                    time.sleep(0.01)
+            except Exception as error:  # noqa: BLE001
+                errors.append(("publisher", repr(error)))
+
+        def submit_group(group: list[dict[str, Any]]) -> None:
+            try:
+                for item in group:
+                    path = tmp_path / "questions" / f"{item['id']}.json"
+                    while not path.exists():
+                        time.sleep(0.001)
+                    record = build_commit(
+                        question=runtime.runtime_question(item, "test"),
+                        miner_hotkey=miner_key.ss58_address,
+                        probability_bp=6000,
+                        reason="concurrent hot reload test",
+                        nonce=new_nonce(),
+                        created_at=T0 + timedelta(seconds=10),
+                        submission_id=new_submission_id(),
+                        keypair=miner_key,
+                    )
+                    stored = runtime.http_request(server.url + "/commit", record, 10)
+                    with committed_lock:
+                        committed.append(stored["id"])
+            except Exception as error:  # noqa: BLE001
+                errors.append(("submitter", repr(error)))
+
+        def tick_loop() -> None:
+            try:
+                for offset in range(6):
+                    validator.tick(T0 + timedelta(seconds=10 + offset))
+            except Exception as error:  # noqa: BLE001
+                errors.append(("ticker", repr(error)))
+
+        publication = threading.Thread(target=publish)
+        submitters = [
+            threading.Thread(target=submit_group, args=(new_questions[index::3],))
+            for index in range(3)
+        ]
+        ticker = threading.Thread(target=tick_loop)
+        publication.start()
+        for thread in submitters:
+            thread.start()
+        ticker.start()
+        for thread in [publication, *submitters, ticker]:
+            thread.join(timeout=30)
+            assert not thread.is_alive()
+
+        assert errors == []
+        assert len(committed) == len(new_questions)
+        questions_snapshot = validator.questions_snapshot()
+        services_snapshot = validator.services_snapshot()
+        for item in new_questions:
+            assert item["id"] in questions_snapshot
+            assert item["id"] in services_snapshot
+            records = services_snapshot[item["id"]].store.records(item["id"], {"commit"})
+            assert len(records) == 1
+
+        # An unknown id with no question file must NOT trigger a full rescan.
+        reloads = {"n": 0}
+        original_reload = runtime.RuntimeValidator.reload_questions
+
+        def counting_reload(self: runtime.RuntimeValidator) -> None:
+            reloads["n"] += 1
+            original_reload(self)
+
+        monkeypatch.setattr(runtime.RuntimeValidator, "reload_questions", counting_reload)
+        unknown = {**base, "id": "rt-unknown-concurrent-20261214"}
+        unknown_record = build_commit(
+            question=runtime.runtime_question(unknown, "test"),
+            miner_hotkey=miner_key.ss58_address,
+            probability_bp=6000,
+            reason="unknown id must not reload",
+            nonce=new_nonce(),
+            created_at=T0 + timedelta(seconds=10),
+            submission_id=new_submission_id(),
+            keypair=miner_key,
+        )
+        with pytest.raises(ProtocolError) as missing:
+            runtime.http_request(server.url + "/commit", unknown_record, 10)
+        assert missing.value.code == "not_found"
+        assert reloads["n"] == 0
+        # Once the file exists, the same request triggers a reload and is accepted.
+        (tmp_path / "questions" / f"{unknown['id']}.json").write_text(
+            json.dumps(unknown), encoding="utf-8"
+        )
+        stored = runtime.http_request(server.url + "/commit", unknown_record, 10)
+        assert stored["question_id"] == unknown["id"]
+        assert reloads["n"] >= 1
+    finally:
+        server.shutdown()

@@ -605,21 +605,45 @@ class ValidatorService:
         return self.confirm_resolution(resolution["id"], now=moment)
 
     def _write_scores(self, resolution: dict[str, Any], moment: datetime) -> list[dict[str, Any]]:
-        if resolution.get("void"):
+        return self.ensure_scores(resolution, now=moment)
+
+    def ensure_scores(
+        self, resolution: dict[str, Any] | None = None, *, now: datetime | None = None
+    ) -> list[dict[str, Any]]:
+        """Write any missing score rows for a finalized resolution; idempotent.
+
+        ``confirm_resolution`` persists the finalized resolution before scoring.
+        If a score write fails midway, the next tick calls this again: already
+        written (miner, resolution) rows are skipped and only the missing ones
+        are appended, so the store heals without duplicate score records.
+        """
+        finalized = resolution or self.finalized_resolution()
+        if finalized is None:
             return []
+        if finalized.get("status") not in ("finalized", "settled"):
+            return []
+        if finalized.get("void"):
+            return []
+        moment = now or datetime.now().astimezone()
+        question_id = finalized["question_id"]
+        existing = {
+            record["miner_hotkey"]
+            for record in self.store.records(question_id, {"score"})
+            if record.get("resolution_id") == finalized.get("id")
+        }
         rows: list[tuple[dict[str, Any], dict[str, Any], int, int]] = []
-        for commit, reveal in self.revealed_submissions(resolution["question_id"]):
+        for commit, reveal in self.revealed_submissions(question_id):
             probability_bp = int(reveal["probability_bp"])
             rows.append(
                 (
                     commit,
                     reveal,
                     probability_bp,
-                    brier_bp(probability_bp, int(resolution["outcome"])),
+                    brier_bp(probability_bp, int(finalized["outcome"])),
                 )
             )
-        snapshot = Snapshot.load(resolution["source_snapshot"]["path"])
-        snapshot.check(resolution["source_snapshot"])
+        snapshot = Snapshot.load(finalized["source_snapshot"]["path"])
+        snapshot.check(finalized["source_snapshot"])
         # Identity for scoring: the delivery subnet (674) when the runtime
         # supplies it, otherwise the question's own anchored metagraph.
         metagraph = self.scoring_identity.metagraph() if self.scoring_identity else snapshot.metagraph()
@@ -631,32 +655,36 @@ class ValidatorService:
         written: list[dict[str, Any]] = []
         for commit, _reveal, probability_bp, brier in rows:
             hotkey = commit["miner_hotkey"]
+            if hotkey in existing:
+                continue
             score_record = {
                 "type": "score",
                 "schema": SCHEMA,
-                "question_id": resolution["question_id"],
-                "chain_id": resolution["chain_id"],
+                "question_id": question_id,
+                "chain_id": finalized["chain_id"],
                 "miner_hotkey": hotkey,
                 "probability_bp": probability_bp,
-                "outcome": int(resolution["outcome"]),
+                "outcome": int(finalized["outcome"]),
                 "brier_bp": brier,
-                "score_bp": score_bp(probability_bp, int(resolution["outcome"])),
+                "score_bp": score_bp(probability_bp, int(finalized["outcome"])),
                 "stake_rao": str(stakes.get(hotkey, 0)),
                 "weight_bp": 0,
                 "computed_at": format_utc(moment),
-                "resolution_id": resolution["id"],
-                "supersedes": self._previous_score_id(resolution["question_id"], hotkey),
+                "resolution_id": finalized["id"],
+                "supersedes": self._previous_score_id(question_id, hotkey),
             }
             sealed = seal(score_record, self.operator)
             with self._lock:
                 self.store.append(sealed)
+            existing.add(hotkey)
             written.append(sealed)
 
         # The §6 weight vector depends on the whole finalized history, so every
         # score (older questions included) is reissued when its weight changes:
         # append-only, the new record supersedes the previous one.
-        weights = self.weights(now=moment)
-        self._sync_score_weights(weights, moment)
+        if rows:
+            weights = self.weights(now=moment)
+            self._sync_score_weights(weights, moment)
         return written
 
     def _sync_score_weights(self, weights: WeightResult, moment: datetime) -> None:

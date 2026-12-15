@@ -159,13 +159,13 @@ export default function TrackRecordPage() {
               {questionRows.length > 0 ? (
                 <Table
                   className="table--scores"
-                  caption="Mean Brier across the revealed, scored forecasts for each settled question."
+                  caption="Mean Brier across the revealed, scored forecasts for each scored question."
                   head={["Question", "Category", "Outcome", "Scores", "Mean Brier", "Settled"]}
                   rows={questionRows}
                 />
               ) : (
                 <EmptyState title="No question has a score">
-                  <p>Per-question rows appear with the first finalized resolution.</p>
+                  <p>Per-question rows appear with the first scored settlement.</p>
                 </EmptyState>
               )}
             </Card>
@@ -179,7 +179,7 @@ export default function TrackRecordPage() {
                 />
               ) : (
                 <EmptyState title="No points to plot">
-                  <p>A cumulative line needs at least one settled question.</p>
+                  <p>A cumulative line needs at least one scored question.</p>
                 </EmptyState>
               )}
             </Card>
@@ -232,7 +232,7 @@ export default function TrackRecordPage() {
             >
               <Table
                 className="table--miners"
-                caption="Ranked by mean score; an unranked row has too few settled questions to count."
+                caption="Ranked by mean score; an unranked row has too few scored questions to count."
                 head={["Hotkey", "Scored", "Mean Brier", "Mean score", "Ranked"]}
                 rows={leaderRows}
                 emptyRow={
@@ -242,7 +242,7 @@ export default function TrackRecordPage() {
                     </p>
                     <p>
                       The table keeps its columns so the first row lands in the same place it will
-                      always land. A row appears when a miner has a revealed forecast on a settled
+                      always land. A row appears when a miner has a revealed forecast on a scored
                       question; {scores.min_ranked_questions} finalized questions are needed before
                       a row is ranked.
                     </p>
