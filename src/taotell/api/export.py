@@ -331,6 +331,7 @@ def status_payload(
         "evidence": board["evidence"],
         "scoreboard": {
             "settled_questions": scores["settled_questions"],
+            "scored_questions": scores["scored_questions"],
             "scores": scores["scores"],
             "first_settlement": scores["first_settlement"],
         },
@@ -379,6 +380,7 @@ def scores_payload(
         "updated_at": dataset.updated_at(),
         "now": now,
         "settled_questions": track["settled_questions"],
+        "scored_questions": track["scored_questions"],
         "scores": track["scores"],
         "min_ranked_questions": track["min_ranked_questions"],
         "first_settlement": track["first_settlement"],
@@ -386,7 +388,7 @@ def scores_payload(
         "per_question": track["per_question"],
         "categories": track["categories"],
         "leaderboard": track["leaderboard"],
-        # cumulative mean Brier, one point per settled question, so a chart can
+        # cumulative mean Brier, one point per scored question, so a chart can
         # be drawn from the file without recomputing the arithmetic in the page
         "cumulative": _cumulative(track["per_question"]),
     }

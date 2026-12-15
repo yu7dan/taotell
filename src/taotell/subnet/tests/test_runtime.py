@@ -1783,3 +1783,174 @@ def test_two_questions_in_the_same_block_keep_separate_snapshots(tmp_path: Path)
     report = verify_all(Store.open(tmp_path))
     assert report["ok"] is True
     assert len(report["reports"]) == 2
+
+
+def test_miner_hot_reloads_new_question_without_restart_or_duplicate(tmp_path: Path) -> None:
+    """A question published while the miner runs is committed/revealed without a restart."""
+    first = question(0)
+    write_questions(tmp_path, [first])
+    operator = Keypair.create_from_seed(bytes([61]) * 32)
+    chain = FakeChain(hotkeys={})
+    validator = make_runtime(tmp_path, chain, operator)
+    server = runtime.RuntimeHTTPServer(validator, port=0).start()
+    try:
+        miner = make_miner(1, tmp_path, server.url, chain)
+        initial = miner.tick(T0 + timedelta(seconds=10))
+        assert [item["question_id"] for item in initial["actions"]] == [first["id"]]
+
+        # The late question appears on disk while the miner process is alive;
+        # it opens 30s after T0, closes at +90s and reveals through +120s.
+        late = question(1)
+        late.update(
+            {
+                "opens_at": format_utc(T0 + timedelta(seconds=30)),
+                "closes_at": format_utc(T0 + timedelta(seconds=90)),
+                "reveal_ends_at": format_utc(T0 + timedelta(seconds=120)),
+                "resolves_at": format_utc(T0 + timedelta(seconds=150)),
+            }
+        )
+        late["resolution_anchor"]["at"] = late["resolves_at"]
+        late_path = tmp_path / "questions" / f"{late['id']}.json"
+        late_path.write_bytes(json.dumps(late, indent=2).encode("utf-8"))
+        first_path = tmp_path / "questions" / f"{first['id']}.json"
+        late_before, first_before = late_path.read_bytes(), first_path.read_bytes()
+
+        # Reload happens every tick: before opens_at nothing, after opens_at a commit.
+        assert miner.tick(T0 + timedelta(seconds=20))["actions"] == []
+        added = miner.tick(T0 + timedelta(seconds=31))
+        assert [(item["action"], item["question_id"]) for item in added["actions"]] == [
+            ("commit", late["id"])
+        ]
+        # A second tick in the same window must not submit the commit again.
+        assert miner.tick(T0 + timedelta(seconds=40))["actions"] == []
+        assert len(validator.store.records(late["id"], {"commit"})) == 1
+
+        revealed = miner.tick(T0 + timedelta(seconds=91))
+        assert (late["id"], "reveal") in [
+            (item["question_id"], item["action"]) for item in revealed["actions"]
+        ]
+        # Another tick must not duplicate either side.
+        assert miner.tick(T0 + timedelta(seconds=92))["actions"] == []
+        assert len(validator.store.records(late["id"], {"reveal"})) == 1
+        assert len(validator.store.records(first["id"], {"commit"})) == 1
+        # Official question files are never rewritten by the miner.
+        assert late_path.read_bytes() == late_before
+        assert first_path.read_bytes() == first_before
+        state = json.loads((tmp_path / "runtime" / "miners" / f"{miner.hotkey}.json").read_text())
+        assert set(state["questions"]) >= {first["id"], late["id"]}
+    finally:
+        server.shutdown()
+
+
+def test_validator_catches_up_on_missed_daily_rounds_without_fabricating_scores(
+    tmp_path: Path,
+) -> None:
+    """Validator down past resolve: propose then finalize on time, zero forecasts stay zero."""
+    from taotell.mechanism.store import Store
+    from taotell.mechanism.verify import verify_all
+
+    questions = [question(0), question(1)]
+    write_questions(tmp_path, questions)
+    operator = Keypair.create_from_seed(bytes([62]) * 32)
+    chain = FakeChain(hotkeys={})
+    validator = runtime.RuntimeValidator(
+        data_dir=tmp_path,
+        network="test",
+        netuid=42,
+        wallet=object(),
+        operator=operator,
+        dispute_window=timedelta(hours=2),
+        chain=as_port(chain),
+    )
+    late_now = T0 + timedelta(days=1)  # both commit and reveal windows are long past
+
+    # A miner started/ticks now must not invent a forecast for a closed window.
+    miner = make_miner(1, tmp_path, "http://127.0.0.1:1", chain)
+    missed = miner.tick(late_now)
+    assert missed["actions"] == []
+    assert missed["committed"] == 0
+
+    store = runtime.RecordStore(tmp_path)
+    first_tick = validator.tick(late_now)
+    assert first_tick["proposed"] == 2
+    assert first_tick["finalized"] == 0
+    assert first_tick["questions"]["pending"] == 2
+    for item in questions:
+        assert store.records(item["id"], {"commit", "reveal", "score"}) == []
+        pending = store.records(item["id"], {"resolution"})
+        assert pending and pending[0]["status"] == "proposed"
+
+    final_tick = validator.tick(late_now + timedelta(hours=2, seconds=1))
+    assert final_tick["finalized"] == 2
+    assert final_tick["questions"]["finalized"] == 2
+    assert final_tick["questions"]["scored"] == 0
+    for item in questions:
+        assert store.records(item["id"], {"commit", "reveal", "score"}) == []
+        resolutions = store.records(item["id"], {"resolution"})
+        assert any(record["status"] == "finalized" for record in resolutions)
+        evidence = json.loads((tmp_path / "evidence" / f"{item['id']}.json").read_text())
+        assert evidence["resolution_status"] == "finalized"
+        assert evidence["n_scores"] == 0
+        assert evidence["scores"] == []
+    report = verify_all(Store.open(tmp_path), now=format_utc(late_now + timedelta(hours=2, seconds=1)))
+    assert report["ok"] is True, [r["errors"] for r in report["reports"] if not r["ok"]]
+    assert report["n_failed"] == 0
+
+
+def test_write_json_uses_unique_tmp_and_reports_tcc_permission_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    target = tmp_path / "validator.json"
+    target.write_text("old\n", encoding="utf-8")
+
+    def deny(src: str, dst: Any) -> None:
+        raise PermissionError(1, "Operation not permitted", src, None, str(dst))
+
+    monkeypatch.setattr(runtime.os, "replace", deny)
+    with pytest.raises(runtime.RuntimeStorageError, match="TCC"):
+        runtime._write_json(target, {"a": 1})
+    assert target.read_text(encoding="utf-8") == "old\n"
+    assert list(tmp_path.iterdir()) == [target]  # unique tmp cleaned up
+
+
+def test_miner_tick_reports_state_write_failure_without_committing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    item = question(0)
+    write_questions(tmp_path, [item])
+    chain = FakeChain(hotkeys={})
+    operator = Keypair.create_from_seed(bytes([63]) * 32)
+    validator = make_runtime(tmp_path, chain, operator)
+    server = runtime.RuntimeHTTPServer(validator, port=0).start()
+    try:
+        miner = make_miner(1, tmp_path, server.url, chain)
+
+        def denied(path: Path, payload: dict[str, Any]) -> None:
+            raise runtime.RuntimeStorageError(f"state write denied: {path.name}")
+
+        monkeypatch.setattr(runtime, "_write_json", denied)
+        report = miner.tick(T0 + timedelta(seconds=10))
+        assert report["actions"] == []
+        assert any("state write denied" in entry["error"] for entry in report["errors"])
+        # Nothing was signed/sent because the nonce/submission id could not be persisted first.
+        assert validator.store.records(item["id"], {"commit"}) == []
+    finally:
+        server.shutdown()
+
+
+def test_validator_tick_survives_heartbeat_write_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    item = question(0)
+    write_questions(tmp_path, [item])
+    validator = make_runtime(tmp_path, FakeChain(hotkeys={}), Keypair.create_from_seed(bytes([64]) * 32))
+    real = runtime._write_json
+
+    def broken(path: Path, payload: dict[str, Any]) -> None:
+        if path.name == "validator.json":
+            raise runtime.RuntimeStorageError("heartbeat write denied")
+        real(path, payload)
+
+    monkeypatch.setattr(runtime, "_write_json", broken)
+    report = validator.tick(T0 + timedelta(seconds=1))
+    assert any("heartbeat write failed" in entry["error"] for entry in report["errors"])

@@ -41,9 +41,9 @@ into the subnet; the miner entry point is the CLI.
 | Fact | Detail |
 | --- | --- |
 | **Network** | Testnet **NetUID 674** is registered. The validator is UID 0 and three clearly labelled bootstrap miners are UID 1-3. |
-| **Questions** | Thirty schema-2 questions live in `data/questions`: twenty tournament questions in two waves, plus five two-question daily rounds (9, 10, 14, 15 and 16 Dec 2026). Four are settled and 26 are scheduled. |
+| **Questions** | Thirty schema-2 questions live in `data/questions`: twenty tournament questions in two waves, plus five two-question daily rounds (9, 10, 14, 15 and 16 Dec 2026). The build/board renders the current settled and scored counts from the record store; a settled round with no forecasts is counted as settled, not scored. |
 | **Waves** | Wave 1 opens 2026-12-17T00:00Z; wave 2 opens 2026-12-24T00:00Z. |
-| **Daily rounds** | Each round opens 00:05Z and settles the same day on testnet netuid 674: closes 12:00Z, reveals until 13:00Z, resolves 15:00Z. 9 and 10 Dec are settled; 14, 15 and 16 Dec are scheduled. |
+| **Daily rounds** | Each round opens 00:05Z and settles the same day on testnet netuid 674: closes 12:00Z, reveals until 13:00Z, resolves 15:00Z. A round whose commit/reveal window was missed settles truthfully with zero forecasts (no placeholder score). |
 | **Evidence** | [G1](docs/evidence/g1.md): registration, on-chain weights, one settled question. [G2](docs/evidence/g2.md): six-question runtime run, 18 scores, 6 evidence joins, weights revealed. |
 | **Live** | <https://taotell-site.vercel.app> — static, read-only, no CDN, font or environment secret. |
 | **License** | Apache License 2.0, Python 3.11-3.12. |
@@ -81,7 +81,7 @@ way through — corrections append.
   `src/taotell/subnet/`.
 
 1. **Questions.** Twenty tournament schema-2 questions in `data/questions`, in
-   two waves, plus a four-question daily round that settles the same day; each
+   two waves, plus two-question daily rounds that settle the same day; each
    with a source, a threshold, a window and a resolution rule.
 2. **Miners.** Commit `sha256(canonical_json(...))` before `closes_at`, then
    reveal the probability and nonce before `reveal_ends_at`.
@@ -118,8 +118,8 @@ and `/health` return the contract envelopes. The same read-only API is frozen
 for the static site as `site/out/api/health.json`, with the same envelope as
 `taotell serve /health`.
 
-<p align="center"><img src="docs/assets/board-questions.png" alt="The question board on the production build: 30 questions across two tournament waves and five daily rounds, four settled, each row frozen with its rules, close time and consensus"></p>
-<p align="center"><sub>The question board on the production build — 30 questions, five daily rounds, four settled; every question frozen with its rules, close time and consensus.</sub></p>
+<p align="center"><img src="docs/assets/board-questions.png" alt="The question board on the production build: 30 questions across two tournament waves and five daily rounds, with settled and scored counts from the record store"></p>
+<p align="center"><sub>The question board on the production build — 30 questions, five daily rounds, with every question frozen with its rules, close time and consensus.</sub></p>
 
 Export the JSON the site is built from, then build the site:
 

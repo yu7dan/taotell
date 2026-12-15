@@ -437,7 +437,7 @@ def brier_svg(rows: list[dict[str, Any]]) -> str:
     plot_w = width - pad_left - 12
     plot_h = height - pad_bottom - 12
     top = max([0.25] + [row["mean_brier"] for row in rows])
-    parts = ['<svg viewBox="0 0 360 170" role="img" aria-label="Mean Brier score per settled question">']
+    parts = ['<svg viewBox="0 0 360 170" role="img" aria-label="Mean Brier score per scored question">']
     parts.append(
         f'<line class="axis" x1="{pad_left}" y1="{height - pad_bottom}" x2="{width - 12}" '
         f'y2="{height - pad_bottom}"></line>'
@@ -565,14 +565,18 @@ def render_question(view: dict[str, Any], *, generated: str, banner: str | None 
             f"<td data-label=\"Score\">{fmt(row['score'])}</td></tr>"
             for row in view["scores"]
         )
-        scores_table = (
-            f"""<table class="stack">
+        if view["scores"]:
+            scores_table = f"""<table class="stack">
   <thead><tr><th>Miner</th><th>Forecast</th><th>Brier</th><th>Score</th></tr></thead>
   <tbody>{score_rows}</tbody>
 </table>"""
-            if view["scores"]
-            else '<p class="note">No score record yet. Scores are written only after the resolution is finalized.</p>'
-        )
+        elif settlement["status"] in ("finalized", "settled"):
+            scores_table = (
+                '<p class="note">No scored forecasts: this question settled with no '
+                "revealed forecasts, so no score records were written.</p>"
+            )
+        else:
+            scores_table = '<p class="note">No score record yet. Scores are written only after the resolution is finalized.</p>'
         settlement_block = f"""<div class="card">
   <h2>Settlement record</h2>
   <p class="outcome-line">{outcome_line}</p>
@@ -659,7 +663,7 @@ def render_question(view: dict[str, Any], *, generated: str, banner: str | None 
 
 
 def render_track(view: dict[str, Any], *, generated: str, banner: str | None = None, prefix: str = "") -> str:
-    if view["settled_questions"]:
+    if view["scored_questions"]:
         calibration = calibration_svg(view["calibration"])
         brier = brier_svg(view["per_question"])
         per_question_rows = "".join(
@@ -681,11 +685,17 @@ def render_track(view: dict[str, Any], *, generated: str, banner: str | None = N
             if view.get("first_settlement")
             else ""
         )
-        calibration = f"""<div class="empty"><strong>No settled questions yet{settles}.</strong>
+        if view["settled_questions"]:
+            headline = (
+                f"No scored questions yet — {view['settled_questions']} settled with no forecasts."
+            )
+        else:
+            headline = f"No settled questions yet{settles}."
+        calibration = f"""<div class="empty"><strong>{headline}</strong>
 Calibration, Brier and hit rate will appear here from signed records. There is no curve to draw
-from zero settlements, and this page will not draw a sample one.</div>"""
+from zero scored questions, and this page will not draw a sample one.</div>"""
         brier = """<div class="empty"><strong>No Brier history yet.</strong>
-One point per settled question, in settlement order.</div>"""
+One point per scored question, in settlement order.</div>"""
         history = """<div class="empty"><strong>No reproducible records yet.</strong>
 Every settled question will list its outcome, forecast count and mean Brier here.</div>"""
 
@@ -735,6 +745,7 @@ questions. Below that the row says "not ranked" instead of inventing a rank.</p>
 
 <dl class="stats">
   <div><dt>Settled questions</dt><dd>{view['settled_questions']}</dd></div>
+  <div><dt>Scored questions</dt><dd>{view['scored_questions']}</dd></div>
   <div><dt>Scored forecasts</dt><dd>{view['scores']}</dd></div>
 </dl>
 
@@ -756,7 +767,7 @@ questions. Below that the row says "not ranked" instead of inventing a rank.</p>
     <div class="card">
       <h2>Brier score over time</h2>
       {brier}
-      <p class="note">Mean Brier per settled question; lower is better.</p>
+      <p class="note">Mean Brier per scored question; lower is better.</p>
     </div>
     <div class="card">
       <h2>Hit rate by category</h2>

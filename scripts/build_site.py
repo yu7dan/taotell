@@ -34,6 +34,7 @@ from taotell.api import (
     views,
 )
 from taotell.api import export as export_module
+from taotell.api.paths import resolve_default_data_dir
 from taotell.api.static_api import API_DIRECTORY, API_README, static_api_files
 
 # The published G1 store is the worked settlement example on /how-it-works. It is
@@ -131,7 +132,14 @@ def export_json(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Build the site data or the legacy static site")
-    parser.add_argument("--data", default=str(REPO_ROOT / "data"), help="record store root")
+    parser.add_argument(
+        "--data",
+        default=resolve_default_data_dir(REPO_ROOT / "data"),
+        help=(
+            "record store root (default: $TAOTELL_DATA_DIR, the migrated live-root "
+            "pointer, or repo data/)"
+        ),
+    )
     parser.add_argument(
         "--out",
         default=None,

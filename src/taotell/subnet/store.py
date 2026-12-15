@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
 import threading
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -70,22 +71,29 @@ class RecordStore:
         path = self._record_path(question_id, record["id"])
         with self._append_lock:
             if path.exists():
-                return record
-            _write_json_atomic(path, record)
-            previous = self._last_journal_hash()
-            entry = {
-                "index": self._journal_count(),
-                "record_id": record["id"],
-                "question_id": question_id,
-                "type": record["type"],
-                "created_at": record_time(record),
-                "prev_hash": previous,
-            }
-            entry["line_hash"] = digest(entry)
-            with self.journal_path.open("a", encoding="utf-8") as handle:
-                handle.write(json.dumps(entry, sort_keys=True, separators=(",", ":")) + "\n")
-                handle.flush()
-                os.fsync(handle.fileno())
+                # A previous append may have written the record file and died
+                # before the journal line landed. Do not return early on the
+                # file alone: that would leave a permanent orphan that
+                # RecordStore.verify reports forever. Heal by journaling it.
+                if self._journal_has(record["id"]):
+                    return record
+            else:
+                _write_json_atomic(path, record)
+            if not self._journal_has(record["id"]):
+                previous = self._last_journal_hash()
+                entry = {
+                    "index": self._journal_count(),
+                    "record_id": record["id"],
+                    "question_id": question_id,
+                    "type": record["type"],
+                    "created_at": record_time(record),
+                    "prev_hash": previous,
+                }
+                entry["line_hash"] = digest(entry)
+                with self.journal_path.open("a", encoding="utf-8") as handle:
+                    handle.write(json.dumps(entry, sort_keys=True, separators=(",", ":")) + "\n")
+                    handle.flush()
+                    os.fsync(handle.fileno())
         return record
 
     # --- reads ------------------------------------------------------------
@@ -157,6 +165,9 @@ class RecordStore:
                 lines.append(json.loads(raw))
         return lines
 
+    def _journal_has(self, record_id: str) -> bool:
+        return any(line.get("record_id") == record_id for line in self._journal_lines())
+
     def _journal_count(self) -> int:
         return len(self._journal_lines())
 
@@ -222,10 +233,17 @@ class RecordStore:
 
 
 def _write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
-    temporary = path.with_suffix(path.suffix + ".tmp")
-    with temporary.open("w", encoding="utf-8") as handle:
-        json.dump(payload, handle, sort_keys=True, indent=2)
-        handle.write("\n")
-        handle.flush()
-        os.fsync(handle.fileno())
-    os.replace(temporary, path)
+    fd, tmp_name = tempfile.mkstemp(dir=str(path.parent), prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle, sort_keys=True, indent=2)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except FileNotFoundError:
+            pass
+        raise

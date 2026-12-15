@@ -27,6 +27,7 @@ def test_empty_board_has_no_rows_and_no_numbers(empty_dataset: Dataset) -> None:
         "void": 0,
         "awaiting": 0,
         "settled": 0,
+        "scored_questions": 0,
         "forecasts": 0,
         "miners": 0,
     }
@@ -273,7 +274,10 @@ def test_void_resolution_renders_as_void_without_scores(settled_data) -> None:
 
     html = render.render_question(view, generated="2026-12-06T00:00:00Z")
     assert "VOID" in html
-    assert "No score record yet" in html
+    assert "No scored forecasts" in html
+    timeline = {step["label"]: step["state"] for step in view["timeline"]}
+    assert timeline["Settled (no scored forecasts)"] == "done"
+    assert "Scored" not in timeline
 
 
 def test_formula_rule_is_rendered_from_its_args(tmp_path) -> None:

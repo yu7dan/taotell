@@ -34,6 +34,7 @@ import math
 import os
 import random
 import sys
+import tempfile
 import threading
 import time
 from argparse import Namespace
@@ -73,11 +74,51 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
+class RuntimeStorageError(RuntimeError):
+    """A runtime state file could not be persisted."""
+
+
 def _write_json(path: Path, payload: dict[str, Any]) -> None:
+    """Atomically replace ``path`` with ``payload`` using a unique temp file.
+
+    The temp file is unique per writer so two processes (or a retry after a
+    crash) can never trample each other's half-written state, and it is
+    fsynced before the rename. On macOS a background/launchd process writing
+    under a TCC-protected folder (``~/Desktop``, ``~/Documents``,
+    ``~/Downloads``) gets ``PermissionError: [Errno 1]`` on the replace; the
+    error is re-raised with the live-root/TCC remedy named, and callers keep
+    the loop alive instead of exiting silently.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(path.suffix + ".tmp")
-    temporary.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    os.replace(temporary, path)
+    fd, tmp_name = tempfile.mkstemp(dir=str(path.parent), prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(json.dumps(payload, indent=2, sort_keys=True) + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_name, path)
+        try:
+            directory_fd = os.open(path.parent, os.O_RDONLY)
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
+        except OSError:
+            # Directory fsync is a durability nicety, not all filesystems allow it.
+            pass
+    except BaseException as error:
+        try:
+            os.unlink(tmp_name)
+        except FileNotFoundError:
+            pass
+        if isinstance(error, PermissionError):
+            raise RuntimeStorageError(
+                f"cannot replace {path}: {error}. On macOS, TCC blocks launchd/background "
+                "processes from replacing files under Desktop/Documents/Downloads; keep the "
+                "live data tree outside those folders (TAOTELL_DATA_DIR / scripts/migrate-live.sh) "
+                "or grant the runner Full Disk Access."
+            ) from error
+        raise
 
 
 def _read_json(path: Path) -> dict[str, Any] | None:
@@ -545,11 +586,24 @@ class RuntimeValidator:
 
     def run_forever(self, once: bool = False) -> int:
         while True:
-            report = self.tick()
-            print(json.dumps({"runtime": "validator", "ok": not self.errors, **report}, sort_keys=True))
+            try:
+                report = self.tick()
+                line = {"runtime": "validator", "ok": not self.errors, **report}
+            except Exception as error:  # noqa: BLE001 - a storage/chain fault must not kill the loop
+                line = {
+                    "runtime": "validator",
+                    "ok": False,
+                    "errors": [{"question_id": None, "error": f"{type(error).__name__}: {error}"}],
+                    "checked_at": format_utc(self.clock()),
+                }
+                if once:
+                    print(json.dumps(line, sort_keys=True))
+                    sys.stdout.flush()
+                    return 1
+            print(json.dumps(line, sort_keys=True))
             sys.stdout.flush()
             if once:
-                return 0 if not self.errors else 1
+                return 0 if line.get("ok") else 1
             time.sleep(self.poll_seconds)
 
     def tick(self, now: datetime | None = None) -> dict[str, Any]:
@@ -557,7 +611,13 @@ class RuntimeValidator:
         self.reload_questions()
         self.errors = list(self.question_errors)
         report = asyncio.run(self._tick_async(moment))
-        self._write_heartbeat(moment, report)
+        try:
+            self._write_heartbeat(moment, report)
+        except Exception as error:  # noqa: BLE001 - keep polling and report the write failure
+            self.errors.append(
+                {"question_id": None, "error": f"heartbeat write failed: {type(error).__name__}: {error}"}
+            )
+            report["errors"] = self.errors
         return report
 
     async def _tick_async(self, now: datetime) -> dict[str, Any]:
@@ -604,7 +664,14 @@ class RuntimeValidator:
         for question_id, service in self.services.items():
             if service.finalized_resolution() is not None:
                 self._join_evidence(question_id)
-        weights = await self._push_weights(now, head)
+        weights_report: dict[str, Any]
+        try:
+            weights_report = await self._push_weights(now, head)
+        except Exception as error:  # noqa: BLE001 - a weights write/chain fault must not fail the tick
+            message = f"{type(error).__name__}: {error}"
+            self.errors.append({"question_id": None, "error": f"weights: {message}"})
+            weights_report = {"pushed": False, "reason": "error", "error": message}
+        weights = weights_report
         return {
             "head": head,
             "proposed": proposed,
@@ -1162,6 +1229,15 @@ def _make_runtime_handler(runtime: RuntimeValidator) -> Callable[..., BaseHTTPRe
         def log_message(self, format: str, *args: Any) -> None:
             return
 
+        def _service(self, question_id: str) -> ValidatorService | None:
+            service = runtime.services.get(question_id)
+            if service is None and question_id:
+                # A question published while the validator is running must be
+                # accepted on the next commit/reveal even before the next tick.
+                runtime.reload_questions()
+                service = runtime.services.get(question_id)
+            return service
+
         def do_GET(self) -> None:
             parsed = urlparse(self.path)
             if parsed.path == "/health":
@@ -1179,7 +1255,7 @@ def _make_runtime_handler(runtime: RuntimeValidator) -> Callable[..., BaseHTTPRe
             if parsed.path == "/records":
                 query = parse_qs(parsed.query)
                 question_id = (query.get("question_id") or [""])[0]
-                service = runtime.services.get(question_id)
+                service = self._service(question_id)
                 if service is None:
                     self._respond(
                         HTTPStatus.NOT_FOUND, _error("not_found", "unknown question", question_id=question_id)
@@ -1194,7 +1270,7 @@ def _make_runtime_handler(runtime: RuntimeValidator) -> Callable[..., BaseHTTPRe
             try:
                 payload = self._read_json()
                 question_id = payload.get("question_id")
-                service = runtime.services.get(question_id)
+                service = self._service(question_id)
                 if service is None:
                     self._respond(
                         HTTPStatus.NOT_FOUND, _error("not_found", "unknown question", question_id=question_id)
@@ -1317,11 +1393,27 @@ class RuntimeMiner:
 
     def run_forever(self, once: bool = False) -> int:
         while True:
-            report = self.tick()
-            print(json.dumps({"runtime": "miner", **report}, sort_keys=True))
+            try:
+                report = self.tick()
+                line = {"runtime": "miner", **report}
+            except Exception as error:  # noqa: BLE001 - keep the loop alive across storage/network faults
+                line = {
+                    "runtime": "miner",
+                    "hotkey": self.hotkey,
+                    "checked_at": format_utc(self.clock()),
+                    "actions": [],
+                    "errors": [{"question_id": None, "error": f"{type(error).__name__}: {error}"}],
+                    "committed": 0,
+                    "revealed": 0,
+                }
+                if once:
+                    print(json.dumps(line, sort_keys=True))
+                    sys.stdout.flush()
+                    return 1
+            print(json.dumps(line, sort_keys=True))
             sys.stdout.flush()
             if once:
-                return 0 if not report["errors"] else 1
+                return 0 if not line["errors"] else 1
             time.sleep(self.poll_seconds)
 
     def _baseline_payload(self) -> dict[str, Any] | None:
@@ -1382,8 +1474,18 @@ class RuntimeMiner:
         threshold = float(question["resolution_rule"]["threshold"])
         return {"value": threshold * 1.1, "source": "fallback:threshold*1.1"}
 
+    def _save_state(self, state: dict[str, Any], moment: datetime) -> None:
+        state["schema"] = RUNTIME_SCHEMA
+        state["hotkey"] = self.hotkey
+        state["updated_at"] = format_utc(moment)
+        _write_json(self.state_path, state)
+
     def tick(self, now: datetime | None = None) -> dict[str, Any]:
         moment = now or self.clock()
+        # Hot reload: a question added while this process is running must be seen
+        # on the next tick without a restart (a missed daily round otherwise
+        # stays invisible for the whole lifetime of the miner).
+        self.reload_questions()
         state = _read_json(self.state_path) or {
             "schema": RUNTIME_SCHEMA,
             "hotkey": self.hotkey,
@@ -1394,7 +1496,7 @@ class RuntimeMiner:
         errors: list[dict[str, Any]] = []
         for question_id, question in self.questions.items():
             try:
-                action = self._advance(question, entries, moment)
+                action = self._advance(question, entries, moment, state)
                 if action is not None:
                     actions.append(action)
             except ProtocolError as error:
@@ -1403,8 +1505,12 @@ class RuntimeMiner:
                 errors.append(
                     {"question_id": question_id, "error": f"{type(error).__name__}: {error}"}
                 )
-        state["updated_at"] = format_utc(moment)
-        _write_json(self.state_path, state)
+        try:
+            self._save_state(state, moment)
+        except Exception as error:  # noqa: BLE001 - report, do not kill the loop
+            errors.append(
+                {"question_id": None, "error": f"state write failed: {type(error).__name__}: {error}"}
+            )
         return {
             "hotkey": self.hotkey,
             "checked_at": format_utc(moment),
@@ -1419,6 +1525,7 @@ class RuntimeMiner:
         question: dict[str, Any],
         entries: dict[str, dict[str, Any]],
         now: datetime,
+        state: dict[str, Any],
     ) -> dict[str, Any] | None:
         question_id = question["id"]
         entry = entries.setdefault(question_id, {})
@@ -1442,8 +1549,10 @@ class RuntimeMiner:
                     "prior_value": baseline.get("value"),
                 }
             )
-            _write_json(self.state_path, {"schema": RUNTIME_SCHEMA, "hotkey": self.hotkey,
-                                          "questions": entries})
+            # Persist the nonce and submission id BEFORE the HTTP call: if the
+            # process dies after the validator stored the commit, a restart
+            # resends the same submission_id (idempotent) instead of double-signing.
+            self._save_state(state, now)
             record = build_commit(
                 question=question,
                 miner_hotkey=self.hotkey,
@@ -1456,6 +1565,7 @@ class RuntimeMiner:
             )
             stored = http_request(self.validator_url + "/commit", record, self.timeout_seconds)
             entry["commit_id"] = stored["id"]
+            self._save_state(state, now)
             return {
                 "question_id": question_id,
                 "action": "commit",
@@ -1481,6 +1591,7 @@ class RuntimeMiner:
             stored = http_request(self.validator_url + "/reveal", record, self.timeout_seconds)
             entry["reveal_id"] = stored["id"]
             entry["revealed_at"] = format_utc(now)
+            self._save_state(state, now)
             return {"question_id": question_id, "action": "reveal", "reveal_id": stored["id"]}
         return None
 
@@ -1490,7 +1601,7 @@ class RuntimeMiner:
 
 def build_parser(kind: str) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog=f"taotell {kind} run")
-    parser.add_argument("--data", default="data")
+    parser.add_argument("--data", default=os.environ.get("TAOTELL_DATA_DIR", "data"))
     parser.add_argument("--network", default="test")
     parser.add_argument("--netuid", type=int, default=None)
     parser.add_argument("--port", type=int, default=8091)

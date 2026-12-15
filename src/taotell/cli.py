@@ -236,7 +236,16 @@ def build_parser() -> argparse.ArgumentParser:
         description="TaoTell: a prediction subnet on Bittensor. Read-only web/API, CLI for miners.",
     )
     parser.add_argument("--version", action="version", version=f"taotell {__version__}")
-    parser.add_argument("--data", default="data", help="record store directory (default: ./data)")
+    from .api.paths import resolve_default_data_dir
+
+    parser.add_argument(
+        "--data",
+        default=resolve_default_data_dir("data"),
+        help=(
+            "record store directory (default: $TAOTELL_DATA_DIR, the migrated "
+            "live-root pointer, or ./data)"
+        ),
+    )
     sub = parser.add_subparsers(dest="command", metavar="<command>")
 
     doctor = sub.add_parser("doctor", help="report python, bittensor, data directory and network")

@@ -6,7 +6,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
-from helpers import MINER_A, MINER_B, OPERATOR
+from helpers import MINER_A, MINER_B, OPERATOR, copy_tracked_questions
 
 from taotell.mechanism.records import record_question, score_question
 from taotell.mechanism.resolution import finalize, resolve
@@ -91,9 +91,15 @@ def test_verify_treats_unsettled_questions_as_pending(tmp_path):
     )
 
 
-def test_verify_official_registry_is_pending_before_the_first_resolution():
-    """The shipped registry verifies pre-open: 20 questions pending, no failures."""
-    report = verify_all(Store.open(REPO_ROOT / "data"), now="2026-12-07T00:00:00Z")
+def test_verify_official_registry_is_pending_before_the_first_resolution(tmp_path):
+    """The shipped registry verifies pre-open: 30 questions pending, no failures.
+
+    Uses an isolated copy of the tracked questions; the live data/ directory
+    also carries untracked runtime settlements, which would make this test
+    depend on what this machine has already settled.
+    """
+    root = copy_tracked_questions(tmp_path / "data")
+    report = verify_all(Store.open(root), now="2026-12-07T00:00:00Z")
     assert report["ok"] is True, [item["errors"] for item in report["reports"] if not item["ok"]]
     assert report["n_questions"] == 30
     assert report["n_pending"] == 30
@@ -231,3 +237,65 @@ def test_runtime_resolution_without_evidence_join_fails(tmp_path):
     report = verify_all(Store.open(target))
     assert report["ok"] is False
     assert any("evidence record" in error for error in report["reports"][0]["errors"])
+
+
+def test_zero_forecast_finalized_question_verifies_without_fake_scores(tmp_path):
+    """A finalized question nobody forecast has 0 scores honestly; no Score rows are invented."""
+    from taotell.mechanism.records import RecordError
+
+    store = Store.open(tmp_path / "data")
+    question = _runtime_question(
+        "g2-zero-forecast-uids-2-20261206",
+        "SubnetworkN",
+        {"kind": "threshold", "unit": "uids", "op": ">=", "threshold": 2},
+    )
+    (store.root / "questions").mkdir(parents=True, exist_ok=True)
+    (store.root / "questions" / f"{question['id']}.json").write_text(
+        json.dumps(question, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    resolve(store, question, G1_SNAPSHOT, OPERATOR, now=question["resolves_at"], dispute_window=timedelta(0))
+    finalize(store, question["id"], OPERATOR, now=question["resolves_at"])
+
+    assert store.load_scores(question["id"]) is None
+    assert store.records.records(question["id"], {"commit", "reveal", "score"}) == []
+    assert not store.scores_path(question["id"]).exists()
+
+    joined = record_question(store, question["id"], now=question["resolves_at"])
+    assert joined["n_scores"] == 0
+    assert joined["scores"] == []
+    assert joined["resolution_status"] == "finalized"
+    assert store.records.records(question["id"], {"score"}) == []
+    assert not store.scores_path(question["id"]).exists()
+
+    report = verify_all(store)
+    assert report["ok"] is True, [r["errors"] for r in report["reports"] if not r["ok"]]
+    checks = {item["name"]: item for item in report["reports"][0]["checks"]}
+    assert checks["scores_present"]["ok"] is True
+    assert "0 revealed" in checks["scores_present"]["detail"]
+
+    # A revealed submission with no score is real missing evidence and still fails.
+    revealed_store = Store.open(tmp_path / "revealed")
+    (revealed_store.root / "questions").mkdir(parents=True, exist_ok=True)
+    (revealed_store.root / "questions" / f"{question['id']}.json").write_text(
+        json.dumps(question, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    record = commit(
+        revealed_store, question, MINER_A, 6000, "runtime fixture", "b" * 64,
+        now="2026-12-06T05:35:00Z",
+    )
+    reveal(
+        revealed_store, question, MINER_A, record["submission_id"], 6000,
+        "runtime fixture", "b" * 64, now="2026-12-06T05:36:30Z",
+    )
+    resolve(
+        revealed_store, question, G1_SNAPSHOT, OPERATOR,
+        now=question["resolves_at"], dispute_window=timedelta(0),
+    )
+    finalize(revealed_store, question["id"], OPERATOR, now=question["resolves_at"])
+    import pytest
+
+    with pytest.raises(RecordError, match="no scores"):
+        record_question(revealed_store, question["id"])
+    failed = verify_all(revealed_store)
+    assert failed["ok"] is False
+    assert any("no scores" in error for error in failed["reports"][0]["errors"])

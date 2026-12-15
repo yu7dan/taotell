@@ -3,12 +3,27 @@
 <!--
   Launchd agent template for the live wave supervisor.
 
-  Replace __ROOT__ with the checkout path (the repo root), then:
+  IMPORTANT (macOS TCC): launchd/background processes are denied read/write and
+  rename on files under ~/Desktop, ~/Documents and ~/Downloads
+  (Operation not permitted). __ROOT__ MUST therefore be a live-root outside
+  those folders, e.g. ~/Library/Application Support/TaoTell/live, containing
+  scripts + .venv + data. Do not point this template at a checkout on Desktop.
+  `scripts/migrate-live.sh migrate --install` creates that tree, copies the
+  live data safely (records, journal, events, evidence, snapshots, runtime
+  state), renders this plist and writes ~/.config/taotell/wave.env.
 
-    cp deploy/launchd/com.taotell.wave.plist.template \
-       ~/Library/LaunchAgents/com.taotell.wave.plist
-    launchctl load -w ~/Library/LaunchAgents/com.taotell.wave.plist
+  Manual replacement (only from a non-TCC live-root):
+
+    ROOT="$HOME/Library/Application Support/TaoTell/live"
+    sed -e "s|__ROOT__|$ROOT|g" -e "s|__HOME__|$HOME|g" \
+       deploy/launchd/com.taotell.wave.plist.template \
+       > ~/Library/LaunchAgents/com.taotell.wave.plist
+    launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.taotell.wave.plist
     launchctl print gui/$(id -u)/com.taotell.wave | head
+
+  `wave-launchd.sh` sources ~/.config/taotell/wave.env before exec'ing
+  wave-run.sh, so https_proxy/all_proxy (needed by bittensor on this host) are
+  present even though launchd starts with a minimal environment.
 
   `wave-run.sh start` is idempotent, so the StartInterval watchdog only restarts
   a component that died; it never stacks a second validator or miner. Unload the
@@ -26,7 +41,7 @@
   <key>ProgramArguments</key>
   <array>
     <string>/bin/bash</string>
-    <string>__ROOT__/scripts/wave-run.sh</string>
+    <string>__ROOT__/scripts/wave-launchd.sh</string>
     <string>start</string>
     <string>--data</string>
     <string>__ROOT__/data</string>
@@ -50,6 +65,10 @@
   <dict>
     <key>PATH</key>
     <string>/usr/bin:/bin:/usr/sbin:/sbin:__ROOT__/.venv/bin</string>
+    <key>TAOTELL_DATA_DIR</key>
+    <string>__ROOT__/data</string>
+    <key>TAOTELL_WAVE_ENV</key>
+    <string>__HOME__/.config/taotell/wave.env</string>
   </dict>
 </dict>
 </plist>

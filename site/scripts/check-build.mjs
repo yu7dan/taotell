@@ -121,11 +121,19 @@ if (failures.length === 0) {
   }
   const statusSettled = status.counts.settled;
   const scoreRows = scores.per_question.length;
-  if (scores.settled_questions !== scoreRows) {
-    fail(`scores.json settled_questions=${scores.settled_questions} but ${scoreRows} per_question rows`);
+  if (scores.settled_questions !== statusSettled) {
+    fail(`scores settled_questions=${scores.settled_questions} but status counts.settled=${statusSettled}`);
   }
-  if (statusSettled !== scores.settled_questions) {
-    fail(`status settled=${statusSettled} but scores settled_questions=${scores.settled_questions}`);
+  if (scores.scored_questions !== scoreRows) {
+    fail(`scores.json scored_questions=${scores.scored_questions} but ${scoreRows} per_question rows`);
+  }
+  if (scores.cumulative.length !== scores.scored_questions) {
+    fail(`scores.json cumulative has ${scores.cumulative.length} points for ${scores.scored_questions} scored questions`);
+  }
+  if (status.counts.scored_questions !== scores.scored_questions) {
+    fail(
+      `status counts.scored_questions=${status.counts.scored_questions} but scores scored_questions=${scores.scored_questions}`,
+    );
   }
   const ids = new Set(rows.map((row) => row.id));
   for (const id of questionIds) {
@@ -133,7 +141,8 @@ if (failures.length === 0) {
   }
   notes.push(
     `${rows.length} questions, ${questionIds.length} question JSON files, ` +
-      `${statusSettled} settled, ${scores.scores} scored forecasts`,
+      `${statusSettled} settled, ${scores.scored_questions} scored questions, ` +
+      `${scores.scores} scored forecasts`,
   );
 
   // --- pages exist, one per question -------------------------------------
@@ -180,6 +189,13 @@ if (failures.length === 0) {
     if (!settled) fail("/track-record has no data-settled attribute");
     else if (Number(settled[1]) !== scores.settled_questions) {
       fail(`/track-record renders ${settled[1]} settled, JSON has ${scores.settled_questions}`);
+    }
+    const scoredQuestions = html.match(/data-scored="(\d+)"/);
+    if (!scoredQuestions) fail("/track-record has no data-scored attribute");
+    else if (Number(scoredQuestions[1]) !== scores.scored_questions) {
+      fail(
+        `/track-record renders ${scoredQuestions[1]} scored questions, JSON has ${scores.scored_questions}`,
+      );
     }
     const scored = html.match(/data-scores="(\d+)"/);
     if (!scored) fail("/track-record has no data-scores attribute");
@@ -273,6 +289,11 @@ if (failures.length === 0) {
       }
       if (health.data?.settled !== scores.settled_questions) {
         fail(`health.json settled=${health.data?.settled} but scores.json has ${scores.settled_questions}`);
+      }
+      if (health.data?.scored_questions !== scores.scored_questions) {
+        fail(
+          `health.json scored_questions=${health.data?.scored_questions} but scores.json has ${scores.scored_questions}`,
+        );
       }
       if ((health.updated_at ?? null) !== (status.updated_at ?? null)) {
         fail("health.json updated_at disagrees with status.json");

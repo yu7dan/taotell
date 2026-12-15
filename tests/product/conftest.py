@@ -10,6 +10,8 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -17,6 +19,34 @@ from typing import Any
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def copy_official_questions(destination: Path) -> Path:
+    """Copy only the git-tracked official questions into an isolated store.
+
+    Tests that assert on the shipped 30-question registry must not read the
+    developer's live ``data/`` directory: that directory also holds untracked
+    runtime records/resolutions, so adding a settlement on this machine would
+    silently change lifecycle counts. The question registry itself is tracked;
+    copy just those files (no records/resolutions/snapshots) into ``destination``.
+    """
+    source = REPO_ROOT / "data" / "questions"
+    target = destination / "questions"
+    target.mkdir(parents=True, exist_ok=True)
+    tracked = subprocess.run(
+        ["git", "-C", str(REPO_ROOT), "ls-files", "-z", "data/questions"],
+        capture_output=True,
+        check=False,
+    )
+    names = [
+        item.decode("utf-8") for item in tracked.stdout.split(b"\0") if item
+    ] if tracked.returncode == 0 else []
+    paths = [REPO_ROOT / name for name in names if (REPO_ROOT / name).is_file()]
+    if not paths:
+        paths = sorted(source.glob("*.json"))
+    for path in paths:
+        shutil.copy2(path, target / path.name)
+    return destination
 SRC = REPO_ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))

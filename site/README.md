@@ -93,10 +93,11 @@ whole pages only.
   node scripts/build-home.mjs`. The script asserts the four deploy-critical
   files (`out/index.html`, `out/api/health.json`, `out/assets/logo.png`,
   `out/sitemap.xml`) exist.
-- Numbers are the 12 Dec 2026 snapshot and are copy, not live counters:
-  30 questions / 6 miners / 80 records / 4 settled; the area chart plots the
-  real cumulative Brier series 0.7805, 0.629841, 0.424472, 0.372362 against a
-  dotted 0.25 baseline.
+- Numbers on the hand-authored home page are the 12 Dec 2026 snapshot and are
+  copy, not live counters: 30 questions / 6 miners / 80 records / 4 settled at
+  that snapshot; the area chart plots the real cumulative Brier series 0.7805,
+  0.629841, 0.424472, 0.372362 against a dotted 0.25 baseline. The live board,
+  track-record and frozen `api/health.json` read the current build's store.
 - Runtime is self-hosted: Geist / Geist Mono / Instrument Serif in
   `home/fonts`, GSAP + ScrollTrigger + SplitText + Lenis + Three.js (and the
   four postprocessing addons) under `home/vendor`. The page makes no
@@ -113,8 +114,10 @@ can be shared, Back returns to the previous tab, and the state survives a
 reload. `components/track-record-tabs.tsx` reads the parameter after hydration
 and writes it with the History API — the static export needs no server route.
 
-Questions keeps the scoreboard: the four stats, mean Brier per question, the
-cumulative row and the arithmetic note. Miners renders the leaderboard table
+Questions keeps the scoreboard: the four stats (settled questions, scored
+questions, scored forecasts, miners scored), mean Brier per scored question, the
+cumulative row and the arithmetic note. A zero-forecast settlement is shown as
+settled but not scored, never as a fake score row. Miners renders the leaderboard table
 with its real column headers and, while the store has no miners, an empty state
 inside the table: "No miners registered yet. Wave 1 opens 17 Dec 2026." (the
 wave and date come from `status.next_event`). The table is not a blank box at
@@ -149,7 +152,15 @@ disagree. Fields worth knowing:
 - `status.last_settlement` is `null` until a resolution is final.
   `status.sample_settlement` is the published G1 evidence run and is labelled as
   a sample, never promoted to an official settlement.
-- `scores.settled_questions === 0` is a real empty state, not a broken page.
+- `scores.scored_questions === 0` is the real empty state (no scored forecasts),
+  not a broken page. `scores.settled_questions` counts every finalized
+  resolution (including zero-forecast rounds) and must equal
+  `status.counts.settled`; `scores.scored_questions` counts the settled subset
+  with at least one score and matches `per_question` / `cumulative` /
+  `status.counts.scored_questions` / `health.data.scored_questions`.
+  `scores.scores` counts scored forecasts (rows), never questions. A settled
+  round with no forecasts stays in `settled_questions` only — no fake score row
+  is written — and the track-record page says so explicitly.
 
 ## Design system
 

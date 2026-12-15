@@ -74,3 +74,21 @@ def test_tampered_record_breaks_store_verification(tmp_path):
     report = store.records.verify()
     assert report["ok"] is False
     assert report["problems"]
+
+
+def test_append_heals_a_record_written_without_its_journal_line(tmp_path):
+    """Crash between record file and journal line must not leave a permanent orphan."""
+    store = new_store(tmp_path)
+    question = chain_question()
+    record = commit_forecast(store, question, MINER_A, 3000)
+    # Simulate the interrupted append: record file exists, journal line never landed.
+    store.records.journal_path.write_text("", encoding="utf-8")
+    assert store.records.verify()["ok"] is False
+
+    returned = store.records.append(record)
+    assert returned["id"] == record["id"]
+    assert len(store.journal_entries()) == 1
+    assert store.records.verify()["ok"] is True
+    # Calling append again is still idempotent (no second journal line).
+    store.records.append(record)
+    assert len(store.journal_entries()) == 1
