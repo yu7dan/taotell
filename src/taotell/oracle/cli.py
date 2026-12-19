@@ -5,6 +5,7 @@
     taotell oracle miner      run a miner (reference or adversarial strategy)
     taotell oracle status     where every round stands, and the latest weights
     taotell oracle recompute  rebuild every output from the stored inputs and compare
+    taotell oracle export     write the public read model and a copy of the bundle
     taotell oracle backtest   replay recorded mainnet history through the live code
 """
 
@@ -209,6 +210,18 @@ def cmd_recompute(args: argparse.Namespace) -> int:
     return 0 if report["ok"] else 1
 
 
+def cmd_export(args: argparse.Namespace) -> int:
+    from taotell.oracle import export
+
+    bundle = _bundle(args)
+    roles: dict[str, str] = {}
+    if args.roles and Path(args.roles).exists():
+        roles = json.loads(Path(args.roles).read_text())
+    report = export.write(bundle, Config.load(bundle), Path(args.out), roles)
+    print(json.dumps(report, indent=1, sort_keys=True))
+    return 0
+
+
 def cmd_backtest(args: argparse.Namespace) -> int:
     from taotell.oracle import backtest
 
@@ -262,6 +275,12 @@ def build_parser() -> argparse.ArgumentParser:
     again = sub.add_parser("recompute", help="rebuild every output from stored inputs and compare")
     common(again)
     again.set_defaults(func=cmd_recompute)
+
+    out = sub.add_parser("export", help="write the public read model and a copy of the bundle")
+    common(out)
+    out.add_argument("--out", required=True)
+    out.add_argument("--roles", default=None, help="JSON {hotkey: declared role} for the operator's own fleet")
+    out.set_defaults(func=cmd_export)
 
     back = sub.add_parser("backtest", help="replay recorded mainnet history", add_help=False)
     back.set_defaults(func=cmd_backtest)
