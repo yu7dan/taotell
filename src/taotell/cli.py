@@ -321,6 +321,9 @@ def build_parser() -> argparse.ArgumentParser:
         leaf = sub.add_parser(name, help=help_text, add_help=False)
         leaf.set_defaults(func=cmd_mechanism)
 
+    sub.add_parser("oracle", help="the chain-native oracle: validator, miner, status, recompute, backtest", add_help=False)
+    sub.add_parser("prove-mechanism", help="run the scoring code against 19 adversarial miner populations", add_help=False)
+
     return parser
 
 
@@ -356,6 +359,15 @@ def split_delegated(raw: list[str]) -> tuple[list[str], list[str]] | None:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     raw = list(sys.argv[1:] if argv is None else argv)
+    # The chain-native oracle has its own command tree and its own parser.
+    if raw[:1] == ["oracle"]:
+        from taotell.oracle.cli import main as oracle_main
+
+        return oracle_main(raw[1:])
+    if raw[:1] == ["prove-mechanism"]:
+        from taotell.oracle.lab import main as lab_main
+
+        return lab_main(raw[1:])
     split = split_delegated(raw)
     if split is not None:
         prefix, tail = split

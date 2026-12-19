@@ -183,6 +183,69 @@ def admit(
     return sheets, rejected
 
 
+async def sealed_from_head(client: Any, netuid: int) -> dict[str, Sealed]:
+    """Every sealed commitment in the current head state."""
+    rows = await client.subnets.commitments(int(netuid))
+    return sealed_from_rows(rows)
+
+
+async def seal_raw(
+    client: Any,
+    wallet: Any,
+    netuid: int,
+    ciphertext: bytes,
+    reveal_round: int,
+) -> Any:
+    """Submit an already encrypted commitment. Signed by the hotkey; the owning
+    coldkey pays the fee."""
+    from dataclasses import dataclass as _dataclass
+
+    from bittensor._generated import calls
+    from bittensor.intents.base import BuiltCall, Intent
+
+    @_dataclass
+    class SealSheet(Intent):
+        op = "taotell_seal_sheet"
+        signer = "hotkey"
+        netuid: int = 0
+        ciphertext: bytes = b""
+        reveal_round: int = 0
+
+        async def build(self, substrate: Any, wallet: Any) -> Any:
+            info = {
+                "fields": [
+                    {
+                        "TimelockEncrypted": {
+                            "encrypted": bytes(self.ciphertext),
+                            "reveal_round": int(self.reveal_round),
+                        }
+                    }
+                ]
+            }
+            call = await substrate.compose(
+                calls.Call("Commitments", "set_commitment", {"netuid": self.netuid, "info": info})
+            )
+            return BuiltCall(call, {"reveal_round": int(self.reveal_round)})
+
+        def summary(self) -> str:
+            return f"seal a forecast sheet on netuid {self.netuid} until drand round {self.reveal_round}"
+
+    return await client.execute(
+        SealSheet(netuid=int(netuid), ciphertext=bytes(ciphertext), reveal_round=int(reveal_round)),
+        wallet,
+    )
+
+
+def encrypt(payload: bytes, reveal_round: int) -> bytes:
+    """Timelock-encrypt a sheet to a drand round (local cryptography)."""
+    import bittensor_core as core
+
+    ciphertext, actual = core.encrypt_at_round(bytes(payload), int(reveal_round))
+    if int(actual) != int(reveal_round):
+        raise ValueError(f"encrypted to round {actual}, wanted {reveal_round}")
+    return bytes(ciphertext)
+
+
 async def seal(
     client: Any,
     wallet: Any,
@@ -190,36 +253,5 @@ async def seal(
     payload: bytes,
     reveal_round: int,
 ) -> Any:
-    """Submit one sealed sheet. Signed by the hotkey; the owning coldkey pays the fee."""
-    from dataclasses import dataclass as _dataclass
-
-    from bittensor._generated import calls
-    from bittensor.intents.base import BuiltCall, Intent
-    from bittensor.intents.commitments import commitment_info
-
-    @_dataclass
-    class SealSheet(Intent):
-        op = "taotell_seal_sheet"
-        signer = "hotkey"
-        netuid: int = 0
-        data_hex: str = ""
-        reveal_round: int = 0
-
-        async def build(self, substrate: Any, wallet: Any) -> Any:
-            info, actual_round = commitment_info(
-                self.data_hex, encoding="hex", reveal_round=self.reveal_round
-            )
-            call = await substrate.compose(
-                calls.Call(
-                    "Commitments", "set_commitment", {"netuid": self.netuid, "info": info}
-                )
-            )
-            return BuiltCall(call, {"reveal_round": actual_round})
-
-        def summary(self) -> str:
-            return f"seal a forecast sheet on netuid {self.netuid} until drand round {self.reveal_round}"
-
-    return await client.execute(
-        SealSheet(netuid=int(netuid), data_hex=bytes(payload).hex(), reveal_round=int(reveal_round)),
-        wallet,
-    )
+    """Encrypt a sheet to the round's drand round and submit it."""
+    return await seal_raw(client, wallet, netuid, encrypt(payload, reveal_round), reveal_round)

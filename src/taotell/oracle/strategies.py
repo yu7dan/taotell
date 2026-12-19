@@ -166,6 +166,7 @@ class Strategy:
     rows: dict[str, list[float]] = field(default_factory=dict)  # question id -> design row
     family_of: dict[str, str] = field(default_factory=dict)
     labels: dict[str, int] = field(default_factory=dict)
+    seen_rounds: set[int] = field(default_factory=set)
 
     def answers(self, question: Question) -> bool:
         return self.families is None or question.metric in self.families
@@ -194,6 +195,7 @@ class Strategy:
                 continue
             models[family] = fit_logistic([self.rows[i] for i in ids], [self.labels[i] for i in ids])
         sheet: dict[str, int] = {}
+        self.seen_rounds.update(question.round_index for question in questions)
         for question in questions:
             if question.id not in fresh:
                 continue
