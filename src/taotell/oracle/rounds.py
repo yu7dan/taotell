@@ -46,7 +46,10 @@ def iso(unix_seconds: int) -> str:
 
 
 def parse_iso(text: str) -> int:
-    return int(datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp())
+    moment = datetime.fromisoformat(text)
+    if moment.tzinfo is None:
+        raise ValueError(f"timestamp has no timezone: {text}")
+    return int(moment.timestamp())
 
 
 @dataclass(frozen=True)
