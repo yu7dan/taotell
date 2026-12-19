@@ -4,7 +4,7 @@
   "buildCommand": null,
   "installCommand": null,
   "outputDirectory": "public",
-  "cleanUrls": true,
+  "cleanUrls": false,
   "trailingSlash": false,
   "rewrites": [{ "source": "/((?!api/|data/|assets/).*)", "destination": "/index.html" }],
   "headers": [
