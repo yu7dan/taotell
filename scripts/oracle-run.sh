@@ -62,7 +62,7 @@ case "${1:-status}" in
     extra=()
     [ "${2:-}" = "--no-weights" ] && extra+=(--no-weights)
     launch validator oracle validator --data "$TT_DATA" \
-      --wallet-name "$VALIDATOR_WALLET" --hotkey "$VALIDATOR_HOTKEY" "${extra[@]}"
+      --wallet-name "$VALIDATOR_WALLET" --hotkey "$VALIDATOR_HOTKEY" ${extra[@]+"${extra[@]}"}
     if [ -f "$TT_DATA/fleet.tsv" ]; then
       while read -r wallet hotkey mode; do
         [ -z "${wallet:-}" ] || [ "${wallet:0:1}" = "#" ] && continue

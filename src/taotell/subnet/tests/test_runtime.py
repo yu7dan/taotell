@@ -1192,6 +1192,25 @@ def test_weight_push_resumes_when_the_vector_changes(tmp_path: Path) -> None:
         server.shutdown()
 
 
+def test_weight_push_is_off_when_another_validator_owns_the_vector(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    chain = FakeChain(hotkeys={})
+    operator = Keypair.create_from_seed(bytes([88]) * 32)
+    _ledger(chain, operator)
+    validator, server = _six_question_run(tmp_path, chain)
+    try:
+        monkeypatch.setenv("TAOTELL_SET_WEIGHTS", "off")
+        report = validator.tick(T0 + timedelta(minutes=15))["weights"]
+        assert report["pushed"] is False
+        assert "oracle validator" in report["reason"]
+        assert chain.pushes == []
+        monkeypatch.setenv("TAOTELL_SET_WEIGHTS", "on")
+        assert validator.tick(T0 + timedelta(minutes=16))["weights"]["pushed"] is True
+    finally:
+        server.shutdown()
+
+
 def test_evidence_join_runs_once_after_finalize(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     item = question(0)
     write_questions(tmp_path, [item])

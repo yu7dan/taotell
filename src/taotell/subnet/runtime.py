@@ -1112,6 +1112,11 @@ class RuntimeValidator:
         head: dict[str, Any],
         services: dict[str, ValidatorService] | None = None,
     ) -> dict[str, Any]:
+        # One hotkey can carry one weight vector. Since the oracle season the
+        # vector belongs to the oracle validator; this runtime keeps resolving
+        # and recording its question waves but must not overwrite it.
+        if os.environ.get("TAOTELL_SET_WEIGHTS", "on").strip().lower() in {"0", "off", "false", "no"}:
+            return {"pushed": False, "reason": "weights are set by the oracle validator (TAOTELL_SET_WEIGHTS=off)"}
         if services is None:
             services = self.services_snapshot()
         service = next(iter(services.values()), None)

@@ -271,6 +271,21 @@ function seasonItems(summary: Summary, season: Season): SeasonItem[] {
       done: !!row?.resolved_horizons.includes(longest),
     });
   }
+  // The validator's own extrinsic. Its time is estimated from the close block (12 s blocks on the scoring chain).
+  const onChain = summary.weights_on_chain;
+  if (onChain && view?.close_anchor) {
+    const targets = Object.entries(onChain.uids).filter(([, weight]) => weight > 0);
+    const burnOnly = targets.length === 1 && targets[0][0] === "0";
+    items.push({
+      at: view.close_anchor.timestamp_ms + (onChain.block - view.close_anchor.block) * 12e3,
+      title: "Weights set on chain",
+      body: `${onChain.extrinsic ? `Extrinsic ${onChain.extrinsic}` : `Block #${thousands(onChain.block)}`} on ${networkName(view.close_anchor.chain)}: ${
+        burnOnly ? "the whole vector to UID 0, burned until miners are scored" : `${targets.length} ${plural(targets.length, "target", "targets")} from the latest epoch`
+      }`,
+      done: true,
+    });
+    items.sort((left, right) => left.at - right.at);
+  }
   const scored = firstScoredAt(summary);
   if (scored !== null)
     items.push({

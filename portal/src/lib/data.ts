@@ -152,7 +152,7 @@ export interface Summary {
     inputs_digest: string;
     inputs: number;
   } | null;
-  weights_on_chain: { block: number; extrinsic: string | null; epoch: number; uids: Record<string, number> } | null;
+  weights_on_chain: { block: number; extrinsic: string | null; epoch: number | null; uids: Record<string, number> } | null;
   miners: MinerRow[];
   families: FamilyRow[];
   calibration: { from_bp: number; to_bp: number; n: number; mean_forecast_bp: number | null; observed_bp: number | null }[];

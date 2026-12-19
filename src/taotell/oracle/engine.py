@@ -260,6 +260,18 @@ def weights_u16(epoch: dict) -> dict[str, int]:
     )
 
 
+def chain_vector(epoch: dict | None, burn_hotkey: str | None) -> dict[str, int]:
+    """The u16 vector a validator puts on chain.
+
+    Before the first epoch nothing has been scored, so nothing is owed to any
+    miner: the whole vector goes to the burn target. Leaving the chain without
+    a vector instead would let a stale one from an earlier season keep paying.
+    """
+    if epoch is None:
+        return {burn_hotkey: 65535} if burn_hotkey else {}
+    return weights_u16(epoch)
+
+
 def oracle_forecasts(round_document: dict, sheets_doc: dict | None, epoch: dict | None) -> dict[str, int]:
     """Published oracle probability per question of a revealed round."""
     coefficients = {

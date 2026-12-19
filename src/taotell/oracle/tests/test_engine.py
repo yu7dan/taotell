@@ -220,3 +220,12 @@ def test_export_builds_the_read_model_and_copies_the_bundle(season, tmp_path):
     assert (tmp_path / "public" / "summary.json").exists()
     assert (tmp_path / "public" / "bundle" / "config.json").read_bytes() == (bundle.root / "config.json").read_bytes()
     assert report["rounds"] == 8
+
+
+def test_before_the_first_epoch_the_whole_vector_burns() -> None:
+    assert engine.chain_vector(None, "5Burn") == {"5Burn": 65535}
+    assert engine.chain_vector(None, None) == {}
+    epoch = {"weights_bp": {"a": 6000, "b": 2000}, "burn_hotkey": "5Burn", "burn_bp": 2000}
+    vector = engine.chain_vector(epoch, "5Other")
+    assert vector == engine.weights_u16(epoch)
+    assert set(vector) == {"a", "b", "5Burn"} and max(vector.values()) == vector["a"]

@@ -221,19 +221,22 @@ class OracleValidator:
         import bittensor as bt
 
         epoch = self.bundle.latest_epoch()
-        if epoch is None:
-            return {"pushed": False, "reason": "no epoch yet"}
-        vector = engine.weights_u16(epoch)
-        if not vector:
-            return {"pushed": False, "reason": "empty vector"}
         client = await self.clients.get("scoring")
         head = int(await client.block())
         state = self.bundle.read("validator/weights.json") or {}
+        if state.get("u16") and head - int(state.get("block") or 0) < WEIGHT_INTERVAL_BLOCKS:
+            same_epoch = state.get("epoch") == (None if epoch is None else epoch["batch_time"])
+            if same_epoch:
+                return {"pushed": False, "reason": "unchanged inside the interval", "block": state.get("block")}
+        metagraph = await client.subnets.metagraph(netuid=self.config.netuid, commitments=False)
+        uid_of = {neuron.hotkey: int(neuron.uid) for neuron in metagraph.neurons}
+        burn_hotkey = next((hotkey for hotkey, uid in uid_of.items() if uid == 0), None)
+        vector = engine.chain_vector(epoch, burn_hotkey)
+        if not vector:
+            return {"pushed": False, "reason": "empty vector"}
         same = state.get("u16") == vector
         if same and head - int(state.get("block") or 0) < WEIGHT_INTERVAL_BLOCKS:
             return {"pushed": False, "reason": "unchanged inside the interval", "block": state.get("block")}
-        metagraph = await client.subnets.metagraph(netuid=self.config.netuid, commitments=False)
-        uid_of = {neuron.hotkey: int(neuron.uid) for neuron in metagraph.neurons}
         pairs = sorted((uid_of[hotkey], weight) for hotkey, weight in vector.items() if hotkey in uid_of)
         if not pairs:
             return {"pushed": False, "reason": "no weight target is registered"}
@@ -250,7 +253,7 @@ class OracleValidator:
             "block": head,
             "extrinsic": getattr(result, "extrinsic_id", None),
             "message": str(getattr(result, "message", "")),
-            "epoch": epoch["batch_time"],
+            "epoch": None if epoch is None else epoch["batch_time"],
             "u16": vector,
             "uids": dict(pairs),
         }
