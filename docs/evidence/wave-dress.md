@@ -1,3 +1,7 @@
+> Historical note (2026-12-19): the weight rows below were produced under
+> the earlier 5000 bp + `isqrt(stake)` + 2000 bp coldkey-cap rule. Current rule:
+> strict >7500 bp floor, linear stake, exact-vector clone cap, UID 0 burn.
+
 # Wave dress rehearsal (synthetic, testnet 674)
 
 Status: **rehearsal, not wave evidence.** The ten questions below are synthetic

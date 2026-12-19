@@ -41,7 +41,7 @@ deploy serves, and it uses the same `GET /health` envelope as `taotell serve`
 
 | Route | Source | Data |
 | --- | --- | --- |
-| `/` | `home/index.html` (static Lumen page) + `scripts/build-home.mjs` | the 12 Dec snapshot copy inside `home/index.html`; the build stamp is injected from `status.json` |
+| `/` | `home/index.html` (static Lumen page) + `scripts/build-home.mjs` | counts, snapshot date, mean Brier and chart series injected from `status.json`, `scores.json` and `api/health.json`; build stamp from `status.json` |
 | `/board` | `app/(lumen)/board/page.tsx` + client filter | `questions.json`, `api/health.json` for the stat cards |
 | `/questions/[id]` | `app/(site)/questions/[id]/page.tsx` | `questions/<id>.json` |
 | `/track-record` | `app/(site)/track-record/page.tsx` + `components/track-record-tabs.tsx` | `scores.json`, `status.json` (the wave that opens the leaderboard) |
@@ -93,11 +93,15 @@ whole pages only.
   node scripts/build-home.mjs`. The script asserts the four deploy-critical
   files (`out/index.html`, `out/api/health.json`, `out/assets/logo.png`,
   `out/sitemap.xml`) exist.
-- Numbers on the hand-authored home page are the 12 Dec 2026 snapshot and are
-  copy, not live counters: 30 questions / 6 miners / 80 records / 4 settled at
-  that snapshot; the area chart plots the real cumulative Brier series 0.7805,
-  0.629841, 0.424472, 0.372362 against a dotted 0.25 baseline. The live board,
-  track-record and frozen `api/health.json` read the current build's store.
+- Numbers on the home page are injected at build time from the same
+  `build/status.json`, `build/scores.json` and `build/api/health.json` the board
+  uses: questions, miners, records, settled and scored counts, cumulative mean
+  Brier, snapshot date, area/console charts, bars and sample JSON all come from
+  that export (for the committed snapshot: 30 questions / 6 miners / 239
+  records / 10 settled / 6 scored / 36 scored forecasts / 0.3979 mean Brier).
+  `scripts/check-build.mjs` fails if any home data attribute disagrees with the
+  build data. The live board, track-record and frozen `api/health.json` read the
+  same build's store.
 - Runtime is self-hosted: Geist / Geist Mono / Instrument Serif in
   `home/fonts`, GSAP + ScrollTrigger + SplitText + Lenis + Three.js (and the
   four postprocessing addons) under `home/vendor`. The page makes no

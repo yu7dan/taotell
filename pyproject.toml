@@ -42,3 +42,8 @@ include = [
 
 [tool.uv]
 package = true
+
+[tool.pytest.ini_options]
+markers = [
+  "live: hits the live chain or exchange; opt in with TAOTELL_LIVE=1",
+]

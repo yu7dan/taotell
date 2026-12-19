@@ -197,9 +197,10 @@ export default function TrackRecordPage() {
                   <dd>Running mean across scored questions, oldest first.</dd>
                   <dt>Weights</dt>
                   <dd>
-                    Stake-weighted, time-decayed score; eligible from {scores.min_ranked_questions}{" "}
-                    finalized questions. Raw weight = (decayed score − 5000 bp) × √stake, capped at
-                    2000 bp per coldkey.
+                    Time-decayed Brier skill; eligible from {scores.min_ranked_questions}{" "}
+                    finalized questions and strictly above the 7500 bp 50/50 floor. Raw weight =
+                    (decayed score − 7500 bp) × linear uncapped stake, exact-vector clones share
+                    a cluster cap, and unallocated weight burns to UID 0.
                   </dd>
                 </dl>
               </Card>
@@ -211,8 +212,9 @@ export default function TrackRecordPage() {
                 </p>
                 <code className="code--inline mono">{status.verify.record_store}</code>
                 <p className="small muted">
-                  Attack results are simulated unless a line says otherwise; collusion is not
-                  implemented in v1 and is published as a gap.
+                  Attack results are simulated unless a line says otherwise; collusion is a minimal
+                  exact-vector clone-cluster cap, and statistical near-clone detection is disclosed
+                  as unimplemented.
                 </p>
                 <Callout tone="plain">
                   <p>

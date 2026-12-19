@@ -1,0 +1,117 @@
+{
+  "eligibility": [],
+  "excluded": [],
+  "n_scores": 0,
+  "observed": {
+    "raw": "295201647096",
+    "value": 295201647096
+  },
+  "outcome": 1,
+  "question": {
+    "category": "emission",
+    "closes_at": "2026-12-15T12:00:00Z",
+    "id": "sn674-emission-295p2-20261215",
+    "opens_at": "2026-12-15T00:05:00Z",
+    "resolution_anchor": {
+      "at": "2026-12-15T15:00:00Z",
+      "chain_id": "test",
+      "kind": "block_time",
+      "selection": "first_block_at_or_after"
+    },
+    "resolution_rule": {
+      "args": {},
+      "kind": "formula",
+      "name": "emission_sum_rao",
+      "op": ">=",
+      "threshold": 295200000000,
+      "unit": "rao"
+    },
+    "resolution_source": {
+      "chain_id": "test",
+      "item": "Emission",
+      "kind": "chain",
+      "netuid": 674,
+      "pallet": "SubtensorModule"
+    },
+    "resolves_at": "2026-12-15T15:00:00Z",
+    "reveal_ends_at": "2026-12-15T13:00:00Z",
+    "schema": 2,
+    "series": "daily",
+    "status": "draft",
+    "title": "Will subnet 674 keep at least 295.2 TAO of emission at 2026-12-15T15:00:00Z?",
+    "void_conditions": [
+      {
+        "at": "anchor",
+        "kind": "netuid_missing",
+        "netuid": 674
+      },
+      {
+        "at": "anchor",
+        "item": "Emission",
+        "kind": "storage_item_missing",
+        "netuid": 674
+      }
+    ]
+  },
+  "question_id": "sn674-emission-295p2-20261215",
+  "question_sha256": "sha256:b4540faff434361c8e0d6350452b24ee80426f64da549ad8bd96c0a67214f1ef",
+  "recorded_at": "2026-12-15T20:24:34.143566Z",
+  "resolution": {
+    "anchor": {
+      "block_hash": "0x80ece7e5b7026731f5a49c33664b20d947c15ad1d394fae12208f2ad0b0d57b4",
+      "block_number": 8666886,
+      "chain_id": "test",
+      "timestamp": "2026-12-15T15:00:00Z"
+    },
+    "attestations": [
+      {
+        "payload_sha256": "sha256:2f1fc096b42b369e79f3ee9dd9394bacc292273ce5701153d2c07c3eb3ddd63c",
+        "scheme": "sr25519",
+        "signature_hex": "0x280761da319833007a39078408bed625558be45b1c2b957120aa83f42535930f3f3a4a21cb14406e0a5c43c5d2f1fa71574c399ea01dedd37d2b23bc814ce78a",
+        "validator_hotkey": "5GYZJnTTe9FikD9xnpARDhdJFGNeap3KaU5U4pjJvCTEjohn"
+      }
+    ],
+    "chain_id": "test",
+    "dispute_window_ends_at": "2026-12-15T20:24:10.389413Z",
+    "finalized_at": "2026-12-15T20:24:29.797804Z",
+    "id": "sha256:be01234683577b38875a5cd3b0dc377c9771d19c87148290525adecc0ead3afb",
+    "observed": {
+      "raw": "295201647096",
+      "value": 295201647096
+    },
+    "outcome": 1,
+    "proposed_at": "2026-12-15T18:24:10.389413Z",
+    "question_id": "sn674-emission-295p2-20261215",
+    "schema": 2,
+    "signature": {
+      "payload_sha256": "sha256:4a4c9d4be47227b98f78c08c8ea9f0073e3aad7d44cc70b96b10e285bce4d727",
+      "scheme": "sr25519",
+      "signature_hex": "0x28f9818103d260cb27490b4b1ee4019d4585f853a5ccfdaa0daa20c0f3678c6885af6406edb79150967c0099ddf5d600a9b3d3c213246d8e1ec9a4307e418087",
+      "signer_hotkey": "5GYZJnTTe9FikD9xnpARDhdJFGNeap3KaU5U4pjJvCTEjohn"
+    },
+    "source_snapshot": {
+      "path": "/Users/bingjie758/Library/Application Support/TaoTell/live/data/snapshots/test/8666886-sn674-emission-295p2-20261215.json",
+      "sha256": "sha256:4b330d46e3057d15d62075cf0918d94323385cbddcfb89fb51d7347de55a6dfb",
+      "state_hash": "sha256:e30c8fa82a5a93d5ba0572199d497313f79beb2170db2cdd1afb1d53565024af"
+    },
+    "status": "finalized",
+    "supersedes": "sha256:f4fc590712bc69b1583ca0302fdd252fc12aa7c53baad01face830566763c9fc",
+    "type": "resolution",
+    "void": false,
+    "void_reason": null
+  },
+  "resolution_id": "sha256:be01234683577b38875a5cd3b0dc377c9771d19c87148290525adecc0ead3afb",
+  "resolution_status": "finalized",
+  "schema": 2,
+  "scores": [],
+  "scores_sha256": "sha256:a8eb787728dd3f6ac993873cb154b86d3b17eb2021f5d766e2445262231c167f",
+  "sha256": "sha256:261f0e1fcbea03ae10f15cac6254b5d6645d0750172c5ef2a011b7ba06ae5665",
+  "snapshot_sha256": "sha256:4b330d46e3057d15d62075cf0918d94323385cbddcfb89fb51d7347de55a6dfb",
+  "summary": {
+    "mean_brier_bp": null,
+    "mean_score_bp": null,
+    "n_scores": 0,
+    "n_unrevealed": 0
+  },
+  "void": false
+}

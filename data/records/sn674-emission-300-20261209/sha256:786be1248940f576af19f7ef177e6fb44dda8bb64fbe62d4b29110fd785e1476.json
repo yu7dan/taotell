@@ -1,0 +1,23 @@
+{
+  "brier_bp": 8100,
+  "chain_id": "test",
+  "computed_at": "2026-12-16T17:00:18.277443Z",
+  "id": "sha256:786be1248940f576af19f7ef177e6fb44dda8bb64fbe62d4b29110fd785e1476",
+  "miner_hotkey": "5CXVTXATcbUEkD7qaAc7E5JhBPHDVftd8uYsDm3HzeUcWdfN",
+  "outcome": 0,
+  "probability_bp": 9000,
+  "question_id": "sn674-emission-300-20261209",
+  "resolution_id": "sha256:aa60ea7af9ff1b5d444ecac98457b3fb80d1c8d2855f68291cd09762190a7a86",
+  "schema": 2,
+  "score_bp": 1900,
+  "signature": {
+    "payload_sha256": "sha256:cf297c88e3cbeb5e65f276281796f40cf29ecd80de14851e94ea2ab0be8b0599",
+    "scheme": "sr25519",
+    "signature_hex": "0x142192ccc7979dec2bbebfff0a1de84ee1bc6658d84262cea48ee28b4d96c66f9ad998889e2e783de777bcc04407fa1175d85c88b719168c5c34b6bde74c0d8e",
+    "signer_hotkey": "5GYZJnTTe9FikD9xnpARDhdJFGNeap3KaU5U4pjJvCTEjohn"
+  },
+  "stake_rao": "16008089284",
+  "supersedes": "sha256:2bb93cb7828515da5429d55419917b9ab4f27ace6ed67b573cf81a727b949f3a",
+  "type": "score",
+  "weight_bp": 843
+}

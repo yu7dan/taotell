@@ -79,7 +79,7 @@ Source kinds:
 The optional top-level `chain_id` names the **network this question's signed records belong to** — the value inside every Commit, Reveal, Resolution and Score payload (§2, §7). It is not the observation source: the source is fixed by `resolution_source`, which either names a chain storage item or an exchange candle, and `chain_id` never names a venue.
 
 - A chain question may omit it, in which case it must equal `resolution_source.chain_id`. If both are present they must match.
-- An exchange question must declare it, because its source has no chain of its own. The twenty-question registry declares `"chain_id": "mainnet"` on its four price questions; the value says which network the record belongs to, while `resolution_source` says the value came from Gate.io.
+- An exchange question must declare it, because its source has no chain of its own. The thirty-question registry (twenty tournament plus ten daily) declares `"chain_id": "mainnet"` on its four price questions; the value says which network the record belongs to, while `resolution_source` says the value came from Gate.io.
 - It is a frozen field like every other question field. The four price questions received it while they were still `draft`, before `open`; from `open` on, no field except `status` changes (Invariants below). Adding it later would be a new question, not an edit.
 
 Anchor:
@@ -295,20 +295,25 @@ brier_bp  = ((probability_bp - outcome * 10000)^2 + 5000) / 10000
 score_bp  = 10000 - brier_bp
 ```
 
-Weight v1 (frozen before G2; `docs/mechanism.md` must match):
+Weight rule (contract §6, revised 2026-12-19; `docs/mechanism.md` must match):
 
 ```text
-eligible      = (questions_finalized >= 5) and (decayed_score_bp >= 5000)
+no_information_score_bp = 7500
+eligible      = (questions_finalized >= 5) and (decayed_score_bp > 7500)
 decayed_score = sum(score_bp * 2^(-age_days/14)) / sum(2^(-age_days/14))
-effective_stake_rao = min(stake_rao, 10_000 * 1e9)
-raw_weight    = (decayed_score_bp - 5000) * isqrt(effective_stake_rao / 1e9)
+raw_weight    = (decayed_score_bp - 7500) * (stake_rao // 1e9)
+cluster_cap   = identical score vectors: combined raw <= strongest member raw
 weight_bp     = normalize(raw_weight to sum 10000)
+burn_bp       = 10000 - sum(weight_bp) -> UID 0 burn target
 ```
 
 - `age_days` uses the finalized time, not the submission time.
-- Per-coldkey aggregate weight is capped at `2000 bp`; the cap is hard. Excess is redistributed only to coldkeys below the cap. If every coldkey is at the cap, the vector sums to less than 10000 and is not renormalized above the cap. The coldkey for each hotkey is resolved from the metagraph at the anchor block; it is not carried in the record.
+- The floor is strict: 50/50 (score 7500 bp) and any worse forecast earn zero weight. The old 5000 bp floor and `isqrt(stake)` factor are superseded.
+- Stake is linear with no per-hotkey or per-coldkey cap: any identity-based cap can be evaded by splitting above it. The old per-coldkey 2000 bp cap and the intermediate per-hotkey 10,000 TAO cap are removed; splitting with the same total stake and skill cannot increase total raw weight.
+- Miners with exactly identical per-question score vectors are grouped; the cluster's combined raw weight is scaled down to at most its strongest member's raw weight. Statistical near-clone correlation is not implemented.
+- Unallocated weight (for example when no miner clears the strict floor) is assigned to UID 0, the validator's burn target (`burn_hotkey`); with burn routing the vector sums to 10000 bp.
+- The coldkey for each hotkey is resolved from the metagraph at the anchor block; it is not carried in the record.
 - A missing coldkey mapping is an error: the validator refuses to score. It never falls back to the hotkey as a synthetic coldkey.
-- If all eligible raw weights are zero, eligible miners get equal weight.
 - Miners with fewer than 5 finalized questions are `not_ranked`, not zero-scored.
 - Weights aggregate every finalized question in the store. A validator that reads only the current question cannot produce a five-question aggregate and must not set weights.
 - On-chain weight: `u16 = round(weight_bp * 65535 / 10000)`.

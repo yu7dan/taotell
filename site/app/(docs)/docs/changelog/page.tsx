@@ -24,6 +24,14 @@ type Entry = {
 
 const ENTRIES: Entry[] = [
   {
+    date: "2026-12-19",
+    shown: "19 Dec 2026",
+    version: "Mechanism revision: strict skill floor, linear stake, clone cap",
+    change:
+      "Weight eligibility now requires decayed_score_bp > 7500 (a 50/50 forecast earns zero weight). The concave isqrt(stake) factor and the 2000 bp per-coldkey cap were replaced by linear uncapped stake so splitting hotkeys or coldkeys cannot amplify weight; exact-vector clone clusters are capped at their strongest member's raw weight and unallocated weight is routed to the verified UID 0 burn target with burn_bp reported. The runtime HTTP intake enforces server wall-clock windows plus 30s skew and rejects resolved questions, ensure_scores and the consensus/board views apply the next-round cooldown (including the all-cooled zero-score verify path), and set_weights renews after the weight interval even when the vector matches chain.",
+    source: "src/taotell/subnet/scoring.py, src/taotell/subnet/validator.py, src/taotell/subnet/runtime.py, src/taotell/api/views.py, data/attacks/results.json",
+  },
+  {
     date: "2026-12-07",
     shown: "7 Dec 2026",
     version: "Console review fixes",
@@ -110,7 +118,7 @@ const ENTRIES: Entry[] = [
     shown: "6 Dec 2026",
     version: "Attack harness",
     change:
-      "Seven simulated checks with raw results: honest, lazy, copy, sybil, stale and noise pass; collusion is reported not_implemented because v1 has no homogeneous-cluster discount. Simulated results are labelled as such.",
+      "Seven simulated checks with raw results: honest, lazy, copy, sybil, stale and noise pass; collusion is reported not_implemented because v1 has no homogeneous-cluster discount. Simulated results are labelled as such. (Superseded 2026-12-19: collusion now passes with a minimal exact-vector clone-cluster cap, noise asserts zero weight for 50/50, and sybil asserts coldkey splitting cannot increase weight.)",
     source: "docs/evidence/attacks.md",
   },
   {
@@ -220,8 +228,9 @@ export default function ChangelogDocsPage() {
 
       <Card title="Not in this changelog">
         <p>
-          No mainnet subnet registration, no browser signing release, no write API and no collusion
-          defense. Those are not shipped, so they are not listed as changes.{" "}
+          No mainnet subnet registration, no browser signing release, no write API and no
+          statistical near-clone collusion detection (only the minimal exact-vector cluster cap is
+          shipped). Those are not shipped, so they are not listed as changes.{" "}
           <Link href="/about">About</Link> states the conditional path to mainnet.
         </p>
       </Card>

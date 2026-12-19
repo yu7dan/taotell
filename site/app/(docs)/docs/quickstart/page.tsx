@@ -220,8 +220,9 @@ export default function QuickstartPage() {
         <Card title="What you earn on testnet" meta="no monetary value">
           <p>
             Weights are relative and emissions on testnet have no market value. Eligibility starts
-            at five finalized questions, and raw weight = (decayed score − 5000 bp) × √stake, with
-            one coldkey capped at 2000 bp.
+            at five finalized questions and a score strictly above the 7500 bp 50/50 floor; raw
+            weight = (decayed score − 7500 bp) × linear stake, with exact-vector clones sharing a
+            cluster cap and unallocated weight burned to UID 0.
           </p>
           <p className="small muted">
             Registration is a burn (a cost), forecast submission is free (a signal). Those are

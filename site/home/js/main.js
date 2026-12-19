@@ -90,9 +90,13 @@
   // Dynamically generates 22 animated workload bars with staggered CSS keyframe delay intervals
   // Sinusoidal height variation with positive linear drift models fluctuating server cluster load
   const bars = $('#bars');
-  // Real Brier loss per scored forecast in the 12 Dec 2026 snapshot (24 bars), scaled to height.
-  const brier = [0.7744, 0.81, 0.81, 0.7569, 0.7396, 0.7921, 0.0169, 0.01, 0.0144, 0.0169, 0.0121, 0.0121,
-    0.4761, 0.4624, 0.5041, 0.5476, 0.4225, 0.4624, 0.1936, 0.1681, 0.25, 0.2704, 0.2116, 0.2025];
+  // Brier loss series injected from build/scores.json by build-home.mjs.
+  const SNAP = window.TAOTELL_SNAPSHOT || {
+    counts: { questions: 0, settled: 0 },
+    brier: [],
+    cumulative: [],
+  };
+  const brier = SNAP.brier.length ? SNAP.brier : [0];
   const barHeights = brier.map((v) => Math.round(22 + (v / 0.85) * 74));
   barHeights.forEach((h, i) => {
     const b = document.createElement('i');
@@ -112,7 +116,7 @@
   const codeLines = [
     '<span class="c"># GET-only JSON, no key, no account</span>',
     '<span class="k">$</span> curl -s taotell/health',
-    '<span class="g">✓</span> {"questions": 30, "settled": 4}',
+    `<span class="g">✓</span> {"questions": ${SNAP.counts.questions}, "settled": ${SNAP.counts.settled}}`,
     '<span class="k">$</span> curl -s taotell/questions',
     '<span class="k">→</span> /questions /records /calibration',
   ];
@@ -165,13 +169,14 @@
   (() => {
     const svg = $('#trafficChart');
     if (!svg) return;
-    const W = 800, H = 170, N = 4;
-    // Real cumulative mean Brier after each settled question (build/scores.json).
-    const series = [0.7805, 0.629841, 0.424472, 0.372362];
+    const W = 800, H = 170;
+    // Cumulative mean Brier injected from build/scores.json by build-home.mjs.
+    const series = SNAP.cumulative.length ? SNAP.cumulative : [0];
+    const N = series.length;
     const max = 0.85, min = 0;
     const padX = 18, top = 12, bottom = H;
     const y = (v) => top + (1 - (v - min) / (max - min)) * (H - top);
-    const x = (i) => padX + (i / (N - 1)) * (W - padX * 2);
+    const x = (i) => (N === 1 ? W / 2 : padX + (i / (N - 1)) * (W - padX * 2));
     // Template gradient fill and a soft glow on the accent line.
     let html = '<defs>'
       + '<linearGradient id="tc0" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6a2b" stop-opacity=".55"/><stop offset="1" stop-color="#ff6a2b" stop-opacity=".04"/></linearGradient>'

@@ -141,8 +141,8 @@ Exception: `resolving` longer than 2 hours → `void`, handled by `void_conditio
 - per-question Brier: `(p - outcome)^2`, `outcome ∈ {0,1}`
 - per-question score: `1 - Brier` (0 to 1)
 - total: time-decayed weighted average
-- weight = calibration × sqrt(stake): `raw_weight = max(0, (decayed_score_bp - 5000) × isqrt(stake_tao))`.
-  A zero-stake hotkey adds no weight (equal weights only if every eligible miner is at zero), and one coldkey is capped at 2000 bp.
+- weight = skill above the 50/50 floor × linear stake: `raw_weight = max(0, (decayed_score_bp - 7500) × stake_tao)`.
+  A 50/50 forecast (score 7500 bp) and anything worse earn zero weight; a zero-stake hotkey adds no weight. There is no per-hotkey or per-coldkey stake cap. Exact-vector clone clusters are capped at their strongest member's raw weight, and unallocated weight is burned to UID 0.
 - leaderboard threshold: at least N questions (v1: 5)
 - versioned commits: each re-commit before `closes_at` is a new version; only the latest version is revealed and scored
 
@@ -158,10 +158,10 @@ Exception: `resolving` longer than 2 hours → `void`, handled by `void_conditio
 |---|---|
 | lazy (empty submission) | no valid submission, no score |
 | copy (copy a peer) | commit-reveal + submission similarity check |
-| collusion (ring) | not implemented in v1; disclosed as a gap |
-| sybil (many keys) | per-UID cap + registration cost + stake weight cap |
-| stale (old answer) | close time + question version + timestamp |
-| noise (random) | calibration floor + minimum question count |
+| collusion (ring) | minimal exact-vector clone-cluster cap (clones together earn at most one copy); statistical near-clone detection is not implemented |
+| sybil (many keys) | linear uncapped stake (no concave or cap-evasion splitting gain) + registration cost |
+| stale (old answer) | close time + question version + server wall-clock/skew check |
+| noise (random) | strict skill floor: 50/50 (7500 bp) and worse earn zero weight |
 | honest | normal participation, rewarded by calibration |
 
 ## Settlement

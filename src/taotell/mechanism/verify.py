@@ -217,21 +217,38 @@ def _verify_question(store: Store, question_id: str, *, checked_at: str) -> dict
                 "pending: scores are written only after the resolution is finalized",
                 pending=True,
             )
-        elif (
-            resolution is not None
-            and resolution.get("status") in ("finalized", "settled")
-            and (resolution.get("void") or not revealed_submissions(store, question))
-        ):
-            # A finalized question with zero revealed submissions (or VOID) legitimately
-            # has zero Score records. Revealed-but-unscored still fails below.
-            checks.add(
-                "scores_present",
-                True,
-                "finalized with 0 revealed submissions; no scores exist",
-            )
         else:
-            checks.add("scores_present", False, "no scores")
-            errors.append("no scores")
+            revealed = revealed_submissions(store, question)
+            audit = annotate(
+                store,
+                question,
+                [
+                    {
+                        "miner_hotkey": item["reveal"]["miner_hotkey"],
+                        "probability_bp": int(item["reveal"]["probability_bp"]),
+                        "stake_rao": 0,
+                    }
+                    for item in revealed
+                ],
+            )
+            eligible = [row for row in audit if row["eligible"]]
+            if (
+                resolution is not None
+                and resolution.get("status") in ("finalized", "settled")
+                and (resolution.get("void") or not eligible)
+            ):
+                # A finalized question with zero revealed submissions, or only
+                # cooled/eliminated revealed submissions (or VOID), legitimately
+                # has zero Score records. Revealed-eligible-but-unscored fails.
+                detail = (
+                    "finalized with 0 eligible revealed submissions; no scores exist"
+                    if revealed
+                    else "finalized with 0 revealed submissions; no scores exist"
+                )
+                checks.add("scores_present", True, detail)
+            else:
+                checks.add("scores_present", False, "no scores")
+                errors.append("no scores")
     else:
         checks.add(
             "scores_present",

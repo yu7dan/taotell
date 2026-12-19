@@ -256,3 +256,13 @@ def test_delegated_help_comes_from_the_mechanism_parser(capsys) -> None:
     out = capsys.readouterr().out
     assert "--probability-bp" in out
     assert "--keypair-uri" in out
+
+
+def test_cli_verify_all_default_data_reproduces_live_snapshot(monkeypatch, capsys) -> None:
+    monkeypatch.chdir(REPO_ROOT)
+    monkeypatch.setenv("TAOTELL_LIVE_ROOT_FILE", "/nonexistent/taotell-live-root")
+    assert cli.main(["verify", "--all", "--now", "2026-12-19T00:00:00Z"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["ok"] is True
+    assert payload["n_failed"] == 0
+    assert payload["n_questions"] == 30

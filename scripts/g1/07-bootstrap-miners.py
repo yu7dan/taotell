@@ -4,7 +4,7 @@
     uv run python scripts/g1/07-bootstrap-miners.py --network test --netuid 674 \
         --names miner2,miner3 --funder-wallet taotell --confirm
 
-Each bootstrap miner gets its own coldkey and hotkey (so the 2000 bp per-coldkey
+Each bootstrap miner gets its own coldkey and hotkey (legacy reason: the old 2000 bp per-coldkey
 weight cap does not merge them), funded from the funder wallet with the current
 UID burn cost plus 2% for fees, then registered on the subnet. Mnemonics are
 never printed and never written to the repository: only SS58 addresses and tx

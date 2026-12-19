@@ -1,6 +1,6 @@
 # Mechanism
 
-Status: v2 · 2026-12-06 · matches `src/taotell/mechanism/` and `docs/interfaces.md`
+Status: v2 · weight rule revised 2026-12-19 · matches `src/taotell/mechanism/` and `docs/interfaces.md`
 
 The mechanism layer is the validator-side implementation of the contract. It
 does not define a second protocol: every record is built and verified with the
@@ -103,6 +103,12 @@ A commit is accepted before `closes_at`. A reveal is accepted in
 because it would let other miners copy the answer before the commit window
 closes. A committed-but-unrevealed submission scores nothing.
 
+The runtime HTTP intake applies the same windows against the **server wall
+clock** (`now`, not the record's self-reported `created_at`), requires
+`abs(now - created_at) <= 30s` (`CLOCK_SKEW_TOLERANCE`), and refuses new
+Commit/Reveal records once a question has any resolution record (including a
+finalized resolution).
+
 ### Next-round cooldown (precise definition)
 
 Questions are grouped into rounds by identical `closes_at`.
@@ -178,15 +184,45 @@ score_bp = 10000 - brier_bp
 implementation. Per-question rows carry `probability_bp`, `outcome`,
 `brier_bp`, `score_bp`, `stake_rao`, `weight_bp`, and the `resolution_id`.
 
-Validator weights are the frozen contract §6 formula:
+Validator weights use the contract §6 formula, revised 2026-12-19:
 
 ```text
-eligible      = questions_finalized >= 5 and decayed_score_bp >= 5000
-decayed_score = sum(score_bp * 2^(-age_days/14)) / sum(2^(-age_days/14))
-raw_weight    = (decayed_score_bp - 5000) * isqrt(min(stake_rao, 10_000 TAO) / 1e9)
-weight_bp     = normalize(raw_weight to 10000), coldkey cap 2000 bp
-u16           = round(weight_bp * 65535 / 10000)
+no_information_score_bp = 7500          # 50/50 forecast: Brier 2500 bp
+eligible                = questions_finalized >= 5 and decayed_score_bp > 7500
+decayed_score           = sum(score_bp * 2^(-age_days/14)) / sum(2^(-age_days/14))
+raw_weight              = (decayed_score_bp - 7500) * (stake_rao // 1e9)
+cluster_cap             = identical score vectors: combined raw <= strongest member raw
+weight_bp               = normalize(raw_weight to sum 10000)
+burn_bp                 = 10000 - sum(weight_bp); routed to UID 0 burn target
+u16                     = round(weight_bp * 65535 / 10000)
 ```
+
+- **Strict skill floor.** A 50/50 forecast (score 7500 bp) and anything worse
+  earn exactly zero weight. The old `MIN_DECAYED_SCORE_BP = 5000` floor let a
+  no-information miner capture half of a perfect oracle's raw weight; that rule
+  is superseded.
+- **Linear stake, no identity-cap splitting amplifier.** The old concave
+  `isqrt(stake)` rewarded splitting a coldkey into many wallets, and any
+  per-hotkey or per-coldkey cap can be evaded by splitting above the cap. Weight
+  now scales linearly with uncapped stake and no identity-based cap is applied:
+  splitting a hotkey or coldkey into many with the same total stake and skill
+  yields the same total raw weight.
+- **Minimal clone-cluster discount.** Miners whose finalized score vectors are
+  exactly identical are clustered; the cluster's combined raw weight is capped
+  at its strongest member's raw weight, so N clones do not earn N times one
+  copy. Statistical near-clone/correlation clustering is not implemented.
+- **Burn target.** Any weight that cannot be assigned (for example when no
+  miner clears the floor) is assigned to the verified UID 0 burn target so the
+  weight vector still sums to 10000 bp. The runtime resolves UID 0 from the
+  metagraph (or verifies the operator is UID 0) instead of assuming the operator
+  is UID 0, and both runtime and CLI reports keep the actual `burn_bp` amount
+  and `burn_target`.
+- **Cooldown on the live runtime path.** `ValidatorService.ensure_scores()`
+  applies `taotell.mechanism.eligibility`: a missed reveal makes that hotkey
+  ineligible for every question in the next round, producing no Score record.
+- **Active weight renewal.** The validator renews `set_weights` after the
+  weight interval (default 100 blocks) even when the vector already matches the
+  chain, so nodes stay active between question waves.
 
 Coldkeys are resolved from the metagraph at the anchor block; they are not a
 record field. Fewer than five finalized questions means `not_ranked`, not zero.
@@ -218,8 +254,11 @@ starts only when at least five miners carry at least 1 TAO each.
 
 ## 7. Data layout: official vs demo
 
-`data/questions/` is the official registry and contains exactly twenty schema-2
-files (wave 1: ten, wave 2: ten). Live smoke runs and signed demos write under
+`data/questions/` is the official registry and contains exactly thirty schema-2
+files (twenty tournament questions in two waves plus ten daily-round questions).
+The frozen real live-store snapshot is committed under `data/` (`records/`,
+`evidence/`, `snapshots/test/`, `journal.jsonl`, `events.jsonl`) with provenance
+in `data/PROVENANCE.md`. Live smoke runs and signed demos write under
 `data/demo/` with the same
 relative layout (`questions/`, `records/`, `resolutions/`, `scores/`,
 `snapshots/`, `journal.jsonl`). Product/API defaults read only

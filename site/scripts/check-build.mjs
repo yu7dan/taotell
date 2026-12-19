@@ -99,6 +99,7 @@ if (!fs.existsSync(outDir)) {
 const status = readJson("status.json");
 const questions = readJson("questions.json");
 const scores = readJson("scores.json");
+const buildHealth = readJson(path.join("api", "health.json"));
 const questionIds = fs.existsSync(path.join(buildDir, "questions"))
   ? fs
       .readdirSync(path.join(buildDir, "questions"))
@@ -201,6 +202,36 @@ if (failures.length === 0) {
     if (!scored) fail("/track-record has no data-scores attribute");
     else if (Number(scored[1]) !== scores.scores) {
       fail(`/track-record renders ${scored[1]} scores, JSON has ${scores.scores}`);
+    }
+  }
+
+  // --- the home page carries the same build numbers as /board ------------
+  const homePage = pagePath("/");
+  if (!homePage) fail("no home page");
+  else {
+    const html = fs.readFileSync(homePage, "utf8");
+    const expected = {
+      questions: rows.length,
+      miners: buildHealth.data?.miners ?? status.counts.miners,
+      records: buildHealth.data?.records,
+      settled: status.counts.settled,
+      scored_questions: scores.scored_questions,
+      scored_forecasts: scores.scores,
+    };
+    for (const [key, value] of Object.entries(expected)) {
+      const match = html.match(new RegExp(`data-home-${key.replaceAll("_", "-")}="([^"]+)"`));
+      if (!match) fail(`/ has no data-home-${key.replaceAll("_", "-")} attribute`);
+      else if (Number(match[1]) !== Number(value)) {
+        fail(`/ renders ${key}=${match[1]}, build data has ${value}`);
+      }
+    }
+    const meanMatch = html.match(/data-home-mean-brier="([^"]+)"/);
+    const expectedMean = scores.cumulative.length
+      ? Number(scores.cumulative[scores.cumulative.length - 1].mean_brier).toFixed(4)
+      : "--";
+    if (!meanMatch) fail("/ has no data-home-mean-brier attribute");
+    else if (meanMatch[1] !== expectedMean) {
+      fail(`/ renders mean_brier=${meanMatch[1]}, build data has ${expectedMean}`);
     }
   }
 

@@ -58,15 +58,20 @@ from .protocol import (
     new_nonce,
     new_submission_id,
 )
+from .scoring import to_u16
 from .snapshot import SNAPSHOT_SCHEMA, Snapshot, capture_chain_snapshot, write_snapshot
 from .store import RecordStore
-from .validator import ERROR_STATUS, ScoringIdentity, ValidatorService
+from .validator import (
+    CLOCK_SKEW_TOLERANCE,
+    ERROR_STATUS,
+    ScoringIdentity,
+    ValidatorService,
+)
 
 PINNED_BASELINE_BLOCK = 9_659_014
 MIN_PROBABILITY_BP = 200
 MAX_PROBABILITY_BP = 9800
 DEFAULT_WEIGHT_INTERVAL_BLOCKS = 100
-CLOCK_SKEW_TOLERANCE = timedelta(seconds=30)
 RUNTIME_SCHEMA = SCHEMA
 
 
@@ -1113,17 +1118,62 @@ class RuntimeValidator:
         if service is None:
             return {"pushed": False, "reason": "no questions"}
         weights = service.weights(now=now)
-        if not weights.eligible:
-            return {"pushed": False, "reason": "no eligible miner yet", "not_ranked": weights.not_ranked}
+        operator_hotkey = getattr(self.operator, "ss58_address", "")
+        # Route unallocated weight to the verified UID 0 burn target. The
+        # service does not assume the operator is UID 0; if the operator is not
+        # UID 0 (for example in a future multi-validator setup), read the
+        # metagraph to find UID 0 instead of burning to the wrong neuron.
+        if weights.burn_bp > 0:
+            operator_uid = None
+            if operator_hotkey:
+                operator_uid = (
+                    await self.chain.uids_for(self.netuid, [operator_hotkey])
+                ).get(operator_hotkey)
+            burn_target = operator_hotkey if operator_uid == 0 else None
+            if burn_target is None:
+                try:
+                    rows = await self.chain.metagraph(self.netuid)
+                except Exception as error:  # noqa: BLE001 - no target means no burn push
+                    return {
+                        "pushed": False,
+                        "reason": f"burn_target_unavailable: {type(error).__name__}: {error}",
+                        "burn_bp": weights.burn_bp,
+                    }
+                uid0 = next(
+                    (
+                        str(row.get("hotkey"))
+                        for row in rows
+                        if int(row.get("uid", -1)) == 0 and row.get("hotkey")
+                    ),
+                    None,
+                )
+                if uid0 is None:
+                    return {
+                        "pushed": False,
+                        "reason": "burn_target_unavailable: no UID 0 in metagraph",
+                        "burn_bp": weights.burn_bp,
+                    }
+                burn_target = uid0
+            weights.weights_bp[burn_target] = (
+                weights.weights_bp.get(burn_target, 0) + weights.burn_bp
+            )
+            weights.u16[burn_target] = to_u16(weights.weights_bp[burn_target])
+            weights.burn_target = burn_target
         if not weights.u16:
-            return {"pushed": False, "reason": "weight vector is empty"}
+            return {
+                "pushed": False,
+                "reason": "no eligible miner yet",
+                "not_ranked": weights.not_ranked,
+            }
         state_path = self.data_dir / "runtime" / "weights.json"
         previous = _read_json(state_path) or {}
         same_vector = previous.get("u16") == weights.u16
         last_block = int(previous.get("block_number") or 0)
         current_block = int(head["block_number"])
+        inside_interval = (
+            same_vector and current_block - last_block < self.weight_interval_blocks
+        )
 
-        operator_hotkey = getattr(self.operator, "ss58_address", "")
         if operator_hotkey and await self.chain.pending_weight_commit(self.netuid, operator_hotkey):
             return {
                 "pushed": False,
@@ -1141,13 +1191,16 @@ class RuntimeValidator:
         if validator_uid is not None and _weights_match(
             revealed.get(int(validator_uid), {}), weights.u16, uids
         ):
-            return {
-                "pushed": False,
-                "reason": "already revealed on chain",
-                "vector": weights.u16,
-            }
-
-        if same_vector and current_block - last_block < self.weight_interval_blocks:
+            if inside_interval:
+                return {
+                    "pushed": False,
+                    "reason": "already revealed on chain",
+                    "vector": weights.u16,
+                    "block_number": last_block,
+                }
+            # The vector matches the chain, but the interval has elapsed. Renew
+            # set_weights so the validator stays active between question waves.
+        elif inside_interval:
             return {
                 "pushed": False,
                 "reason": "same vector inside the weight interval",
@@ -1175,6 +1228,8 @@ class RuntimeValidator:
             "u16": weights.u16,
             "weights_bp": weights.weights_bp,
             "eligible": weights.eligible,
+            "burn_bp": weights.burn_bp,
+            "burn_target": weights.burn_target,
             "pushed_at": format_utc(now),
             "block_number": current_block,
             "block_hash": head.get("block_hash"),
@@ -1188,7 +1243,8 @@ class RuntimeValidator:
         """Delivery-subnet identity (674 on testnet), never the question's chain.
 
         The question snapshot decides observed/outcome; this identity decides
-        coldkey, stake, UID and the per-coldkey weight cap. When it cannot be
+        coldkey, stake and UID for linear-stake scoring and the clone-cluster
+        cap. When it cannot be
         read the runtime keeps the last good identity; if it never had one it
         returns None and refuses to finalize (never falls back to the question's
         metagraph, which belongs to another subnet).
@@ -1361,9 +1417,9 @@ def _make_runtime_handler(runtime: RuntimeValidator) -> Callable[..., BaseHTTPRe
                     )
                     return
                 if parsed.path == "/commit":
-                    record = service.submit_commit(payload)
+                    record = service.submit_commit(payload, now=runtime.clock())
                 elif parsed.path == "/reveal":
-                    record = service.submit_reveal(payload)
+                    record = service.submit_reveal(payload, now=runtime.clock())
                 else:
                     self._respond(
                         HTTPStatus.NOT_FOUND, _error("not_found", "unknown path", path=parsed.path)

@@ -1,0 +1,256 @@
+{
+  "eligibility": [],
+  "excluded": [],
+  "n_scores": 6,
+  "observed": {
+    "raw": "295201647016",
+    "value": 295201647016
+  },
+  "outcome": 0,
+  "question": {
+    "category": "emission",
+    "closes_at": "2026-12-09T12:00:00Z",
+    "id": "sn674-emission-300-20261209",
+    "opens_at": "2026-12-09T00:05:00Z",
+    "resolution_anchor": {
+      "at": "2026-12-09T15:00:00Z",
+      "chain_id": "test",
+      "kind": "block_time",
+      "selection": "first_block_at_or_after"
+    },
+    "resolution_rule": {
+      "args": {},
+      "kind": "formula",
+      "name": "emission_sum_rao",
+      "op": ">=",
+      "threshold": 300000000000,
+      "unit": "rao"
+    },
+    "resolution_source": {
+      "chain_id": "test",
+      "item": "Emission",
+      "kind": "chain",
+      "netuid": 674,
+      "pallet": "SubtensorModule"
+    },
+    "resolves_at": "2026-12-09T15:00:00Z",
+    "reveal_ends_at": "2026-12-09T13:00:00Z",
+    "schema": 2,
+    "series": "daily",
+    "status": "draft",
+    "title": "Will subnet 674 keep at least 300 TAO of emission at 2026-12-09T15:00:00Z?",
+    "void_conditions": [
+      {
+        "at": "anchor",
+        "kind": "netuid_missing",
+        "netuid": 674
+      },
+      {
+        "at": "anchor",
+        "item": "Emission",
+        "kind": "storage_item_missing",
+        "netuid": 674
+      }
+    ]
+  },
+  "question_id": "sn674-emission-300-20261209",
+  "question_sha256": "sha256:a9ae760474cabca4905b77d9561c9537fefb5b1a1e20c6e272ef5832f9dc86d4",
+  "recorded_at": "2026-12-09T17:00:36.530491Z",
+  "resolution": {
+    "anchor": {
+      "block_hash": "0x421b4c1268d2a2437a306e4a5271b70ab6d7b86337bd05183337886998f29824",
+      "block_number": 8623828,
+      "chain_id": "test",
+      "timestamp": "2026-12-09T15:00:00.001Z"
+    },
+    "attestations": [
+      {
+        "payload_sha256": "sha256:1424194e98f7290e763b7359748a980d13e37eceaaffbb9e2930e0c8021bca36",
+        "scheme": "sr25519",
+        "signature_hex": "0xf030f6bde4818d86596ed1218f9b100309c411531bebc9892b86bded11674221673d395dfb0d9ee173b7f4ea94420ed9c4c094d99b1f19700eee54a0de42b78d",
+        "validator_hotkey": "5GYZJnTTe9FikD9xnpARDhdJFGNeap3KaU5U4pjJvCTEjohn"
+      }
+    ],
+    "chain_id": "test",
+    "dispute_window_ends_at": "2026-12-09T17:00:06.474191Z",
+    "finalized_at": "2026-12-09T17:00:25.701774Z",
+    "id": "sha256:aa60ea7af9ff1b5d444ecac98457b3fb80d1c8d2855f68291cd09762190a7a86",
+    "observed": {
+      "raw": "295201647016",
+      "value": 295201647016
+    },
+    "outcome": 0,
+    "proposed_at": "2026-12-09T15:00:06.474191Z",
+    "question_id": "sn674-emission-300-20261209",
+    "schema": 2,
+    "signature": {
+      "payload_sha256": "sha256:15ee07c358638babe615ae29e24e5431cb877204990de371fe7f427175de52b3",
+      "scheme": "sr25519",
+      "signature_hex": "0xb4d12afeffffc8c94c8751052b9acc44c1eb35b652e5ad82ae041f4181a6132389d201bf681f8a077bbc3a3de1a73fe4f89ccf9b64c5e00e8180a4becb2c4e8a",
+      "signer_hotkey": "5GYZJnTTe9FikD9xnpARDhdJFGNeap3KaU5U4pjJvCTEjohn"
+    },
+    "source_snapshot": {
+      "path": "data/snapshots/test/8623828-sn674-emission-300-20261209.json",
+      "sha256": "sha256:78be40cb7b756cbf4c2c9cfbe11783a8ed89bc62c708c0df56a1f11e0a177496",
+      "state_hash": "sha256:eb28e4568dba2b5b41ebf3c11624fdc67545ff6ba5135b7e80e63a135306ace0"
+    },
+    "status": "finalized",
+    "supersedes": "sha256:aa6d51ac64818ef481f9c7d38d878605493789b900c042ffb2f1bf5f0f989e97",
+    "type": "resolution",
+    "void": false,
+    "void_reason": null
+  },
+  "resolution_id": "sha256:aa60ea7af9ff1b5d444ecac98457b3fb80d1c8d2855f68291cd09762190a7a86",
+  "resolution_status": "finalized",
+  "schema": 2,
+  "scores": [
+    {
+      "brier_bp": 7744,
+      "chain_id": "test",
+      "computed_at": "2026-12-09T17:00:25.701774Z",
+      "id": "sha256:910f5cdf9fe28e4a88cf78a086387f09d026637e4b32778f2ce91ca72c2385de",
+      "miner_hotkey": "5CPt43vSNQH5BE3WFWA72Z5jY7eV2idSmp2kxjmzwwhD2Ua8",
+      "outcome": 0,
+      "probability_bp": 8800,
+      "question_id": "sn674-emission-300-20261209",
+      "resolution_id": "sha256:aa60ea7af9ff1b5d444ecac98457b3fb80d1c8d2855f68291cd09762190a7a86",
+      "schema": 2,
+      "score_bp": 2256,
+      "signature": {
+        "payload_sha256": "sha256:4fa94c0d7eab1a10c962ca5721adfc9f45da9bfe0c7c2089c6e60e396ed2dec1",
+        "scheme": "sr25519",
+        "signature_hex": "0xe6beb7a8d16f6df9f4d4e25e8f0d81c9228656ba9d43ecb06640d65409846a23c104f6810cb8dec6f3db0cb55122327d46955968b2b81bb292c161b6738d2680",
+        "signer_hotkey": "5GYZJnTTe9FikD9xnpARDhdJFGNeap3KaU5U4pjJvCTEjohn"
+      },
+      "stake_rao": "1437353210894",
+      "supersedes": null,
+      "type": "score",
+      "weight_bp": 0
+    },
+    {
+      "brier_bp": 8100,
+      "chain_id": "test",
+      "computed_at": "2026-12-09T17:00:25.701774Z",
+      "id": "sha256:2bb93cb7828515da5429d55419917b9ab4f27ace6ed67b573cf81a727b949f3a",
+      "miner_hotkey": "5CXVTXATcbUEkD7qaAc7E5JhBPHDVftd8uYsDm3HzeUcWdfN",
+      "outcome": 0,
+      "probability_bp": 9000,
+      "question_id": "sn674-emission-300-20261209",
+      "resolution_id": "sha256:aa60ea7af9ff1b5d444ecac98457b3fb80d1c8d2855f68291cd09762190a7a86",
+      "schema": 2,
+      "score_bp": 1900,
+      "signature": {
+        "payload_sha256": "sha256:03dae061f214fd8c8ddb3a7606a1728d39d7b4deb9685d2f2e35b545efbfb8e0",
+        "scheme": "sr25519",
+        "signature_hex": "0xfc21447384c0bc7b337f39c5228b42ea357232dd8aaf025310652a9f1a7c990658e41c0cc3349f6ce017ab0edb6eea646afc90911e54a58d76f03b13329fdc85",
+        "signer_hotkey": "5GYZJnTTe9FikD9xnpARDhdJFGNeap3KaU5U4pjJvCTEjohn"
+      },
+      "stake_rao": "16008089284",
+      "supersedes": null,
+      "type": "score",
+      "weight_bp": 0
+    },
+    {
+      "brier_bp": 8100,
+      "chain_id": "test",
+      "computed_at": "2026-12-09T17:00:25.701774Z",
+      "id": "sha256:c908f324fe7b64c426a28368254748baf485c6b67b2a3d61eaab4ba061c72a02",
+      "miner_hotkey": "5CyYmf73CpbRq4KgjLnPQcr3PXD2nrd7ANuUuqtxtXb96jvz",
+      "outcome": 0,
+      "probability_bp": 9000,
+      "question_id": "sn674-emission-300-20261209",
+      "resolution_id": "sha256:aa60ea7af9ff1b5d444ecac98457b3fb80d1c8d2855f68291cd09762190a7a86",
+      "schema": 2,
+      "score_bp": 1900,
+      "signature": {
+        "payload_sha256": "sha256:113946c895bb6f5896abdeafd0b5630b556a6f9e0c199819f2ac4c9bf9888253",
+        "scheme": "sr25519",
+        "signature_hex": "0xa21792407fea8139eba9359b30e8c79ab1cb24fcbebce13b346d33581b816336e9b8c9a69cff1819f7beed7a12d61a3d035b4d6ec556cd72705bd813f2596483",
+        "signer_hotkey": "5GYZJnTTe9FikD9xnpARDhdJFGNeap3KaU5U4pjJvCTEjohn"
+      },
+      "stake_rao": "741906014924",
+      "supersedes": null,
+      "type": "score",
+      "weight_bp": 0
+    },
+    {
+      "brier_bp": 7569,
+      "chain_id": "test",
+      "computed_at": "2026-12-09T17:00:25.701774Z",
+      "id": "sha256:ec790e1adaef318aa6fe978a811a4d0e70a96b19619f57cc47dfe2f391a3b1ca",
+      "miner_hotkey": "5EhNkBsMj2XeH9Mf3FzoQDVXHKYisA19gF9EvUcfocqx3X97",
+      "outcome": 0,
+      "probability_bp": 8700,
+      "question_id": "sn674-emission-300-20261209",
+      "resolution_id": "sha256:aa60ea7af9ff1b5d444ecac98457b3fb80d1c8d2855f68291cd09762190a7a86",
+      "schema": 2,
+      "score_bp": 2431,
+      "signature": {
+        "payload_sha256": "sha256:7a3a0bdfba70eab8f59e177f38e5ed8c523d49004be9bc21651d5ef624f781a9",
+        "scheme": "sr25519",
+        "signature_hex": "0x70fc65d9fc2883e6144b1618fc6defa3c7974d095c69a22e39d382bf37b36d350259f45e7c02ab74d8d932160f6b2a42d57765245a1f51d1d61f2d6804c4f286",
+        "signer_hotkey": "5GYZJnTTe9FikD9xnpARDhdJFGNeap3KaU5U4pjJvCTEjohn"
+      },
+      "stake_rao": "741906014924",
+      "supersedes": null,
+      "type": "score",
+      "weight_bp": 0
+    },
+    {
+      "brier_bp": 7396,
+      "chain_id": "test",
+      "computed_at": "2026-12-09T17:00:25.701774Z",
+      "id": "sha256:9bf3388d9283f9583c79a1472438f59c60387da86fe29fc000d31239cd3da51c",
+      "miner_hotkey": "5EnrAfpbocHBh89ZxaW4S6BX5w2oaojkBfr4uiv27auSXEcU",
+      "outcome": 0,
+      "probability_bp": 8600,
+      "question_id": "sn674-emission-300-20261209",
+      "resolution_id": "sha256:aa60ea7af9ff1b5d444ecac98457b3fb80d1c8d2855f68291cd09762190a7a86",
+      "schema": 2,
+      "score_bp": 2604,
+      "signature": {
+        "payload_sha256": "sha256:c789114e49f80335a5c8f8efc50a9af68b067bdc70f6d60433ef3ac466c3bc75",
+        "scheme": "sr25519",
+        "signature_hex": "0x7ef48ca3065afd46ddd03e1a962d0d101c25217bcf6e66eaab1044398cfc5a699974ddf14de064fb09e1199ee03dc5fe7270e4f528e2b1ff1c73b9213a22ab83",
+        "signer_hotkey": "5GYZJnTTe9FikD9xnpARDhdJFGNeap3KaU5U4pjJvCTEjohn"
+      },
+      "stake_rao": "741906014924",
+      "supersedes": null,
+      "type": "score",
+      "weight_bp": 0
+    },
+    {
+      "brier_bp": 7921,
+      "chain_id": "test",
+      "computed_at": "2026-12-09T17:00:25.701774Z",
+      "id": "sha256:a5121f5935b4b68987464b7216ce06c6cdf2ee2b0d655c7d5b8332c729140bf1",
+      "miner_hotkey": "5HNJ5LzMfrn4AyNmMLiuNQ6dQmGa9nSqBJpenrvzUPLUDxXG",
+      "outcome": 0,
+      "probability_bp": 8900,
+      "question_id": "sn674-emission-300-20261209",
+      "resolution_id": "sha256:aa60ea7af9ff1b5d444ecac98457b3fb80d1c8d2855f68291cd09762190a7a86",
+      "schema": 2,
+      "score_bp": 2079,
+      "signature": {
+        "payload_sha256": "sha256:5eb6a8e0993db97c27847aab24137eac1876ec11ce93fbe5d4cf8efaa3bc130d",
+        "scheme": "sr25519",
+        "signature_hex": "0xf6d2240cbff78e7e9c90fd2fb400dbe6f30b238cfea0619d5afe1a414f55062045909626634f60467f224b4c3d105317d862b0b188b33fe63b7042f555596681",
+        "signer_hotkey": "5GYZJnTTe9FikD9xnpARDhdJFGNeap3KaU5U4pjJvCTEjohn"
+      },
+      "stake_rao": "1437353210894",
+      "supersedes": null,
+      "type": "score",
+      "weight_bp": 0
+    }
+  ],
+  "scores_sha256": "sha256:81d90d2c1bbf8d510b958001e1e9b8c1d52264b986dbe62bc2d0f9482b863241",
+  "sha256": "sha256:9ad6ce753bde34f8973a85f9b922975c596ac81e30b6e43b56d2addb3420e669",
+  "snapshot_sha256": "sha256:78be40cb7b756cbf4c2c9cfbe11783a8ed89bc62c708c0df56a1f11e0a177496",
+  "summary": {
+    "mean_brier_bp": 7805,
+    "mean_score_bp": 2195,
+    "n_scores": 6,
+    "n_unrevealed": 0
+  },
+  "void": false
+}

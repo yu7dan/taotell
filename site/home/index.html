@@ -80,7 +80,7 @@
   <a href="#faq"><i aria-hidden="true"></i><span>FAQ</span></a>
 </nav>
 
-<main id="top">
+<main id="top" data-home-questions="__QUESTIONS__" data-home-miners="__MINERS__" data-home-records="__RECORDS__" data-home-settled="__SETTLED__" data-home-scored-questions="__SCORED_QUESTIONS__" data-home-scored-forecasts="__SCORED_FORECASTS__" data-home-mean-brier="__MEAN_BRIER__">
 
 <!-- ============ HERO ============ -->
 <section class="hero" data-gl>
@@ -101,11 +101,11 @@
     </div>
 
     <div class="telemetry" data-hero-fade>
-      <div class="snap"><span>snapshot 12 Dec 2026 · read-only board</span></div>
-      <div><span>On the board</span><b>30 <small>questions</small></b></div>
-      <div><span>Registered</span><b>6 <small>miners</small></b></div>
-      <div><span>Signed</span><b>80 <small>records</small></b></div>
-      <div><span>Resolved</span><b>4 <small>settled</small></b></div>
+      <div class="snap"><span>snapshot __SNAPSHOT_DATE__ · read-only board</span></div>
+      <div><span>On the board</span><b>__QUESTIONS__ <small>questions</small></b></div>
+      <div><span>Registered</span><b>__MINERS__ <small>miners</small></b></div>
+      <div><span>Signed</span><b>__RECORDS__ <small>records</small></b></div>
+      <div><span>Resolved</span><b>__SETTLED__ <small>settled</small></b></div>
     </div>
   </div>
   <div class="scroll-cue" aria-hidden="true"><i></i>Scroll</div>
@@ -148,7 +148,7 @@
         <span class="num">03 / Score</span>
         <h3>Let reality <em>score it.</em></h3>
         <p>At resolution the validator reads the declared chain block or the closed candle and scores every forecast with Brier loss.</p>
-        <div class="stat"><b>0.37</b><span>mean Brier loss<br>4 settled questions</span></div>
+        <div class="stat"><b>__MEAN_BRIER__</b><span>mean Brier loss<br>__SETTLED__ settled questions</span></div>
       </div>
     </div>
   </div>
@@ -179,20 +179,17 @@
         <div class="lat">
           <div class="panel lat-chart">
             <div class="lat-top">
-              <div><span>Cumulative mean Brier · 24 scored</span><br><b>0.37</b></div>
-              <span class="pill-ok"><i></i>snapshot 12 Dec 2026</span>
+              <div><span>Cumulative mean Brier · __SCORED_FORECASTS__ scored</span><br><b>__MEAN_BRIER__</b></div>
+              <span class="pill-ok"><i></i>snapshot __SNAPSHOT_DATE__</span>
             </div>
             <svg viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true">
               <defs><linearGradient id="latFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6a2b" stop-opacity=".35"/><stop offset="1" stop-color="#ff6a2b" stop-opacity="0"/></linearGradient></defs>
-              <path fill="url(#latFill)" d="M0.0,16.7 C8.7,16.7 8.7,14.4 17.4,14.4 C26.1,14.4 26.1,13.6 34.8,13.6 C43.5,13.6 43.5,15.0 52.2,15.0 C60.9,15.0 60.9,16.2 69.6,16.2 C78.3,16.2 78.3,15.9 87.0,15.9 C95.7,15.9 95.7,30.5 104.3,30.5 C113.0,30.5 113.0,41.5 121.7,41.5 C130.4,41.5 130.4,50.0 139.1,50.0 C147.8,50.0 147.8,56.8 156.5,56.8 C165.2,56.8 165.2,62.4 173.9,62.4 C182.6,62.4 182.6,67.1 191.3,67.1 C200.0,67.1 200.0,66.2 208.7,66.2 C217.4,66.2 217.4,65.7 226.1,65.7 C234.8,65.7 234.8,64.8 243.5,64.8 C252.2,64.8 252.2,63.7 260.9,63.7 C269.6,63.7 269.6,63.7 278.3,63.7 C287.0,63.7 287.0,63.4 295.7,63.4 C304.3,63.4 304.3,65.0 313.0,65.0 C321.7,65.0 321.7,66.7 330.4,66.7 C339.1,66.7 339.1,67.6 347.8,67.6 C356.5,67.6 356.5,68.3 365.2,68.3 C373.9,68.3 373.9,69.4 382.6,69.4 C391.3,69.4 391.3,70.4 400.0,70.4 L400,120 L0,120 Z"/>
-              <path fill="none" stroke="#ff8a4f" stroke-width="2" vector-effect="non-scaling-stroke" d="M0.0,16.7 C8.7,16.7 8.7,14.4 17.4,14.4 C26.1,14.4 26.1,13.6 34.8,13.6 C43.5,13.6 43.5,15.0 52.2,15.0 C60.9,15.0 60.9,16.2 69.6,16.2 C78.3,16.2 78.3,15.9 87.0,15.9 C95.7,15.9 95.7,30.5 104.3,30.5 C113.0,30.5 113.0,41.5 121.7,41.5 C130.4,41.5 130.4,50.0 139.1,50.0 C147.8,50.0 147.8,56.8 156.5,56.8 C165.2,56.8 165.2,62.4 173.9,62.4 C182.6,62.4 182.6,67.1 191.3,67.1 C200.0,67.1 200.0,66.2 208.7,66.2 C217.4,66.2 217.4,65.7 226.1,65.7 C234.8,65.7 234.8,64.8 243.5,64.8 C252.2,64.8 252.2,63.7 260.9,63.7 C269.6,63.7 269.6,63.7 278.3,63.7 C287.0,63.7 287.0,63.4 295.7,63.4 C304.3,63.4 304.3,65.0 313.0,65.0 C321.7,65.0 321.7,66.7 330.4,66.7 C339.1,66.7 339.1,67.6 347.8,67.6 C356.5,67.6 356.5,68.3 365.2,68.3 C373.9,68.3 373.9,69.4 382.6,69.4 C391.3,69.4 391.3,70.4 400.0,70.4"/>
+              <path fill="url(#latFill)" d="__BRIER_AREA_D__"/>
+              <path fill="none" stroke="#ff8a4f" stroke-width="2" vector-effect="non-scaling-stroke" d="__BRIER_LINE_D__"/>
             </svg>
           </div>
           <ul class="panel regions">
-            <li>sn674-emission-300 <span>0.78</span><em style="--w:87%"></em></li>
-            <li>sn674-uids-8 <span>0.48</span><em style="--w:53%"></em></li>
-            <li>sn674-top1-4500 <span>0.01</span><em style="--w:2%"></em></li>
-            <li>sn674-validators-2 <span>0.22</span><em style="--w:24%"></em></li>
+            __REGIONS_LIST__
           </ul>
         </div>
         <div class="txt"><h3>Brier scoring</h3><p>Forecasts are scored by Brier loss against the resolved outcome, not by volume or stake. Lower is better.</p></div>
@@ -248,7 +245,7 @@
       <article class="cell spot s2">
         <div class="panel" style="flex:1;display:flex;flex-direction:column">
           <div class="bars" id="bars"></div>
-          <div class="bars-meta"><span>Records signed</span><b>80</b></div>
+          <div class="bars-meta"><span>Records signed</span><b>__RECORDS__</b></div>
         </div>
         <div class="txt"><h3>Signed records</h3><p>Every forecast is a signed record with a domain and a nonce, appended to the journal.</p></div>
       </article>
@@ -287,7 +284,7 @@
     <div class="sec-head center">
       <span class="eyebrow">The board</span>
       <h2 class="h2" data-split>One window onto <em>every question.</em></h2>
-      <p class="lead" data-reveal-one>Consensus, reveals and Brier loss for every question, read from the same signed records the validator scores. Snapshot 12 Dec 2026.</p>
+      <p class="lead" data-reveal-one>Consensus, reveals and Brier loss for every question, read from the same signed records the validator scores. Snapshot __SNAPSHOT_DATE__.</p>
     </div>
 
     <div class="mock-stage">
@@ -309,15 +306,15 @@
             <a>Subtensor RPC</a><a>Gate.io</a><a>Journal</a>
           </aside>
           <div class="mock-main">
-            <div class="mock-h"><h4>Board <span>snapshot 12 Dec 2026</span></h4><div class="mock-tabs"><span>Open</span><span class="act">All</span><span>Settled</span><span>Void</span></div></div>
+            <div class="mock-h"><h4>Board <span>snapshot __SNAPSHOT_DATE__</span></h4><div class="mock-tabs"><span>Open</span><span class="act">All</span><span>Settled</span><span>Void</span></div></div>
             <div class="kpis">
-              <div class="kpi"><span>Questions</span><b>30</b><em>snapshot</em></div>
-              <div class="kpi"><span>Miners</span><b>6</b><em>registered</em></div>
-              <div class="kpi"><span>Records</span><b>80</b><em>signed</em></div>
-              <div class="kpi"><span>Settled</span><b>4</b><em>scored</em></div>
+              <div class="kpi"><span>Questions</span><b>__QUESTIONS__</b><em>snapshot</em></div>
+              <div class="kpi"><span>Miners</span><b>__MINERS__</b><em>registered</em></div>
+              <div class="kpi"><span>Records</span><b>__RECORDS__</b><em>signed</em></div>
+              <div class="kpi"><span>Settled</span><b>__SETTLED__</b><em>scored</em></div>
             </div>
             <div class="chart-card">
-              <header><b>Cumulative mean Brier · 4 settled questions</b><span class="chart-note">0.25 baseline</span></header>
+              <header><b>Cumulative mean Brier · __SETTLED__ settled questions</b><span class="chart-note">0.25 baseline</span></header>
               <svg id="trafficChart" viewBox="0 0 800 170" preserveAspectRatio="none" aria-hidden="true"></svg>
             </div>
             <div class="table">
@@ -340,11 +337,11 @@
 <!-- ============ STATS ============ -->
 <!-- Key metrics band with oversized backdrop numeral and GSAP count-up targets -->
 <section class="stats solid alt">
-  <div class="giant" aria-hidden="true" data-speed="0.6">24</div>
+  <div class="giant" aria-hidden="true" data-speed="0.6">__SCORED_FORECASTS__</div>
   <div class="wrap stat-grid" data-reveal>
-    <div><b><span data-count="24">0</span></b><p>scored forecasts</p></div>
-    <div><b><span data-count="4">0</span></b><p>settled questions</p></div>
-    <div><b><span data-count="7">0</span></b><p>calibration bins</p></div>
+    <div><b><span data-count="__SCORED_FORECASTS__">0</span></b><p>scored forecasts</p></div>
+    <div><b><span data-count="__SETTLED__">0</span></b><p>settled questions</p></div>
+    <div><b><span data-count="__CALIBRATION_BINS__">0</span></b><p>calibration bins</p></div>
     <div><b><span data-count="0">0</span></b><p>custody</p></div>
   </div>
 </section>
@@ -432,9 +429,9 @@
             <div class="ln">    --operator-uri &lt;operator-uri&gt;</div>
             <div class="ln"><span class="k">$</span> <span class="w">uv run taotell verify</span> --all --data data</div>
             <div class="ln">{</div>
-            <div class="ln">  "n_questions": 30,</div>
+            <div class="ln">  "n_questions": __QUESTIONS__,</div>
             <div class="ln">  "n_failed": 0,</div>
-            <div class="ln">  "n_pending": 26,</div>
+            <div class="ln">  "n_pending": __PENDING__,</div>
             <div class="ln">  "ok": true</div>
             <div class="ln">}</div>
           </div>
@@ -451,13 +448,13 @@
     <div class="sec-head center">
       <span class="eyebrow">Evidence</span>
       <h2 class="h2" data-split>What the record <em>shows.</em></h2>
-      <p class="lead" data-reveal-one>No quotes. No portraits. The 12 Dec 2026 snapshot of the signed store, and what anyone can recompute from it.</p>
+      <p class="lead" data-reveal-one>No quotes. No portraits. The __SNAPSHOT_DATE__ snapshot of the signed store, and what anyone can recompute from it.</p>
     </div>
     <div class="ev-grid" data-reveal>
       <article class="ev-card">
-        <span class="ev-k">Snapshot 12 Dec 2026</span>
-        <b>4 settled questions</b>
-        <p>24 scored forecasts. Each score joins a commit, a reveal, a resolution and a Brier loss in the same append-only journal.</p>
+        <span class="ev-k">Snapshot __SNAPSHOT_DATE__</span>
+        <b>__SETTLED__ settled questions</b>
+        <p>__SCORED_FORECASTS__ scored forecasts. Each score joins a commit, a reveal, a resolution and a Brier loss in the same append-only journal.</p>
       </article>
       <article class="ev-card">
         <span class="ev-k">Reproducible</span>
@@ -536,7 +533,7 @@
     </div>
   </div>
   <div class="wordmark" aria-hidden="true">taotell</div>
-  <div class="wrap legal"><span>TaoTell · Bittensor testnet NetUID 674 · Apache-2.0</span><span>snapshot 12 Dec 2026</span><span class="legal-build">build <time datetime="__BUILD_STAMP__">__BUILD_STAMP_HUMAN__</time></span></div>
+  <div class="wrap legal"><span>TaoTell · Bittensor testnet NetUID 674 · Apache-2.0</span><span>snapshot __SNAPSHOT_DATE__</span><span class="legal-build">build <time datetime="__BUILD_STAMP__">__BUILD_STAMP_HUMAN__</time></span></div>
 </footer>
 
 <script src="/lumen/vendor/gsap/gsap.min.js"></script>
@@ -544,6 +541,7 @@
 <script src="/lumen/vendor/gsap/SplitText.min.js"></script>
 <script src="/lumen/vendor/lenis/lenis.min.js"></script>
 <script type="module" src="/lumen/js/scene.js"></script>
+<script>window.TAOTELL_SNAPSHOT = __HOME_SNAPSHOT__;</script>
 <script src="/lumen/js/main.js"></script>
 </body>
 </html>

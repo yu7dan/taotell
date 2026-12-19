@@ -1,14 +1,31 @@
 {
   "inputs": {
-    "simulated": true
+    "clone_scores_bp": 9100,
+    "honest_score_bp": 9600,
+    "n_questions": 5
   },
   "name": "collusion",
-  "raw_sha256": "sha256:047ab084181d3a16cb1fb2d9fc81975b91b937624abf52b2b91bc229e3acc716",
+  "raw_sha256": "sha256:20bab8ab34b77db72aca798ae23a9e1465d1d8706dda7838f4ee3fd7e7434df1",
   "records": [],
   "result": {
-    "detail": "no cluster detection or discount exists in mechanism v2; status is honest, not pass."
+    "boundary": "exact identical score vectors; near-clone correlation is not implemented",
+    "clone_weight_bp": 4323,
+    "clone_weight_without_discount_bp": 6956,
+    "clusters": [
+      [
+        "clone-1",
+        "clone-2",
+        "clone-3"
+      ]
+    ],
+    "weights_bp": {
+      "clone-1": 1441,
+      "clone-2": 1441,
+      "clone-3": 1441,
+      "honest": 5677
+    }
   },
   "simulated": true,
-  "status": "not_implemented",
-  "summary": "v1 has no homogeneous-cluster discount; colluding miners who submit the same probability are not penalized."
+  "status": "pass",
+  "summary": "Exact-vector clone cluster of 3 is capped: clones hold 4323 bp versus 6956 bp without discount."
 }

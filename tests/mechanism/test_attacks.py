@@ -55,10 +55,24 @@ def test_copy_check_passes_when_copying_is_rejected(tmp_path):
     assert set(raw["result"]["errors"]) == {"commit_after_close", "reveal_without_own_commit"}
 
 
-def test_sybil_check_passes_with_the_hard_coldkey_cap():
-    results = json.loads(RESULTS.read_text(encoding="utf-8"))
-    sybil = next(check for check in results["checks"] if check["name"] == "sybil")
-    raw = json.loads((REPO_ROOT / sybil["evidence"]).read_text(encoding="utf-8"))
-    assert sybil["status"] == "pass"
-    assert raw["result"]["cap_bp"] == 2000
-    assert raw["result"]["coldkey_weight_bp"] <= 2000
+def test_sybil_check_passes_without_coldkey_split_amplification(tmp_path):
+    raw = run_check("sybil", tmp_path, repo_root=REPO_ROOT)
+    assert raw["status"] == "pass"
+    assert raw["result"]["linear_stake"] is True
+    assert raw["result"]["split_weight_bp"] <= raw["result"]["solid_weight_bp"]
+    assert raw["result"]["collusion_clusters"]
+
+
+def test_noise_check_requires_zero_weight_for_50_50(tmp_path):
+    raw = run_check("noise", tmp_path, repo_root=REPO_ROOT)
+    assert raw["status"] == "pass"
+    assert raw["result"]["noise_weight_bp"] == 0
+    assert raw["result"]["calibrated_weight_bp"] > 0
+    assert raw["result"]["noisy_decayed_score_bp"] <= raw["result"]["no_information_score_bp"]
+
+
+def test_collusion_check_passes_with_clone_discount(tmp_path):
+    raw = run_check("collusion", tmp_path, repo_root=REPO_ROOT)
+    assert raw["status"] == "pass"
+    assert raw["result"]["clone_weight_bp"] < raw["result"]["clone_weight_without_discount_bp"]
+    assert raw["result"]["clusters"]
