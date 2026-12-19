@@ -474,6 +474,92 @@ def run_lab(
     }
 
 
+def _alternative_shares(world: World, extra: tuple[Sheets, Seniority], rule: str) -> float:
+    """Attacker share under a simpler allocation rule, for comparison only.
+
+    ``brier-floor``   weight proportional to (mean Brier score - 0.75), the rule
+                      this subnet deployed before: no reference, no gate.
+    ``proportional``  the same significance gate as the deployed rule, then
+                      weight proportional to mean skill over the reference.
+    """
+    sheets, seniority = honest_population(world)
+    sheets.update(extra[0])
+    seniority.update(extra[1])
+    outcome = {item.question_id: item.outcome for item in world.resolved}
+    raw: dict[str, int] = {}
+    if rule == "brier-floor":
+        for hotkey, sheet in sheets.items():
+            loss = sum((sheet[q] - outcome[q] * BP) ** 2 for q in sheet)
+            mean_score = BP * BP - loss // max(1, len(sheet))
+            raw[hotkey] = max(0, mean_score - 7500 * BP)
+    else:
+        gated = compute_epoch(world.resolved, sheets, seniority, DEFAULT_PARAMS)
+        for hotkey, report in gated.miners.items():
+            passed = report.eligible or report.reason.startswith("duplicate of")
+            raw[hotkey] = max(0, report.skill_sum) if passed else 0
+    total = sum(raw.values())
+    if total <= 0:
+        return 0.0
+    return sum(value for hotkey, value in raw.items() if hotkey.startswith(ATTACKER)) / total
+
+
+COMPARISON_KEYS = (
+    "sybil-exact-10",
+    "sybil-jitter-10",
+    "sybil-jitter-40",
+    "copy-reference-20",
+    "reference-noise-100",
+    "copy-incumbent-exact-5",
+)
+
+
+def compare_rules(seeds: tuple[int, ...] = (1, 2, 3), batches: int = 40, per_batch: int = 25) -> dict:
+    """The same attacks under two simpler allocation rules and the deployed one."""
+    worlds = [make_world(seed, batches, per_batch) for seed in seeds]
+    by_key = {scenario.key: scenario for scenario in SCENARIOS}
+    table: dict[str, dict[str, float]] = {}
+    rules = ("brier-floor", "proportional")
+    single = {
+        rule: sum(_alternative_shares(w, _one_identity(w), rule) for w in worlds) / len(worlds)
+        for rule in rules
+    }
+    single["contribution"] = sum(
+        _attacker_share(_score(w, _one_identity(w), DEFAULT_PARAMS)) for w in worlds
+    ) / len(worlds)
+    for key in COMPARISON_KEYS:
+        scenario = by_key[key]
+        row = {
+            rule: sum(_alternative_shares(w, scenario.build(w), rule) for w in worlds) / len(worlds)
+            for rule in rules
+        }
+        row["contribution"] = sum(
+            _attacker_share(_score(w, scenario.build(w), DEFAULT_PARAMS)) for w in worlds
+        ) / len(worlds)
+        table[key] = row
+    return {"single": single, "rows": table, "titles": {k: by_key[k].title for k in COMPARISON_KEYS}}
+
+
+def render_comparison(comparison: dict) -> str:
+    lines = [
+        "Attacker share of emissions under three allocation rules (same worlds, same attackers):",
+        "",
+        f"{'attack':56s} {'brier-floor':>12s} {'proportional':>13s} {'contribution':>13s}",
+        "-" * 97,
+        (f"{'one identity, one real model (baseline)':56s} {comparison['single']['brier-floor']:12.2%}"
+        f" {comparison['single']['proportional']:13.2%} {comparison['single']['contribution']:13.2%}"),
+    ]
+    for key, row in comparison["rows"].items():
+        lines.append(
+            f"{comparison['titles'][key][:56]:56s} {row['brier-floor']:12.2%}"
+            f" {row['proportional']:13.2%} {row['contribution']:13.2%}"
+        )
+    lines.append("")
+    lines.append("brier-floor: weight ~ (mean Brier score - 0.75), no reference, no gate (the rule deployed before).")
+    lines.append("proportional: same gate as deployed, weight ~ mean skill over the reference.")
+    lines.append("contribution: the deployed rule.")
+    return "\n".join(lines)
+
+
 def render(report: dict) -> str:
     title = (
         f"TaoTell attack lab  |  {report['questions']} questions in {report['batches']} batches"
@@ -517,10 +603,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--seeds", default="1,2,3")
     parser.add_argument("--batches", type=int, default=40)
     parser.add_argument("--per-batch", type=int, default=25)
+    parser.add_argument("--compare", action="store_true", help="also show simpler allocation rules")
     args = parser.parse_args(argv)
     seeds = tuple(int(part) for part in args.seeds.split(",") if part)
     report = run_lab(seeds, args.batches, args.per_batch)
     print(render(report))
+    if args.compare:
+        print()
+        print(render_comparison(compare_rules(seeds, args.batches, args.per_batch)))
     return 0 if report["passed"] else 1
 
 
