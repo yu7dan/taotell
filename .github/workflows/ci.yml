@@ -1,0 +1,55 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - run: uv sync --extra miner
+      - name: Lint
+        run: uv run ruff check .
+      - name: Tests (offline; live tests are opt-in)
+        run: uv run pytest -q
+      - name: Attack lab — scoring code against 19 adversarial populations
+        run: uv run taotell prove-mechanism
+      - name: Backtest — recorded mainnet history through the live code path
+        run: uv run taotell oracle backtest
+      - name: Verify the committed record store
+        run: uv run taotell verify --all --data data
+
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: uv sync
+      - name: Export the data the site is built from
+        run: uv run taotell build-site --data data --out build --format json
+      - name: Build, test and typecheck the site
+        working-directory: site
+        run: |
+          npm ci
+          npm run build
+          npm test
+          npm run typecheck
