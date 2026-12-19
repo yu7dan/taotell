@@ -104,10 +104,22 @@ def snapshot_path_for(store: Store, source_path: str) -> Path:
     for base in (Path.cwd(), store.root.parent, store.root):
         if (base / candidate).exists():
             return base / candidate
-    # Demo data can be relocated without rewriting sealed resolution paths.
+    # A store can be relocated (copied into the repository, cloned onto another
+    # machine) without rewriting the signed resolution that recorded the path.
+    # The file is still pinned by the sha256 in that record, so finding it under
+    # this store by its position below ``snapshots/`` or by its name is safe.
+    parts = candidate.parts
+    if "snapshots" in parts:
+        index = len(parts) - 1 - parts[::-1].index("snapshots")
+        relocated = store.root.joinpath("snapshots", *parts[index + 1 :])
+        if relocated.exists():
+            return relocated
     relocated = store.root / "snapshots" / candidate.name
     if relocated.exists():
         return relocated
+    matches = sorted((store.root / "snapshots").rglob(candidate.name))
+    if len(matches) == 1:
+        return matches[0]
     raise InvalidSnapshot(f"snapshot file not found for recorded path {source_path!r}")
 
 

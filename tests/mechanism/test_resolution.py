@@ -95,3 +95,27 @@ def test_source_snapshot_records_sha_and_state_hash(tmp_path):
     source = record["source_snapshot"]
     assert source["sha256"].startswith("sha256:")
     assert source["state_hash"].startswith("sha256:")
+
+
+def test_a_relocated_store_finds_its_snapshots_by_position_or_name(tmp_path):
+    """The signed resolution records the path on the machine that wrote it. A
+    clone on another machine must still find the file below its own store."""
+    from types import SimpleNamespace
+
+    from taotell.mechanism.resolution import InvalidSnapshot, snapshot_path_for
+
+    store = SimpleNamespace(root=tmp_path / "data")
+    nested = store.root / "snapshots" / "test" / "8666886-q.json"
+    nested.parent.mkdir(parents=True)
+    nested.write_text("{}")
+    recorded = "/Users/someone/Library/Application Support/TaoTell/live/data/snapshots/test/8666886-q.json"
+    assert snapshot_path_for(store, recorded) == nested
+    # only the file name survives: still found when it is unique in the store
+    assert snapshot_path_for(store, "/elsewhere/8666886-q.json") == nested
+    (store.root / "snapshots" / "other").mkdir()
+    (store.root / "snapshots" / "other" / "8666886-q.json").write_text("{}")
+    with pytest.raises(InvalidSnapshot):
+        snapshot_path_for(store, "/elsewhere/8666886-q.json")  # ambiguous by name
+    assert snapshot_path_for(store, recorded) == nested  # position is still exact
+    with pytest.raises(InvalidSnapshot):
+        snapshot_path_for(store, "/elsewhere/snapshots/test/missing.json")
