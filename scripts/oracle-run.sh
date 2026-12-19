@@ -25,11 +25,30 @@ mkdir -p "$LOGS" "$RUN"
 
 alive() { [ -f "$1" ] && kill -0 "$(cat "$1")" 2>/dev/null; }
 
+# Oracle processes on this data directory that no pid file records. Two miners
+# on one hotkey overwrite each other's commitment, so a stray is never harmless.
+strays() {
+  local known pid parent
+  known=" $(cat "$RUN"/*.pid 2>/dev/null | tr '\n' ' ')"
+  pgrep -f "taotell oracle (validator|miner) --data $TT_DATA" | while read -r pid; do
+    parent="$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')"
+    case "$known" in *" $pid "*|*" $parent "*) ;; *) echo "$pid" ;; esac
+  done
+}
+
+sweep() {
+  local pid
+  for pid in $(strays); do kill "$pid" 2>/dev/null && echo "stopped  stray process $pid"; done
+}
+
 launch() { # name, args...
   local name="$1"; shift
   local pidfile="$RUN/$name.pid"
   if alive "$pidfile"; then echo "running  $name ($(cat "$pidfile"))"; return; fi
-  ( cd "$ROOT" && nohup "$TAOTELL" "$@" >>"$LOGS/$name.log" 2>&1 & echo $! >"$pidfile" )
+  # exec, so the recorded pid is the worker itself and not a shell around it:
+  # stopping a wrapper would leave the worker running with no pid file.
+  ( cd "$ROOT" && exec nohup "$TAOTELL" "$@" >>"$LOGS/$name.log" 2>&1 ) &
+  echo $! >"$pidfile"
   # keep the machine awake for as long as this process lives (macOS)
   if command -v caffeinate >/dev/null 2>&1; then
     nohup caffeinate -s -w "$(cat "$pidfile")" >/dev/null 2>&1 &
@@ -39,6 +58,7 @@ launch() { # name, args...
 
 case "${1:-status}" in
   start)
+    sweep
     extra=()
     [ "${2:-}" = "--no-weights" ] && extra+=(--no-weights)
     launch validator oracle validator --data "$TT_DATA" \
@@ -54,9 +74,14 @@ case "${1:-status}" in
   stop)
     for pidfile in "$RUN"/*.pid; do
       [ -e "$pidfile" ] || continue
-      if alive "$pidfile"; then kill "$(cat "$pidfile")" && echo "stopped  $(basename "$pidfile" .pid)"; fi
+      if alive "$pidfile"; then
+        pkill -P "$(cat "$pidfile")" 2>/dev/null  # a worker started by an older version of this script
+        kill "$(cat "$pidfile")" 2>/dev/null
+        echo "stopped  $(basename "$pidfile" .pid)"
+      fi
       rm -f "$pidfile"
     done
+    sweep
     ;;
   status)
     for pidfile in "$RUN"/*.pid; do
@@ -64,6 +89,7 @@ case "${1:-status}" in
       name="$(basename "$pidfile" .pid)"
       if alive "$pidfile"; then echo "running  $name ($(cat "$pidfile"))"; else echo "DEAD     $name"; fi
     done
+    for pid in $(strays); do echo "STRAY    process $pid has no pid file (run stop, then start)"; done
     ;;
   *) echo "usage: $0 start [--no-weights] | stop | status" >&2; exit 2 ;;
 esac
