@@ -182,3 +182,64 @@ def test_to_u16_routes_the_burn():
     assert to_u16({"m": 4000}, "burn", 6000) == {"m": 26214, "burn": 39321}
     assert to_u16({}, "burn", BP) == {"burn": 65535}
     assert to_u16({"m": BP}, None, 0) == {"m": 65535}
+
+
+def test_pays_sum_to_the_error_the_oracle_removes():
+    world = make_world(11)
+    sheets, seniority = honest_population(world)
+    result = compute_epoch(world.resolved, sheets, seniority)
+    paid = sum(report.pay for report in result.miners.values())
+    removed = result.reference_loss - result.oracle_loss
+    assert removed > 0
+    assert abs(paid // (COEF_ONE * COEF_ONE) - removed) <= 1
+    assert [result.miners[h].rank for h in result.ranking] == list(range(1, len(result.ranking) + 1))
+
+
+def test_nothing_ranked_below_a_miner_can_reduce_its_pay():
+    world = make_world(7)
+    sheets, seniority = honest_population(world)
+    alone = compute_epoch(world.resolved, sheets, seniority)
+    best = "5Honest_best_123"
+    rng = random.Random(3)
+    crowded, ages = dict(sheets), dict(seniority)
+    for index in range(30):  # late registrants with the best miner's sheet, +-1%
+        crowded[f"5Copy{index:02d}"] = {
+            q: min(9950, max(50, v + rng.choice((-100, -50, 0, 50, 100)))) for q, v in sheets[best].items()
+        }
+        ages[f"5Copy{index:02d}"] = DAY_BLOCKS
+    result = compute_epoch(world.resolved, crowded, ages)
+    assert result.miners[best].pay == alone.miners[best].pay
+    assert result.miners[best].rank <= alone.miners[best].rank
+    copies = sum(v for h, v in result.weights_bp.items() if h.startswith("5Copy"))
+    assert copies <= 100  # under 1% between thirty identities
+    assert result.weights_bp[best] >= alone.weights_bp[best] - 100
+
+
+def test_a_newcomer_overtakes_only_with_a_margin_and_significance():
+    world = make_world(5)
+    incumbent = world.sheet((0, 1, 2), 0.03, "incumbent")
+    seniority = {"5Old": 60 * DAY_BLOCKS, "5New": DAY_BLOCKS}
+    # the same information, re-derived with its own noise: not better, stays below
+    same = compute_epoch(world.resolved, {"5Old": incumbent, "5New": world.sheet((0, 1, 2), 0.03, "again")}, seniority)
+    assert same.ranking == ["5Old", "5New"]
+    assert same.weights_bp["5Old"] > 5 * same.weights_bp.get("5New", 0)
+    # strictly more information: better by far more than 5%, and significantly
+    better = compute_epoch(world.resolved, {"5Old": incumbent, "5New": world.sheet((0, 1, 2, 3, 4), 0.03, "more")}, seniority)
+    assert better.ranking == ["5New", "5Old"]
+    assert better.weights_bp["5New"] > better.weights_bp.get("5Old", 0)
+
+
+def test_rank_margin_blocks_a_lucky_near_copy():
+    world = make_world(9)
+    original = world.sheet((0, 1, 2), 0.03, "original")
+    rng = random.Random(1)
+    sheets = {"5Original": original}
+    seniority = {"5Original": 30 * DAY_BLOCKS}
+    for index in range(60):
+        sheets[f"5Near{index:02d}"] = {
+            q: min(9950, max(50, v + rng.choice((-50, 0, 50)))) for q, v in original.items()
+        }
+        seniority[f"5Near{index:02d}"] = DAY_BLOCKS
+    result = compute_epoch(world.resolved, sheets, seniority)
+    assert result.ranking[0] == "5Original"
+    assert result.weights_bp["5Original"] >= 9800 - result.burn_bp

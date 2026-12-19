@@ -150,7 +150,7 @@ class OracleMiner:
     bundle: Bundle
     config: Config
     wallet: Any
-    mode: str = "generalist"
+    mode: str = "trend"
     client: Any | None = None
     strategies: dict[str, Strategy] = field(default_factory=dict)
 

@@ -34,7 +34,7 @@ from taotell.oracle.contribution import (
     compute_epoch,
 )
 from taotell.oracle.rounds import Schedule
-from taotell.oracle.strategies import STRATEGIES, Strategy, make
+from taotell.oracle.strategies import FLEET, Strategy, make
 
 DATASET = Path("data/oracle/backtest/finney-sections.json.gz")
 DAY_BLOCKS = 7200
@@ -187,16 +187,154 @@ def render(summary: dict) -> str:
     return "\n".join(lines)
 
 
+REPLAY_ADVERSARIES = ("coin", "reference", "noise", "clone", "jitter")
+
+
+def write_replay_bundle(sections: list[dict], out: Path, strategies: list[Strategy]) -> dict:
+    """Write the backtest as an evidence bundle, so the read model and the site
+    can show 27 days of what the oracle would have published.
+
+    A replay is not chain evidence and says so in its config (``"replay":
+    true``): sheets come straight from the strategies instead of from sealed
+    commitments, section ``k`` stands in for round ``k``'s open anchor and
+    section ``k + horizon / 6h`` for its resolve anchor. Questions, references,
+    outcomes, epochs and weights are produced by the live engine.
+    """
+    import random
+
+    from taotell.oracle import engine
+    from taotell.oracle.contribution import DEFAULT_PARAMS
+    from taotell.oracle.sheet import ABSTAIN, value_from_bp
+    from taotell.oracle.store import Bundle, Config, config_document
+
+    period = 6 * 3600
+    lookback = factory.DEFAULT_FACTORY.lookback_rounds
+    first = lookback  # rounds before this one are history only
+    genesis = sections[first]["timestamp_ms"] // 1000
+    genesis -= genesis % 3600
+    schedule = Schedule(genesis=genesis, period=period, commit_window=3600)
+    bundle = Bundle(out / "oracle")
+    document = config_document(
+        netuid=674,
+        scoring_network="replay",
+        data_network="finney",
+        schedule=schedule,
+        factory=factory.DEFAULT_FACTORY,
+        scoring=DEFAULT_PARAMS,
+    )
+    document["replay"] = True
+    bundle.write("config.json", document)
+    config = Config.load(bundle)
+
+    names = [strategy.name for strategy in strategies] + list(REPLAY_ADVERSARIES)
+    # Block numbers are fictional but ordered: the validator and the strategies
+    # registered before the season, the adversaries after them, in list order.
+    replay_block = 10_000_000
+    registry = {"validator": {"uid": 0, "registered_at": replay_block - 300_000}}
+    for uid, name in enumerate(names, start=1):
+        registry[name] = {"uid": uid, "registered_at": replay_block - 250_000 + 1000 * uid}
+
+    def stamp(section: dict, moment: int) -> dict:
+        return {**section, "timestamp_ms": moment * 1000}
+
+    for offset in range(first):
+        moment = genesis - (first - offset) * period
+        bundle.write(bundle.section_path(moment), stamp(sections[offset], moment))
+    # warm the strategies on the history before round 0, as a live miner would be
+    warm = replay(sections[: first + 1], strategies)
+    del warm
+    rounds = len(sections) - first
+    pending: dict[int, list[tuple[int, int]]] = {}
+    epochs = 0
+    for index in range(rounds):
+        position = first + index
+        for round_index, horizon in pending.pop(position, []):
+            moment = schedule.resolves_at(round_index, horizon)
+            bundle.write(bundle.section_path(moment), stamp(sections[position], moment))
+            round_doc = bundle.read(bundle.round_path(round_index, "round"))
+            resolution = engine.resolution_document(
+                round_doc, horizon, schedule.batch_id(round_index, horizon), stamp(sections[position], moment)
+            )
+            bundle.write(bundle.resolution_path(round_index, horizon), resolution)
+            for question_id, outcome in resolution["outcomes"].items():
+                if outcome is not None:
+                    for strategy in strategies:
+                        strategy.observe(question_id, int(outcome))
+            bundle.write(bundle.epoch_path(moment), engine.epoch_document(bundle, config, moment))
+            epochs += 1
+        open_moment = schedule.opens_at(index)
+        open_section = stamp(sections[position], open_moment)
+        bundle.write(bundle.section_path(open_moment), open_section)
+        round_doc = engine.build_round_document(bundle, config, index, open_section)
+        bundle.write(bundle.round_path(index, "round"), round_doc)
+        questions = [factory.Question.from_json(q) for q in round_doc["questions"]]
+        history = engine.history_sections(bundle, config, index)
+        answers: dict[str, dict[str, int]] = {
+            strategy.name: strategy.forecast(questions, history, period) for strategy in strategies
+        }
+        rng = random.Random(f"replay:{index}")
+        base = answers.get(strategies[0].name, {})
+        answers["coin"] = {q.id: 5000 for q in questions}
+        answers["reference"] = {q.id: q.reference_bp for q in questions}
+        answers["noise"] = {q.id: min(9950, max(50, q.reference_bp + int(rng.gauss(0, 1500)))) for q in questions}
+        answers["clone"] = dict(base)
+        answers["jitter"] = {
+            qid: min(9950, max(50, value + rng.choice((-100, -50, 0, 50, 100)))) for qid, value in base.items()
+        }
+        anchor = {
+            "chain": "replay",
+            "block": replay_block + 1800 * index,
+            "hash": "",
+            "timestamp_ms": schedule.closes_at(index) * 1000,
+        }
+        bundle.write(
+            bundle.round_path(index, "sealed"),
+            {
+                "index": index,
+                "close_anchor": anchor,
+                "reveal_round": schedule.reveal_round(index),
+                "registry": registry,
+                "sealed": {name: {"commit_block": 0, "reveal_round": schedule.reveal_round(index), "ciphertext": ""} for name in names},
+            },
+        )
+        bundle.write(
+            bundle.round_path(index, "sheets"),
+            {
+                "index": index,
+                "reveal_round": schedule.reveal_round(index),
+                "drand_signature": "",
+                "sheets": {
+                    name: [
+                        value_from_bp(answers[name][q.id]) if q.id in answers[name] else ABSTAIN
+                        for q in questions
+                    ]
+                    for name in sorted(names)
+                },
+                "rejected": {},
+            },
+        )
+        for horizon in schedule.horizons:
+            lag = max(1, round(horizon / period))
+            if position + lag < len(sections):
+                pending.setdefault(position + lag, []).append((index, horizon))
+    return {"bundle": str(bundle.root), "rounds": rounds, "epochs": epochs, "now": schedule.opens_at(rounds - 1) + 2 * 3600}
+
+
 def main(argv: list[str] | None = None) -> int:
     import argparse
 
     parser = argparse.ArgumentParser(prog="taotell oracle backtest", description=__doc__.split("\n\n")[0])
     parser.add_argument("--data", default=str(DATASET))
-    parser.add_argument("--strategies", default=",".join(STRATEGIES))
+    parser.add_argument("--strategies", default=",".join(FLEET))
     parser.add_argument("--window-rounds", type=int, default=56)
+    parser.add_argument("--bundle", default=None, help="also write the replay as an evidence bundle here")
     args = parser.parse_args(argv)
     sections = load_sections(Path(args.data))
     strategies = [make(name) for name in args.strategies.split(",") if name]
+    if args.bundle:
+        report = write_replay_bundle(sections, Path(args.bundle), strategies)
+        print(json.dumps(report, indent=1))
+        return 0
     run = replay(sections, strategies)
     print(render(summarize(run, window_rounds=args.window_rounds)))
     return 0

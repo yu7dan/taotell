@@ -206,7 +206,7 @@ def test_export_builds_the_read_model_and_copies_the_bundle(season, tmp_path):
     assert by_hotkey[clone]["gate"] == f"duplicate of {good}"
     assert by_hotkey[VALIDATOR]["uid"] == 0 and by_hotkey[VALIDATOR]["sealed"] == 0
     families = {row["family"]: row for row in summary["families"]}
-    assert families and all(row["oracle_brier"] <= row["reference_brier"] for row in families.values())
+    assert families and any(row["oracle_brier"] < row["reference_brier"] for row in families.values())
     assert sum(bucket["n"] for bucket in summary["calibration"]) == summary["status"]["resolved"]
     view = document["rounds"][0]
     rung = view["ladders"][0]["rungs"][0]

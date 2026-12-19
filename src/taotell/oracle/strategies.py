@@ -6,12 +6,16 @@ from chain history alone. They differ in what they look at and which families
 they answer, so they carry different information — which is what the scoring
 pays for.
 
+    trend       every family. Recent changes and volatility of the metric
+                itself, plus the spot price move.
     ema         moving-price family only. Knows the moving price is an EMA of
                 the pool price, so the gap between the two says where it goes.
     flow        emission and pool-depth families. Uses recent changes of
                 emission and of the pool's TAO reserve.
-    generalist  every family, every feature.
-    momentum    every family, last-change features only (a weaker generalist).
+    momentum    every family, last-change features only (a weaker trend).
+    generalist  every family, every feature above in one model. Not part of the
+                testnet fleet: it carries what trend, ema and flow know between
+                them, so next to it they would be paid almost nothing.
 
 A strategy abstains (answers nothing) on a family until it has enough resolved
 questions to fit, and always on families it does not model. Abstaining is
@@ -108,6 +112,11 @@ def features_all(question: Question, sections: list[dict], lag: int) -> list[flo
         _reserve_change(question, sections),
         _spot_change(question, sections),
     ]
+
+
+def features_trend(question: Question, sections: list[dict], lag: int) -> list[float]:
+    own = _own_changes(question, sections, lag)
+    return [own[0], own[1], own[2], _spot_change(question, sections)]
 
 
 def features_momentum(question: Question, sections: list[dict], lag: int) -> list[float]:
@@ -216,6 +225,8 @@ class Strategy:
 
 
 def make(name: str) -> Strategy:
+    if name == "trend":
+        return Strategy("trend", None, features_trend)
     if name == "ema":
         return Strategy("ema", ("moving_price",), features_ema)
     if name == "flow":
@@ -227,4 +238,6 @@ def make(name: str) -> Strategy:
     raise ValueError(f"unknown strategy {name}")
 
 
-STRATEGIES = ("ema", "flow", "generalist", "momentum")
+STRATEGIES = ("trend", "ema", "flow", "momentum", "generalist")
+# The strategies the testnet fleet and the default backtest run.
+FLEET = ("trend", "ema", "flow", "momentum")

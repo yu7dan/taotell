@@ -217,7 +217,10 @@ def cmd_export(args: argparse.Namespace) -> int:
     roles: dict[str, str] = {}
     if args.roles and Path(args.roles).exists():
         roles = json.loads(Path(args.roles).read_text())
-    report = export.write(bundle, Config.load(bundle), Path(args.out), roles)
+    now = parse_iso(args.now) if args.now else None
+    report = export.write(
+        bundle, Config.load(bundle), Path(args.out), roles, now=now, copy_bundle=not args.no_bundle
+    )
     print(json.dumps(report, indent=1, sort_keys=True))
     return 0
 
@@ -262,7 +265,11 @@ def build_parser() -> argparse.ArgumentParser:
     miner = sub.add_parser("miner", help="run a miner")
     common(miner)
     keys(miner)
-    miner.add_argument("--mode", default="generalist", help="ema | flow | generalist | momentum | coin | reference | noise | clone:<s> | jitter:<s> | replay:<hotkey> | late:<s>")
+    miner.add_argument(
+        "--mode",
+        default="trend",
+        help="trend | ema | flow | momentum | generalist | coin | reference | noise | clone:<s> | jitter:<s> | replay:<hotkey> | late:<s>",
+    )
     miner.add_argument("--interval", type=float, default=30.0)
     miner.add_argument("--once", action="store_true")
     miner.set_defaults(func=cmd_miner)
@@ -280,6 +287,8 @@ def build_parser() -> argparse.ArgumentParser:
     common(out)
     out.add_argument("--out", required=True)
     out.add_argument("--roles", default=None, help="JSON {hotkey: declared role} for the operator's own fleet")
+    out.add_argument("--now", default=None, help="fixed RFC3339 time (replays)")
+    out.add_argument("--no-bundle", action="store_true", help="do not copy the bundle next to the read model")
     out.set_defaults(func=cmd_export)
 
     back = sub.add_parser("backtest", help="replay recorded mainnet history", add_help=False)

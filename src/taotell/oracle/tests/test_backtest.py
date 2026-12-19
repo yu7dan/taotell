@@ -18,7 +18,7 @@ DATASET = Path(__file__).resolve().parents[4] / backtest.DATASET
 @pytest.fixture(scope="module")
 def summary():
     sections = backtest.load_sections(DATASET)
-    run = backtest.replay(sections, [make(name) for name in ("ema", "flow", "generalist", "momentum")])
+    run = backtest.replay(sections, [make(name) for name in ("trend", "ema", "flow", "momentum")])
     return backtest.summarize(run)
 
 
@@ -51,8 +51,12 @@ def test_the_spot_price_is_the_hard_family(summary):
 def test_scoring_pays_for_distinct_information(summary):
     epoch = summary["epoch"]
     assert epoch.skill_bp > 500
-    assert {"ema", "flow", "generalist"} <= set(epoch.eligible)
-    assert epoch.weights_bp["generalist"] > epoch.weights_bp.get("momentum", 0)
+    assert {"trend", "ema", "flow", "momentum"} <= set(epoch.eligible)
+    # trend ranks first; ema and flow are paid for what it does not know;
+    # momentum is a weaker trend, eligible on its own and left with nothing.
+    assert epoch.ranking[0] == "trend"
+    assert epoch.weights_bp["trend"] > epoch.weights_bp["flow"] > epoch.weights_bp["ema"] > 0
+    assert epoch.weights_bp.get("momentum", 0) == 0
     assert sum(epoch.weights_bp.values()) + epoch.burn_bp == 10000
 
 

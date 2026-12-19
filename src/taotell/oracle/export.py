@@ -331,8 +331,16 @@ def _receipts(bundle: Bundle, hotkey: str) -> list[dict]:
     return [bundle.read(f"miners/{hotkey}/{path.name}") for path in sorted(directory.glob("*.json"))]
 
 
-def write(bundle: Bundle, config: Config, out: Path, roles: dict[str, str] | None = None) -> dict:
-    document = build(bundle, config, roles=roles)
+def write(
+    bundle: Bundle,
+    config: Config,
+    out: Path,
+    roles: dict[str, str] | None = None,
+    now: int | None = None,
+    copy_bundle: bool = True,
+) -> dict:
+    document = build(bundle, config, now=now, roles=roles)
+    document["summary"]["replay"] = bool(config.document.get("replay"))
     target = Bundle(out)
     target.write("summary.json", document["summary"])
     for index, view in document["rounds"].items():
@@ -342,11 +350,12 @@ def write(bundle: Bundle, config: Config, out: Path, roles: dict[str, str] | Non
     public = out / "bundle"
     if public.exists():
         shutil.rmtree(public)
-    shutil.copytree(
-        bundle.root,
-        public,
-        ignore=shutil.ignore_patterns("validator", "miners", ".*"),
-    )
+    if copy_bundle:
+        shutil.copytree(
+            bundle.root,
+            public,
+            ignore=shutil.ignore_patterns("validator", "miners", ".*"),
+        )
     return {
         "summary": str(out / "summary.json"),
         "rounds": len(document["rounds"]),
