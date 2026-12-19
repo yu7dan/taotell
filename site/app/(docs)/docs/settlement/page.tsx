@@ -28,7 +28,7 @@ export default function SettlementDocsPage() {
         <div className="cluster">
           <span className="pill pill--accent">Integer arithmetic, round half up</span>
           <span className="pill">Scores only after finalization</span>
-          <span className="pill pill--warn">One coldkey ≤ 2000 bp</span>
+          <span className="pill pill--warn">Strict skill floor &gt; 7500 bp</span>
         </div>
       </section>
 
@@ -135,9 +135,9 @@ export default function SettlementDocsPage() {
           </span>
         </div>
         <Code
-          label="docs/interfaces.md §6 — frozen before G2; docs/mechanism.md §6 must match"
+          label="docs/interfaces.md §6 — weight rule revised 2026-12-19; docs/mechanism.md §6 must match"
           blocks={[
-            "eligible      = (questions_finalized >= 5) and (decayed_score_bp >= 5000)\ndecayed_score = sum(score_bp * 2^(-age_days/14)) / sum(2^(-age_days/14))\neffective_stake_rao = min(stake_rao, 10_000 * 1e9)\nraw_weight    = (decayed_score_bp - 5000) * isqrt(effective_stake_rao / 1e9)\nweight_bp     = normalize(raw_weight to sum 10000)\nu16           = round(weight_bp * 65535 / 10000)",
+            "eligible      = (questions_finalized >= 5) and (decayed_score_bp > 7500)\ndecayed_score = sum(score_bp * 2^(-age_days/14)) / sum(2^(-age_days/14))\nraw_weight    = (decayed_score_bp - 7500) * (stake_rao // 1e9)\nweight_bp     = normalize(raw_weight to sum 10000)\nburn_bp       = 10000 - sum(weight_bp) -> UID 0 burn target\nu16           = round(weight_bp * 65535 / 10000)",
           ]}
         />
         <Table
@@ -151,8 +151,8 @@ export default function SettlementDocsPage() {
             {
               key: "zero",
               cells: [
-                "decayed_score_bp < 5000",
-                "Not eligible for weight; the row still exists as a score.",
+                "decayed_score_bp <= 7500",
+                "50/50 (7500 bp) or worse: not eligible for weight; the row still exists as a score.",
               ],
             },
             {
@@ -165,15 +165,15 @@ export default function SettlementDocsPage() {
             {
               key: "cap",
               cells: [
-                "One coldkey above 2000 bp",
-                "Excess is redistributed only to coldkeys below the cap. If every coldkey is at the cap, the vector sums below 10000 and is not renormalized above the cap.",
+                "Clone cluster / coldkey split",
+                "Linear uncapped stake removes the old sqrt(stake) and per-hotkey cap splitting amplifiers. Identical score vectors share a cluster cap equal to the strongest member's raw weight; any unallocated weight burns to UID 0.",
               ],
             },
             {
               key: "allzero",
               cells: [
-                "All eligible raw weights are zero",
-                "Eligible miners get equal weight.",
+                "No miner clears the 7500 bp floor",
+                "All 10000 bp is burned to UID 0 (the validator burn target).",
               ],
             },
             {

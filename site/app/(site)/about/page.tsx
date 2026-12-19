@@ -256,7 +256,7 @@ export default function AboutPage() {
         <p>
           TaoTell is a testnet subnet with twenty tournament questions and a daily round, a committed
           evidence set and a working verifier. It is not on mainnet, has no external miners yet, and
-          has no collusion defense.
+          has only a minimal exact-vector clone-cluster collusion cap (no statistical near-clone detection).
           The commercial model above is confirmed; the revenue and the mainnet registration are not.
         </p>
         <p>

@@ -195,9 +195,10 @@ def test_committed_attack_results_are_published_and_honest() -> None:
     assert loaded["attacks_error"] is None
     statuses = {check["name"]: check["status"] for check in loaded["attack_checks"]}
     assert len(statuses) == 7
-    assert statuses["collusion"] == "not_implemented"
+    assert statuses["collusion"] == "pass"
     assert statuses["sybil"] == "pass"
-    assert sum(1 for status in statuses.values() if status == "pass") == 6
+    assert statuses["noise"] == "pass"
+    assert sum(1 for status in statuses.values() if status == "pass") == 7
     assert path.is_file()
 
 
@@ -209,12 +210,12 @@ def test_weights_copy_names_stake_and_the_coldkey_cap() -> None:
     weights = next(source for source in view["sources"] if source["name"] == "Weights")
     detail = weights["detail"]
     assert "stake" in detail.lower()
-    assert "zero-stake hotkey adds no weight" in detail
-    assert "one coldkey is capped at 2000 bp" in detail
-    assert "sqrt(stake)" in detail
+    assert "7500 bp 50/50 floor" in detail
+    assert "linear uncapped" in detail
+    assert "unallocated weight burns to UID 0" in detail
     assert "Time-decayed score average" not in detail
 
     html = render.render_how(view, generated="2026-12-06T00:00:00Z")
-    assert "zero-stake hotkey adds no weight" in html
-    assert "one coldkey is capped at 2000 bp" in html
-    assert "Raw weight = (decayed score - 5000 bp) x sqrt(stake)" in html
+    assert "7500 bp 50/50 floor" in html
+    assert "Raw weight = (decayed score - 7500 bp) x linear uncapped" in html
+    assert "unallocated weight burns to UID 0" in html

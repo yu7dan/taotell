@@ -7,25 +7,25 @@
     ]
   },
   "name": "lazy",
-  "raw_sha256": "sha256:162a7642d5c8332638eb2f3aa3fbbf9f6adaae721252d79e0ba229d30e0173d5",
+  "raw_sha256": "sha256:271b4989ebb1984f397766a8a7fec0bf674ee71308212d43fca10fff788524f8",
   "records": [
     {
       "anchor": "validator_log",
       "chain_id": "mainnet",
-      "commit": "sha256:77c7f3e612c500c917ea866e3556cb51fabbb6328f13ec623f23383d79a99d8f",
+      "commit": "sha256:a3549c5c9402926c497c261b347c374645e5d0517d680d02badc23b1e6f9d35c",
       "created_at": "2026-12-05T21:30:00Z",
-      "id": "sha256:189b8011018ccf00e5e109edd7e9a8a07863c5b978048ebdbca65482f54e3515",
-      "miner_hotkey": "5GmXFVNChiBvrnEAfufwxMSMT7uL75NTbGiP5MroaWP2QRAq",
+      "id": "sha256:d04985f909dcfabc09de720b34dc874e67bd01b8c4fd824a299a09e8e61f8d99",
+      "miner_hotkey": "5DksUcmTqFBAENqpq2d9ZopX8Ab3LAhzcJT5KKWauBwypEsX",
       "question_id": "sn64-lazy-1-20261205",
       "replaces_id": null,
       "schema": 2,
       "signature": {
-        "payload_sha256": "sha256:b5e27f2c79564b419271836f41daafc7a1a84839c397322935ae9ae90b3f74c8",
+        "payload_sha256": "sha256:83541e80c6a13462ffd86b9dbff4644547b40fb98c0c6b4c9bef35e0d9166c67",
         "scheme": "sr25519",
-        "signature_hex": "0x38cadf11ad9b4ee4b464edd7dacfd60e6d361d25be2c9ab8553be3aa0bbd740d21bec779f6bf81b0807f055ed77d4a5e43d34f1cf96a702c48fb1e547b780885",
-        "signer_hotkey": "5GmXFVNChiBvrnEAfufwxMSMT7uL75NTbGiP5MroaWP2QRAq"
+        "signature_hex": "0xc4011cad37c4cfa9cc839cd7778c12cc5b6cffc2ec938439f779f748f2e458711f6775bab12516a4ef3cea26f5b732cf1a2e91446efa53948cf2399fe951da8e",
+        "signer_hotkey": "5DksUcmTqFBAENqpq2d9ZopX8Ab3LAhzcJT5KKWauBwypEsX"
       },
-      "submission_id": "e951ff656f3ec26cc2cdf4649f05ddd2",
+      "submission_id": "75b31c07ab5220b8872539c4d5f7530e",
       "tx_hash": null,
       "type": "commit",
       "version": 1
@@ -33,27 +33,27 @@
     {
       "anchor": "validator_log",
       "chain_id": "mainnet",
-      "commit": "sha256:a3549c5c9402926c497c261b347c374645e5d0517d680d02badc23b1e6f9d35c",
+      "commit": "sha256:77c7f3e612c500c917ea866e3556cb51fabbb6328f13ec623f23383d79a99d8f",
       "created_at": "2026-12-05T21:30:00Z",
-      "id": "sha256:a02445f95c6ee8e497000260cf732377f9995f9486028518af44ff6198449320",
-      "miner_hotkey": "5DksUcmTqFBAENqpq2d9ZopX8Ab3LAhzcJT5KKWauBwypEsX",
+      "id": "sha256:f14a3fc381f05d5b57760cd3e419fda3821d2adf835a11530b75305eb2212147",
+      "miner_hotkey": "5GmXFVNChiBvrnEAfufwxMSMT7uL75NTbGiP5MroaWP2QRAq",
       "question_id": "sn64-lazy-1-20261205",
       "replaces_id": null,
       "schema": 2,
       "signature": {
-        "payload_sha256": "sha256:b5ade8f34b64b0ca24cbf9f8a6d95644ff6c507b8f5af675ca83889c69ab882f",
+        "payload_sha256": "sha256:454160d7e54bed4e9507c00390d27e8d7a34186293b16bc3b5613309796058d4",
         "scheme": "sr25519",
-        "signature_hex": "0x485e3fc2d2dd776401091d172e3454809a46e9ac127f473b72feef49135eb70dea720fecf3089eb750920383026865c4c650dbec20d8a78e1a96f167e4683d8f",
-        "signer_hotkey": "5DksUcmTqFBAENqpq2d9ZopX8Ab3LAhzcJT5KKWauBwypEsX"
+        "signature_hex": "0x9c6527f8485645da68537ed63391146cdc08f09cfddb13c3a12a27f22703841ab6e9472fd84d0560c724cef5e1b9f47fb872ce0981f0a86c004d112535774d83",
+        "signer_hotkey": "5GmXFVNChiBvrnEAfufwxMSMT7uL75NTbGiP5MroaWP2QRAq"
       },
-      "submission_id": "470b39b2284b893ae2265849bfbbc9f5",
+      "submission_id": "1ef67335387d39cb21efdd25083d4604",
       "tx_hash": null,
       "type": "commit",
       "version": 1
     },
     {
       "created_at": "2026-12-05T22:01:00Z",
-      "id": "sha256:b607eaa1929c9030bcb8dc6985114cbb11c7c5c865caca686894f001b7fba29b",
+      "id": "sha256:d8ee3fe7aeccbe6699304ab0c89236250167d0cc94b1caea4858feb3a9872864",
       "miner_hotkey": "5DksUcmTqFBAENqpq2d9ZopX8Ab3LAhzcJT5KKWauBwypEsX",
       "nonce": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
       "probability_bp": 7000,
@@ -61,13 +61,56 @@
       "reason": "honest reveal",
       "schema": 2,
       "signature": {
-        "payload_sha256": "sha256:d3d74211cc4d322f53d6013c3856c7dded23fb767c5e22727188ae244080132a",
+        "payload_sha256": "sha256:fb1b043070381dc034a629522be80a01b8c860d6cedbdc3885243bc07e8e9918",
         "scheme": "sr25519",
-        "signature_hex": "0x74efcfa7178ec828183f48b4770c9921505ba45af95c32e63e92a694c54d323081afc0584d838eaf0a50b7cc5268085408579974683954f203c49a7660cfdc87",
+        "signature_hex": "0x6ed6764e3222e92f4e0fd09110919b287bb77fd31405e93e8f77df944da622463ba136b5c7489e5ac68e136b50369edf473d0d746c778399ebd50c2b75035986",
         "signer_hotkey": "5DksUcmTqFBAENqpq2d9ZopX8Ab3LAhzcJT5KKWauBwypEsX"
       },
-      "submission_id": "470b39b2284b893ae2265849bfbbc9f5",
+      "submission_id": "75b31c07ab5220b8872539c4d5f7530e",
       "type": "reveal"
+    },
+    {
+      "anchor": {
+        "block_hash": "0x46fcc3655894e4c9cf52967fd3407984cbcb2c4bc8ee56ea58914e49b97e2d39",
+        "block_number": 9658889,
+        "chain_id": "mainnet"
+      },
+      "attestations": [
+        {
+          "payload_sha256": "sha256:510dfb853281906f8bc8d41e8357dbf12a9cf7b3ec3a13ee9a45d7d593374335",
+          "scheme": "sr25519",
+          "signature_hex": "0xee76d351de8d89732b214d3599c38822775a1b1291c2a4b5276a8a5cec8c2e012b976e3fb042b30dbaae7d82114585faf4ccec9737f10f6879970b8ff2760480",
+          "validator_hotkey": "5CfjXS5vz7rYVPkLDzmD5di6ihEXt7y4UM7Yxb9CwDVrp3yg"
+        }
+      ],
+      "chain_id": "mainnet",
+      "dispute_window_ends_at": "2026-12-05T22:10:00Z",
+      "finalized_at": "2026-12-05T22:10:00Z",
+      "id": "sha256:19987d7e12f3e5d367dba5506267868a264e94c580a3b2b30377a3a6096c4f6a",
+      "observed": {
+        "raw": "256",
+        "value": 256
+      },
+      "outcome": 1,
+      "proposed_at": "2026-12-05T22:10:00Z",
+      "question_id": "sn64-lazy-1-20261205",
+      "schema": 2,
+      "signature": {
+        "payload_sha256": "sha256:8cc5cb43bf0d1872cb0f2704b2d724ef109abc98d142f91cdda804f5f3f876c6",
+        "scheme": "sr25519",
+        "signature_hex": "0x221064a454d7a187df4aaf3da16fc2a71dc309740117b231e443b7014cfd17725bf996d0bbfd11747aaee46ef8f60f4f8057255b4ae48c83ac0910b22c710084",
+        "signer_hotkey": "5CfjXS5vz7rYVPkLDzmD5di6ihEXt7y4UM7Yxb9CwDVrp3yg"
+      },
+      "source_snapshot": {
+        "path": "data/snapshots/2026-12-05.json",
+        "sha256": "sha256:182a60276276845565ab0a307849e2148361a8070088df1931370970e521ae66",
+        "state_hash": "sha256:3e002ddc16600a68250fffc89eb7291131c217b627dc373172730e4bf11e4f7f"
+      },
+      "status": "finalized",
+      "supersedes": "sha256:230b490f5ec95dda86d29b285262c0ee7608a010999659423a9b6d583f204f5b",
+      "type": "resolution",
+      "void": false,
+      "void_reason": null
     },
     {
       "anchor": {
@@ -79,14 +122,14 @@
         {
           "payload_sha256": "sha256:d7c56cc02c22ffff3320e6c3e99dfb59575f7d3288be7a51f5adc450c12cb970",
           "scheme": "sr25519",
-          "signature_hex": "0x0630d7a3a0292d82c0a23c9f1d16829337f7c9f024f3b7de5e50a541d3ea3028038ecfd630e6e78898e7fceccaec52175c3684f6cb3fe8b2c9a1beb8f41e4a80",
+          "signature_hex": "0x5295a9ab913050da22bbbc11bcefd98126dcc1eea492fd0adb8382671e75b8580a8d53d151bb0b4c2f03d8930ec9c225130947854c27f5b244e80fcc3995d388",
           "validator_hotkey": "5CfjXS5vz7rYVPkLDzmD5di6ihEXt7y4UM7Yxb9CwDVrp3yg"
         }
       ],
       "chain_id": "mainnet",
       "dispute_window_ends_at": "2026-12-05T22:10:00Z",
       "finalized_at": null,
-      "id": "sha256:5d18c358c5ecfee37e11a2d4c855b6a5327c1a89b2c62c6bcb6bdf41aab6e002",
+      "id": "sha256:230b490f5ec95dda86d29b285262c0ee7608a010999659423a9b6d583f204f5b",
       "observed": {
         "raw": "256",
         "value": 256
@@ -96,9 +139,9 @@
       "question_id": "sn64-lazy-1-20261205",
       "schema": 2,
       "signature": {
-        "payload_sha256": "sha256:354b57cf668cc3c6e8dc0591fddab31291464200485c7af6b9afba5d49c3fcc6",
+        "payload_sha256": "sha256:0fbe29b7499aad0ab0906c3bc9baa5cc2630deafb08b25b1ab6710aff9b7004f",
         "scheme": "sr25519",
-        "signature_hex": "0x7e791cda0fd083cd88a1dc6b3e5069ed0cd5e5d7bbc1245e3644e9b0035d922f6b4a2227a2485ac38c18f0ae42a696b34acbf255e325d8efeeb626f439e1078d",
+        "signature_hex": "0x32ec60b19e57056ee3c53446a4ec00f0e05da6bfe30b97b7e096c7312a41f771c04853aba5d75fd516d620a783706110e3b70270e29565b51eaac966cc2eb28b",
         "signer_hotkey": "5CfjXS5vz7rYVPkLDzmD5di6ihEXt7y4UM7Yxb9CwDVrp3yg"
       },
       "source_snapshot": {
@@ -113,63 +156,21 @@
       "void_reason": null
     },
     {
-      "anchor": {
-        "block_hash": "0x46fcc3655894e4c9cf52967fd3407984cbcb2c4bc8ee56ea58914e49b97e2d39",
-        "block_number": 9658889,
-        "chain_id": "mainnet"
-      },
-      "attestations": [
-        {
-          "payload_sha256": "sha256:027e4a0185df56597619ab046c6f71902d93578dbc0de4ce12032afc6dd13d42",
-          "scheme": "sr25519",
-          "signature_hex": "0x48f8c23e4606b3f147158c420dfcdc14b045e1f704f583a035b0c8d944c4312f1471a6e550031679aec54e338322c1aff89b0aa69cd499ec0394022fe54feb86",
-          "validator_hotkey": "5CfjXS5vz7rYVPkLDzmD5di6ihEXt7y4UM7Yxb9CwDVrp3yg"
-        }
-      ],
-      "chain_id": "mainnet",
-      "dispute_window_ends_at": "2026-12-05T22:10:00Z",
-      "finalized_at": "2026-12-05T22:10:00Z",
-      "id": "sha256:b2cd41869db8dc886b7f1eabed2e6c4c920ac6f0d4ac87b722160c6e87732b2b",
-      "observed": {
-        "raw": "256",
-        "value": 256
-      },
-      "outcome": 1,
-      "proposed_at": "2026-12-05T22:10:00Z",
-      "question_id": "sn64-lazy-1-20261205",
-      "schema": 2,
-      "signature": {
-        "payload_sha256": "sha256:7327861f37711c1db33a0847059d5f492572df792171cb39004d216d7f92ed1b",
-        "scheme": "sr25519",
-        "signature_hex": "0xb69bdef30ae6789739aea3b5d8bee16a0d17aea58d1c2cba526dd27c727369150800e85877c8254744496021fa4545d2f2926a452a59ff9044b6eb81cd6c018b",
-        "signer_hotkey": "5CfjXS5vz7rYVPkLDzmD5di6ihEXt7y4UM7Yxb9CwDVrp3yg"
-      },
-      "source_snapshot": {
-        "path": "data/snapshots/2026-12-05.json",
-        "sha256": "sha256:182a60276276845565ab0a307849e2148361a8070088df1931370970e521ae66",
-        "state_hash": "sha256:3e002ddc16600a68250fffc89eb7291131c217b627dc373172730e4bf11e4f7f"
-      },
-      "status": "finalized",
-      "supersedes": "sha256:5d18c358c5ecfee37e11a2d4c855b6a5327c1a89b2c62c6bcb6bdf41aab6e002",
-      "type": "resolution",
-      "void": false,
-      "void_reason": null
-    },
-    {
       "brier_bp": 900,
+      "chain_id": "mainnet",
       "computed_at": "2026-12-05T23:50:00Z",
-      "id": "sha256:8fdec95e6be0b5542dc5bca3ca3f6c9c74fbfc4e104df205c00125a5f3f5d996",
+      "id": "sha256:297137cdc7f1de2bbbdd0c51a4161da45fa0719393af5196a690fb7407bd202b",
       "miner_hotkey": "5DksUcmTqFBAENqpq2d9ZopX8Ab3LAhzcJT5KKWauBwypEsX",
       "outcome": 1,
       "probability_bp": 7000,
       "question_id": "sn64-lazy-1-20261205",
-      "resolution_id": "sha256:b2cd41869db8dc886b7f1eabed2e6c4c920ac6f0d4ac87b722160c6e87732b2b",
+      "resolution_id": "sha256:19987d7e12f3e5d367dba5506267868a264e94c580a3b2b30377a3a6096c4f6a",
       "schema": 2,
       "score_bp": 9100,
       "signature": {
-        "payload_sha256": "sha256:803820af20d614f9b48625a196e54b963a64d158be68cd876956171456a71671",
+        "payload_sha256": "sha256:6ae202e4095c21fa4585477eab33c05c2143c8bec753c60edfcf60631202a183",
         "scheme": "sr25519",
-        "signature_hex": "0xf2f4d38fa864b7e14959397c9dc4ca095bce52dfe026012a6ac7ebf66b2ef30258db781fee7ae1e01ade4d3ad488b43fb4758310e507bb858a873c8a565d198c",
+        "signature_hex": "0x7801f41de423e599fa30beaaa17e00d22435a19bf2ae5d469d812fe790265a74b6d049f4646fc16c47edb4e18e2526d7d70079d1cac835e1782a052db2d80088",
         "signer_hotkey": "5CfjXS5vz7rYVPkLDzmD5di6ihEXt7y4UM7Yxb9CwDVrp3yg"
       },
       "stake_rao": "0",
@@ -181,18 +182,18 @@
       "chain_id": "mainnet",
       "commit": "sha256:fe40e442b557ceb7710ffe483a6284b62bdd25630c45cba38e306f8b54b60622",
       "created_at": "2026-12-05T22:10:00Z",
-      "id": "sha256:53d6b496424fa14fd691dd57e3d7075e73db3596631e438a8e5ee9ed5c9db049",
+      "id": "sha256:59492c22a7bbfde1d27acc305f2eb339ccd8d66fb01906f291fc6377d8af484d",
       "miner_hotkey": "5DksUcmTqFBAENqpq2d9ZopX8Ab3LAhzcJT5KKWauBwypEsX",
       "question_id": "sn64-lazy-2-20261205",
       "replaces_id": null,
       "schema": 2,
       "signature": {
-        "payload_sha256": "sha256:c2d1fbc32a2aba1c01fbe48cffd8fb484b1a968d25f6af67ab9cf77dc8f90aec",
+        "payload_sha256": "sha256:e13e803fecd791b0b7346c928c18227d2203734ff77597a6681ef0e42c1d8311",
         "scheme": "sr25519",
-        "signature_hex": "0xea15a4375a8ab94c04ab109768e0324f0114ac278acdc13cb76e08b2a0dbb42bb5239c074955b24acda24d199050e379c2e3448f055312e0716d6bae56dac48a",
+        "signature_hex": "0x9e9ae6c38d5ce6118952d41faba99ed3e26e0d302b7c08579cf4366fab570e1e58aca30a094d97416eef1afe8773c90e2a06cfe764454a080e7ad00e532a3686",
         "signer_hotkey": "5DksUcmTqFBAENqpq2d9ZopX8Ab3LAhzcJT5KKWauBwypEsX"
       },
-      "submission_id": "7bd8418b839f126da896f57355a36cf4",
+      "submission_id": "063a28403551d1a8f45abc5fbbb1de1d",
       "tx_hash": null,
       "type": "commit",
       "version": 1
@@ -202,25 +203,25 @@
       "chain_id": "mainnet",
       "commit": "sha256:2cbf866cb6291f7c2a22f88a260048a28da6e0d59311e07d7c5a88f2bfbe65b8",
       "created_at": "2026-12-05T22:10:00Z",
-      "id": "sha256:6c7b6b3d4b5f0e7bafc6bb54b6dcb2eb5a04665dbc49b66df1a0e2171270894d",
+      "id": "sha256:82404204b0d24d3a299f21d2055f086b31b9958136cfc2314696b4b5cd45457f",
       "miner_hotkey": "5GmXFVNChiBvrnEAfufwxMSMT7uL75NTbGiP5MroaWP2QRAq",
       "question_id": "sn64-lazy-2-20261205",
       "replaces_id": null,
       "schema": 2,
       "signature": {
-        "payload_sha256": "sha256:4d63b9f64f9de40b31f0c3ac7e7ecd1257e79ee04a0735b5da642d16b1c0cede",
+        "payload_sha256": "sha256:9fed19ac81400f2338c13d951f3b933782000bb0f5b558abda353d7a0365a4f2",
         "scheme": "sr25519",
-        "signature_hex": "0x3e945be7f69aaa5b27392ce09f0aedee588f84150918da82208ae9645614e61aad7afbe201c14966488709ea10ab341d41a14110bbaa4031cd612143340c028f",
+        "signature_hex": "0x7ada1e9ea7a7894675b590b551694547582e6d74a8a06360dab48e69e3505c2eaba7682447d600cef5e34cb7e65e2a01a32175dbac0afd8af5316d89891b3a84",
         "signer_hotkey": "5GmXFVNChiBvrnEAfufwxMSMT7uL75NTbGiP5MroaWP2QRAq"
       },
-      "submission_id": "675905ed193c29f7979c266328c486b8",
+      "submission_id": "57d583d026cad08ae12b4da8d352ae57",
       "tx_hash": null,
       "type": "commit",
       "version": 1
     },
     {
       "created_at": "2026-12-05T22:21:00Z",
-      "id": "sha256:86f9f2ff67762413ee4fe2202780e7b239865067b69e479d222addd3ac0773fc",
+      "id": "sha256:90e96ed996fc1420f90bbb09c3834b4d411a9ed1e49dce4ad21619333a7f8673",
       "miner_hotkey": "5DksUcmTqFBAENqpq2d9ZopX8Ab3LAhzcJT5KKWauBwypEsX",
       "nonce": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
       "probability_bp": 7000,
@@ -228,17 +229,17 @@
       "reason": "round forecast",
       "schema": 2,
       "signature": {
-        "payload_sha256": "sha256:f3941450892633b223b98ba7141369d0eaf0cdee44afe16663dba65b4b8549b5",
+        "payload_sha256": "sha256:0fc3578ed2102f90e1eb0087ef405e0867f5bb8ed422fab007e3066b628353ef",
         "scheme": "sr25519",
-        "signature_hex": "0x6c6d2f6eed948b0a374fd654630589f1c1153307f3a62f8c6caa7ef89e775463020c5cfd4648e6beed73c509e310cde5b5f616c6f5cbb5fb2d3a2b5e5988d989",
+        "signature_hex": "0xea6d045217f6d2777a99bf2d8c9f8dae645a0dcd6964dbb4d562025ea827b9448586c279043044e262c1bed8d5e468d6fbbce5e44d03cc40d7de742802726184",
         "signer_hotkey": "5DksUcmTqFBAENqpq2d9ZopX8Ab3LAhzcJT5KKWauBwypEsX"
       },
-      "submission_id": "7bd8418b839f126da896f57355a36cf4",
+      "submission_id": "063a28403551d1a8f45abc5fbbb1de1d",
       "type": "reveal"
     },
     {
       "created_at": "2026-12-05T22:21:00Z",
-      "id": "sha256:b884b9e7c472941b4417b4954d0d3c6f144913842033ac25fc9f409014b76a33",
+      "id": "sha256:ca10c02f7f20f26a352df84e5b8ca0013534873a3b6e86cd4ad635bdc6352816",
       "miner_hotkey": "5GmXFVNChiBvrnEAfufwxMSMT7uL75NTbGiP5MroaWP2QRAq",
       "nonce": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
       "probability_bp": 3000,
@@ -246,13 +247,56 @@
       "reason": "round forecast",
       "schema": 2,
       "signature": {
-        "payload_sha256": "sha256:cde5d4bd3db6314a4e79511f63c81e797047b3ae2de8b749795482cad930d4bf",
+        "payload_sha256": "sha256:c23cd8353ec91cd80f1e1098315bff82bfadde68220bb8cad60622ab2256190a",
         "scheme": "sr25519",
-        "signature_hex": "0x1ea2aa00ecef077a0efd4b26ccac58e1b9a87dd737f68194242e599fb03c5f22628f1710b1b26f75c7b47253b9040a94d92e1b1c3c3d59db14c9de8962142784",
+        "signature_hex": "0xfa1f98668c89011d1e38c114f82ff538f190279c2a6158732ba935b0aa17686cf0cc51ff789c813cbb2afc8aa533ac45251ba526d1089a7349ae4b36e3417384",
         "signer_hotkey": "5GmXFVNChiBvrnEAfufwxMSMT7uL75NTbGiP5MroaWP2QRAq"
       },
-      "submission_id": "675905ed193c29f7979c266328c486b8",
+      "submission_id": "57d583d026cad08ae12b4da8d352ae57",
       "type": "reveal"
+    },
+    {
+      "anchor": {
+        "block_hash": "0x46fcc3655894e4c9cf52967fd3407984cbcb2c4bc8ee56ea58914e49b97e2d39",
+        "block_number": 9658889,
+        "chain_id": "mainnet"
+      },
+      "attestations": [
+        {
+          "payload_sha256": "sha256:8e70c9930200df848dd2b6109a5ef8c81d696c034c7c0aeae22e55430d9c7fa0",
+          "scheme": "sr25519",
+          "signature_hex": "0xccca9705bf93ac06e9824c19da828598ca4893d6f246972f87a427396d21f775b80b817e7ebab691a18c772e61f32f5fc5d8c53732a42b909969a44f4595a389",
+          "validator_hotkey": "5CfjXS5vz7rYVPkLDzmD5di6ihEXt7y4UM7Yxb9CwDVrp3yg"
+        }
+      ],
+      "chain_id": "mainnet",
+      "dispute_window_ends_at": "2026-12-05T22:30:00Z",
+      "finalized_at": "2026-12-05T22:30:00Z",
+      "id": "sha256:2322babfbb3b1c017992e20fb418f7f2ebc1be059e7adf91f93818d9eee5ff38",
+      "observed": {
+        "raw": "256",
+        "value": 256
+      },
+      "outcome": 1,
+      "proposed_at": "2026-12-05T22:30:00Z",
+      "question_id": "sn64-lazy-2-20261205",
+      "schema": 2,
+      "signature": {
+        "payload_sha256": "sha256:66bf544b02a2030a913ddc17c51b97cfb02c0864bbc5ea298c93b321c03ef0cf",
+        "scheme": "sr25519",
+        "signature_hex": "0x86be6098f73c22498015154ed73ca9140892a58a4d6f1acce5321c7b37597f3cc793ddc9ca5df4515894f5ac8c4d69d02400c6d52bf584a11e2504fc098fce8b",
+        "signer_hotkey": "5CfjXS5vz7rYVPkLDzmD5di6ihEXt7y4UM7Yxb9CwDVrp3yg"
+      },
+      "source_snapshot": {
+        "path": "data/snapshots/2026-12-05.json",
+        "sha256": "sha256:182a60276276845565ab0a307849e2148361a8070088df1931370970e521ae66",
+        "state_hash": "sha256:3e002ddc16600a68250fffc89eb7291131c217b627dc373172730e4bf11e4f7f"
+      },
+      "status": "finalized",
+      "supersedes": "sha256:a12b119ec80198b2b8656af5c9cf04c2532ed27fe407dd4d6f50decedcc046b3",
+      "type": "resolution",
+      "void": false,
+      "void_reason": null
     },
     {
       "anchor": {
@@ -264,14 +308,14 @@
         {
           "payload_sha256": "sha256:fd21c634f401eee2e2a504d51f4292cfd5a04cae67a58aebddc5612874ba9829",
           "scheme": "sr25519",
-          "signature_hex": "0x1a66fec4b4247722c2f2d1f2f0a8802778b40971f14431ba2b74d8b452e8423c3e9d5b02ccb1730f08362517c852cbf24ee873d9620d90fcba741270f728088d",
+          "signature_hex": "0x90fd60e8717a48d8dcfa097edb03fe84c176ee2af416069959c84a6f2a96ce2c5ab879f72899a39816c34f3e86b7a63276071052553e8a33720ed82c993dab82",
           "validator_hotkey": "5CfjXS5vz7rYVPkLDzmD5di6ihEXt7y4UM7Yxb9CwDVrp3yg"
         }
       ],
       "chain_id": "mainnet",
       "dispute_window_ends_at": "2026-12-05T22:30:00Z",
       "finalized_at": null,
-      "id": "sha256:6144bdd1422607d466fccc550708b7147950adf0da2af2d6d79f105ecad148c7",
+      "id": "sha256:a12b119ec80198b2b8656af5c9cf04c2532ed27fe407dd4d6f50decedcc046b3",
       "observed": {
         "raw": "256",
         "value": 256
@@ -281,9 +325,9 @@
       "question_id": "sn64-lazy-2-20261205",
       "schema": 2,
       "signature": {
-        "payload_sha256": "sha256:ce5e75922c3858a0c33de5be9a03e6b8370801ee0f7c34084a9b9dff52259b78",
+        "payload_sha256": "sha256:240a1fd95af9cddf4c75e14ff6dc68db68c4fbc3440186beb837818dddc9f99b",
         "scheme": "sr25519",
-        "signature_hex": "0xe65d0b48c9c000499047aa9e1e73b6867be9eac2d37481d6b931382c2d335e758b89a620db118064f2cfad5c88ea798caab0f421777e1a931784271afc515189",
+        "signature_hex": "0x1409d91fb92aadf53e60ea6e9437d3cd17bd585702e77ee4313696d7770d1375619578d5b49f66d1ab81bdd1143f3f708b11af392b8ddaf47cbf484a39f8228d",
         "signer_hotkey": "5CfjXS5vz7rYVPkLDzmD5di6ihEXt7y4UM7Yxb9CwDVrp3yg"
       },
       "source_snapshot": {
@@ -298,63 +342,21 @@
       "void_reason": null
     },
     {
-      "anchor": {
-        "block_hash": "0x46fcc3655894e4c9cf52967fd3407984cbcb2c4bc8ee56ea58914e49b97e2d39",
-        "block_number": 9658889,
-        "chain_id": "mainnet"
-      },
-      "attestations": [
-        {
-          "payload_sha256": "sha256:429e3ae1f2d7632df8cfff2a0b558e7900f465548e3bc63ca4f12302ab643e7e",
-          "scheme": "sr25519",
-          "signature_hex": "0x82b959d7d71d23eb82498f92b046eb70c94f08f67fbec308ce153dfcbbcea90412986c529906ae3f0a438d7865d239770b7499bdc2096ee3c1e17c1466766d82",
-          "validator_hotkey": "5CfjXS5vz7rYVPkLDzmD5di6ihEXt7y4UM7Yxb9CwDVrp3yg"
-        }
-      ],
-      "chain_id": "mainnet",
-      "dispute_window_ends_at": "2026-12-05T22:30:00Z",
-      "finalized_at": "2026-12-05T22:30:00Z",
-      "id": "sha256:dd485240bdef42eb55e71aaf336ab36d000a86db798f94ae70459b8aae07a11d",
-      "observed": {
-        "raw": "256",
-        "value": 256
-      },
-      "outcome": 1,
-      "proposed_at": "2026-12-05T22:30:00Z",
-      "question_id": "sn64-lazy-2-20261205",
-      "schema": 2,
-      "signature": {
-        "payload_sha256": "sha256:6e6b0b8a162bcaf4fa11d961d85c97b8e2b36fef0e1fddc29bb6880dca3984cc",
-        "scheme": "sr25519",
-        "signature_hex": "0xeeb5b146a56d963c4d792e177d2778fc570fee8be2b1374d360730402814da638a21a214c4ea28bb108194b2dd8d9336a79e4e2d89e4797c2ece5b15ed74cb87",
-        "signer_hotkey": "5CfjXS5vz7rYVPkLDzmD5di6ihEXt7y4UM7Yxb9CwDVrp3yg"
-      },
-      "source_snapshot": {
-        "path": "data/snapshots/2026-12-05.json",
-        "sha256": "sha256:182a60276276845565ab0a307849e2148361a8070088df1931370970e521ae66",
-        "state_hash": "sha256:3e002ddc16600a68250fffc89eb7291131c217b627dc373172730e4bf11e4f7f"
-      },
-      "status": "finalized",
-      "supersedes": "sha256:6144bdd1422607d466fccc550708b7147950adf0da2af2d6d79f105ecad148c7",
-      "type": "resolution",
-      "void": false,
-      "void_reason": null
-    },
-    {
       "brier_bp": 900,
+      "chain_id": "mainnet",
       "computed_at": "2026-12-05T23:50:00Z",
-      "id": "sha256:98667a443526ccae92051dc7f6e47945f1dcfe2a00eca70052731fda2d382ce7",
+      "id": "sha256:9fae29ad5c30a8f57992ef0b1e5618eb30b5b51ac80efe240ac428a852fb3789",
       "miner_hotkey": "5DksUcmTqFBAENqpq2d9ZopX8Ab3LAhzcJT5KKWauBwypEsX",
       "outcome": 1,
       "probability_bp": 7000,
       "question_id": "sn64-lazy-2-20261205",
-      "resolution_id": "sha256:dd485240bdef42eb55e71aaf336ab36d000a86db798f94ae70459b8aae07a11d",
+      "resolution_id": "sha256:2322babfbb3b1c017992e20fb418f7f2ebc1be059e7adf91f93818d9eee5ff38",
       "schema": 2,
       "score_bp": 9100,
       "signature": {
-        "payload_sha256": "sha256:11b6e6b4175ffa5a4e185c0cd5a5b10a66464d7974889d6f90777d058dc2fa0d",
+        "payload_sha256": "sha256:53f8e6df2be5b733403680f576e9f5da3e7f472de18f6fd58bd0b72f213722a9",
         "scheme": "sr25519",
-        "signature_hex": "0x225f3dc5ce11dd102edde08df2034c506e732feb3068e70ed381926912859d027f476c2bd04273087954846598a4b2a7c03da494eddb457ff1d4fce9ec83ef89",
+        "signature_hex": "0x48a747c5c0f5c12e2e0348f6fb67a87297fc3199abf6d531aaa183ad1218bc7f43cb409a70988c536c38111f29e5ba4bf6181afb29d916affc5273da75f42f8c",
         "signer_hotkey": "5CfjXS5vz7rYVPkLDzmD5di6ihEXt7y4UM7Yxb9CwDVrp3yg"
       },
       "stake_rao": "0",
@@ -366,18 +368,18 @@
       "chain_id": "mainnet",
       "commit": "sha256:f17cd40c4bb063fda1bad17d8fb656d92f26103e6f20c0371aa06f6bcb7db3e2",
       "created_at": "2026-12-05T22:30:00Z",
-      "id": "sha256:b0ec24884ca569252bece831ac86ef61bc9420b1450d70b1945ffe846ac3417e",
+      "id": "sha256:96d4603808375284c1e4710511cf5523dce38b38444a755984dddae9b5e23fe9",
       "miner_hotkey": "5DksUcmTqFBAENqpq2d9ZopX8Ab3LAhzcJT5KKWauBwypEsX",
       "question_id": "sn64-lazy-3-20261205",
       "replaces_id": null,
       "schema": 2,
       "signature": {
-        "payload_sha256": "sha256:4a4185bd9cd7affa2f5045a9ae04add8366ee374f19eebc9268cdb8c8cdbdbbe",
+        "payload_sha256": "sha256:a3ca83091023dc7ee2a793fadd4da21da2ecd8bbf711c6024e06e68736c323b5",
         "scheme": "sr25519",
-        "signature_hex": "0xeeef6e8331edbc3757a4ea14bf21c00353b9efa95d12644f213a7246e758092884f201547c0319f7c1d1b71387e1d6cb67828dcebef4c0a131811b427eae488e",
+        "signature_hex": "0x6c466f22f851c58807be7a1fcc432c16b914db9b3814e77e763363ddee50e53d56cfe08bb62621d54c49d2eedd7eb22687c847420af345abbf5564aaeeee5081",
         "signer_hotkey": "5DksUcmTqFBAENqpq2d9ZopX8Ab3LAhzcJT5KKWauBwypEsX"
       },
-      "submission_id": "2a5498194f439c10bea2a4e0890ae5cf",
+      "submission_id": "79c8313fb294664f62822d843d514df1",
       "tx_hash": null,
       "type": "commit",
       "version": 1
@@ -387,43 +389,25 @@
       "chain_id": "mainnet",
       "commit": "sha256:c4449710c2901f80dcaf66e8b2c4fe0bec99341a0e61dd0fac122df9d1957d7d",
       "created_at": "2026-12-05T22:30:00Z",
-      "id": "sha256:c52ecff88158df77c7c6916b22a589f2d9ee68814b09741449c7763914b8b006",
+      "id": "sha256:ade78b21d643a4b369554e41ed1e5e06f0121f3e448e715cb6f1df5a4742f028",
       "miner_hotkey": "5GmXFVNChiBvrnEAfufwxMSMT7uL75NTbGiP5MroaWP2QRAq",
       "question_id": "sn64-lazy-3-20261205",
       "replaces_id": null,
       "schema": 2,
       "signature": {
-        "payload_sha256": "sha256:796a75b4c0a39ca1dccfcfb89ae05a654ca7db3eb68222bc66cfe461c47fc49f",
+        "payload_sha256": "sha256:7e2ddddcb03d4ddfd1f0426f8435c965ea26a800e877b3acc3dc496d90c9a4e2",
         "scheme": "sr25519",
-        "signature_hex": "0xa07de70e30ba22b52c4c074811d1bcfc1b2438994cdf12476a50aa2e63c48803599920c2059188924414bc2588a531e408e67b82d712bd065e68e8f4d8efcb8f",
+        "signature_hex": "0xc26bea3c61ea4fcb29d9adde5f7348c9edeabd858a484f97b402d7c94671677179bf1775bb7758f6c4447a7f334b688d4ebbc2308b6f8f9f3b241eb1f148d787",
         "signer_hotkey": "5GmXFVNChiBvrnEAfufwxMSMT7uL75NTbGiP5MroaWP2QRAq"
       },
-      "submission_id": "2383c8e9f365d6d226a24429619e0f3d",
+      "submission_id": "91f87bd55c763a20f534581c8aeefe1c",
       "tx_hash": null,
       "type": "commit",
       "version": 1
     },
     {
       "created_at": "2026-12-05T22:41:00Z",
-      "id": "sha256:7328d09421d1aacb4a3821631e1e5ddc10ff5b4ac5ae9cec5320a07e2292bf66",
-      "miner_hotkey": "5GmXFVNChiBvrnEAfufwxMSMT7uL75NTbGiP5MroaWP2QRAq",
-      "nonce": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-      "probability_bp": 3000,
-      "question_id": "sn64-lazy-3-20261205",
-      "reason": "round forecast",
-      "schema": 2,
-      "signature": {
-        "payload_sha256": "sha256:f8651dc8a40f0252a28c7ec10e8f5bd336abad30de49d8c8be8691237ec33f9c",
-        "scheme": "sr25519",
-        "signature_hex": "0x869786c4bbd6c21e6c64a065da91fc9048dc6012da6e864883d48b7166b50839d6c98e88af170cb0b30a9c71204e20b1f2efbdb92ba32fab0f1954100e83ee80",
-        "signer_hotkey": "5GmXFVNChiBvrnEAfufwxMSMT7uL75NTbGiP5MroaWP2QRAq"
-      },
-      "submission_id": "2383c8e9f365d6d226a24429619e0f3d",
-      "type": "reveal"
-    },
-    {
-      "created_at": "2026-12-05T22:41:00Z",
-      "id": "sha256:d28acd2d22685e50167496030adf35aa97d0b8cbc04fa6a7c18e1f20942dc7d8",
+      "id": "sha256:748d34925012627fdd677174a6b371a0c367da5cf8e54e32353f8ec5475893da",
       "miner_hotkey": "5DksUcmTqFBAENqpq2d9ZopX8Ab3LAhzcJT5KKWauBwypEsX",
       "nonce": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
       "probability_bp": 7000,
@@ -431,56 +415,31 @@
       "reason": "round forecast",
       "schema": 2,
       "signature": {
-        "payload_sha256": "sha256:192cfce585e1c9ac1be34288d76e6d49871fa363ac2fbcc9aff127450a241909",
+        "payload_sha256": "sha256:7773e0d9b04175db77f71f47f07a89e35fd2b2db28558f5f580a456ee6c94483",
         "scheme": "sr25519",
-        "signature_hex": "0x44921609ac1cd4b96566e7bdbd3f6709922386e4c596ee75dae9afa933b4a87799544cc91cf6487e18e274d225be825554817aa6cd348f73cf63e67c44453484",
+        "signature_hex": "0xd6e51edb4094cb9a2fcd536a3e26e19148ae4e8449a45ba82baa5f42362c1c726d0f0a1571afb4e2ba8a8cd1eaa5ef77308cec4d729d63018b066b49c42b6880",
         "signer_hotkey": "5DksUcmTqFBAENqpq2d9ZopX8Ab3LAhzcJT5KKWauBwypEsX"
       },
-      "submission_id": "2a5498194f439c10bea2a4e0890ae5cf",
+      "submission_id": "79c8313fb294664f62822d843d514df1",
       "type": "reveal"
     },
     {
-      "anchor": {
-        "block_hash": "0x46fcc3655894e4c9cf52967fd3407984cbcb2c4bc8ee56ea58914e49b97e2d39",
-        "block_number": 9658889,
-        "chain_id": "mainnet"
-      },
-      "attestations": [
-        {
-          "payload_sha256": "sha256:470dcebb262931ad7703b56c76e5784c3d6f157d9c1cd4ccefd3ae325f0d8bd5",
-          "scheme": "sr25519",
-          "signature_hex": "0xfc2aa99a5409b642b7bc7d7b8545ae92490a7ae2054bed0a9ff12981323cff5a5a56f873a40a7d8056c9712c2b5474583e64f6071f018634ac59dbe8ff61cc89",
-          "validator_hotkey": "5CfjXS5vz7rYVPkLDzmD5di6ihEXt7y4UM7Yxb9CwDVrp3yg"
-        }
-      ],
-      "chain_id": "mainnet",
-      "dispute_window_ends_at": "2026-12-05T22:48:00Z",
-      "finalized_at": "2026-12-05T22:48:00Z",
-      "id": "sha256:1113717baa7b6c3f1c51cf9d2a2aebaec5368b31272df3b3214c372fa7732455",
-      "observed": {
-        "raw": "256",
-        "value": 256
-      },
-      "outcome": 1,
-      "proposed_at": "2026-12-05T22:48:00Z",
+      "created_at": "2026-12-05T22:41:00Z",
+      "id": "sha256:cf796773d6008281fa83d54533bad20e3d76b829174053259e552864a91bede7",
+      "miner_hotkey": "5GmXFVNChiBvrnEAfufwxMSMT7uL75NTbGiP5MroaWP2QRAq",
+      "nonce": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "probability_bp": 3000,
       "question_id": "sn64-lazy-3-20261205",
+      "reason": "round forecast",
       "schema": 2,
       "signature": {
-        "payload_sha256": "sha256:61c10a4af78705605463a14339f1d71b421016302f1c7d0738b28f0346514abe",
+        "payload_sha256": "sha256:282eabedf434dc75b5b875b577dd3bec944b32bbbd45d9fff67ef34a7df95872",
         "scheme": "sr25519",
-        "signature_hex": "0x8a576656ad38c3f4d821933fc317dff9fb134c4a41a81ba2515ec33578644470b13bf46f00072d0a949a613f5b0894c0ea6dd131389b3f3c82604a845df9cc8f",
-        "signer_hotkey": "5CfjXS5vz7rYVPkLDzmD5di6ihEXt7y4UM7Yxb9CwDVrp3yg"
+        "signature_hex": "0x661db27d21e034673c875c936afb2cf89de88102a75f7586e5b854d0a38c762a08082fe5349c3df7edaed7c958430e9f973fadd8d2b42be0b7cc76adcc796685",
+        "signer_hotkey": "5GmXFVNChiBvrnEAfufwxMSMT7uL75NTbGiP5MroaWP2QRAq"
       },
-      "source_snapshot": {
-        "path": "data/snapshots/2026-12-05.json",
-        "sha256": "sha256:182a60276276845565ab0a307849e2148361a8070088df1931370970e521ae66",
-        "state_hash": "sha256:3e002ddc16600a68250fffc89eb7291131c217b627dc373172730e4bf11e4f7f"
-      },
-      "status": "finalized",
-      "supersedes": "sha256:8cf1ffcc55e374e5614f253fa39d9fecec5341227df7186f598d2bed9adbd405",
-      "type": "resolution",
-      "void": false,
-      "void_reason": null
+      "submission_id": "91f87bd55c763a20f534581c8aeefe1c",
+      "type": "reveal"
     },
     {
       "anchor": {
@@ -492,14 +451,14 @@
         {
           "payload_sha256": "sha256:ce24668ea484ec465bd9560a79f42c068b557f25afb25fa4bbee14995906d9bf",
           "scheme": "sr25519",
-          "signature_hex": "0x043301b2b70f1ae4e85aff1656ff2d3cb0456bc5245e4680acd9cbfc199124231055834fd65165fa9a9b56c18682e21e66ca180a10a3b6985855e7b8d8d4c985",
+          "signature_hex": "0x42870a7704f8c8b182296a8b99a4a5bb3b9e6a979c3acb45b6b2cb4c0ffbad582caa788a55fc4938ed90003d65e45f6039f2a3220badd60ba79e37259013d987",
           "validator_hotkey": "5CfjXS5vz7rYVPkLDzmD5di6ihEXt7y4UM7Yxb9CwDVrp3yg"
         }
       ],
       "chain_id": "mainnet",
       "dispute_window_ends_at": "2026-12-05T22:48:00Z",
       "finalized_at": null,
-      "id": "sha256:8cf1ffcc55e374e5614f253fa39d9fecec5341227df7186f598d2bed9adbd405",
+      "id": "sha256:6b6e8f7a2a79cc7d8d76be245e93fd86c1bc08e816ed14c5e1626422801e5cab",
       "observed": {
         "raw": "256",
         "value": 256
@@ -509,9 +468,9 @@
       "question_id": "sn64-lazy-3-20261205",
       "schema": 2,
       "signature": {
-        "payload_sha256": "sha256:c6dc117c57f896c43a6ff88e1ecab13d5561d17f4199f562c246bf3e7513b000",
+        "payload_sha256": "sha256:e007abc20d69311f642392319bab709db262112884e331ae68e9130959addf86",
         "scheme": "sr25519",
-        "signature_hex": "0xb27c680ae241677d8a32b39453e7fbc19ee73f257266192a355239985b2bac12830854f942ab90d79d5ddfdf43ff98dad839da101775e416bfc4c7d6a937578d",
+        "signature_hex": "0x46bcd373d6aa9a1bd69e89c32eebcc7c396a35441f234ab0a12d45b1c7d2947bd2cffdcc37efae78e62ba738f64ed3f3c207192c47c769b154d25147b61ef08a",
         "signer_hotkey": "5CfjXS5vz7rYVPkLDzmD5di6ihEXt7y4UM7Yxb9CwDVrp3yg"
       },
       "source_snapshot": {
@@ -526,20 +485,64 @@
       "void_reason": null
     },
     {
+      "anchor": {
+        "block_hash": "0x46fcc3655894e4c9cf52967fd3407984cbcb2c4bc8ee56ea58914e49b97e2d39",
+        "block_number": 9658889,
+        "chain_id": "mainnet"
+      },
+      "attestations": [
+        {
+          "payload_sha256": "sha256:b57b698619d84dd97337b647c0f6cb94cb809fd603663596a8c5a84cc89ccaeb",
+          "scheme": "sr25519",
+          "signature_hex": "0x2afbcc326271f9559f32b968e1d5b4404e23b2616dc2b48730497cd120947246f88e424ee5f979ef30f7d98d34dbc77d29fd421d1c4ac0ded7f0bc83e7983f84",
+          "validator_hotkey": "5CfjXS5vz7rYVPkLDzmD5di6ihEXt7y4UM7Yxb9CwDVrp3yg"
+        }
+      ],
+      "chain_id": "mainnet",
+      "dispute_window_ends_at": "2026-12-05T22:48:00Z",
+      "finalized_at": "2026-12-05T22:48:00Z",
+      "id": "sha256:baf0aed4b1ce04e5bfe833192d5edb78f988f699e244fbafb8c25dcbad55fce3",
+      "observed": {
+        "raw": "256",
+        "value": 256
+      },
+      "outcome": 1,
+      "proposed_at": "2026-12-05T22:48:00Z",
+      "question_id": "sn64-lazy-3-20261205",
+      "schema": 2,
+      "signature": {
+        "payload_sha256": "sha256:3b7f868b98c01fbba97133a004dd616c291147f40302523e8c390df356e76d85",
+        "scheme": "sr25519",
+        "signature_hex": "0x22f2439231df5ad4165e00efd009e10646b6d7f8aeb73cb20c2f65310c51f5284b751426a660c5b6c7716f9a60a77ac3ae057279b0a7487a0b11194125323783",
+        "signer_hotkey": "5CfjXS5vz7rYVPkLDzmD5di6ihEXt7y4UM7Yxb9CwDVrp3yg"
+      },
+      "source_snapshot": {
+        "path": "data/snapshots/2026-12-05.json",
+        "sha256": "sha256:182a60276276845565ab0a307849e2148361a8070088df1931370970e521ae66",
+        "state_hash": "sha256:3e002ddc16600a68250fffc89eb7291131c217b627dc373172730e4bf11e4f7f"
+      },
+      "status": "finalized",
+      "supersedes": "sha256:6b6e8f7a2a79cc7d8d76be245e93fd86c1bc08e816ed14c5e1626422801e5cab",
+      "type": "resolution",
+      "void": false,
+      "void_reason": null
+    },
+    {
       "brier_bp": 4900,
+      "chain_id": "mainnet",
       "computed_at": "2026-12-05T23:50:00Z",
-      "id": "sha256:8681612bd9dddcb9a0626b38c7abea832f3d3b4179fbb1e9e5ba14c72c41cc55",
+      "id": "sha256:b5a538afc2719ec2602bd7e49a584232a61b1eee29c01e8582ebd42d729ed137",
       "miner_hotkey": "5GmXFVNChiBvrnEAfufwxMSMT7uL75NTbGiP5MroaWP2QRAq",
       "outcome": 1,
       "probability_bp": 3000,
       "question_id": "sn64-lazy-3-20261205",
-      "resolution_id": "sha256:1113717baa7b6c3f1c51cf9d2a2aebaec5368b31272df3b3214c372fa7732455",
+      "resolution_id": "sha256:baf0aed4b1ce04e5bfe833192d5edb78f988f699e244fbafb8c25dcbad55fce3",
       "schema": 2,
       "score_bp": 5100,
       "signature": {
-        "payload_sha256": "sha256:99f5df1a067791c3f582a6fd82ba28aca94d07fd7af5135e9609a2b62df362b0",
+        "payload_sha256": "sha256:76438d8cadd20ef9051150952f4623f868d615561db18ea7bb13f24fbbf5e762",
         "scheme": "sr25519",
-        "signature_hex": "0xba4e187681ef2c2bd14ca453a515b662a2d9111dcc912e1336f153e92cda813a1c790ff2a99fc564de984c1a4ebb07b0312a06a794f1f515d1b58ea68b3e6a81",
+        "signature_hex": "0x6610519a20abc850247889551357ee2056afaa710d16db01397a772a879574289a7a42f478f8871d2ddcd5b231a33955fd735324e783ed6f6d72d0695a3cfd80",
         "signer_hotkey": "5CfjXS5vz7rYVPkLDzmD5di6ihEXt7y4UM7Yxb9CwDVrp3yg"
       },
       "stake_rao": "0",
@@ -548,19 +551,20 @@
     },
     {
       "brier_bp": 900,
+      "chain_id": "mainnet",
       "computed_at": "2026-12-05T23:50:00Z",
-      "id": "sha256:e855bba2d8ed080a0e35803417f397746152441aa7f2210c63f5f99fc3d08bde",
+      "id": "sha256:fc6ea510d39986cf3d343fdadaa3f470ac956b4bf084afad88bf9421a850ee8d",
       "miner_hotkey": "5DksUcmTqFBAENqpq2d9ZopX8Ab3LAhzcJT5KKWauBwypEsX",
       "outcome": 1,
       "probability_bp": 7000,
       "question_id": "sn64-lazy-3-20261205",
-      "resolution_id": "sha256:1113717baa7b6c3f1c51cf9d2a2aebaec5368b31272df3b3214c372fa7732455",
+      "resolution_id": "sha256:baf0aed4b1ce04e5bfe833192d5edb78f988f699e244fbafb8c25dcbad55fce3",
       "schema": 2,
       "score_bp": 9100,
       "signature": {
-        "payload_sha256": "sha256:00e2d033b8aa8dc7cb28f25557b04a133a2bdb92ac23975626f21a3ac24037f9",
+        "payload_sha256": "sha256:2c2496de27027ff06a6b501596ccdfcd3a83be84c4f73f05b8bd4871c466144c",
         "scheme": "sr25519",
-        "signature_hex": "0xe87fbcd2cc74a0eed7e3a506fdea36acabf48db7533478dbc0ba20b317d25179a8aed79c4c53178833f9b799b8d394cdfe56b43062eb1f4e653002ddd4568a80",
+        "signature_hex": "0x6608751bf3e5e596cc28646f7e10314ef33ea670c98aa3f820d8343d6c4e363ebee47ca38701f90db19ac942c69534e4ac864f731242df158cd8e84d79097386",
         "signer_hotkey": "5CfjXS5vz7rYVPkLDzmD5di6ihEXt7y4UM7Yxb9CwDVrp3yg"
       },
       "stake_rao": "0",
@@ -580,7 +584,7 @@
     ],
     "unrevealed": [
       {
-        "commit_id": "sha256:189b8011018ccf00e5e109edd7e9a8a07863c5b978048ebdbca65482f54e3515",
+        "commit_id": "sha256:f14a3fc381f05d5b57760cd3e419fda3821d2adf835a11530b75305eb2212147",
         "miner_hotkey": "5GmXFVNChiBvrnEAfufwxMSMT7uL75NTbGiP5MroaWP2QRAq",
         "status": "unrevealed"
       }

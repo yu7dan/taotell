@@ -35,6 +35,19 @@ from taotell.subnet.snapshot import Snapshot
 T0 = datetime(2026, 12, 14, 12, 0, tzinfo=UTC)
 
 
+class SimClock:
+    """Mutable server clock shared with simulated miners in these tests."""
+
+    def __init__(self, moment: datetime = T0) -> None:
+        self.moment = moment
+
+    def __call__(self) -> datetime:
+        return self.moment
+
+    def set(self, moment: datetime) -> None:
+        self.moment = moment
+
+
 class CandleError(RuntimeError):
     """Stands in for taotell.mechanism.gate.PriceUnavailable in offline tests."""
 
@@ -242,19 +255,35 @@ def write_questions(data_dir: Path, questions: list[dict[str, Any]]) -> None:
         (directory / f"{item['id']}.json").write_text(json.dumps(item), encoding="utf-8")
 
 
-def make_miner(index: int, data_dir: Path, url: str, chain: FakeChain) -> runtime.RuntimeMiner:
+def make_miner(
+    index: int,
+    data_dir: Path,
+    url: str,
+    chain: FakeChain,
+    clock: SimClock | None = None,
+) -> runtime.RuntimeMiner:
     keypair = Keypair.create_from_seed(bytes([40 + index]) * 32)
     chain.hotkeys[keypair.ss58_address] = {
         "coldkey": f"5Coldkey{index}",
         "stake_rao": 10 * 10**9,
     }
-    return runtime.RuntimeMiner(
+    miner = runtime.RuntimeMiner(
         data_dir=data_dir,
         validator_url=url,
         keypair=keypair,
         seed=index,
         poll_seconds=0,
     )
+    if clock is not None:
+        original = miner.tick
+
+        def tick(now: datetime | None = None) -> dict[str, Any]:
+            if now is not None:
+                clock.set(now)
+            return original(now)
+
+        miner.tick = tick  # type: ignore[method-assign]
+    return miner
 
 
 def make_runtime(
@@ -268,6 +297,7 @@ def make_runtime(
         operator=operator,
         dispute_window=timedelta(0),
         chain=as_port(chain),
+        clock=SimClock(),
     )
 
 
@@ -279,7 +309,7 @@ def test_three_miners_five_questions_end_to_end(tmp_path: Path) -> None:
     validator = make_runtime(tmp_path, chain, operator)
     server = runtime.RuntimeHTTPServer(validator, port=0).start()
     try:
-        miners = [make_miner(index, tmp_path, server.url, chain) for index in range(3)]
+        miners = [make_miner(index, tmp_path, server.url, chain, validator.clock) for index in range(3)]
 
         # open window: every miner commits on every question
         commits = [miner.tick(T0 + timedelta(seconds=10)) for miner in miners]
@@ -373,6 +403,7 @@ def test_http_routes_commit_by_question_id(tmp_path: Path) -> None:
             created_at=T0 + timedelta(seconds=5),
             keypair=miner,
         )
+        validator.clock.set(T0 + timedelta(seconds=5))
         stored = runtime_http(server.url + "/commit", record)
         assert stored["id"] == record["id"]
         assert validator.services[first["id"]].store.records(first["id"], {"commit"})
@@ -409,7 +440,7 @@ def test_weight_push_respects_interval(tmp_path: Path) -> None:
     validator = make_runtime(tmp_path, chain, operator)
     server = runtime.RuntimeHTTPServer(validator, port=0).start()
     try:
-        miners = [make_miner(index, tmp_path, server.url, chain) for index in range(3)]
+        miners = [make_miner(index, tmp_path, server.url, chain, validator.clock) for index in range(3)]
         for miner in miners:
             miner.tick(T0 + timedelta(seconds=10))
         for miner in miners:
@@ -1048,7 +1079,7 @@ def _six_question_run(
     operator = Keypair.create_from_seed(bytes([88]) * 32)
     validator = make_runtime(tmp_path, chain, operator)
     server = runtime.RuntimeHTTPServer(validator, port=0).start()
-    miners = [make_miner(index, tmp_path, server.url, chain) for index in range(3)]
+    miners = [make_miner(index, tmp_path, server.url, chain, validator.clock) for index in range(3)]
     for miner in miners:
         miner.tick(T0 + timedelta(seconds=10))
     for miner in miners:
@@ -1078,7 +1109,9 @@ def test_weight_push_skips_while_a_commit_waits_for_reveal(tmp_path: Path) -> No
         server.shutdown()
 
 
-def test_weight_push_skips_when_the_same_vector_is_already_revealed(tmp_path: Path) -> None:
+def test_weight_push_skips_when_the_same_vector_is_already_revealed_within_interval(
+    tmp_path: Path,
+) -> None:
     chain = FakeChain(hotkeys={})
     operator = Keypair.create_from_seed(bytes([88]) * 32)
     ledger = _ledger(chain, operator)
@@ -1086,13 +1119,48 @@ def test_weight_push_skips_when_the_same_vector_is_already_revealed(tmp_path: Pa
     try:
         first = validator.tick(T0 + timedelta(minutes=15))
         assert first["weights"]["pushed"] is True
-        miner_uids = sorted(uid for hotkey, uid in ledger.items() if uid != 0)
-        chain.revealed = {0: {uid: 1.0 / 3 for uid in miner_uids}}
-        chain.block += 1000
+        first_u16 = first["weights"]["u16"]
+        total = sum(first_u16.values())
+        chain.revealed = {
+            0: {
+                ledger[hotkey]: weight / total
+                for hotkey, weight in first_u16.items()
+                if hotkey in ledger
+            }
+        }
+        chain.block += 10  # still inside the 100-block weight interval
         again = validator.tick(T0 + timedelta(minutes=30))
         assert again["weights"]["pushed"] is False
         assert again["weights"]["reason"] == "already revealed on chain"
         assert len(chain.pushes) == 1
+    finally:
+        server.shutdown()
+
+
+def test_weight_push_renews_after_interval_even_when_chain_already_matches(
+    tmp_path: Path,
+) -> None:
+    chain = FakeChain(hotkeys={})
+    operator = Keypair.create_from_seed(bytes([88]) * 32)
+    ledger = _ledger(chain, operator)
+    validator, server = _six_question_run(tmp_path, chain)
+    try:
+        first = validator.tick(T0 + timedelta(minutes=15))
+        assert first["weights"]["pushed"] is True
+        first_u16 = first["weights"]["u16"]
+        total = sum(first_u16.values())
+        chain.revealed = {
+            0: {
+                ledger[hotkey]: weight / total
+                for hotkey, weight in first_u16.items()
+                if hotkey in ledger
+            }
+        }
+        chain.block += 1000  # interval elapsed; renew set_weights to stay active
+        again = validator.tick(T0 + timedelta(minutes=30))
+        assert again["weights"]["pushed"] is True
+        assert len(chain.pushes) == 2
+        assert chain.pushes[-1]["u16"] == first["weights"]["u16"]
     finally:
         server.shutdown()
 
@@ -1235,10 +1303,11 @@ def test_mainnet_question_is_scored_with_the_delivery_subnet_identity(tmp_path: 
         dispute_window=timedelta(0),
         chain=as_port(testnet_chain),
         chain_factory=lambda network: as_port(ports[network]),
+        clock=SimClock(),
     )
     server = runtime.RuntimeHTTPServer(validator, port=0).start()
     try:
-        miner = make_miner(0, tmp_path, server.url, testnet_chain)
+        miner = make_miner(0, tmp_path, server.url, testnet_chain, validator.clock)
         miner.tick(T0 + timedelta(seconds=10))
         miner.tick(T0 + timedelta(seconds=70))
         report = validator.tick(T0 + timedelta(minutes=30))
@@ -1381,7 +1450,7 @@ def test_finalize_is_deferred_when_the_scoring_identity_is_unavailable(tmp_path:
     validator = make_runtime(tmp_path, chain, operator)
     server = runtime.RuntimeHTTPServer(validator, port=0).start()
     try:
-        miner = make_miner(0, tmp_path, server.url, chain)
+        miner = make_miner(0, tmp_path, server.url, chain, validator.clock)
         miner.tick(T0 + timedelta(seconds=10))
         miner.tick(T0 + timedelta(seconds=70))
         report = validator.tick(T0 + timedelta(minutes=30))
@@ -1685,7 +1754,7 @@ def test_miner_waits_for_opens_at_before_committing(tmp_path: Path) -> None:
     validator = make_runtime(tmp_path, server_chain, operator)
     server = runtime.RuntimeHTTPServer(validator, port=0).start()
     try:
-        live_miner = make_miner(1, tmp_path, server.url, server_chain)
+        live_miner = make_miner(1, tmp_path, server.url, server_chain, validator.clock)
         on_time = live_miner.tick(opens + timedelta(seconds=1))
         assert [action["action"] for action in on_time["actions"]] == ["commit"]
     finally:
@@ -1700,7 +1769,7 @@ def test_miner_reveals_only_after_the_close(tmp_path: Path) -> None:
     validator = make_runtime(tmp_path, chain, operator)
     server = runtime.RuntimeHTTPServer(validator, port=0).start()
     try:
-        miner = make_miner(1, tmp_path, server.url, chain)
+        miner = make_miner(1, tmp_path, server.url, chain, validator.clock)
         assert [a["action"] for a in miner.tick(T0 + timedelta(seconds=10))["actions"]] == ["commit"]
         # still inside the commit window: no reveal may be sent yet
         assert miner.tick(T0 + timedelta(seconds=30))["actions"] == []
@@ -1751,7 +1820,7 @@ def test_two_questions_in_the_same_block_keep_separate_snapshots(tmp_path: Path)
     validator = make_runtime(tmp_path, chain, operator)
     server = runtime.RuntimeHTTPServer(validator, port=0).start()
     try:
-        miner = make_miner(0, tmp_path, server.url, chain)
+        miner = make_miner(0, tmp_path, server.url, chain, validator.clock)
         miner.tick(T0 + timedelta(seconds=10))
         miner.tick(T0 + timedelta(seconds=70))
         report = validator.tick(T0 + timedelta(minutes=30))
@@ -1797,7 +1866,7 @@ def test_miner_hot_reloads_new_question_without_restart_or_duplicate(tmp_path: P
     validator = make_runtime(tmp_path, chain, operator)
     server = runtime.RuntimeHTTPServer(validator, port=0).start()
     try:
-        miner = make_miner(1, tmp_path, server.url, chain)
+        miner = make_miner(1, tmp_path, server.url, chain, validator.clock)
         initial = miner.tick(T0 + timedelta(seconds=10))
         assert [item["question_id"] for item in initial["actions"]] == [first["id"]]
 
@@ -1926,7 +1995,7 @@ def test_miner_tick_reports_state_write_failure_without_committing(
     validator = make_runtime(tmp_path, chain, operator)
     server = runtime.RuntimeHTTPServer(validator, port=0).start()
     try:
-        miner = make_miner(1, tmp_path, server.url, chain)
+        miner = make_miner(1, tmp_path, server.url, chain, validator.clock)
 
         def denied(path: Path, payload: dict[str, Any]) -> None:
             raise runtime.RuntimeStorageError(f"state write denied: {path.name}")
@@ -1974,7 +2043,7 @@ def test_finalized_score_write_failure_recovers_next_tick_without_duplicates(
     validator = make_runtime(tmp_path, chain, operator)
     server = runtime.RuntimeHTTPServer(validator, port=0).start()
     try:
-        miner = make_miner(1, tmp_path, server.url, chain)
+        miner = make_miner(1, tmp_path, server.url, chain, validator.clock)
         assert [a["action"] for a in miner.tick(T0 + timedelta(seconds=10))["actions"]] == ["commit"]
         assert [a["action"] for a in miner.tick(T0 + timedelta(seconds=61))["actions"]] == ["reveal"]
 
@@ -2049,6 +2118,7 @@ def test_concurrent_question_reload_http_intake_tick_no_404_no_lost_questions(
         operator=operator,
         dispute_window=timedelta(0),
         chain=as_port(chain),
+        clock=SimClock(T0 + timedelta(seconds=10)),
     )
     server = runtime.RuntimeHTTPServer(validator, port=0).start()
     try:
@@ -2159,5 +2229,338 @@ def test_concurrent_question_reload_http_intake_tick_no_404_no_lost_questions(
         stored = runtime.http_request(server.url + "/commit", unknown_record, 10)
         assert stored["question_id"] == unknown["id"]
         assert reloads["n"] >= 1
+    finally:
+        server.shutdown()
+
+
+def test_runtime_http_enforces_server_clock_and_closed_questions(tmp_path: Path) -> None:
+    item = question(0)
+    write_questions(tmp_path, [item])
+    operator = Keypair.create_from_seed(bytes([61]) * 32)
+    chain = FakeChain(hotkeys={})
+    validator = make_runtime(tmp_path, chain, operator)
+    server = runtime.RuntimeHTTPServer(validator, port=0).start()
+    miner_key = Keypair.create_from_seed(bytes([60]) * 32)
+    try:
+        def make_commit(created_at: datetime, submission_id: str) -> dict[str, Any]:
+            return build_commit(
+                question=validator.services[item["id"]].question,
+                miner_hotkey=miner_key.ss58_address,
+                probability_bp=7000,
+                reason="clock test",
+                nonce=new_nonce(),
+                submission_id=submission_id,
+                created_at=created_at,
+                keypair=miner_key,
+            )
+
+        # Self-reported expired timestamp on a server clock inside the window.
+        stale = make_commit(T0 - timedelta(minutes=3), new_submission_id())
+        validator.clock.set(T0 + timedelta(seconds=10))
+        with pytest.raises(ProtocolError) as caught:
+            runtime_http(server.url + "/commit", stale)
+        assert caught.value.code == "clock_skew"
+
+        # Self-reported future timestamp on a server clock inside the window.
+        future = make_commit(T0 + timedelta(seconds=55), new_submission_id())
+        validator.clock.set(T0 + timedelta(seconds=10))
+        with pytest.raises(ProtocolError) as caught:
+            runtime_http(server.url + "/commit", future)
+        assert caught.value.code == "clock_skew"
+
+        # Commit arrived after closes_at even though created_at claims it was earlier.
+        closed = make_commit(T0 + timedelta(seconds=50), new_submission_id())
+        validator.clock.set(T0 + timedelta(seconds=65))
+        with pytest.raises(ProtocolError) as caught:
+            runtime_http(server.url + "/commit", closed)
+        assert caught.value.code == "question_closed"
+
+        # A valid commit inside the window is accepted.
+        valid = make_commit(T0 + timedelta(seconds=10), new_submission_id())
+        validator.clock.set(T0 + timedelta(seconds=12))
+        stored = runtime_http(server.url + "/commit", valid)
+        assert stored["id"] == valid["id"]
+
+        # Reveal after reveal_ends_at is rejected against the server clock.
+        late_reveal = build_reveal(
+            commit_record=valid,
+            probability_bp=7000,
+            reason="clock test",
+            nonce="f" * 64,
+            created_at=T0 + timedelta(minutes=5, seconds=50),
+            miner_hotkey=miner_key.ss58_address,
+            keypair=miner_key,
+        )
+        validator.clock.set(T0 + timedelta(minutes=6, seconds=5))
+        with pytest.raises(ProtocolError) as caught:
+            runtime_http(server.url + "/reveal", late_reveal)
+        assert caught.value.code == "not_revealed"
+
+        # Once finalized, even a record with valid timestamps is refused.
+        chain.hotkeys[miner_key.ss58_address] = {
+            "coldkey": "5ColdkeyClock",
+            "stake_rao": 10 * 10**9,
+        }
+        validator.clock.set(T0 + timedelta(minutes=2))
+        report = validator.tick(T0 + timedelta(minutes=30))
+        assert report["finalized"] == 1
+        after = make_commit(T0 + timedelta(seconds=12), new_submission_id())
+        validator.clock.set(T0 + timedelta(seconds=12))
+        with pytest.raises(ProtocolError) as caught:
+            runtime_http(server.url + "/commit", after)
+        assert caught.value.code == "question_closed"
+    finally:
+        server.shutdown()
+
+
+def test_runtime_ensure_scores_applies_next_round_cooldown(tmp_path: Path) -> None:
+    from taotell.subnet.protocol import build_reveal
+
+    first = question(0)
+    first["id"] = "rt-cooldown-1-20261214"
+    first.update(
+        {
+            "opens_at": format_utc(T0 - timedelta(minutes=5)),
+            "closes_at": format_utc(T0 + timedelta(seconds=60)),
+            "reveal_ends_at": format_utc(T0 + timedelta(minutes=5)),
+            "resolves_at": format_utc(T0 + timedelta(minutes=10)),
+        }
+    )
+    second = question(1)
+    second["id"] = "rt-cooldown-2-20261214"
+    second.update(
+        {
+            "opens_at": format_utc(T0 - timedelta(minutes=5)),
+            "closes_at": format_utc(T0 + timedelta(minutes=6)),
+            "reveal_ends_at": format_utc(T0 + timedelta(minutes=11)),
+            "resolves_at": format_utc(T0 + timedelta(minutes=20)),
+        }
+    )
+    for item in (first, second):
+        item["resolution_anchor"]["at"] = item["resolves_at"]
+    write_questions(tmp_path, [first, second])
+    operator = Keypair.create_from_seed(bytes([62]) * 32)
+    chain = FakeChain(hotkeys={})
+    lazy = Keypair.create_from_seed(bytes([63]) * 32)
+    honest = Keypair.create_from_seed(bytes([64]) * 32)
+    for index, keypair in enumerate((lazy, honest), start=1):
+        chain.hotkeys[keypair.ss58_address] = {
+            "coldkey": f"5ColdkeyCooldown{index}",
+            "stake_rao": 10 * 10**9,
+        }
+    validator = make_runtime(tmp_path, chain, operator)
+    server = runtime.RuntimeHTTPServer(validator, port=0).start()
+    try:
+        def submit(
+            keypair: Any,
+            item: dict[str, Any],
+            probability: int,
+            reveal: bool,
+            reveal_at: datetime = T0 + timedelta(minutes=3),
+        ) -> None:
+            service = validator.services[item["id"]]
+            nonce = new_nonce()
+            commit = build_commit(
+                question=service.question,
+                miner_hotkey=keypair.ss58_address,
+                probability_bp=probability,
+                reason="cooldown test",
+                nonce=nonce,
+                submission_id=new_submission_id(),
+                created_at=T0 + timedelta(seconds=10),
+                keypair=keypair,
+            )
+            validator.clock.set(T0 + timedelta(seconds=11))
+            runtime_http(server.url + "/commit", commit)
+            if not reveal:
+                return
+            recorded = build_reveal(
+                commit_record=commit,
+                probability_bp=probability,
+                reason="cooldown test",
+                nonce=nonce,
+                created_at=reveal_at,
+                miner_hotkey=keypair.ss58_address,
+                keypair=keypair,
+            )
+            validator.clock.set(reveal_at + timedelta(seconds=1))
+            runtime_http(server.url + "/reveal", recorded)
+
+        # Round 1: lazy commits but never reveals; honest commits and reveals.
+        submit(lazy, first, 7000, reveal=False)
+        submit(honest, first, 7000, reveal=True, reveal_at=T0 + timedelta(minutes=3))
+        # Round 2: both commit and reveal normally.
+        submit(lazy, second, 7000, reveal=True, reveal_at=T0 + timedelta(minutes=7))
+        submit(honest, second, 7000, reveal=True, reveal_at=T0 + timedelta(minutes=7))
+
+        report = validator.tick(T0 + timedelta(minutes=30))
+        assert report["errors"] == [], report["errors"]
+        assert report["finalized"] == 2
+        first_scores = validator.services[first["id"]].store.records(first["id"], {"score"})
+        second_scores = validator.services[second["id"]].store.records(second["id"], {"score"})
+        assert {row["miner_hotkey"] for row in first_scores} == {honest.ss58_address}
+        # The lazy miner is cooled out of the next round on the live runtime path.
+        assert {row["miner_hotkey"] for row in second_scores} == {honest.ss58_address}
+        joined = json.loads(
+            (tmp_path / "evidence" / f"{second['id']}.json").read_text(encoding="utf-8")
+        )
+        assert joined["n_scores"] == 1
+        assert [row["miner_hotkey"] for row in joined["scores"]] == [honest.ss58_address]
+        # The lazy miner's round-2 submission was ineligible: no score row exists.
+        assert not any(
+            row["miner_hotkey"] == lazy.ss58_address for row in second_scores
+        )
+    finally:
+        server.shutdown()
+
+
+def test_runtime_all_cooled_reveals_verify_with_zero_scores(tmp_path: Path) -> None:
+    from taotell.mechanism.store import Store
+    from taotell.mechanism.verify import verify_all
+    from taotell.subnet.protocol import build_reveal
+
+    first = question(0)
+    first["id"] = "rt-allcool-1-20261214"
+    first.update(
+        {
+            "opens_at": format_utc(T0 - timedelta(minutes=5)),
+            "closes_at": format_utc(T0 + timedelta(seconds=60)),
+            "reveal_ends_at": format_utc(T0 + timedelta(minutes=5)),
+            "resolves_at": format_utc(T0 + timedelta(minutes=10)),
+        }
+    )
+    second = question(1)
+    second["id"] = "rt-allcool-2-20261214"
+    second.update(
+        {
+            "opens_at": format_utc(T0 - timedelta(minutes=5)),
+            "closes_at": format_utc(T0 + timedelta(minutes=6)),
+            "reveal_ends_at": format_utc(T0 + timedelta(minutes=11)),
+            "resolves_at": format_utc(T0 + timedelta(minutes=20)),
+        }
+    )
+    for item in (first, second):
+        item["resolution_anchor"]["at"] = item["resolves_at"]
+    write_questions(tmp_path, [first, second])
+    operator = Keypair.create_from_seed(bytes([62]) * 32)
+    chain = FakeChain(hotkeys={})
+    lazy = Keypair.create_from_seed(bytes([63]) * 32)
+    chain.hotkeys[lazy.ss58_address] = {
+        "coldkey": "5ColdkeyAllCooled",
+        "stake_rao": 10 * 10**9,
+    }
+    validator = make_runtime(tmp_path, chain, operator)
+    server = runtime.RuntimeHTTPServer(validator, port=0).start()
+    try:
+        def submit(item: dict[str, Any], reveal: bool, reveal_at: datetime) -> None:
+            service = validator.services[item["id"]]
+            nonce = new_nonce()
+            commit = build_commit(
+                question=service.question,
+                miner_hotkey=lazy.ss58_address,
+                probability_bp=7000,
+                reason="all-cooled test",
+                nonce=nonce,
+                submission_id=new_submission_id(),
+                created_at=T0 + timedelta(seconds=10),
+                keypair=lazy,
+            )
+            validator.clock.set(T0 + timedelta(seconds=11))
+            runtime_http(server.url + "/commit", commit)
+            if reveal:
+                recorded = build_reveal(
+                    commit_record=commit,
+                    probability_bp=7000,
+                    reason="all-cooled test",
+                    nonce=nonce,
+                    created_at=reveal_at,
+                    miner_hotkey=lazy.ss58_address,
+                    keypair=lazy,
+                )
+                validator.clock.set(reveal_at + timedelta(seconds=1))
+                runtime_http(server.url + "/reveal", recorded)
+
+        submit(first, False, T0 + timedelta(minutes=3))
+        submit(second, True, T0 + timedelta(minutes=7))
+        report = validator.tick(T0 + timedelta(minutes=30))
+        assert report["errors"] == [], report["errors"]
+        assert report["finalized"] == 2
+        assert validator.services[second["id"]].store.records(second["id"], {"score"}) == []
+        joined = json.loads(
+            (tmp_path / "evidence" / f"{second['id']}.json").read_text(encoding="utf-8")
+        )
+        assert joined["n_scores"] == 0
+        assert joined["scores"] == []
+        assert [row["miner_hotkey"] for row in joined["excluded"]] == [lazy.ss58_address]
+        assert joined["excluded"][0]["eligibility"]["reason"] == "missed_reveal"
+        heartbeat = json.loads((tmp_path / "runtime" / "validator.json").read_text())
+        assert heartbeat["evidence_errors"] == []
+        verified = verify_all(Store.open(tmp_path), now=format_utc(T0 + timedelta(minutes=30)))
+        assert verified["ok"] is True, [
+            item["errors"] for item in verified["reports"] if not item["ok"]
+        ]
+        assert verified["n_failed"] == 0
+    finally:
+        server.shutdown()
+
+
+def test_runtime_burn_routes_to_uid0_when_operator_is_not_uid0(tmp_path: Path) -> None:
+    from taotell.subnet.protocol import build_reveal
+
+    item = question(0)
+    write_questions(tmp_path, [item])
+    operator = Keypair.create_from_seed(bytes([65]) * 32)
+    uid0_key = Keypair.create_from_seed(bytes([66]) * 32)
+    miner = Keypair.create_from_seed(bytes([67]) * 32)
+    chain = FakeChain(hotkeys={})
+    # UID 0 is a different hotkey from the operator.
+    chain.hotkeys[uid0_key.ss58_address] = {"coldkey": "5ColdkeyUid0", "stake_rao": 0}
+    chain.hotkeys[miner.ss58_address] = {"coldkey": "5ColdkeyMiner", "stake_rao": 10 * 10**9}
+    validator = make_runtime(tmp_path, chain, operator)
+    server = runtime.RuntimeHTTPServer(validator, port=0).start()
+    try:
+        service = validator.services[item["id"]]
+        nonce = new_nonce()
+        commit = build_commit(
+            question=service.question,
+            miner_hotkey=miner.ss58_address,
+            probability_bp=5000,
+            reason="burn test",
+            nonce=nonce,
+            submission_id=new_submission_id(),
+            created_at=T0 + timedelta(seconds=10),
+            keypair=miner,
+        )
+        validator.clock.set(T0 + timedelta(seconds=11))
+        runtime_http(server.url + "/commit", commit)
+        reveal = build_reveal(
+            commit_record=commit,
+            probability_bp=5000,
+            reason="burn test",
+            nonce=nonce,
+            created_at=T0 + timedelta(seconds=70),
+            miner_hotkey=miner.ss58_address,
+            keypair=miner,
+        )
+        validator.clock.set(T0 + timedelta(seconds=71))
+        runtime_http(server.url + "/reveal", reveal)
+
+        report = validator.tick(T0 + timedelta(minutes=30))
+        assert report["errors"] == [], report["errors"]
+        assert report["finalized"] == 1
+        pushed = report["weights"]
+        assert pushed["pushed"] is True
+        assert pushed["burn_bp"] == 10000
+        assert pushed["burn_target"] == uid0_key.ss58_address
+        assert pushed["u16"] == {uid0_key.ss58_address: 65535}
+        assert operator.ss58_address not in pushed["u16"]
+        stored = json.loads((tmp_path / "runtime" / "weights.json").read_text())
+        assert stored["burn_bp"] == 10000
+        assert stored["burn_target"] == uid0_key.ss58_address
+        # ValidatorService does not assume the operator is UID 0; without an
+        # explicit burn target it reports burn_bp rather than routing to operator.
+        service_weights = service.weights(now=T0 + timedelta(minutes=30))
+        assert service_weights.burn_bp == 10000
+        assert service_weights.u16 == {}
     finally:
         server.shutdown()

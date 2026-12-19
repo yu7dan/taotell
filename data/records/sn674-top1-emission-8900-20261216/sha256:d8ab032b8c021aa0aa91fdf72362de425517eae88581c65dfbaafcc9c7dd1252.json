@@ -1,0 +1,44 @@
+{
+  "anchor": {
+    "block_hash": "0xcf36a683fe2415955713d36310594db6ad92a3902159353942aed9f5515b35c6",
+    "block_number": 8674081,
+    "chain_id": "test",
+    "timestamp": "2026-12-16T15:00:00Z"
+  },
+  "attestations": [
+    {
+      "payload_sha256": "sha256:3ded1c037ae1989c6e60fd2a30282895514a31b26bfee2e8b8365f494643a0b2",
+      "scheme": "sr25519",
+      "signature_hex": "0xb0f6345d38176793b942e642cd5aeec7ed4dfbf68bae06d6e7b7b16da200e5577d6631fe5c54bbf136231c66b39bbf2e133dc6f1ee1d764e4f3f244ad7c7b68f",
+      "validator_hotkey": "5GYZJnTTe9FikD9xnpARDhdJFGNeap3KaU5U4pjJvCTEjohn"
+    }
+  ],
+  "chain_id": "test",
+  "dispute_window_ends_at": "2026-12-16T17:00:12.531545Z",
+  "finalized_at": "2026-12-16T17:00:16.277443Z",
+  "id": "sha256:d8ab032b8c021aa0aa91fdf72362de425517eae88581c65dfbaafcc9c7dd1252",
+  "observed": {
+    "raw": "8808",
+    "value": 8808
+  },
+  "outcome": 1,
+  "proposed_at": "2026-12-16T15:00:12.531545Z",
+  "question_id": "sn674-top1-emission-8900-20261216",
+  "schema": 2,
+  "signature": {
+    "payload_sha256": "sha256:119e31b0bfcc2391f5648d0355fafadb6d1253d52cb02e871f8c20f20ccb43a9",
+    "scheme": "sr25519",
+    "signature_hex": "0x647399f5b11e431464544dca6bcb1751661b85db616a59b50251ced8fe18f91372afb7acfdf171c8c7bc4e32dd0f32e479064af0eb070a2fb7fc7fae8309a48a",
+    "signer_hotkey": "5GYZJnTTe9FikD9xnpARDhdJFGNeap3KaU5U4pjJvCTEjohn"
+  },
+  "source_snapshot": {
+    "path": "/Users/bingjie758/Library/Application Support/TaoTell/live/data/snapshots/test/8674081-sn674-top1-emission-8900-20261216.json",
+    "sha256": "sha256:c16e166c760a5d2c56dd39e934a51e60be3eb1b8166921337517abb31d0d8bb8",
+    "state_hash": "sha256:c8c23e2e96cf4cfe4fe6db70e1952d7fefb7c89ebb0ae6338030a6305f4744e7"
+  },
+  "status": "finalized",
+  "supersedes": "sha256:12cd64a5f2d0301582a095fe7a046a977d95ed9c6686655fc72d25ac6b67eec7",
+  "type": "resolution",
+  "void": false,
+  "void_reason": null
+}

@@ -227,15 +227,18 @@ export default function MinerDocsPage() {
           </Card>
           <Card title="Weight, after five finalized questions" meta="not money on testnet">
             <Code
-              label="Frozen formula (docs/interfaces.md §6)"
+              label="Current formula (docs/interfaces.md §6, revised 2026-12-19)"
               blocks={[
-                "eligible      = questions_finalized >= 5 and decayed_score_bp >= 5000\ndecayed_score = sum(score_bp * 2^(-age_days/14)) / sum(2^(-age_days/14))\neffective_stake_rao = min(stake_rao, 10_000 * 1e9)\nraw_weight    = (decayed_score_bp - 5000) * isqrt(effective_stake_rao / 1e9)\nweight_bp     = normalize(raw_weight to sum 10000)\nu16           = round(weight_bp * 65535 / 10000)",
+                "eligible      = (questions_finalized >= 5) and (decayed_score_bp > 7500)\ndecayed_score = sum(score_bp * 2^(-age_days/14)) / sum(2^(-age_days/14))\nraw_weight    = (decayed_score_bp - 7500) * (stake_rao // 1e9)\nweight_bp     = normalize(raw_weight to sum 10000)\nburn_bp       = 10000 - sum(weight_bp) -> UID 0 burn target\nu16           = round(weight_bp * 65535 / 10000)",
               ]}
             />
             <p>
-              One coldkey is capped at 2000 bp. A miner with fewer than five finalized questions is{" "}
-              <span className="mono">not_ranked</span>, not zero-scored. A zero-stake hotkey can
-              still submit; it earns no weight.
+              A 50/50 forecast (score 7500 bp) and anything worse earn zero weight; exact-vector
+              clone clusters are capped at their strongest member, linear uncapped stake prevents
+              hotkey or coldkey splitting from amplifying weight, and unallocated weight burns to
+              UID 0. A miner with
+              fewer than five finalized questions is <span className="mono">not_ranked</span>, not
+              zero-scored. A zero-stake hotkey can still submit; it earns no weight.
             </p>
           </Card>
         </div>

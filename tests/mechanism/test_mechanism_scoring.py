@@ -80,7 +80,7 @@ def test_void_produces_no_scores():
     assert payload["scores"] == []
 
 
-def test_aggregate_weights_use_14_day_half_life_and_u16_cap():
+def test_aggregate_weights_use_14_day_half_life_and_u16_encoding():
     now = parse_utc("2026-12-31T00:00:00Z")
     rows = [
         ScoreRow(
@@ -95,6 +95,24 @@ def test_aggregate_weights_use_14_day_half_life_and_u16_cap():
     ]
     result = aggregate_weights(rows, now)
     assert result.eligible == ["A"]
-    # The hard per-coldkey cap wins over normalization: one coldkey holds 2000 bp.
-    assert result.weights_bp["A"] == 2000
-    assert result.u16["A"] == to_u16(2000) == 13107
+    assert result.weights_bp["A"] == 10000
+    assert result.u16["A"] == to_u16(10000) == 65535
+
+
+def test_50_50_noise_miner_earns_zero_weight():
+    now = parse_utc("2026-12-31T00:00:00Z")
+    rows = [
+        ScoreRow(
+            question_id=f"q-{index}",
+            miner_hotkey="noise",
+            coldkey="cold-noise",
+            score_bp=7500,
+            finalized_at=parse_utc("2026-12-30T00:00:00Z"),
+            stake_rao=100 * 10**9,
+        )
+        for index in range(5)
+    ]
+    result = aggregate_weights(rows, now)
+    assert result.weights_bp == {}
+    assert result.not_ranked == ["noise"]
+    assert result.burn_bp == 10000

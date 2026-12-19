@@ -91,11 +91,26 @@ def record_question(store: Store, question_id: str, *, now: str | None = None) -
     if resolution is None:
         raise RecordError(f"{question_id} has no resolution")
     if scores is None:
-        # A finalized question nobody revealed has a truthful empty score set:
-        # there is nothing to score, and we must not invent Score records. A
-        # question with revealed submissions but no scores is still an error.
+        revealed = revealed_submissions(store, question)
+        audit = annotate(
+            store,
+            question,
+            [
+                {
+                    "miner_hotkey": item["reveal"]["miner_hotkey"],
+                    "probability_bp": int(item["reveal"]["probability_bp"]),
+                    "stake_rao": 0,
+                }
+                for item in revealed
+            ],
+        )
+        eligible = [row for row in audit if row["eligible"]]
+        # A finalized question with no revealed submissions, or whose only
+        # revealed submissions are cooled out by eligibility, has a truthful
+        # empty score set. Revealed eligible submissions without scores are
+        # still an error.
         if resolution.get("status") in ("finalized", "settled") and (
-            resolution.get("void") or not revealed_submissions(store, question)
+            resolution.get("void") or not eligible
         ):
             scores = compute_question_scores(
                 question,
@@ -103,6 +118,8 @@ def record_question(store: Store, question_id: str, *, now: str | None = None) -
                 [],
                 computed_at=now or format_utc(datetime.now().astimezone()),
             )
+            scores["eligibility"] = audit
+            scores["excluded"] = [row for row in audit if not row["eligible"]]
         else:
             raise RecordError(f"{question_id} has no scores; run score first")
     recorded_at = now or format_utc(datetime.now().astimezone())
@@ -172,8 +189,9 @@ def weights_report(
     *,
     now: str | None = None,
     coldkeys: dict[str, str] | None = None,
+    burn_hotkey: str | None = None,
 ) -> dict[str, Any]:
-    """Contract v2 §6 weights: 14-day half-life, isqrt(stake), coldkey cap."""
+    """Contract v2 §6 weights: 14-day half-life, strict skill floor, linear stake."""
     at = now or format_utc(datetime.now().astimezone())
     moment = parse_utc(at)
     coldkey_of = coldkeys or {}
@@ -188,7 +206,7 @@ def weights_report(
         )
         for row in settled_rows(store)
     ]
-    result = aggregate_weights(rows, moment)
+    result = aggregate_weights(rows, moment, burn_hotkey=burn_hotkey)
     return {
         "schema": 2,
         "computed_at": at,
@@ -198,4 +216,7 @@ def weights_report(
         "eligible": sorted(result.eligible),
         "not_ranked": sorted(result.not_ranked),
         "decayed_score_bp": result.decayed_score_bp,
+        "clusters": result.clusters,
+        "burn_bp": result.burn_bp,
+        "burn_target": result.burn_target,
     }

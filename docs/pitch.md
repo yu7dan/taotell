@@ -35,10 +35,14 @@ metric, a fixed source and a fixed expiry:
 - Consensus is the median of revealed forecasts, with the mean, p25/p75 and
   IQR published next to it. It is stake-weighted only when at least five
   miners hold at least 1 TAO; otherwise it is unweighted.
-- Weights are eligible after five finalized questions, aggregate every
-  finalized question, and cap one coldkey at 2000 bp. The raw weight is
-  `max(0, (decayed score - 5000 bp) x sqrt(stake))`, so a zero-stake hotkey earns
-  no weight; the cap can sum below 10000 and is never exceeded.
+- Weights are eligible after five finalized questions and require strictly
+  better-than-chance skill: a 50/50 forecast (score 7500 bp) and anything worse
+  earn zero weight. Raw weight is `max(0, (decayed score - 7500 bp) x linear
+  stake)` with no per-hotkey or per-coldkey stake cap, exact-vector clone
+  clusters share a cap equal to their strongest member, and any unallocated
+  weight is burned to UID 0. Linear uncapped stake replaces the old
+  `sqrt(stake)` and cap rules so splitting a wallet across hotkeys or coldkeys
+  cannot increase weight.
 - The contract default dispute window is 24 hours. The tournament waves use an
   explicit 2-hour window so a 12/24 chain question finalizes by 02:00Z.
 - A committed-but-unrevealed submission scores nothing and cools the hotkey
@@ -70,9 +74,11 @@ pinned snapshot and checks the signatures; the G1 evidence and a clean
 multi-question runtime store both verify today.
 
 Seven attack classes were run as a simulated harness with raw results:
-honest, lazy, copy, sybil, stale and noise pass; collusion is
-`not_implemented` and is displayed as such. Synthetic checks are labelled
-simulated; no failed or unimplemented check is presented as a pass.
+honest, lazy, copy, collusion, sybil, stale and noise all pass. Collusion is a
+minimal exact-vector clone-cluster cap (statistical near-clone detection is not
+claimed), noise asserts zero weight for 50/50, and sybil asserts that splitting
+a coldkey across ten wallets cannot increase weight. Synthetic checks are
+labelled simulated; no failed or unimplemented check is presented as a pass.
 
 ## Who it is for
 
@@ -95,7 +101,7 @@ want a public forecast track record rather than another dashboard.
 ## Limits we state plainly
 
 - The three miners are bootstrap identities, not external users.
-- Collusion defense is not implemented in v1; the gap is disclosed.
+- Collusion defense is a minimal exact-vector clone-cluster cap only; statistical near-clone detection is not implemented and is disclosed.
 - v1 is operator-validator authoritative; independent validators can reproduce
   the records, but the operator attestation is the one used for weights.
 - The site is a static snapshot; the live Python API is optional.

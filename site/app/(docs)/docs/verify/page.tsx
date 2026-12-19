@@ -106,7 +106,7 @@ export default function VerifyDocsPage() {
                 <span className="mono small" key="c">
                   PYTHONPATH=src uv run python -m taotell.mechanism.cli attacks --out data/attacks
                 </span>,
-                "Writes raw results and results.json. Six pass or are reported honestly; collusion is not_implemented.",
+                "Writes raw results and results.json. All seven simulated checks pass; collusion is a minimal exact-vector clone cap whose statistical boundary is disclosed.",
               ],
             },
             {
@@ -245,7 +245,8 @@ export default function VerifyDocsPage() {
         <p>
           It proves the records are signed, consistent and recompute to the published outcome. It
           does not prove the operator is honest about which questions were asked, and it does not
-          provide a collusion defense. v1 is operator-validator authoritative;{" "}
+          provide a statistical near-clone collusion defense (only the minimal exact-vector cluster
+          cap is implemented). v1 is operator-validator authoritative;{" "}
           <Link href="/security">Security and limits</Link> states the boundary.
         </p>
       </Callout>

@@ -1,0 +1,21 @@
+{
+  "anchor": "validator_log",
+  "chain_id": "mainnet",
+  "commit": "sha256:51a63e894a4ff6dac82ffe33633d6061881109f7c42572852de0bae6751918e7",
+  "created_at": "2026-12-17T00:00:15.776254Z",
+  "id": "sha256:ea3e54762ef81587721f6a8a3d711184c4260521b5fa737639e6f117d63fae13",
+  "miner_hotkey": "5EhNkBsMj2XeH9Mf3FzoQDVXHKYisA19gF9EvUcfocqx3X97",
+  "question_id": "taousdt-close-150-20261225",
+  "replaces_id": null,
+  "schema": 2,
+  "signature": {
+    "payload_sha256": "sha256:b5f1e194fd91a7cb625d5425f8028a5f3e428acb57621f2a686577b283f7bee3",
+    "scheme": "sr25519",
+    "signature_hex": "0x2ab95ef53ae5ec322c1d58e7a8d5e863c0e9fb9f58f538279d4ffe200023a70b2abbf84f2d48bc15b203148b136c99d71deeecd257941cc0af2352a142ab2f89",
+    "signer_hotkey": "5EhNkBsMj2XeH9Mf3FzoQDVXHKYisA19gF9EvUcfocqx3X97"
+  },
+  "submission_id": "001c9f26bce7a3a456fea153138c5a54",
+  "tx_hash": null,
+  "type": "commit",
+  "version": 1
+}

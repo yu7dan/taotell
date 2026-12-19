@@ -146,7 +146,7 @@ export default function ValidatorDocsPage() {
               cells: [
                 "Eligibility",
                 <span className="mono" key="m">
-                  questions_finalized ≥ 5 and decayed_score_bp ≥ 5000
+                  questions_finalized ≥ 5 and decayed_score_bp &gt; 7500
                 </span>,
                 "A new hotkey is not ranked until it has five finalized questions.",
               ],
@@ -166,7 +166,7 @@ export default function ValidatorDocsPage() {
               cells: [
                 "Stake",
                 <span className="mono" key="m">
-                  min(stake_rao, 10,000 TAO)
+                  linear · uncapped
                 </span>,
                 "Stake scales the score, it does not buy a score. Zero stake yields zero weight.",
               ],
@@ -174,11 +174,11 @@ export default function ValidatorDocsPage() {
             {
               key: "cap",
               cells: [
-                "Per-coldkey cap",
+                "Skill floor / clone cap",
                 <span className="mono" key="m">
-                  2000 bp
+                  &gt; 7500 bp · linear stake
                 </span>,
-                "Excess is redistributed only to coldkeys below the cap. The cap is never exceeded.",
+                "Stake is linear with no per-hotkey or per-coldkey cap; identical score vectors share a cluster cap equal to the strongest member's raw weight; unallocated weight burns to UID 0.",
               ],
             },
             {

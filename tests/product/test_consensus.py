@@ -120,3 +120,74 @@ def test_no_submissions_is_empty_not_zero() -> None:
     display = display_consensus(aggregate)
     assert display["median"] is None
     assert display["n"] == 0
+
+
+def test_adapter_honors_mechanism_eligibility_flag() -> None:
+    rows = submissions([1000, 7000], [1, 1])
+    rows[0]["eligible"] = False
+    aggregate = consensus_bp("q1", rows)
+    assert aggregate["n"] == 1
+    assert aggregate["median_bp"] == 7000
+
+
+def test_cooldown_hotkey_is_excluded_from_board_and_api_consensus(tmp_path) -> None:
+    from .conftest import (
+        CHAIN_QUESTION,
+        HOTKEY_A,
+        HOTKEY_B,
+        commit_record,
+        reveal_record,
+        write_json,
+    )
+
+    root = tmp_path / "data"
+    round1 = {
+        **CHAIN_QUESTION,
+        "id": "sn140-round1-20261219",
+        "closes_at": "2026-12-19T12:00:00Z",
+        "reveal_ends_at": "2026-12-19T12:10:00Z",
+        "resolves_at": "2026-12-19T14:00:00Z",
+    }
+    round2 = {
+        **CHAIN_QUESTION,
+        "id": "sn140-round2-20261219",
+        "closes_at": "2026-12-19T12:20:00Z",
+        "reveal_ends_at": "2026-12-19T12:30:00Z",
+        "resolves_at": "2026-12-19T15:00:00Z",
+    }
+    for question in (round1, round2):
+        write_json(root / "questions" / f"{question['id']}.json", question)
+
+    r1 = round1["id"]
+    r2 = round2["id"]
+    # Round 1: HOTKEY_A commits and never reveals; HOTKEY_B reveals.
+    a1 = commit_record(r1, HOTKEY_A, submission_id="a1", created_at="2026-12-19T11:00:00Z")
+    b1 = commit_record(r1, HOTKEY_B, submission_id="b1", created_at="2026-12-19T11:01:00Z")
+    b1_reveal = reveal_record(
+        r1, HOTKEY_B, submission_id="b1", probability_bp=7000, created_at="2026-12-19T12:05:00Z"
+    )
+    # Round 2: both reveal, but HOTKEY_A is cooled out of this round.
+    a2 = commit_record(r2, HOTKEY_A, submission_id="a2", created_at="2026-12-19T11:30:00Z")
+    a2_reveal = reveal_record(
+        r2, HOTKEY_A, submission_id="a2", probability_bp=1000, created_at="2026-12-19T12:25:00Z"
+    )
+    b2 = commit_record(r2, HOTKEY_B, submission_id="b2", created_at="2026-12-19T11:31:00Z")
+    b2_reveal = reveal_record(
+        r2, HOTKEY_B, submission_id="b2", probability_bp=7000, created_at="2026-12-19T12:25:00Z"
+    )
+    for record in (a1, b1, b1_reveal, a2, a2_reveal, b2, b2_reveal):
+        digest = record["id"].split(":", 1)[1]
+        write_json(root / "records" / record["question_id"] / f"{digest}.json", record)
+
+    dataset = Dataset.load(root, now="2026-12-19T13:00:00Z")
+    view = views.question_view(dataset, r2)
+    assert view["revealed_total"] == 2
+    assert view["eligible_revealed_total"] == 1
+    assert view["consensus"]["n"] == 1
+    assert view["consensus"]["median"] == 0.70
+    board_row = next(row for row in views.board(dataset)["rows"] if row["id"] == r2)
+    assert board_row["participants"] == 1
+    assert board_row["consensus"] == 0.70
+    _, payload = handle(dataset, "GET", f"/questions/{r2}/consensus")
+    assert payload["data"]["n"] == 1
+    assert payload["data"]["median"] == 0.70

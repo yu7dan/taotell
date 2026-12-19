@@ -34,14 +34,19 @@ def consensus_bp(
     """Integer-bp consensus for one question, straight from the mechanism.
 
     ``submissions`` are the dataset's normalized rows; rows without a revealed
-    ``probability_bp`` are dropped, exactly as the mechanism requires.
+    ``probability_bp`` are dropped, and rows flagged ``valid=false`` or
+    ``eligible=false`` (for example by the next-round cooldown) are excluded
+    before any consensus statistic, exactly as the mechanism requires.
     """
     rows = [
         {
             "miner_hotkey": submission["miner_hotkey"],
             "probability_bp": submission["probability_bp"],
             "stake_rao": submission.get("stake_rao") or 0,
-            "eligible": submission.get("valid", True) is not False,
+            "eligible": (
+                submission.get("valid", True) is not False
+                and submission.get("eligible", True) is not False
+            ),
         }
         for submission in submissions
         if submission.get("probability_bp") is not None and submission.get("miner_hotkey")

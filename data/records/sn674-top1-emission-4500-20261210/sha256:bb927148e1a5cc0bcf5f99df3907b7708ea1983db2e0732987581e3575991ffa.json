@@ -1,0 +1,18 @@
+{
+  "created_at": "2026-12-10T12:00:27.700208Z",
+  "id": "sha256:bb927148e1a5cc0bcf5f99df3907b7708ea1983db2e0732987581e3575991ffa",
+  "miner_hotkey": "5CXVTXATcbUEkD7qaAc7E5JhBPHDVftd8uYsDm3HzeUcWdfN",
+  "nonce": "b56d4bd5ca2dfe77a0899b5ea2c51c9b13271b6b54366fb65b8d536438e7d485",
+  "probability_bp": 1000,
+  "question_id": "sn674-top1-emission-4500-20261210",
+  "reason": "baseline logistic + seeded noise",
+  "schema": 2,
+  "signature": {
+    "payload_sha256": "sha256:fe900867f62ed39bf5f5ca6f4394a10c1a4f68012efe3a7cb8455ae03f1864d7",
+    "scheme": "sr25519",
+    "signature_hex": "0xeaff5030b02813da6598b06c93f1b845ef99b4d0980f6405ee12e709c1c0c739dab871cd08f2a768cbcb003c475bfebafc37e16e655448f3df624c637b41d98b",
+    "signer_hotkey": "5CXVTXATcbUEkD7qaAc7E5JhBPHDVftd8uYsDm3HzeUcWdfN"
+  },
+  "submission_id": "769f5c32dc5e31a67561f53e8e05c1ea",
+  "type": "reveal"
+}

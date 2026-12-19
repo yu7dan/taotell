@@ -238,7 +238,12 @@ def cmd_consensus(store: Store, args: argparse.Namespace) -> int:
 
 def cmd_weights(store: Store, args: argparse.Namespace) -> int:
     coldkeys = json.loads(Path(args.coldkeys).read_text(encoding="utf-8")) if args.coldkeys else {}
-    payload = records.weights_report(store, now=_now(args), coldkeys=coldkeys)
+    payload = records.weights_report(
+        store,
+        now=_now(args),
+        coldkeys=coldkeys,
+        burn_hotkey=getattr(args, "burn_hotkey", None),
+    )
     _print({"ok": True, **payload})
     return 0
 
@@ -467,6 +472,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("weights")
     p.add_argument("--coldkeys", default=None, help="JSON file {hotkey: coldkey}")
+    p.add_argument(
+        "--burn-hotkey",
+        default=None,
+        help="verified UID 0 hotkey to receive unallocated burn_bp",
+    )
     _add_common(p)
     p.set_defaults(func=cmd_weights)
 

@@ -157,10 +157,11 @@ export default function EvidencePage() {
             <p>
               UID 1&apos;s hotkey holds no alpha stake on 674, so{" "}
               <span className="mono">
-                raw_weight = (decayed_score_bp − 5000) × isqrt(stake_tao)
+                raw_weight = (decayed_score_bp − 7500) × linear_stake_tao
               </span>{" "}
-              is zero. The other two miners each reached the 2000 bp coldkey cap. The chain then
-              normalizes the two non-zero destinations to 0.5 each.
+              is zero. This G2 row was published under the earlier v1 rule (sqrt(stake) with a
+              2000 bp per-coldkey cap); since the 2026-12-19 revision the rule is a strict 7500 bp
+              skill floor, linear stake, exact-vector clone-cluster cap and UID 0 burn routing.
             </p>
             <Code
               label="Re-verify G2 offline"
@@ -222,9 +223,10 @@ export default function EvidencePage() {
               blocks={["uv run pytest -q tests/mechanism/test_attacks.py"]}
             />
             <p className="small muted">
-              <span className="mono">collusion</span> is not implemented: v1 has no
-              homogeneous-cluster discount, so a ring submitting identical probabilities is not
-              penalized. It is published as not implemented rather than marked pass.
+              <span className="mono">collusion</span> is a minimal exact-vector clone-cluster
+              cap: miners with identical finalized score vectors share a cap equal to the strongest
+              member&apos;s raw weight. Statistical near-clone/correlation detection is not
+              implemented and is not claimed.
             </p>
           </Card>
         </div>
