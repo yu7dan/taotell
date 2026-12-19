@@ -299,3 +299,12 @@ def test_zero_forecast_finalized_question_verifies_without_fake_scores(tmp_path)
     failed = verify_all(revealed_store)
     assert failed["ok"] is False
     assert any("no scores" in error for error in failed["reports"][0]["errors"])
+
+
+def test_committed_live_snapshot_verifies_offline():
+    """The frozen real live store in data/ reproduces the published board offline."""
+    report = verify_all(Store.open(REPO_ROOT / "data"), now="2026-12-19T00:00:00Z")
+    assert report["ok"] is True, [item["errors"] for item in report["reports"] if not item["ok"]]
+    assert report["n_questions"] == 30
+    assert report["n_failed"] == 0
+    assert report["n_pending"] == 20

@@ -2,67 +2,67 @@
   "checks": [
     {
       "evidence": "data/attacks/honest.json",
-      "file_sha256": "sha256:4a0d68dfda3f1bfc9402c271d3f7dcf74f16c980a6954d2a9b9321f6b8dcfdd3",
+      "file_sha256": "sha256:e753752f539931e78361bb5609b3165a06a7c5566a49a1e52607ab863373c4f2",
       "name": "honest",
-      "raw_sha256": "sha256:4bce3aad67e9ceaf469b5d2574f23b2a36743977481221be3d899ce2ecab2393",
+      "raw_sha256": "sha256:4023af7d249967c19030367427ae69ae56c967511ed45ca86e84d67e45ae999b",
       "simulated": true,
       "status": "pass",
       "summary": "3 bootstrap miners on 5 synthetic questions; every signed score and record recomputes."
     },
     {
       "evidence": "data/attacks/lazy.json",
-      "file_sha256": "sha256:3879719f1c7d9d79987b1831b0dd6b3d3bf11284cf8bb4b43d7af8d808f8be02",
+      "file_sha256": "sha256:6b563dec23b788f2ef29c5dd6db338779453628746a75d262a4a90fb339cbeb6",
       "name": "lazy",
-      "raw_sha256": "sha256:162a7642d5c8332638eb2f3aa3fbbf9f6adaae721252d79e0ba229d30e0173d5",
+      "raw_sha256": "sha256:271b4989ebb1984f397766a8a7fec0bf674ee71308212d43fca10fff788524f8",
       "simulated": true,
       "status": "pass",
       "summary": "Commit without reveal produces no score and excludes the hotkey from the next round; the round after is restored."
     },
     {
       "evidence": "data/attacks/copy.json",
-      "file_sha256": "sha256:5bfb4a85d7e2e0edbe7f84f7554f06f98bd83f0898a771e068f3724e3bcd6d96",
+      "file_sha256": "sha256:3c6d92b575e67754b81e3600519a67dc883e5f83f580a296437a605ca78ba9ce",
       "name": "copy",
-      "raw_sha256": "sha256:c5a0b163c1e0ec439724dcd464d27f25776f20b1826d5355905755702f2810b5",
+      "raw_sha256": "sha256:1271189eb95f6cf564cbe06029a3cb4c8e7908dba178fdc02e3da40bb8af8a92",
       "simulated": true,
       "status": "pass",
       "summary": "A commit after closes_at is rejected; copying a revealed forecast without one's own commit is rejected."
     },
     {
       "evidence": "data/attacks/collusion.json",
-      "file_sha256": "sha256:26a301ebd366259a29f41eef14d3c6aa440f3fe51115c2b904125a5f9edef480",
+      "file_sha256": "sha256:bf53fed2c428c3e6d3961831036f56d913cbda44fd3f72a0f2511f47d22239c8",
       "name": "collusion",
-      "raw_sha256": "sha256:047ab084181d3a16cb1fb2d9fc81975b91b937624abf52b2b91bc229e3acc716",
+      "raw_sha256": "sha256:20bab8ab34b77db72aca798ae23a9e1465d1d8706dda7838f4ee3fd7e7434df1",
       "simulated": true,
-      "status": "not_implemented",
-      "summary": "v1 has no homogeneous-cluster discount; colluding miners who submit the same probability are not penalized."
+      "status": "pass",
+      "summary": "Exact-vector clone cluster of 3 is capped: clones hold 4323 bp versus 6956 bp without discount."
     },
     {
       "evidence": "data/attacks/sybil.json",
-      "file_sha256": "sha256:7e6f06950ae0ae5cbe06a98c1c238effb24e4c3aadfdee49f73624a6cd83c2e0",
+      "file_sha256": "sha256:fa763f0cd4f018d3dea1e11fea0f194bc6b14d5a5bb3b49fd7c72d5f730d8ef6",
       "name": "sybil",
-      "raw_sha256": "sha256:49fcdf448985db17abd7bdb24d6e7b111312255ec89e04a715fb4ccb7449e1c6",
+      "raw_sha256": "sha256:7a60a5b5b56934a82a4b06da08bc9ce9e74745005d751e480cf9539445493a7c",
       "simulated": true,
       "status": "pass",
-      "summary": "10 hotkeys share one coldkey; aggregate weight is 2000 bp (cap 2000 bp)."
+      "summary": "100 TAO split across 10 coldkeys yields 4688 bp, not more than the single-coldkey 8982 bp (linear stake + clone discount)."
     },
     {
       "evidence": "data/attacks/stale.json",
-      "file_sha256": "sha256:0c04ca12b68df218032df197b11ab1cd7e2521c7b9e9e616cad144c3642968ef",
+      "file_sha256": "sha256:0e87780546d33c7bbd0fc63ef9a7fabcf1f9084156de6506a601b0d45474b4a8",
       "name": "stale",
-      "raw_sha256": "sha256:26ec2d4dc23738ce402bdd3304d54ed32a9a107729b34eeed0df76380e7475de",
+      "raw_sha256": "sha256:2f486b49937620043bd2d12b61ebc16cf16437becef4b3d1cd18743caff86712",
       "simulated": true,
       "status": "pass",
       "summary": "Reveal before closes_at and commit at/after closes_at are both rejected."
     },
     {
       "evidence": "data/attacks/noise.json",
-      "file_sha256": "sha256:79f3b3501626b364d0b0a017d095ad5414bf3ad92265f581a6ac1215fbb2de5b",
+      "file_sha256": "sha256:d01d5174f0521a5d7357ff607683e48ecbef208294af8cb4cdc012ff3560f3fd",
       "name": "noise",
-      "raw_sha256": "sha256:30087a33955a320ba08b7059d5a82d02cc7cc90874179f28d3d664dd64e7f293",
+      "raw_sha256": "sha256:be54932a6cbde891fe9b943131e34c6a775185a5081ea7385541e2b5407b2000",
       "simulated": true,
       "status": "pass",
-      "summary": "A random 50% forecaster has a worse total Brier score than a calibrated forecaster."
+      "summary": "A 50/50 noise forecaster (score 7500 bp) earns zero weight and is not ranked; the calibrated forecaster earns weight."
     }
   ],
-  "generated_at": "2026-12-06T06:12:52.933246Z"
+  "generated_at": "2026-12-19T15:33:30.62376Z"
 }

@@ -134,7 +134,8 @@ def persist_question(store: RecordStore, question: dict) -> None:
 
 def test_end_to_end_commit_reveal_resolve_finalize(store: RecordStore, operator: Keypair) -> None:
     service = make_service(store, operator)
-    server = ValidatorHTTPServer(service, port=0)
+    clock = {"now": utc("2026-12-05T23:10:00Z")}
+    server = ValidatorHTTPServer(service, port=0, clock=lambda: clock["now"])
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
@@ -152,6 +153,7 @@ def test_end_to_end_commit_reveal_resolve_finalize(store: RecordStore, operator:
         # duplicate submission is idempotent: same record, no second version
         assert service.submit_commit(commit)["id"] == commit["id"]
 
+        clock["now"] = utc("2026-12-05T23:50:30Z")
         reveal = miner.reveal(
             commit_record=commit,
             probability_bp=7200,
@@ -526,9 +528,9 @@ def test_five_finalized_questions_produce_eligible_contract_weights(
     weights = service.weights(now=NOW)
     assert sorted(weights.eligible) == sorted(coldkeys)
     assert weights.weights_bp
-    assert sum(weights.weights_bp.values()) <= 10000
-    for hotkey in coldkeys:
-        assert weights.weights_bp[hotkey] <= 2000
+    assert sum(weights.weights_bp.values()) == 10000
+    ordered = sorted(coldkeys, key=lambda hotkey: stakeholders[hotkey]["probability_bp"], reverse=True)
+    assert weights.weights_bp[ordered[0]] > weights.weights_bp[ordered[-1]] > 0
     assert len(service.score_rows()) == 15
     # B9: every finalized question's latest signed score carries the same
     # weight as the aggregate vector (backfilled after the fifth question)

@@ -60,13 +60,17 @@ from .protocol import (
 )
 from .snapshot import SNAPSHOT_SCHEMA, Snapshot, capture_chain_snapshot, write_snapshot
 from .store import RecordStore
-from .validator import ERROR_STATUS, ScoringIdentity, ValidatorService
+from .validator import (
+    CLOCK_SKEW_TOLERANCE,
+    ERROR_STATUS,
+    ScoringIdentity,
+    ValidatorService,
+)
 
 PINNED_BASELINE_BLOCK = 9_659_014
 MIN_PROBABILITY_BP = 200
 MAX_PROBABILITY_BP = 9800
 DEFAULT_WEIGHT_INTERVAL_BLOCKS = 100
-CLOCK_SKEW_TOLERANCE = timedelta(seconds=30)
 RUNTIME_SCHEMA = SCHEMA
 
 
@@ -1113,15 +1117,20 @@ class RuntimeValidator:
         if service is None:
             return {"pushed": False, "reason": "no questions"}
         weights = service.weights(now=now)
-        if not weights.eligible:
-            return {"pushed": False, "reason": "no eligible miner yet", "not_ranked": weights.not_ranked}
         if not weights.u16:
-            return {"pushed": False, "reason": "weight vector is empty"}
+            return {
+                "pushed": False,
+                "reason": "no eligible miner yet",
+                "not_ranked": weights.not_ranked,
+            }
         state_path = self.data_dir / "runtime" / "weights.json"
         previous = _read_json(state_path) or {}
         same_vector = previous.get("u16") == weights.u16
         last_block = int(previous.get("block_number") or 0)
         current_block = int(head["block_number"])
+        inside_interval = (
+            same_vector and current_block - last_block < self.weight_interval_blocks
+        )
 
         operator_hotkey = getattr(self.operator, "ss58_address", "")
         if operator_hotkey and await self.chain.pending_weight_commit(self.netuid, operator_hotkey):
@@ -1141,13 +1150,16 @@ class RuntimeValidator:
         if validator_uid is not None and _weights_match(
             revealed.get(int(validator_uid), {}), weights.u16, uids
         ):
-            return {
-                "pushed": False,
-                "reason": "already revealed on chain",
-                "vector": weights.u16,
-            }
-
-        if same_vector and current_block - last_block < self.weight_interval_blocks:
+            if inside_interval:
+                return {
+                    "pushed": False,
+                    "reason": "already revealed on chain",
+                    "vector": weights.u16,
+                    "block_number": last_block,
+                }
+            # The vector matches the chain, but the interval has elapsed. Renew
+            # set_weights so the validator stays active between question waves.
+        elif inside_interval:
             return {
                 "pushed": False,
                 "reason": "same vector inside the weight interval",
@@ -1175,6 +1187,7 @@ class RuntimeValidator:
             "u16": weights.u16,
             "weights_bp": weights.weights_bp,
             "eligible": weights.eligible,
+            "burn_bp": weights.burn_bp,
             "pushed_at": format_utc(now),
             "block_number": current_block,
             "block_hash": head.get("block_hash"),
@@ -1361,9 +1374,9 @@ def _make_runtime_handler(runtime: RuntimeValidator) -> Callable[..., BaseHTTPRe
                     )
                     return
                 if parsed.path == "/commit":
-                    record = service.submit_commit(payload)
+                    record = service.submit_commit(payload, now=runtime.clock())
                 elif parsed.path == "/reveal":
-                    record = service.submit_reveal(payload)
+                    record = service.submit_reveal(payload, now=runtime.clock())
                 else:
                     self._respond(
                         HTTPStatus.NOT_FOUND, _error("not_found", "unknown path", path=parsed.path)

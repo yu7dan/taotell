@@ -1,0 +1,21 @@
+{
+  "anchor": "validator_log",
+  "chain_id": "mainnet",
+  "commit": "sha256:bbcd340becb3c5f70477024ee6850621ed50d09a0ab4d05871134064b812caf9",
+  "created_at": "2026-12-17T00:00:15.776254Z",
+  "id": "sha256:b8e0e009e2375b884cf98d2a038837644ebfa4f54708bc6c96786505983d67f6",
+  "miner_hotkey": "5EhNkBsMj2XeH9Mf3FzoQDVXHKYisA19gF9EvUcfocqx3X97",
+  "question_id": "btcusdt-close-45000-20261225",
+  "replaces_id": null,
+  "schema": 2,
+  "signature": {
+    "payload_sha256": "sha256:fa063b4da490d9731771eb1bc5712e53dce136b600dca74424eb44fa9ea1b1f7",
+    "scheme": "sr25519",
+    "signature_hex": "0x28a0e05be72db6bb10be794b29ed66c02540bb5644451f2bdd3783468150516de80c1f2fb29ce1d113f9890a4fd30c46449fbddfa7db54d8b860648cef94b58b",
+    "signer_hotkey": "5EhNkBsMj2XeH9Mf3FzoQDVXHKYisA19gF9EvUcfocqx3X97"
+  },
+  "submission_id": "30c378c86bbfad3096692d66d1d7a693",
+  "tx_hash": null,
+  "type": "commit",
+  "version": 1
+}

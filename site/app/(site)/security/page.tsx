@@ -13,7 +13,7 @@ import { pageMetadata } from "@/lib/seo";
 export const metadata: Metadata = pageMetadata({
   title: "Security and limits",
   description:
-    "The TaoTell v1 trust boundary: operator-authoritative weights, no collusion defense, testnet only, no custody, simulated attack results, and exactly how to disclose a problem.",
+    "The TaoTell v1 trust boundary: operator-authoritative weights, minimal exact-vector collusion cap, testnet only, no custody, simulated attack results, and exactly how to disclose a problem.",
   path: "/security",
 });
 
@@ -25,13 +25,14 @@ export default function SecurityPage() {
         <span className="eyebrow">Security</span>
         <h1>Boundaries, stated before the claim</h1>
         <p className="lede">
-          TaoTell v1 is operator-validator authoritative, has no collusion defense, and runs on
-          testnet with no user funds. Each limit below is implemented or omitted in code, recorded in
-          the repository, and shown here rather than left for a reader to discover.
+          TaoTell v1 is operator-validator authoritative, ships a minimal exact-vector clone-cluster
+          collusion cap, and runs on testnet with no user funds. Each limit below is implemented or
+          omitted in code, recorded in the repository, and shown here rather than left for a reader
+          to discover.
         </p>
         <div className="cluster">
           <Pill tone="warn">Operator-authoritative v1</Pill>
-          <Pill tone="danger">Collusion not implemented</Pill>
+          <Pill tone="warn">Collusion: exact-vector cap only</Pill>
           <Pill tone="accent">Testnet · no funds</Pill>
           <Pill tone="quiet">No custody</Pill>
         </div>
@@ -61,10 +62,10 @@ export default function SecurityPage() {
               key: "collusion",
               cells: [
                 "Collusion defense",
-                <Pill key="p" tone="danger">
-                  Not implemented
+                <Pill key="p" tone="warn">
+                  Exact-vector cap only
                 </Pill>,
-                "v1 has no homogeneous-cluster discount. Miners who submit identical probabilities are not penalized. The attack harness reports this as not_implemented instead of a pass.",
+                "Miners with identical finalized score vectors are grouped and the cluster's combined raw weight is capped at its strongest member's raw weight. Statistical near-clone or correlated-strategy detection is not implemented.",
               ],
             },
             {
@@ -144,9 +145,11 @@ export default function SecurityPage() {
           </Card>
           <Card title="Sybil weight" meta="simulated pass">
             <p>
-              Ten hotkeys sharing one coldkey are held at the 2000 bp coldkey cap. The coldkey is
-              resolved from the metagraph at the anchor; a missing mapping is an error rather than a
-              synthetic fallback.
+              Weight uses linear stake, so splitting one 100 TAO wallet across ten coldkeys with
+              identical forecasts cannot increase weight; the clone cluster is capped and linear
+              stake has no sqrt amplification. The old 2000 bp per-coldkey cap was removed because
+              wallet-level caps reward splitting. The coldkey is still resolved from the metagraph
+              at the anchor; a missing mapping is an error rather than a synthetic fallback.
             </p>
           </Card>
           <Card title="Stale and lazy submissions" meta="simulated pass">
@@ -224,8 +227,9 @@ export default function SecurityPage() {
       <Callout tone="warn" title="If you are looking for a guarantee">
         <p>
           There is none in v1 beyond reproducible records. The honest summary is: testnet, no funds,
-          operator-authoritative weights, collusion not implemented. If that is not acceptable for
-          your use, do not rely on this deployment.
+          operator-authoritative weights, and only a minimal exact-vector collusion cap (no
+          statistical near-clone detection). If that is not acceptable for your use, do not rely on
+          this deployment.
         </p>
         <p>
           The legal statement and licence are on <Link href="/legal">Legal and licence</Link>.

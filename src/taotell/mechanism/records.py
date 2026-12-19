@@ -173,7 +173,7 @@ def weights_report(
     now: str | None = None,
     coldkeys: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    """Contract v2 §6 weights: 14-day half-life, isqrt(stake), coldkey cap."""
+    """Contract v2 §6 weights: 14-day half-life, strict skill floor, linear stake."""
     at = now or format_utc(datetime.now().astimezone())
     moment = parse_utc(at)
     coldkey_of = coldkeys or {}
@@ -198,4 +198,6 @@ def weights_report(
         "eligible": sorted(result.eligible),
         "not_ranked": sorted(result.not_ranked),
         "decayed_score_bp": result.decayed_score_bp,
+        "clusters": result.clusters,
+        "burn_bp": result.burn_bp,
     }

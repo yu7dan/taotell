@@ -347,7 +347,7 @@ def test_board_shows_the_evidence_strip() -> None:
     assert "Testnet NetUID 674" in html
     assert "G1 on-chain" in html
     assert "G2 six questions · 18 scores" in html
-    assert "Attacks 6 pass · collusion not implemented" in html
+    assert "Attacks 7 pass" in html
     assert "Board read-only · no custody, no funds" in html
     # evidence links point at the published files, not a dead local path
     assert html.count("https://github.com/yu7dan/taotell/blob/main/docs/evidence/g1.md") == 2

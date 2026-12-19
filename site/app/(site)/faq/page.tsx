@@ -26,7 +26,7 @@ export default function FaqPage() {
         <div className="cluster">
           <span className="pill pill--accent">Testnet</span>
           <span className="pill pill--warn">No funds</span>
-          <span className="pill">Collusion not implemented</span>
+          <span className="pill">Collusion: exact-vector cap only</span>
         </div>
       </section>
 
@@ -74,8 +74,10 @@ export default function FaqPage() {
           <Card title="Can I earn money doing this?">
             <p>
               Not on testnet. Emissions have no market value and the site does not present them as
-              income. Weights are relative, eligibility starts at five finalized questions, and one
-              coldkey is capped at 2000 bp. The mechanism is real; the money is not.
+              income. Weights are relative, eligibility starts at five finalized questions and a
+              score strictly above the 7500 bp 50/50 baseline; linear stake prevents coldkey-splitting
+              amplification and exact-vector clones share a cluster cap. The mechanism is real; the
+              money is not.
             </p>
             <p>
               <Link href="/docs/miner">Miner guide</Link> ·{" "}
@@ -121,9 +123,10 @@ export default function FaqPage() {
 
           <Card title="What happens if miners collude?">
             <p>
-              v1 does not defend against it. There is no homogeneous-cluster discount, so miners who
-              submit identical probabilities are not penalized. The attack harness publishes the
-              result as <span className="mono">not_implemented</span> rather than claiming a pass.
+              Miners with identical finalized score vectors are grouped and their combined raw
+              weight is capped at the strongest member&apos;s raw weight, so a ring of exact clones
+              cannot multiply one copy&apos;s weight. Statistical near-clone or correlated-strategy
+              detection is not implemented and is disclosed as a boundary.
             </p>
             <p>
               <Link href="/evidence">Evidence · attack checks</Link> ·{" "}

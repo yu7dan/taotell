@@ -1,0 +1,117 @@
+{
+  "eligibility": [],
+  "excluded": [],
+  "n_scores": 0,
+  "observed": {
+    "raw": "7",
+    "value": 7
+  },
+  "outcome": 1,
+  "question": {
+    "category": "validators",
+    "closes_at": "2026-12-15T12:00:00Z",
+    "id": "sn674-validators-7-20261215",
+    "opens_at": "2026-12-15T00:05:00Z",
+    "resolution_anchor": {
+      "at": "2026-12-15T15:00:00Z",
+      "chain_id": "test",
+      "kind": "block_time",
+      "selection": "first_block_at_or_after"
+    },
+    "resolution_rule": {
+      "args": {},
+      "kind": "formula",
+      "name": "validator_permit_true_count",
+      "op": ">=",
+      "threshold": 7,
+      "unit": "uids"
+    },
+    "resolution_source": {
+      "chain_id": "test",
+      "item": "ValidatorPermit",
+      "kind": "chain",
+      "netuid": 674,
+      "pallet": "SubtensorModule"
+    },
+    "resolves_at": "2026-12-15T15:00:00Z",
+    "reveal_ends_at": "2026-12-15T13:00:00Z",
+    "schema": 2,
+    "series": "daily",
+    "status": "draft",
+    "title": "Will subnet 674 have at least 7 validators at 2026-12-15T15:00:00Z?",
+    "void_conditions": [
+      {
+        "at": "anchor",
+        "kind": "netuid_missing",
+        "netuid": 674
+      },
+      {
+        "at": "anchor",
+        "item": "ValidatorPermit",
+        "kind": "storage_item_missing",
+        "netuid": 674
+      }
+    ]
+  },
+  "question_id": "sn674-validators-7-20261215",
+  "question_sha256": "sha256:098ebaf19ad1e65aaae46b286b90b57be4cb6bc08f9459bf459122780593a1b1",
+  "recorded_at": "2026-12-15T20:25:43.492347Z",
+  "resolution": {
+    "anchor": {
+      "block_hash": "0x80ece7e5b7026731f5a49c33664b20d947c15ad1d394fae12208f2ad0b0d57b4",
+      "block_number": 8666886,
+      "chain_id": "test",
+      "timestamp": "2026-12-15T15:00:00Z"
+    },
+    "attestations": [
+      {
+        "payload_sha256": "sha256:07cdae8a8a67a6eeb3ef2640671ed1aa50768663b71987013d443876529b34a9",
+        "scheme": "sr25519",
+        "signature_hex": "0xbec2400e019c276f5d86308a5ae53a9b2f1bf0c704869f5fa2aa7396c80894717d794c87276643863d423fde49b610275ce8932c887d70d4a5d4898bb86dba8c",
+        "validator_hotkey": "5GYZJnTTe9FikD9xnpARDhdJFGNeap3KaU5U4pjJvCTEjohn"
+      }
+    ],
+    "chain_id": "test",
+    "dispute_window_ends_at": "2026-12-15T20:25:27.93444Z",
+    "finalized_at": "2026-12-15T20:25:39.147561Z",
+    "id": "sha256:a60861bb5cc26671e4975ed6bda47fe4ae23b11041c1f53aa9adabddc86278e7",
+    "observed": {
+      "raw": "7",
+      "value": 7
+    },
+    "outcome": 1,
+    "proposed_at": "2026-12-15T18:25:27.93444Z",
+    "question_id": "sn674-validators-7-20261215",
+    "schema": 2,
+    "signature": {
+      "payload_sha256": "sha256:cd1066172280075d4774650904df93640fc3bf7dc6d55a76493946d36ef257c1",
+      "scheme": "sr25519",
+      "signature_hex": "0x10d7eb8dfa2df1d66b1da7bdde7b7bf6e98dc9d364c79ec5162318013193b60e15e6764cbb4c51fb3608f6abf9d6b185d855ba4448df6f75307b8fcfd4a8c88f",
+      "signer_hotkey": "5GYZJnTTe9FikD9xnpARDhdJFGNeap3KaU5U4pjJvCTEjohn"
+    },
+    "source_snapshot": {
+      "path": "/Users/bingjie758/Library/Application Support/TaoTell/live/data/snapshots/test/8666886-sn674-validators-7-20261215.json",
+      "sha256": "sha256:4965afa996e97c0783e0e38604a39c11e377385f54d910503c2ce20ad73a97d3",
+      "state_hash": "sha256:e30c8fa82a5a93d5ba0572199d497313f79beb2170db2cdd1afb1d53565024af"
+    },
+    "status": "finalized",
+    "supersedes": "sha256:355009005163a4c47a2a3dc5df925c66a3ca9ec3f970e1deb79ecda18923c38f",
+    "type": "resolution",
+    "void": false,
+    "void_reason": null
+  },
+  "resolution_id": "sha256:a60861bb5cc26671e4975ed6bda47fe4ae23b11041c1f53aa9adabddc86278e7",
+  "resolution_status": "finalized",
+  "schema": 2,
+  "scores": [],
+  "scores_sha256": "sha256:9b38d93ed5d9b43dc9cc34b975e32423f15dc0463ace0ad5874e520f021d2c2f",
+  "sha256": "sha256:4856b71b9094bcc44532cb0817bdee47db8d1d494244d81f92332f7926b5ad39",
+  "snapshot_sha256": "sha256:4965afa996e97c0783e0e38604a39c11e377385f54d910503c2ce20ad73a97d3",
+  "summary": {
+    "mean_brier_bp": null,
+    "mean_score_bp": null,
+    "n_scores": 0,
+    "n_unrevealed": 0
+  },
+  "void": false
+}

@@ -81,7 +81,7 @@ Focus rings are always visible: `:focus-visible` gets a 2 px accent outline with
   mechanism. No empty big number, no black bar.
 - **Evidence strip** — five compact cards on the board, not only in the footer:
   `Testnet NetUID 674`, `G1 on-chain` (weights block), `G2 six questions · 18
-  scores`, `Attacks 6 pass · collusion not implemented`, and `Read-only · no
+  scores`, `Attacks 7 pass · collusion clone-cap implemented (boundary disclosed)`, and `Read-only · no
   wallet, no funds, no order book`. The NetUID/G1/G2/attacks cards link to the
   published evidence files in the repository; the counts come from `facts.py`
   (NetUID, G2 run) and `data/attacks/results.json` (attack statuses). A store

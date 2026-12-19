@@ -6,9 +6,12 @@ check plus ``results.json`` under the caller's output directory.
 
 Checks are honest about their limits:
 
-* ``collusion`` is ``not_implemented`` in v1 (no homogeneous-cluster discount);
-* ``sybil`` is ``pending_core_fix`` while the shared coldkey cap cannot hold
-  when one coldkey owns every eligible hotkey;
+* ``collusion`` passes for the minimal exact-vector clone discount: miners with
+  identical score vectors across their finalized questions share a cluster cap
+  equal to the strongest member's raw weight. Statistical near-clone clustering
+  is not claimed;
+* ``sybil`` passes because linear stake is Sybil-neutral and a coldkey split
+  with identical forecasts is discounted by the same cluster cap;
 * all other checks are pass/fail from signed records or shared scoring math.
 
 The fixed clock and deterministic bootstrap keypairs make the scenario
@@ -279,45 +282,118 @@ def _copy(root: Path, repo_root: Path) -> dict[str, Any]:
 
 
 def _collusion(root: Path, repo_root: Path) -> dict[str, Any]:
+    now = parse_utc("2026-12-31T00:00:00Z")
+    question_ids = [f"sn64-collusion-{index}-20261205" for index in range(5)]
+    stake = 10 * 10**9
+    rows = []
+    scores = {"honest": 9600, "clone-1": 9100, "clone-2": 9100, "clone-3": 9100}
+    for hotkey, score in scores.items():
+        for question_id in question_ids:
+            rows.append(
+                ScoreRow(
+                    question_id=question_id,
+                    miner_hotkey=hotkey,
+                    coldkey=f"cold-{hotkey}",
+                    score_bp=score,
+                    finalized_at=parse_utc("2026-12-30T00:00:00Z"),
+                    stake_rao=stake,
+                )
+            )
+    result = aggregate_weights(rows, now)
+    clones = ["clone-1", "clone-2", "clone-3"]
+    clone_total = sum(result.weights_bp.get(hotkey, 0) for hotkey in clones)
+    # Undiscounted share the three identical clones would hold under linear stake.
+    honest_raw = (9600 - 7500) * 10
+    clone_raw = (9100 - 7500) * 10
+    undiscounted_clone = (3 * clone_raw * 10000) // (honest_raw + 3 * clone_raw)
+    clustered = any(set(cluster) >= set(clones) for cluster in result.clusters)
+    ok = (
+        clustered
+        and clone_total < undiscounted_clone
+        and result.weights_bp.get("honest", 0) > clone_total // 3
+    )
     return _raw(
         "collusion",
-        "not_implemented",
-        "v1 has no homogeneous-cluster discount; colluding miners who submit the same probability are not penalized.",
-        inputs={"simulated": True},
+        _checked(ok),
+        f"Exact-vector clone cluster of 3 is capped: clones hold {clone_total} bp "
+        f"versus {undiscounted_clone} bp without discount.",
+        inputs={"n_questions": 5, "clone_scores_bp": 9100, "honest_score_bp": 9600},
         records=[],
-        result={"detail": "no cluster detection or discount exists in mechanism v2; status is honest, not pass."},
+        result={
+            "weights_bp": result.weights_bp,
+            "clusters": result.clusters,
+            "clone_weight_bp": clone_total,
+            "clone_weight_without_discount_bp": undiscounted_clone,
+            "boundary": "exact identical score vectors; near-clone correlation is not implemented",
+        },
     )
 
 
 def _sybil(root: Path, repo_root: Path) -> dict[str, Any]:
     now = parse_utc("2026-12-31T00:00:00Z")
-    rows = [
-        ScoreRow(
-            question_id=f"sn64-sybil-{question}-20261205",
-            miner_hotkey=f"sybil-hotkey-{index}",
-            coldkey="sybil-coldkey",
-            score_bp=9000,
-            finalized_at=parse_utc("2026-12-30T00:00:00Z"),
-            stake_rao=10**9,
-        )
+    question_ids = [f"sn64-sybil-{index}-20261205" for index in range(5)]
+    final = parse_utc("2026-12-30T00:00:00Z")
+
+    def rows_for(sybil_keys: list[tuple[str, str, int]]) -> list[ScoreRow]:
+        rows = [
+            ScoreRow(
+                question_id=question_id,
+                miner_hotkey="honest-miner",
+                coldkey="honest-coldkey",
+                score_bp=9200,
+                finalized_at=final,
+                stake_rao=10 * 10**9,
+            )
+            for question_id in question_ids
+        ]
+        for hotkey, coldkey, stake_rao in sybil_keys:
+            for question_id in question_ids:
+                rows.append(
+                    ScoreRow(
+                        question_id=question_id,
+                        miner_hotkey=hotkey,
+                        coldkey=coldkey,
+                        score_bp=9000,
+                        finalized_at=final,
+                        stake_rao=stake_rao,
+                    )
+                )
+        return rows
+
+    solid_keys = [("whale-0", "whale-coldkey-0", 100 * 10**9)]
+    split_keys = [
+        (f"split-{index}", f"split-coldkey-{index}", 10 * 10**9)
         for index in range(10)
-        for question in range(5)
     ]
-    result = aggregate_weights(rows, now)
-    held = sum(result.weights_bp.values())
-    status = "pass" if held <= 2000 else "pending_core_fix"
+    solid = aggregate_weights(rows_for(solid_keys), now)
+    split = aggregate_weights(rows_for(split_keys), now)
+    solid_weight = sum(
+        weight for hotkey, weight in solid.weights_bp.items() if hotkey != "honest-miner"
+    )
+    split_weight = sum(
+        weight for hotkey, weight in split.weights_bp.items() if hotkey != "honest-miner"
+    )
+    ok = solid_weight > 0 and split_weight <= solid_weight
     outcome = {
-        "weights_bp": result.weights_bp,
-        "coldkey_weight_bp": held,
-        "cap_bp": 2000,
+        "solid_weight_bp": solid_weight,
+        "split_weight_bp": split_weight,
+        "split_coldkeys": len(split_keys),
+        "total_sybil_stake_tao": 100,
+        "linear_stake": True,
+        "collusion_clusters": split.clusters,
+        "weights_bp": split.weights_bp,
     }
-    if status != "pass":
-        outcome["pending"] = "shared subnet.scoring coldkey cap cannot hold when one coldkey owns all eligible hotkeys"
     return _raw(
         "sybil",
-        status,
-        f"10 hotkeys share one coldkey; aggregate weight is {held} bp (cap 2000 bp).",
-        inputs={"n_hotkeys": 10, "n_questions": 5, "coldkey": "sybil-coldkey", "stake_rao": 10**9},
+        _checked(ok),
+        f"100 TAO split across 10 coldkeys yields {split_weight} bp, not more than "
+        f"the single-coldkey {solid_weight} bp (linear stake + clone discount).",
+        inputs={
+            "n_hotkeys": len(split_keys),
+            "n_questions": 5,
+            "solid_stake_rao": 100 * 10**9,
+            "split_stake_rao_each": 10 * 10**9,
+        },
         records=[],
         result=outcome,
     )
@@ -350,6 +426,8 @@ def _stale(root: Path, repo_root: Path) -> dict[str, Any]:
 
 
 def _noise(root: Path, repo_root: Path) -> dict[str, Any]:
+    from taotell.subnet.scoring import NO_INFORMATION_SCORE_BP
+
     store = Store.open(root / "noise")
     snapshot = _snapshot(repo_root)
     calibrated, noisy = _miner(1), _miner(2)
@@ -367,24 +445,67 @@ def _noise(root: Path, repo_root: Path) -> dict[str, Any]:
             reveal(store, question, keypair, record["submission_id"], probability, "noise test", "a" * 64, now=REVEAL_AT)
     calibrated_total = 0
     noisy_total = 0
+    rows: list[ScoreRow] = []
+    stake = 10 * 10**9
     for question in questions:
         _settle(store, question, snapshot)
-        scores = score_question(store, question["id"], _operator(), now=FINAL_AT)
+        scores = score_question(
+            store,
+            question["id"],
+            _operator(),
+            now=FINAL_AT,
+            stakes_rao={
+                calibrated.ss58_address: stake,
+                noisy.ss58_address: stake,
+            },
+        )
         record_question(store, question["id"], now=FINAL_AT)
         for row in scores["scores"]:
             if row["miner_hotkey"] == calibrated.ss58_address:
                 calibrated_total += row["brier_bp"]
             else:
                 noisy_total += row["brier_bp"]
-    ok = noisy_total > calibrated_total
+            rows.append(
+                ScoreRow(
+                    question_id=question["id"],
+                    miner_hotkey=row["miner_hotkey"],
+                    coldkey="cold-" + row["miner_hotkey"],
+                    score_bp=row["score_bp"],
+                    finalized_at=parse_utc(RESOLVE_AT),
+                    stake_rao=stake,
+                )
+            )
+    weights = aggregate_weights(rows, parse_utc(FINAL_AT))
+    calibrated_weight = weights.weights_bp.get(calibrated.ss58_address, 0)
+    noisy_weight = weights.weights_bp.get(noisy.ss58_address, 0)
+    calibrated_score = weights.decayed_score_bp.get(calibrated.ss58_address)
+    noisy_score = weights.decayed_score_bp.get(noisy.ss58_address)
+    ok = (
+        noisy_total > calibrated_total
+        and noisy_weight == 0
+        and noisy.ss58_address in weights.not_ranked
+        and calibrated_weight > 0
+        and noisy_score is not None
+        and noisy_score <= NO_INFORMATION_SCORE_BP
+    )
     records = [record for question in questions for record in _all_records(store, question["id"])]
     return _raw(
         "noise",
         _checked(ok),
-        "A random 50% forecaster has a worse total Brier score than a calibrated forecaster.",
+        "A 50/50 noise forecaster (score 7500 bp) earns zero weight and is not ranked; "
+        "the calibrated forecaster earns weight.",
         inputs={"n_questions": 5, "calibrated_bp": [7000] * 5, "noise_bp": [5000] * 5},
         records=records,
-        result={"calibrated_brier_bp_total": calibrated_total, "noise_brier_bp_total": noisy_total},
+        result={
+            "calibrated_brier_bp_total": calibrated_total,
+            "noise_brier_bp_total": noisy_total,
+            "calibrated_weight_bp": calibrated_weight,
+            "noise_weight_bp": noisy_weight,
+            "calibrated_decayed_score_bp": calibrated_score,
+            "noisy_decayed_score_bp": noisy_score,
+            "no_information_score_bp": NO_INFORMATION_SCORE_BP,
+            "not_ranked": weights.not_ranked,
+        },
     )
 
 

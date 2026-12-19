@@ -3,8 +3,8 @@
 Principle: write the shots first, then the code. Every shot has a "must be true" check; if it cannot be true, do not shoot it.
 
 Status: target script, not a claim about the current build. The seven attack
-checks have raw results in `data/attacks/` (six pass, `collusion` is
-`not_implemented`); the numbers shown on screen must be the real ones in
+checks have raw results in `data/attacks/` (seven pass, including the minimal
+exact-vector clone-cluster collusion cap); the numbers shown on screen must be the real ones in
 `data/attacks/results.json`, and any check without a raw result must be shown
 as `not run`.
 
@@ -78,7 +78,7 @@ Narration: English for the submission. A Chinese-subtitled cut is a separate fil
 **Screen**: How it works page. Four-step diagram + seven attack results.
 
 **Voiceover**:
-"The mechanism is not just a claim. We ran seven simulated attack checks: lazy, copy, collusion, sybil, stale, noise, and an honest baseline. Six pass from signed records. Collusion is not implemented and the page says so; every check carries its raw result and the simulated label."
+"The mechanism is not just a claim. We ran seven simulated attack checks: lazy, copy, collusion, sybil, stale, noise, and an honest baseline. All seven pass; collusion is a minimal exact-vector clone-cluster cap whose boundary is disclosed. Every check carries its raw result and the simulated label."
 
 **Must be true**: all seven checks have a harness and raw results; simulated checks say simulated; failures are disclosed.
 

@@ -1,0 +1,21 @@
+{
+  "anchor": "validator_log",
+  "chain_id": "test",
+  "commit": "sha256:e9b6c7ab2f4b6bf53a59b151bda28ca12e7407ed941dc2e8bfd29e26ca95529a",
+  "created_at": "2026-12-16T00:05:26.714023Z",
+  "id": "sha256:31a399e96e4e34fd35c6f9dc5c590a88ea548a970ed21d7061f1e0f6a04c0fa2",
+  "miner_hotkey": "5EnrAfpbocHBh89ZxaW4S6BX5w2oaojkBfr4uiv27auSXEcU",
+  "question_id": "sn674-uids-7-20261216",
+  "replaces_id": null,
+  "schema": 2,
+  "signature": {
+    "payload_sha256": "sha256:f5c9703d0ad9fa33c4c529e14e4619279216f538c33fe2d17592417c24dc9a60",
+    "scheme": "sr25519",
+    "signature_hex": "0x3c7877e99e59754ced309446e8d5b1701503b3d4c7d9b7974187e9f8e2981209e25e3514593faaf68e63a053b8fe03164d17e2891941ed6902f04413c5db5f80",
+    "signer_hotkey": "5EnrAfpbocHBh89ZxaW4S6BX5w2oaojkBfr4uiv27auSXEcU"
+  },
+  "submission_id": "1ca902741ec12c71dc1bca7f2fcd9e48",
+  "tx_hash": null,
+  "type": "commit",
+  "version": 1
+}

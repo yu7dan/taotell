@@ -18,7 +18,7 @@ import re
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
@@ -38,6 +38,9 @@ from .snapshot import Snapshot
 from .store import RecordStore
 
 DEFAULT_DISPUTE_WINDOW = timedelta(hours=24)
+# Server wall-clock tolerance for a record's self-reported created_at. Shared
+# with the runtime's chain-anchor skew handling so both sides use one bound.
+CLOCK_SKEW_TOLERANCE = timedelta(seconds=30)
 
 
 _IDENTITY_TOKEN = object()
@@ -188,9 +191,14 @@ class ValidatorService:
 
     # --- intake -----------------------------------------------------------
 
-    def submit_commit(self, record: dict[str, Any]) -> dict[str, Any]:
+    def submit_commit(
+        self, record: dict[str, Any], *, now: datetime | None = None
+    ) -> dict[str, Any]:
         verify_record(record)
         self._require(record, "commit")
+        self._require_not_resolved(record["question_id"])
+        if now is not None:
+            self._check_commit_clock(record, now)
         existing = self.store.commit_for_submission(record["question_id"], record["submission_id"])
         if existing is not None:
             return existing
@@ -216,9 +224,14 @@ class ValidatorService:
             self.store.append(record)
         return record
 
-    def submit_reveal(self, record: dict[str, Any]) -> dict[str, Any]:
+    def submit_reveal(
+        self, record: dict[str, Any], *, now: datetime | None = None
+    ) -> dict[str, Any]:
         verify_record(record)
         self._require(record, "reveal")
+        self._require_not_resolved(record["question_id"])
+        if now is not None:
+            self._check_reveal_clock(record, now)
         existing = self.store.reveal_for_submission(record["question_id"], record["submission_id"])
         if existing is not None:
             return existing
@@ -283,6 +296,63 @@ class ValidatorService:
                 "question is closed",
                 question_id=self.question["id"],
                 closes_at=self.question["closes_at"],
+            )
+
+    def _require_not_resolved(self, question_id: str) -> None:
+        if self.store.records(question_id, {"resolution"}):
+            raise ProtocolError(
+                "question_closed",
+                "question already has a resolution; no new records are accepted",
+                question_id=question_id,
+            )
+
+    def _check_skew(self, record: dict[str, Any], now: datetime) -> None:
+        created = parse_utc(record["created_at"])
+        if abs(now - created) > CLOCK_SKEW_TOLERANCE:
+            raise ProtocolError(
+                "clock_skew",
+                "record created_at is outside the server clock tolerance "
+                f"({int(CLOCK_SKEW_TOLERANCE.total_seconds())}s)",
+                created_at=record["created_at"],
+                server_time=format_utc(now),
+            )
+
+    def _check_commit_clock(self, record: dict[str, Any], now: datetime) -> None:
+        self._check_skew(record, now)
+        question = self.question
+        if now < parse_utc(question["opens_at"]):
+            raise ProtocolError(
+                "question_closed",
+                "question is not open yet",
+                question_id=question["id"],
+                opens_at=question["opens_at"],
+                server_time=format_utc(now),
+            )
+        if now >= parse_utc(question["closes_at"]):
+            raise ProtocolError(
+                "question_closed",
+                "question is closed",
+                question_id=question["id"],
+                closes_at=question["closes_at"],
+                server_time=format_utc(now),
+            )
+
+    def _check_reveal_clock(self, record: dict[str, Any], now: datetime) -> None:
+        self._check_skew(record, now)
+        question = self.question
+        if now < parse_utc(question["closes_at"]):
+            raise ProtocolError(
+                "question_closed",
+                "reveal arrived before the question closed",
+                closes_at=question["closes_at"],
+                server_time=format_utc(now),
+            )
+        if now >= parse_utc(question["reveal_ends_at"]):
+            raise ProtocolError(
+                "not_revealed",
+                "reveal arrived after reveal_ends_at",
+                reveal_ends_at=question["reveal_ends_at"],
+                server_time=format_utc(now),
             )
 
     # --- revealed submissions ---------------------------------------------
@@ -641,8 +711,24 @@ class ValidatorService:
             if record.get("resolution_id") == finalized.get("id")
         }
         revealed = self.revealed_submissions(question_id)
-        revealed_hotkeys = {commit["miner_hotkey"] for commit, _ in revealed}
-        if not sync_weights and revealed_hotkeys <= existing:
+        # Apply the documented next-round cooldown on the runtime path: a hotkey
+        # that committed and missed a reveal in the previous round produces no
+        # score in the next round.
+        from taotell.mechanism.eligibility import eligibility as check_eligibility
+        from taotell.mechanism.store import Store as MechanismStore
+
+        mechanism_store = MechanismStore.open(self.store.root)
+        question_document = self._question(question_id)
+        eligible_pairs: list[tuple[dict[str, Any], dict[str, Any]]] = []
+        for commit, reveal in revealed:
+            hotkey = commit["miner_hotkey"]
+            is_eligible, _audit = check_eligibility(
+                mechanism_store, question_document, hotkey
+            )
+            if is_eligible:
+                eligible_pairs.append((commit, reveal))
+        eligible_hotkeys = {commit["miner_hotkey"] for commit, _ in eligible_pairs}
+        if not sync_weights and eligible_hotkeys <= existing:
             # Healthy path: no snapshot load, no weights() call, no writes.
             return []
         snapshot = Snapshot.load(finalized["source_snapshot"]["path"])
@@ -652,7 +738,7 @@ class ValidatorService:
         metagraph = self.scoring_identity.metagraph() if self.scoring_identity else snapshot.metagraph()
         stakes = {hotkey: int(row.get("alpha_stake_rao", 0)) for hotkey, row in metagraph.items()}
         written: list[dict[str, Any]] = []
-        for commit, reveal in revealed:
+        for commit, reveal in eligible_pairs:
             hotkey = commit["miner_hotkey"]
             if hotkey not in metagraph or hotkey in existing:
                 continue
@@ -779,7 +865,21 @@ class ValidatorService:
         return [self.question["id"]]
 
     def weights(self, now: datetime | None = None) -> WeightResult:
-        return aggregate_weights(self.score_rows(), now or datetime.now().astimezone())
+        rows = self.score_rows()
+        # Weights are published only after a resolution is finalized; before that
+        # there is no weight vector to burn, so do not push a UID 0 burn early.
+        finalized_exists = any(
+            self.finalized_resolution(question_id) is not None
+            for question_id in self.all_questions()
+        )
+        burn_hotkey = (
+            getattr(self.operator, "ss58_address", None) if finalized_exists else None
+        )
+        return aggregate_weights(
+            rows,
+            now or datetime.now().astimezone(),
+            burn_hotkey=burn_hotkey,
+        )
 
     def push_weights(
         self, chain: Any, wallet: Any, netuid: int, weights: WeightResult
@@ -842,6 +942,7 @@ def verify_attestation(resolution: dict[str, Any]) -> bool:
 
 ERROR_STATUS = {
     "invalid_question": HTTPStatus.BAD_REQUEST,
+    "clock_skew": HTTPStatus.BAD_REQUEST,
     "question_closed": HTTPStatus.CONFLICT,
     "already_committed": HTTPStatus.CONFLICT,
     "not_revealed": HTTPStatus.CONFLICT,
@@ -863,10 +964,15 @@ class ValidatorHTTPServer:
     """Minimal HTTP surface for miners: POST /commit, POST /reveal, GET /records."""
 
     def __init__(
-        self, service: ValidatorService, host: str = "127.0.0.1", port: int = 8091
+        self,
+        service: ValidatorService,
+        host: str = "127.0.0.1",
+        port: int = 8091,
+        clock: Callable[[], datetime] | None = None,
     ) -> None:
         self.service = service
-        handler = _make_handler(service)
+        self.clock = clock or (lambda: datetime.now(UTC))
+        handler = _make_handler(service, self.clock)
         self.httpd = ThreadingHTTPServer((host, port), handler)
         self.host = self.httpd.server_address[0]
         self.port = int(self.httpd.server_address[1])
@@ -882,7 +988,9 @@ class ValidatorHTTPServer:
         return f"http://{self.host}:{self.port}"
 
 
-def _make_handler(service: ValidatorService) -> Callable[..., BaseHTTPRequestHandler]:
+def _make_handler(
+    service: ValidatorService, clock: Callable[[], datetime]
+) -> Callable[..., BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
 
@@ -909,9 +1017,9 @@ def _make_handler(service: ValidatorService) -> Callable[..., BaseHTTPRequestHan
             try:
                 payload = self._read_json()
                 if parsed.path == "/commit":
-                    record = service.submit_commit(payload)
+                    record = service.submit_commit(payload, now=clock())
                 elif parsed.path == "/reveal":
-                    record = service.submit_reveal(payload)
+                    record = service.submit_reveal(payload, now=clock())
                 else:
                     self._respond(
                         HTTPStatus.NOT_FOUND, _error("not_found", "unknown path", path=parsed.path)

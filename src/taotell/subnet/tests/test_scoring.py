@@ -60,10 +60,15 @@ def test_decay_halves_every_fourteen_days() -> None:
     assert mixed == 6667
 
 
-def test_raw_weight_uses_integer_sqrt() -> None:
-    assert raw_weight_bp(7000, 100 * 10**9) == 2000 * 10  # (2000) * isqrt(100)
-    assert raw_weight_bp(7000, 10**9) == 2000
+def test_raw_weight_is_linear_stake_above_strict_skill_floor() -> None:
+    # 50/50 no-information score (7500 bp) and worse earn exactly zero weight.
+    assert raw_weight_bp(7500, 100 * 10**9) == 0
+    assert raw_weight_bp(7000, 10**9) == 0
     assert raw_weight_bp(4000, 10**9) == 0
+    # Above the floor the stake factor is linear, not sqrt.
+    assert raw_weight_bp(9000, 100 * 10**9) == 1500 * 100
+    assert raw_weight_bp(9000, 10**9) == 1500
+    assert raw_weight_bp(7501, 10**9) == 1
 
 
 def test_normalize_sums_to_total() -> None:
@@ -119,30 +124,77 @@ def test_aggregate_marks_not_ranked_below_five_questions() -> None:
     assert result.weights_bp == {}
 
 
-def test_aggregate_weights_eligible_miner_is_capped() -> None:
-    rows = [row("a", 9000, question=f"q{index}") for index in range(MIN_FINALIZED_QUESTIONS)]
+def test_aggregate_weights_linear_stake_has_no_coldkey_split_amplification() -> None:
+    rows = [row("a", 9000, question=f"q{index}", stake=100 * 10**9) for index in range(MIN_FINALIZED_QUESTIONS)]
     result = aggregate_weights(rows, NOW)
     assert result.eligible == ["a"]
-    # one coldkey can hold at most 2000 bp of the 10000 bp budget
-    assert result.weights_bp == {"a": 2000}
-    assert result.u16 == {"a": 13107}
+    # No per-coldkey cap any more: one honest miner keeps the whole budget.
+    assert result.weights_bp == {"a": 10000}
+    assert result.u16 == {"a": 65535}
+    # Splitting the same 100 TAO across 5 coldkeys cannot increase total weight.
+    split_rows = []
+    for miner in range(5):
+        for index in range(MIN_FINALIZED_QUESTIONS):
+            split_rows.append(
+                row(
+                    f"split-{miner}",
+                    9000,
+                    question=f"q{index}",
+                    stake=20 * 10**9,
+                    coldkey=f"cold-{miner}",
+                )
+            )
+    honest_rows = [row("honest", 9200, question=f"q{index}", stake=100 * 10**9) for index in range(MIN_FINALIZED_QUESTIONS)]
+    solid = aggregate_weights(rows + honest_rows, NOW)
+    split = aggregate_weights(split_rows + honest_rows, NOW)
+    sybil_solid = solid.weights_bp["a"]
+    sybil_split = sum(weight for hotkey, weight in split.weights_bp.items() if hotkey.startswith("split-"))
+    assert sybil_split <= sybil_solid
 
 
-def test_aggregate_equal_weights_when_raw_is_zero() -> None:
+def test_aggregate_strict_floor_burns_50_50_and_worse() -> None:
     rows = [
-        row("a", 5000, question=f"q{index}")
+        row("coin", 7500, question=f"q{index}")
         for index in range(MIN_FINALIZED_QUESTIONS)
     ] + [
-        row("b", 5000, question=f"q{index}")
+        row("worse", 5000, question=f"q{index}")
         for index in range(MIN_FINALIZED_QUESTIONS)
     ]
     result = aggregate_weights(rows, NOW)
-    assert result.eligible == ["a", "b"]
-    assert result.weights_bp == {"a": 2000, "b": 2000}  # hard 2000 bp per coldkey
+    assert result.eligible == []
+    assert set(result.not_ranked) == {"coin", "worse"}
+    assert result.weights_bp == {}
+    assert result.burn_bp == 10000
+    burned = aggregate_weights(rows, NOW, burn_hotkey="uid-0-burn")
+    assert burned.weights_bp == {"uid-0-burn": 10000}
+    assert burned.burn_bp == 0
+    assert burned.u16 == {"uid-0-burn": 65535}
+
+
+def test_aggregate_clone_cluster_is_discounted() -> None:
+    rows = []
+    for index in range(MIN_FINALIZED_QUESTIONS):
+        rows.append(row("honest", 9600, question=f"q{index}", stake=10 * 10**9))
+        for clone in range(3):
+            rows.append(
+                row(
+                    f"clone-{clone}",
+                    9100,
+                    question=f"q{index}",
+                    stake=10 * 10**9,
+                    coldkey=f"cold-clone-{clone}",
+                )
+            )
+    result = aggregate_weights(rows, NOW)
+    assert any(len(cluster) == 3 for cluster in result.clusters)
+    clone_total = sum(result.weights_bp[f"clone-{clone}"] for clone in range(3))
+    # Three identical clones together earn no more than a single clone's raw cap.
+    assert clone_total < (3 * 16000 * 10000) // (21000 + 3 * 16000)
+    assert result.weights_bp["honest"] > clone_total // 3
 
 
 def test_aggregate_prefers_higher_score_and_stake() -> None:
-    scores = {"good": 9900, "m2": 9500, "m3": 9000, "m4": 8500, "m5": 8000, "meh": 7500}
+    scores = {"good": 9900, "m2": 9500, "m3": 9000, "m4": 8500, "m5": 8000, "meh": 7600}
     rows = [
         row(hotkey, score, question=f"q{index}", stake=100 * 10**9)
         for hotkey, score in scores.items()

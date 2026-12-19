@@ -17,6 +17,7 @@ from taotell.subnet.scoring import (  # noqa: F401 - re-exported
     BP_DENOMINATOR,
     MIN_DECAYED_SCORE_BP,
     MIN_FINALIZED_QUESTIONS,
+    NO_INFORMATION_SCORE_BP,
     ScoreRow,
     WeightResult,
     aggregate_weights,

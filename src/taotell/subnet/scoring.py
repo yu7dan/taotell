@@ -11,14 +11,18 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal, localcontext
-from math import isqrt
 
 BP_DENOMINATOR = 10000
 HALF_LIFE_DAYS = Decimal(14)
 DECAY_PRECISION = 50
 MIN_FINALIZED_QUESTIONS = 5
-MIN_DECAYED_SCORE_BP = 5000
+# 50/50 (p = 5000 bp) is the no-information baseline: Brier = 2500 bp,
+# score = 7500 bp. Only strictly better-than-chance skill earns weight.
+NO_INFORMATION_SCORE_BP = 7500
+MIN_DECAYED_SCORE_BP = NO_INFORMATION_SCORE_BP + 1
 STAKE_CAP_RAO = 10_000 * 10**9
+# Retained as a legacy helper constant; the per-coldkey cap is no longer applied
+# by aggregate_weights because any wallet-level cap rewards coldkey splitting.
 PER_COLDKEY_CAP_BP = 2000
 U16_MAX = 65535
 
@@ -67,9 +71,17 @@ def decayed_score_bp(rows: list[ScoreRow], now: datetime) -> int:
 
 
 def raw_weight_bp(decayed: int, stake_rao: int) -> int:
-    """``max(0, (decayed_score_bp - 5000) * isqrt(effective_stake_tao))``."""
+    """Skill above the 50/50 floor times linear effective stake.
+
+    ``max(0, (decayed_score_bp - 7500) * effective_stake_tao)``. The floor is
+    strict: a 50/50 forecast (score 7500 bp) and anything worse earn 0. Linear
+    stake is Sybil-neutral: splitting one coldkey into many with the same total
+    stake yields the same total raw weight, unlike the old concave sqrt(stake).
+    """
     stake_tao = effective_stake_rao(stake_rao) // 10**9
-    return max(0, (decayed - MIN_DECAYED_SCORE_BP) * isqrt(stake_tao))
+    if decayed <= NO_INFORMATION_SCORE_BP or stake_tao <= 0:
+        return 0
+    return (decayed - NO_INFORMATION_SCORE_BP) * stake_tao
 
 
 def normalize_bp(raw: dict[str, int], total_bp: int = BP_DENOMINATOR) -> dict[str, int]:
@@ -173,6 +185,49 @@ class WeightResult:
     eligible: list[str] = field(default_factory=list)
     not_ranked: list[str] = field(default_factory=list)
     decayed_score_bp: dict[str, int] = field(default_factory=dict)
+    clusters: list[list[str]] = field(default_factory=list)
+    # Weight not assignable to skill-qualified miners; the caller routes this to
+    # the subnet burn target (UID 0) when burn_hotkey is supplied.
+    burn_bp: int = 0
+
+
+def _forecast_signature(rows: list[ScoreRow]) -> tuple[tuple[str, int], ...]:
+    """Exact forecast/score vector used for the minimal clone-cluster discount."""
+    return tuple(sorted((row.question_id, int(row.score_bp)) for row in rows))
+
+
+def _apply_cluster_discount(
+    raw: dict[str, int],
+    by_miner: dict[str, list[ScoreRow]],
+) -> tuple[dict[str, int], list[list[str]]]:
+    """Cap a homogeneous clone cluster at its strongest member's raw weight.
+
+    Miners with identical per-question score vectors are grouped. The cluster's
+    combined raw weight is scaled down so it never exceeds the largest single
+    member's raw weight: N identical clones cannot earn N times one copy. This is
+    a minimal exact-vector implementation; statistical near-clone clustering is
+    deliberately not claimed.
+    """
+    groups: dict[tuple[tuple[str, int], ...], list[str]] = {}
+    for hotkey, value in raw.items():
+        if value <= 0:
+            continue
+        groups.setdefault(_forecast_signature(by_miner[hotkey]), []).append(hotkey)
+    adjusted = dict(raw)
+    clusters: list[list[str]] = []
+    for members in groups.values():
+        if len(members) < 2:
+            continue
+        members.sort()
+        cluster_total = sum(adjusted[hotkey] for hotkey in members)
+        cluster_cap = max(adjusted[hotkey] for hotkey in members)
+        if cluster_total <= cluster_cap:
+            continue
+        clusters.append(members)
+        for hotkey in members:
+            adjusted[hotkey] = (adjusted[hotkey] * cluster_cap) // cluster_total
+    clusters.sort()
+    return adjusted, clusters
 
 
 def aggregate_weights(
@@ -180,15 +235,24 @@ def aggregate_weights(
     now: datetime,
     *,
     total_bp: int = BP_DENOMINATOR,
+    burn_hotkey: str | None = None,
 ) -> WeightResult:
-    """Eligibility, decay, stake weighting, coldkey cap, u16 encoding."""
+    """Eligibility, decay, linear stake weighting, clone discount, u16 encoding.
+
+    A miner is eligible only after 5 finalized questions and a decayed score
+    strictly above the 50/50 no-information score (7500 bp). Weight above the
+    floor is multiplied by linear effective stake. Any unallocated weight
+    (typically when no miner clears the floor) is reported in ``burn_bp`` and,
+    when ``burn_hotkey`` is supplied, assigned to that burn target (the
+    validator's UID 0 hotkey) so the vector still sums to ``total_bp``.
+    """
     by_miner: dict[str, list[ScoreRow]] = {}
     for row in rows:
         by_miner.setdefault(row.miner_hotkey, []).append(row)
 
     result = WeightResult()
     raw: dict[str, int] = {}
-    for hotkey, miner_rows in by_miner.items():
+    for hotkey, miner_rows in sorted(by_miner.items()):
         questions = {row.question_id for row in miner_rows}
         if len(questions) < MIN_FINALIZED_QUESTIONS:
             result.not_ranked.append(hotkey)
@@ -199,19 +263,21 @@ def aggregate_weights(
             result.not_ranked.append(hotkey)
             continue
         latest = max(miner_rows, key=lambda row: row.finalized_at)
-        raw[hotkey] = raw_weight_bp(decayed, latest.stake_rao)
         result.eligible.append(hotkey)
+        raw[hotkey] = raw_weight_bp(decayed, latest.stake_rao)
 
-    if not result.eligible:
-        return result
-
-    coldkey_of = {row.miner_hotkey: row.coldkey for row in rows}
-    if sum(raw.values()) <= 0:
-        equal = normalize_bp({hotkey: 1 for hotkey in result.eligible}, total_bp)
-        result.weights_bp = cap_per_coldkey(equal, coldkey_of, total_bp=total_bp)
+    adjusted, result.clusters = _apply_cluster_discount(raw, by_miner)
+    if any(value > 0 for value in adjusted.values()):
+        result.weights_bp = normalize_bp(adjusted, total_bp)
     else:
-        normalized = normalize_bp(raw, total_bp)
-        result.weights_bp = cap_per_coldkey(normalized, coldkey_of, total_bp=total_bp)
+        result.weights_bp = {}
+
+    result.burn_bp = max(0, total_bp - sum(result.weights_bp.values()))
+    if burn_hotkey and result.burn_bp > 0:
+        result.weights_bp[burn_hotkey] = (
+            result.weights_bp.get(burn_hotkey, 0) + result.burn_bp
+        )
+        result.burn_bp = 0
 
     result.u16 = {hotkey: to_u16(weight) for hotkey, weight in result.weights_bp.items()}
     return result

@@ -1,30 +1,48 @@
 {
   "inputs": {
-    "coldkey": "sybil-coldkey",
     "n_hotkeys": 10,
     "n_questions": 5,
-    "stake_rao": 1000000000
+    "solid_stake_rao": 100000000000,
+    "split_stake_rao_each": 10000000000
   },
   "name": "sybil",
-  "raw_sha256": "sha256:49fcdf448985db17abd7bdb24d6e7b111312255ec89e04a715fb4ccb7449e1c6",
+  "raw_sha256": "sha256:7a60a5b5b56934a82a4b06da08bc9ce9e74745005d751e480cf9539445493a7c",
   "records": [],
   "result": {
-    "cap_bp": 2000,
-    "coldkey_weight_bp": 2000,
+    "collusion_clusters": [
+      [
+        "split-0",
+        "split-1",
+        "split-2",
+        "split-3",
+        "split-4",
+        "split-5",
+        "split-6",
+        "split-7",
+        "split-8",
+        "split-9"
+      ]
+    ],
+    "linear_stake": true,
+    "solid_weight_bp": 8982,
+    "split_coldkeys": 10,
+    "split_weight_bp": 4688,
+    "total_sybil_stake_tao": 100,
     "weights_bp": {
-      "sybil-hotkey-0": 200,
-      "sybil-hotkey-1": 200,
-      "sybil-hotkey-2": 200,
-      "sybil-hotkey-3": 200,
-      "sybil-hotkey-4": 200,
-      "sybil-hotkey-5": 200,
-      "sybil-hotkey-6": 200,
-      "sybil-hotkey-7": 200,
-      "sybil-hotkey-8": 200,
-      "sybil-hotkey-9": 200
+      "honest-miner": 5312,
+      "split-0": 468,
+      "split-1": 468,
+      "split-2": 469,
+      "split-3": 469,
+      "split-4": 469,
+      "split-5": 469,
+      "split-6": 469,
+      "split-7": 469,
+      "split-8": 469,
+      "split-9": 469
     }
   },
   "simulated": true,
   "status": "pass",
-  "summary": "10 hotkeys share one coldkey; aggregate weight is 2000 bp (cap 2000 bp)."
+  "summary": "100 TAO split across 10 coldkeys yields 4688 bp, not more than the single-coldkey 8982 bp (linear stake + clone discount)."
 }

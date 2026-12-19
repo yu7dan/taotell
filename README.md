@@ -17,7 +17,7 @@ Every claim is hashed before the fact and scored after it.</p>
   <img alt="Status: testnet" src="https://img.shields.io/badge/Status-testnet-111111?style=flat-square">
 </p>
 
-<p align="center"><img src="docs/assets/hero-home.png" alt="The TaoTell home page: 'Forecasts, marked by reality' over the Bittensor chrome scene, with the 30 questions / 6 miners / 80 records / 4 settled telemetry band"></p>
+<p align="center"><img src="docs/assets/hero-home.png" alt="The TaoTell home page: 'Forecasts, marked by reality' over the Bittensor chrome scene, with live build telemetry injected from the same export as the board"></p>
 <p align="center"><sub>The landing page — one scroll story from a question to a scored forecast.</sub></p>
 
 **Contents** · [What it is](#what-it-is-and-what-it-is-not) · [At a glance](#at-a-glance) · [How it works](#how-it-works) · [Quickstart](#quickstart) · [Loops](#validator-and-miner-loops) · [Data and evidence](#data-and-evidence) · [Deploy](#deploying-the-read-only-site) · [Tests](#tests-and-lint) · [Layout](#layout)
@@ -40,7 +40,7 @@ into the subnet; the miner entry point is the CLI.
 
 | Fact | Detail |
 | --- | --- |
-| **Network** | Testnet **NetUID 674** is registered. The validator is UID 0 and three clearly labelled bootstrap miners are UID 1-3. |
+| **Network** | Testnet **NetUID 674** is registered. The validator is UID 0; the frozen live snapshot holds six bootstrap miners (UID 1-6). |
 | **Questions** | Thirty schema-2 questions live in `data/questions`: twenty tournament questions in two waves, plus five two-question daily rounds (9, 10, 14, 15 and 16 Dec 2026). The build/board renders the current settled and scored counts from the record store; a settled round with no forecasts is counted as settled, not scored. |
 | **Waves** | Wave 1 opens 2026-12-17T00:00Z; wave 2 opens 2026-12-24T00:00Z. |
 | **Daily rounds** | Each round opens 00:05Z and settles the same day on testnet netuid 674: closes 12:00Z, reveals until 13:00Z, resolves 15:00Z. A round whose commit/reveal window was missed settles truthfully with zero forecasts (no placeholder score). |
@@ -193,11 +193,18 @@ by 02:00Z and scores land the same night.
 
 ## Data and evidence
 
-- `data/questions/` - the 20 official schema-2 questions (wave 1 and wave 2).
+- `data/questions/` - the 30 official schema-2 questions (20 tournament questions plus 10 daily rounds).
 - `data/baselines/mainnet/9659014.json` - the sealed pinned mainnet baseline,
   with its sha256 and generation command recorded in the artifact.
-- `data/attacks/` - raw results and `results.json` for the seven attack checks.
-  Every check is simulated, and `collusion` is reported as `not_implemented`.
+- `data/attacks/` - raw results and `results.json` for the seven attack checks,
+  all simulated and all passing: noise asserts zero weight for 50/50, sybil
+  asserts coldkey splitting cannot increase weight, and collusion implements a
+  minimal exact-vector clone-cluster cap.
+- `data/records/`, `data/evidence/`, `data/journal.jsonl`, `data/events.jsonl`,
+  `data/snapshots/test/` - the frozen real live-store snapshot the published
+  board renders (30 questions, 10 settled daily rounds). Provenance is recorded
+  in `data/PROVENANCE.md`; `uv run taotell verify --all --data data` verifies it
+  offline.
 - `data/demo/` - the demo dataset used for screenshots; it is not official.
 - `data/archive/v1/` - the first demo run, kept for reference.
 - `docs/evidence/g1.md` - the G1 chain run, fixed-code settlement and verify
@@ -228,8 +235,8 @@ uv run pytest -q          # unit, integration and e2e suites
 uv run ruff check .
 ```
 
-Live-network tests are marked `live` and are opt-in:
-`TAOTELL_LIVE=1 uv run pytest -q -m live`.
+`uv run pytest -q` is offline by default: tests marked `live` are skipped
+unless `TAOTELL_LIVE=1` is set explicitly (`TAOTELL_LIVE=1 uv run pytest -q -m live`).
 
 ## License
 

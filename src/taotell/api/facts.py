@@ -117,12 +117,12 @@ ATTACK_CHECKS: list[dict[str, Any]] = [
     {
         "name": "collusion (ring)",
         "status": "not run",
-        "summary": "No discount for homogeneous clusters is implemented yet.",
+        "summary": "Exact-vector clone-cluster cap; statistical near-clone detection is not claimed.",
     },
     {
         "name": "sybil (many keys)",
         "status": "not run",
-        "summary": "Per-hotkey stake cap exists; a sybil run is not part of G1.",
+        "summary": "Linear stake removes the coldkey-splitting amplifier; the attack harness checks it.",
     },
     {
         "name": "stale (old answer)",
@@ -224,9 +224,10 @@ SOURCES: list[dict[str, str]] = [
     {
         "name": "Weights",
         "detail": (
-            "Stake-weighted, time-decayed score; eligible from 5 finalized questions. "
-            "Raw weight = (decayed score - 5000 bp) x sqrt(stake): a zero-stake hotkey adds "
-            "no weight, and one coldkey is capped at 2000 bp."
+            "Time-decayed Brier skill; eligible from 5 finalized questions and strictly above "
+            "the 7500 bp 50/50 floor. Raw weight = (decayed score - 7500 bp) x linear stake "
+            "(10,000 TAO effective cap), exact-vector clones share a cluster cap, and unallocated "
+            "weight burns to UID 0. A 50/50 or zero-stake hotkey earns no weight."
         ),
     },
     {"name": "Records", "detail": "Every commit, reveal, resolution and score has a hash and is append-only."},
