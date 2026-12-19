@@ -66,8 +66,9 @@ class Params:
     seniority_floor: int = 7200
     seniority_cap: int = 7200 * 90
     # Miners receive the full emission once the oracle removes this share of
-    # the reference's Brier loss (basis points); below it, pro rata.
-    full_payout_skill_bp: int = 300
+    # the reference's Brier loss (basis points); below it, pro rata. On 27 days
+    # of mainnet history the four reference miners together remove about 9.4%.
+    full_payout_skill_bp: int = 1000
     max_sweeps: int = 2000
 
 

@@ -16,6 +16,11 @@ dependencies = [
     "python-socks[asyncio]>=2.4,<4",
 ]
 
+[project.optional-dependencies]
+# The reference miner strategies fit small logistic models. The scoring core,
+# the validator and the verifier do not need numpy.
+miner = ["numpy>=2.0,<3"]
+
 [project.scripts]
 taotell = "taotell.cli:main"
 
