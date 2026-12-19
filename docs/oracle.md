@@ -14,9 +14,10 @@ Three properties define the design:
    storage reads at a pinned block. A validator is a pure function of public
    data, so independent validators compute byte-identical weights without
    talking to each other or to miners.
-2. **Pay for added information, not for accuracy.** A miner earns its additive
-   share of the error the oracle removes. A second copy of a model adds
-   nothing and earns nothing.
+2. **Pay for added information, not for accuracy.** Miners are ranked by
+   proven skill, and each is paid for the error it removes from what the
+   miners above it left. A second copy of a model finds nothing left and
+   earns nothing.
 3. **Every claim is a command.** The attack table, the backtest and the
    recomputation below are all run by CI from this repository.
 
@@ -91,11 +92,11 @@ a walk-forward model beats the base rate:
 
 | family | questions in the 14-day window | reference Brier | best reference miner | |
 | --- | ---: | ---: | ---: | --- |
-| moving price, 24 h | 4,480 | 0.1488 | 0.1091 | −27% |
+| moving price, 24 h | 4,480 | 0.1488 | 0.1105 | −26% |
 | emission, 6 h | 4,420 | 0.1554 | 0.1468 | −6% |
 | emission, 24 h | 4,360 | 0.1506 | 0.1406 | −7% |
-| pool depth, 24 h | 4,480 | 0.1530 | 0.1420 | −7% |
-| spot price, 24 h | 4,480 | 0.1506 | 0.1493 | −1% |
+| pool depth, 24 h | 4,480 | 0.1530 | 0.1463 | −4% |
+| spot price, 24 h | 4,480 | 0.1506 | 0.1505 | 0% |
 
 The spot price is the honest hard case: nothing built from past prices beats
 its base rate, as an efficient market predicts. It stays in the round because
@@ -172,25 +173,31 @@ r_q  = y_q  - b_q        what the reference got wrong
 `(b_q - y_q)^2 - (p_iq - y_q)^2`, is positive beyond `Z = 3.54` standard errors.
 The standard error is clustered by resolution batch: questions resolved at one
 block share the market move and are not independent draws. `Z` is the one-sided
-5% level across 256 UID slots. The window must hold at least 20 batches and the
-miner at least 40 answers.
+5% level across 256 UID slots, which is what keeps an army of no-skill
+identities from passing by luck. The window must hold at least 20 batches and
+the miner at least 40 answers.
 
-**Duplicates.** Sheets that are identical over the whole window are one sheet;
-only the most senior identity enters the fit.
+**Rank.** Eligible miners start in order of seniority. A miner moves ahead of a
+more senior one only when its total skill is higher by 5% *and* the paired,
+batch-clustered difference of their skill clears `Z = 2`. Proven skill ranks
+first; among miners the data cannot tell apart, the one who was there first.
+Sheets that are identical over the whole window are one sheet, kept by the most
+senior identity.
 
-**Fit.** Over the eligible miners,
+**Pay.** Walk the ranking once. Each miner is fitted against what the miners
+ranked above it left unexplained:
 
 ```text
-c = argmin  sum_q ( r_q - sum_i c_i d_iq )^2  +  sum_i ridge_i c_i^2 ,    0 <= c_i <= 1
+res   = r
+for i in ranking:
+    c_i   = clamp( <d_i, res> / <d_i, d_i>, 0, 1 )
+    pay_i = |res|^2 - |res - c_i d_i|^2
+    res   = res - c_i d_i
 ```
 
-solved by cyclic coordinate descent in fixed point. The ridge is one millionth
-of the reference loss for the most senior miner and inversely proportional to
-seniority for the rest: too small to move the fit, it only decides how
-near-identical sheets share one credit.
-
-**Pay.** `pay_i = c_i * <d_i, r>` — the miner's additive share of the error the
-fit removed. Weights are proportional to pay.
+`pay_i` is exactly the squared error the oracle loses when miner `i` is added,
+so the pays sum to the oracle's total improvement over the reference. Weights
+are proportional to pay.
 
 **Burn.** The oracle's skill is the share of the reference's Brier loss it
 removes. Miners together receive `min(1, skill / 10%)` of the emission; the rest
@@ -200,44 +207,80 @@ goes to UID 0. A window in which nobody passes the gate burns everything.
 `b_q + sum_i c_i (p_iq - b_q)` with the coefficients of the latest epoch,
 clamped to 1%..99%.
 
-### Why this rule
+### What the walk guarantees
 
-Paying in proportion to accuracy pays every copy of a good model. Paying the
-leave-one-out value pays nobody when two miners carry the same information, and
-lets a copier erase an honest miner. Paying Shapley values still rewards
-splitting. The fit above has the property we want and can state exactly:
+Two properties follow from the construction, not from tuning:
 
-> An attacker's identities never earn more than the best single sheet it could
-> have submitted with the same information.
+> A miner's pay depends only on itself and the miners ranked above it. Nothing
+> a lower-ranked identity submits can reduce it.
 
-Because pay is additive in the fitted combination, `k` copies of a deviation
-share the coefficient one copy would have had. The same attacks, on the same
-synthetic worlds, under three rules (`taotell prove-mechanism --compare`):
+> A copy of a sheet — exact, jittered, or re-derived from the same model —
+> ranks below the original unless it is significantly better, finds nothing
+> left to explain, and is paid nothing.
+
+Both are tests (`test_nothing_ranked_below_a_miner_can_reduce_its_pay`,
+`test_rank_margin_blocks_a_lucky_near_copy`).
+
+The margin in the ranking, not the significance test, is what stops a jittered
+copy from overtaking by luck. Tiny jitter cannot change total skill by 5%, and
+jitter large enough to vary that much costs more skill than luck returns. With
+the backtest's figures (a mean skill of 0.012 per question, a residual standard
+deviation of 0.37) the attacker's best choice of jitter is still about
+`0.07 * sqrt(Q)` standard deviations short: about ten for a 14-day window of
+22,000 questions.
+
+### Why not a joint fit
+
+The first version of this mechanism fitted all coefficients jointly
+(box-constrained least squares) and paid `c_i <d_i, r>`. It passed every
+synthetic attack we had written. Replaying 27 days of mainnet state through it
+did not: a second identity submitting the best miner's sheet with ±1% noise took
+86% of that miner's credit.
+
+The reason is arithmetic. A joint fit is free to put weight on the noise that
+separates a copy from its original, and with `Q` questions that noise direction
+earns a coefficient of order `σ_r / (σ_noise · √Q)` — *larger* for smaller
+jitter. The lab had only tested an attacker copying its own model, where the
+total is unchanged. Copying someone else's is now rows 17 to 19 of the attack
+table and a test.
+
+### Why not something simpler
+
+The same attacks, on the same synthetic worlds, under three rules
+(`taotell prove-mechanism --compare`):
 
 | attacker's share of emissions | (score − 0.75), no reference | gate, then ∝ skill | contribution (deployed) |
 | --- | ---: | ---: | ---: |
-| one identity, one real model | 19.9% | 26.5% | 43.9% |
-| 10 exact copies of that model | 71.3% | 78.2% | 43.9% |
-| 40 copies with 3% jitter | 90.7% | 93.2% | 45.7% |
+| one identity, one real model | 19.9% | 26.5% | 25.2% |
+| 10 exact copies of that model | 71.3% | 78.2% | 25.2% |
+| 40 copies with 3% jitter | 90.7% | 93.2% | 23.8% |
 | 20 identities copying the public reference | 67.8% | 0% | 0% |
 | 100 identities = reference + noise | 90.1% | 0% | 0% |
 | 5 late registrants with the best miner's exact sheets | 61.1% | 72.4% | 0% |
 
 The first column is the rule this subnet deployed before.
 
-On the mainnet backtest the rule does what it says. Four reference miners all
-beat the reference; the one whose information the others already carry is
-eligible and unpaid:
+### On mainnet history
+
+`taotell oracle backtest` runs the fleet's four reference strategies over the
+recorded sections. All four beat the reference. One of them is a weaker version
+of another and is left with nothing:
 
 | miner | answers | own skill over reference | coefficient | weight |
 | --- | ---: | ---: | ---: | ---: |
-| generalist (all families) | 22,220 | +9.1% | 0.699 | 70.3% |
-| ema (moving price only) | 4,480 | +25.8% | 0.328 | 16.9% |
-| flow (emission, pool depth) | 13,260 | +5.2% | 0.179 | 6.7% |
-| momentum (all families, fewer features) | 22,220 | +4.4% | 0.000 | 0.0% |
-| burned | | | | 6.1% |
+| trend (all families) | 22,220 | +6.5% | 0.939 | 65.4% |
+| flow (emission, pool depth) | 13,260 | +5.2% | 0.523 | 11.7% |
+| ema (moving price only) | 4,480 | +25.8% | 0.269 | 3.8% |
+| momentum (all families, fewer features than trend) | 22,220 | +4.4% | 0.000 | 0.0% |
+| burned | | | | 19.2% |
 
-The oracle removes 9.4% of the reference's Brier loss; full payout is at 10%.
+The oracle removes 8.1% of the reference's Brier loss; full payout is at 10%.
+
+The rule is winner-take-most on shared information. Adding a fifth strategy
+that combines everything the other four know (`--strategies
+trend,ema,flow,momentum,generalist`) gives it 92% and leaves the specialists
+under 1% between them. That is the intended reading of "pay for what you add",
+and it is harsh.
 
 ## 5. Attacks
 
@@ -249,16 +292,16 @@ over its bound fails the test suite.
 
 | # | attack | attacker share | vs one identity | defense |
 | ---: | --- | ---: | ---: | --- |
-| 1 | 10 exact copies of one model | 43.9% | 1.00× | identical sheets share one coefficient |
-| 2 | 10 copies with 3% jitter | 44.6% | 1.02× | redundant deviations split one payment |
-| 3 | 40 copies with 3% jitter | 45.7% | 1.04× | same |
-| 4 | 10 copies with 10% jitter | 11.7% | 0.27× | jitter wide enough to decorrelate destroys the skill it copies |
-| 5 | one forecast split into a noise-cancelling pair | 44.0% | 1.00× | each half must pass the gate alone; pay is additive |
-| 6 | one model split across two identities by question | 12.9% | 0.29× | an abstention is the reference, so each half is half the edge |
-| 7 | report 80% of the true deviation | 41.9% | 0.95× | the fit rescales |
-| 8 | report 50% of the true deviation | 28.4% | 0.65× | coefficients are capped at 1 |
+| 1 | 10 exact copies of one model | 25.2% | 1.00× | identical sheets are one sheet |
+| 2 | 10 copies with 3% jitter | 23.8% | 0.94× | a copy ranks below its original and finds nothing left to explain |
+| 3 | 40 copies with 3% jitter | 23.8% | 0.94× | same |
+| 4 | 10 copies with 10% jitter | 3.0% | 0.12× | jitter wide enough to matter destroys the skill it copies |
+| 5 | one forecast split into a noise-cancelling pair | 24.9% | 0.99× | each half must pass the gate alone; pays add up to the error removed |
+| 6 | one model split across two identities by question | 3.4% | 0.14× | an abstention is the reference, so each half is half the edge |
+| 7 | report 80% of the true deviation | 8.9% | 0.35× | lower skill ranks lower |
+| 8 | report 50% of the true deviation | 9.0% | 0.36× | same; and the coefficient is capped at 1 |
 | 9 | report 200% of the true deviation | 0% | 0× | overconfidence loses Brier skill and fails the gate |
-| 10 | answer only the third of questions with the largest disagreement | 25.8% | 0.59× | skill is summed over the window, not averaged over answers |
+| 10 | answer only the third of questions with the largest disagreement | 6.9% | 0.27× | skill is summed over the window, not averaged over answers |
 | 11 | 50 identities forecasting 50/50 | 0% | | worse than the reference |
 | 12 | 20 identities copying the public reference | 0% | | zero deviation is a zero vector |
 | 13 | 100 identities with uniform random forecasts | 0% | | negative skill |
@@ -267,7 +310,7 @@ over its bound fails the test suite.
 | 16 | 250 identities nudging each question at random | 0% | | family-wise significance level |
 | 17 | 5 late registrants with the best miner's exact sheets | 0% | | identical sheets are one sheet; the senior identity keeps it |
 | 18 | 100 late registrants with the best miner's exact sheets | 0% | | same |
-| 19 | 5 identities re-implementing the best miner's model, each with its own noise | 71.5% | 1.12× | no better than one identity submitting the average of the five |
+| 19 | 5 identities re-implementing the best miner's model, each with its own noise | 33.4% | 1.01× | none is significantly better than the incumbent; together they earn what one identity averaging them would |
 
 Averages over three seeds, 1,000 questions in 40 batches. Chain-level attacks
 — replaying a ciphertext, sealing after the close — are covered in section 3
@@ -282,25 +325,26 @@ Stated so nobody has to find it.
   remedy is a ratchet: each season the best published open-source miner model
   becomes the next reference, so emission keeps paying only for what is not yet
   public. The ratchet is a plan; the current reference is the base rate.
-- **A better copy of your model displaces you.** Row 19: someone with the same
-  information and a less noisy implementation takes the credit, through one
-  identity or five (five earn 1.12× what one identity averaging them would).
-  That is competition, and it is harsh on incumbents.
-- **Credit for overlapping information is decided by the fit.** In the lab the
-  best honest miner drops from 71% to 13% when a miner arrives whose
-  information, combined with others', spans most of its own. Nothing was
-  stolen, but the swing is large.
-- **The gate is a threshold.** A model whose skill is near 3.54 standard errors
-  lands on either side by luck. During design, with the requirement set to 12
-  batches and a 12-batch window, 40 jittered copies of such a model earned 1.7×
-  one identity in the lab; with 20 batches the same attack was 1.08×. This is
-  why 20 batches are required.
-- **Coefficients are fitted in-sample.** In design simulations, refitting with
-  each batch held out lowered the share of an attacker with 60 to 200 jittered
-  copies by about one percentage point. Cross-fitting is not implemented.
-- **Scale.** A miner that reports 50% of its true deviation loses a third of
-  its pay; one that reports 200% fails the gate. Between 100% and the point
-  where Brier skill is lost, over-reporting is not penalised.
+- **Winner-take-most.** Shared information is credited to whoever ranks first.
+  A specialist whose knowledge a generalist also has is paid for the difference
+  only, which can be nothing (see the backtest with a fifth strategy above).
+- **Incumbents are sticky.** A newcomer overtakes only with a 5% skill margin
+  and a significant paired difference. In the lab, with 40 batches, a miner
+  with 1.5 to 2 times an incumbent's skill overtook it in all three seeds; one
+  that is better by less than the margin never does, and is paid only for what
+  it adds. Row 19 shows the other side of that rule: five noisy
+  re-implementations of the incumbent's model still collect a third of the
+  emission for the noise they average out.
+- **The first few days pay nobody.** 20 batches are required before any
+  weight, which is about two and a half days of rounds. A model whose skill is
+  near 3.54 standard errors lands on either side of the gate by luck; fewer
+  batches made that worse in design simulations.
+- **Coefficients are fitted in-sample**, one pass, no cross-fitting. Each
+  ranked miner can pick up about one degree of freedom of chance fit, `1/Q` of
+  the reference loss — negligible at 20,000 questions, not at 500.
+- **Under-reporting is punished, over-reporting only by the gate.** A miner
+  that reports half its true deviation loses skill and rank. One that reports
+  double fails the gate. In between, the coefficient absorbs the scale.
 - **No stake at risk.** A miner cannot lose anything but its registration fee.
   The gate keeps noise out; it does not punish it.
 - **One operator today.** Every miner and the validator on NetUID 674 are run
@@ -345,14 +389,15 @@ other, so the defences are exercised by real chain traffic:
 
 | hotkey role | what it does | expected |
 | --- | --- | --- |
-| generalist, ema, flow, momentum | fitted models on different features | paid for distinct information |
+| trend, ema, flow | fitted models on different features | paid for what each adds |
+| momentum | a weaker trend | eligible, ranked below trend, paid nothing |
 | coin | 50% on everything | fails the gate |
 | reference | the public reference on everything | zero deviation, unpaid |
 | noise | reference plus random noise | fails the gate |
-| clone | exactly the generalist's sheet under a second hotkey | "duplicate of" the senior hotkey |
-| jitter | the generalist's sheet plus ±1% noise | shares the generalist's credit |
-| replay | the generalist's ciphertext bytes, copied from chain state | rejected: sealed for a different hotkey |
-| late | the generalist's sheet, sealed after the close block | not admitted |
+| clone | exactly trend's sheet under a second hotkey | "duplicate of" the senior hotkey |
+| jitter | trend's sheet plus ±1% noise | ranked below trend, paid nothing |
+| replay | trend's ciphertext bytes, copied from chain state | rejected: sealed for a different hotkey |
+| late | trend's sheet, sealed after the close block | not admitted |
 
 ## 8. Parameters
 
@@ -368,7 +413,7 @@ other, so the defences are exercised by real chain traffic:
 | sheet resolution | 0.5% | `sheet.STEP_BP` |
 | scoring window | 14 days | `store.config_document` |
 | gate | Z² = 25/2, ≥ 20 batches, ≥ 40 answers | `contribution.Params` |
-| ridge | 10⁻⁶ of the reference loss, ∝ 1 / seniority | `contribution.Params` |
+| overtaking | skill higher by 5% and paired difference at Z = 2 | `contribution.Params` |
 | full payout | oracle skill ≥ 10% | `contribution.Params` |
 
 ## 9. Reproduce
