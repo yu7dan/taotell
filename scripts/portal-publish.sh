@@ -51,6 +51,8 @@ else
   live
   replay
   [ -f "$DATA/evidence.json" ] && [ "${TT_REBUILD_EVIDENCE:-0}" != "1" ] || "$PY" scripts/portal-evidence.py "$DATA/evidence.json" >/dev/null
+  # display names from chain identity; a failed read keeps the previous file
+  [ -f "$DATA/names.json" ] && [ "${TT_REBUILD_NAMES:-0}" != "1" ] || "$PY" scripts/portal-names.py "$DATA/names.json" >/dev/null 2>&1 || true
   ( cd "$PORTAL" && npm run build >/dev/null )
 fi
 echo "built $PORTAL/dist ($(du -sh "$PORTAL/dist" | cut -f1))"

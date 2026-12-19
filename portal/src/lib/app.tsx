@@ -1,35 +1,31 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type MouseEvent,
-  type ReactNode,
-} from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 
 import type { Source } from "./data";
 
-/* --- a very small router ---------------------------------------------------
-   Paths only, no library. The host rewrites every path to index.html. */
+/* A very small router: paths only, no library. The host rewrites every path
+   to index.html. The data source travels in the query string so a link keeps
+   showing what its sender saw. */
 
 interface Location {
   path: string;
   query: URLSearchParams;
+  hash: string;
 }
 
 function readLocation(): Location {
-  return { path: window.location.pathname.replace(/\/+$/, "") || "/", query: new URLSearchParams(window.location.search) };
+  return {
+    path: window.location.pathname.replace(/\/+$/, "") || "/",
+    query: new URLSearchParams(window.location.search),
+    hash: window.location.hash.slice(1),
+  };
 }
 
 interface AppState {
   location: Location;
-  navigate: (to: string) => void;
-  source: Source;
-  setSource: (source: Source) => void;
-  theme: "light" | "dark" | null;
-  toggleTheme: () => void;
+  navigate: (to: string, options?: { replace?: boolean; keepScroll?: boolean }) => void;
+  /** What the visitor asked for with ?source=, or null to let the site decide. */
+  sourceParam: Source | null;
+  setSourceParam: (source: Source) => void;
 }
 
 const AppContext = createContext<AppState | null>(null);
@@ -40,8 +36,8 @@ export function useApp(): AppState {
   return value;
 }
 
-function withSource(to: string, source: Source): string {
-  if (source === "live") return to;
+function withSource(to: string, source: Source | null): string {
+  if (!source || /^https?:/.test(to)) return to;
   const url = new URL(to, window.location.origin);
   url.searchParams.set("source", source);
   return url.pathname + url.search + url.hash;
@@ -49,117 +45,74 @@ function withSource(to: string, source: Source): string {
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [location, setLocation] = useState<Location>(readLocation);
-  const [theme, setTheme] = useState<"light" | "dark" | null>(() => {
-    const stored = document.documentElement.dataset.theme;
-    return stored === "light" || stored === "dark" ? stored : null;
-  });
 
   useEffect(() => {
-    const onPop = () => setLocation(readLocation());
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
+    const onChange = () => setLocation(readLocation());
+    window.addEventListener("popstate", onChange);
+    window.addEventListener("hashchange", onChange);
+    return () => {
+      window.removeEventListener("popstate", onChange);
+      window.removeEventListener("hashchange", onChange);
+    };
   }, []);
 
-  const source: Source = location.query.get("source") === "replay" ? "replay" : "live";
+  const raw = location.query.get("source");
+  const sourceParam: Source | null = raw === "replay" || raw === "live" ? raw : null;
 
-  const navigate = useCallback((to: string) => {
-    window.history.pushState(null, "", to);
+  const navigate = useCallback((to: string, options?: { replace?: boolean; keepScroll?: boolean }) => {
+    if (options?.replace) window.history.replaceState(null, "", to);
+    else window.history.pushState(null, "", to);
     setLocation(readLocation());
-    if (!to.includes("#")) window.scrollTo({ top: 0 });
+    const hash = to.includes("#") ? to.slice(to.indexOf("#") + 1) : "";
+    if (hash) requestAnimationFrame(() => document.getElementById(hash)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    else if (!options?.keepScroll) window.scrollTo({ top: 0 });
   }, []);
 
-  const setSource = useCallback(
+  const setSourceParam = useCallback(
     (next: Source) => {
       const url = new URL(window.location.href);
-      if (next === "live") url.searchParams.delete("source");
-      else url.searchParams.set("source", next);
-      navigate(url.pathname + url.search);
+      url.searchParams.set("source", next);
+      navigate(url.pathname + url.search + url.hash, { replace: true, keepScroll: true });
     },
     [navigate],
   );
 
-  const toggleTheme = useCallback(() => {
-    setTheme((current) => {
-      const next = current === "light" ? "dark" : "light";
-      if (next === "light") document.documentElement.dataset.theme = "light";
-      else delete document.documentElement.dataset.theme;
-      try {
-        localStorage.setItem("taotell-theme", next);
-      } catch {
-        // storage can be unavailable; the toggle still works for this visit
-      }
-      return next;
-    });
-  }, []);
-
-  const value = useMemo(
-    () => ({ location, navigate, source, setSource, theme, toggleTheme }),
-    [location, navigate, source, setSource, theme, toggleTheme],
-  );
+  const value = useMemo(() => ({ location, navigate, sourceParam, setSourceParam }), [location, navigate, sourceParam, setSourceParam]);
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
 
+/** An in-app link. External URLs fall through to a normal anchor. */
 export function Link({
   to,
   children,
   className,
   current,
+  ...rest
 }: {
   to: string;
   children: ReactNode;
   className?: string;
   current?: boolean;
-}) {
-  const { navigate, source } = useApp();
-  const href = withSource(to, source);
+} & Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, "href">) {
+  const { navigate, sourceParam } = useApp();
+  if (/^https?:/.test(to))
+    return (
+      <a href={to} className={className} target="_blank" rel="noreferrer" {...rest}>
+        {children}
+      </a>
+    );
+  const href = withSource(to, sourceParam);
   const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    rest.onClick?.(event);
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
     event.preventDefault();
     navigate(href);
   };
   return (
-    <a href={href} onClick={onClick} className={className} aria-current={current ? "page" : undefined}>
+    <a {...rest} href={href} onClick={onClick} className={className} aria-current={current ? "page" : undefined}>
       {children}
     </a>
   );
 }
 
-/* --- one tooltip for every chart ------------------------------------------- */
-
-interface Tip {
-  x: number;
-  y: number;
-  content: ReactNode;
-}
-
-const TipContext = createContext<{ show: (event: { clientX: number; clientY: number }, content: ReactNode) => void; hide: () => void } | null>(null);
-
-export function TipProvider({ children }: { children: ReactNode }) {
-  const [tip, setTip] = useState<Tip | null>(null);
-  const api = useMemo(
-    () => ({
-      show: (event: { clientX: number; clientY: number }, content: ReactNode) =>
-        setTip({ x: event.clientX, y: event.clientY, content }),
-      hide: () => setTip(null),
-    }),
-    [],
-  );
-  const left = tip ? Math.min(tip.x + 14, window.innerWidth - 296) : 0;
-  const top = tip ? Math.min(tip.y + 14, window.innerHeight - 120) : 0;
-  return (
-    <TipContext.Provider value={api}>
-      {children}
-      {tip && (
-        <div className="tip" role="status" style={{ left, top }}>
-          {tip.content}
-        </div>
-      )}
-    </TipContext.Provider>
-  );
-}
-
-export function useTip() {
-  const value = useContext(TipContext);
-  if (!value) throw new Error("useTip outside TipProvider");
-  return value;
-}
+export const REPO = "https://github.com/yu7dan/taotell";

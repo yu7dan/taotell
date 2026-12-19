@@ -336,7 +336,7 @@ Stated so nobody has to find it.
   re-implementations of the incumbent's model still collect a third of the
   emission for the noise they average out.
 - **The first few days pay nobody.** 20 batches are required before any
-  weight, which is about two and a half days of rounds. A model whose skill is
+  weight. Batches resolve every six hours, so that is about five days. A model whose skill is
   near 3.54 standard errors lands on either side of the gate by luck; fewer
   batches made that worse in design simulations.
 - **Coefficients are fitted in-sample**, one pass, no cross-fitting. Each

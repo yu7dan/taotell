@@ -112,11 +112,14 @@ def round_view(bundle: Bundle, config: Config, index: int, now: int) -> dict | N
     }
 
 
-def build(bundle: Bundle, config: Config, now: int | None = None, roles: dict[str, str] | None = None) -> dict:
+def build(bundle: Bundle, config: Config, now: int | None = None, roles: dict | None = None) -> dict:
     """``{"summary": ..., "rounds": {k: ...}, "miners": {hotkey: ...}}``."""
     now = int(time.time()) if now is None else int(now)
     schedule = config.schedule
-    roles = roles or {}
+    # an operator may declare its own fleet: {hotkey: role} or {hotkey: {"label": ..., "role": ...}}
+    declared = roles or {}
+    roles = {key: value.get("role") if isinstance(value, dict) else value for key, value in declared.items()}
+    labels = {key: value.get("label") for key, value in declared.items() if isinstance(value, dict)}
     rounds: dict[int, dict] = {}
     for index in bundle.round_indices():
         view = round_view(bundle, config, index, now)
@@ -171,16 +174,20 @@ def build(bundle: Bundle, config: Config, now: int | None = None, roles: dict[st
                         row["pairs"].append((sheet[rung["id"]], outcome))
                         row["reference_pairs"].append((rung["reference_bp"], outcome))
 
+    # what the walk paid in the latest epoch, as shares of the miners' total
+    pay_total = sum(int(report.get("pay") or 0) for report in (latest or {}).get("miners", {}).values())
     miners = []
     for hotkey in sorted(set(miner_rows) | set(registry)):
         row = miner_rows.get(hotkey, _blank_miner())
         report = (latest or {}).get("miners", {}).get(hotkey, {})
+        epoch_reference = int(report.get("reference_brier_sum") or 0)
         own, reference = _mean_brier(row["pairs"]), _mean_brier(row["reference_pairs"])
         miners.append(
             {
                 "hotkey": hotkey,
                 "uid": registry.get(hotkey, {}).get("uid"),
                 "registered_at": registry.get(hotkey, {}).get("registered_at"),
+                "label": labels.get(hotkey),
                 "role": roles.get(hotkey),
                 "sealed": row["sealed"],
                 "admitted": row["admitted"],
@@ -194,6 +201,11 @@ def build(bundle: Bundle, config: Config, now: int | None = None, roles: dict[st
                 "eligible": bool(report.get("eligible")),
                 "coefficient": int(report.get("coefficient") or 0),
                 "weight_bp": int(report.get("weight_bp") or 0),
+                # the same miner inside the latest epoch's scoring window
+                "rank": int(report.get("rank") or 0),
+                "epoch_answered": int(report.get("answered") or 0),
+                "epoch_skill": None if not epoch_reference else int(report.get("skill_sum") or 0) / epoch_reference,
+                "pay_bp": 0 if not pay_total else int(report.get("pay") or 0) * BP // pay_total,
             }
         )
 
@@ -267,6 +279,7 @@ def build(bundle: Bundle, config: Config, now: int | None = None, roles: dict[st
             "weights_bp": latest["weights_bp"],
             "weights_u16": engine.weights_u16(latest),
             "inputs_digest": latest["inputs_digest"],
+            "inputs": len(latest["inputs"]),
         },
         "weights_on_chain": bundle.read("validator/weights.json"),
         "miners": miners,
@@ -404,7 +417,7 @@ def write(
     bundle: Bundle,
     config: Config,
     out: Path,
-    roles: dict[str, str] | None = None,
+    roles: dict | None = None,
     now: int | None = None,
     copy_bundle: bool = True,
     sections: bool = True,

@@ -105,3 +105,55 @@ export function landedBin(outcomes: (0 | 1 | null)[]): number | null {
   for (const value of outcomes) if (value === 1) index += 1;
   return index;
 }
+
+/* --- question families, as the site names them ------------------------------ */
+
+export interface Family {
+  key: string;
+  metric: Metric;
+  horizon: number;
+  short: string;
+  noun: string;
+  unit: string;
+  digits: number;
+  /** value of the `horizon` query parameter */
+  hz: string;
+}
+
+export const FAMILIES: Family[] = [
+  { key: "moving_price:86400", metric: "moving_price", horizon: 86400, short: "Moving price", noun: "moving price", unit: "τ", digits: 6, hz: "24h" },
+  { key: "tao_in_emission:21600", metric: "tao_in_emission", horizon: 21600, short: "Emission · 6h", noun: "emission", unit: "τ/block", digits: 6, hz: "6h" },
+  { key: "tao_in_emission:86400", metric: "tao_in_emission", horizon: 86400, short: "Emission · 24h", noun: "emission", unit: "τ/block", digits: 6, hz: "24h" },
+  { key: "tao_reserve:86400", metric: "tao_reserve", horizon: 86400, short: "TAO reserve", noun: "TAO reserve", unit: "τ", digits: 0, hz: "24h" },
+  { key: "pool_price:86400", metric: "pool_price", horizon: 86400, short: "Spot price", noun: "spot price", unit: "τ", digits: 6, hz: "24h" },
+];
+
+export const FAMILY: Record<string, Family> = Object.fromEntries(FAMILIES.map((family) => [family.key, family]));
+
+/** A raw chain integer in the family's unit: "0.030478 τ", "72,900 τ". */
+export function val(raw: string | number, family: string, unit = true): string {
+  const meta = FAMILY[family];
+  const value = Number(raw) / RAO;
+  const text = meta.digits === 0 ? Math.round(value).toLocaleString("en-US") : value.toFixed(meta.digits);
+  return unit ? `${text} ${meta.unit}` : text;
+}
+
+/** "Sun 20 Dec 18:00 UTC" */
+export function when(iso: string | number): string {
+  const date = new Date(iso);
+  return (
+    date
+      .toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })
+      .replace(",", "") + " UTC"
+  );
+}
+
+export const thousands = (value: number | string): string => Number(value).toLocaleString("en-US");
+
+/** "+1.2" / "−0.4" with a real minus sign. */
+export function signed(value: number, digits = 1): string {
+  return (value > 0 ? "+" : value < 0 ? "−" : "") + Math.abs(value).toFixed(digits);
+}
+
+/** The five rungs sit at these multiples of a subnet's own volatility scale. */
+export const RUNG_MULTIPLES = [-2.5, -0.8, 0, 0.8, 2.5];

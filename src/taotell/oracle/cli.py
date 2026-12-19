@@ -214,7 +214,7 @@ def cmd_export(args: argparse.Namespace) -> int:
     from taotell.oracle import export
 
     bundle = _bundle(args)
-    roles: dict[str, str] = {}
+    roles: dict = {}
     if args.roles and Path(args.roles).exists():
         roles = json.loads(Path(args.roles).read_text())
     now = parse_iso(args.now) if args.now else None
@@ -292,7 +292,7 @@ def build_parser() -> argparse.ArgumentParser:
     out = sub.add_parser("export", help="write the public read model and a copy of the bundle")
     common(out)
     out.add_argument("--out", required=True)
-    out.add_argument("--roles", default=None, help="JSON {hotkey: declared role} for the operator's own fleet")
+    out.add_argument("--roles", default=None, help="JSON {hotkey: role} or {hotkey: {label, role}} for the operator's own fleet")
     out.add_argument("--now", default=None, help="fixed RFC3339 time (replays)")
     out.add_argument("--no-bundle", action="store_true", help="do not copy the bundle next to the read model")
     out.add_argument("--no-sections", action="store_true", help="copy the bundle without its sections (enough to recompute epochs)")

@@ -1,83 +1,88 @@
-import { StrictMode } from "react";
+import { StrictMode, useEffect, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 
-import { AppShell, Loading, SiteShell, Unavailable } from "./components/shell";
-import { AppProvider, TipProvider, useApp } from "./lib/app";
-import { useNow, useSummary } from "./lib/data";
+import { AppProvider, useApp } from "./lib/app";
+import { DataContext, useNames, useNow, useSummary, type Data, type Source } from "./lib/data";
+import { AppPage } from "./pages/app";
 import { Docs } from "./pages/docs";
 import { Landing } from "./pages/landing";
-import { Miner, Miners } from "./pages/miners";
-import { Overview } from "./pages/overview";
-import { Round, Rounds } from "./pages/rounds";
-import { Simulator } from "./pages/simulator";
-import { Ask, Subnet, Subnets } from "./pages/subnets";
-import { VerifyLive } from "./pages/verify";
-import "./styles.css";
+import { Footer, Loading, Nav, Unavailable } from "./site/chrome";
+import { installFeedback } from "./ui/feedback";
+import "./styles/base.css";
+import "./styles/landing.css";
+import "./styles/app.css";
+import "./styles/docs.css";
 
-function Routes() {
-  const { location, source } = useApp();
-  const summary = useSummary(source);
-  const now = useNow(summary.data?.replay ? summary.data.updated_at : undefined);
+/** Addresses from earlier versions of the site keep working. */
+const MOVED: Record<string, string> = {
+  "/mechanism": "/docs/scoring",
+  "/mine": "/docs/quickstart-mine",
+  "/developers": "/docs/http-api",
+  "/verify": "/app/verify",
+  "/app/subnets": "/app/forecasts",
+  "/app/rounds": "/app/forecasts",
+  "/docs/api": "/docs/http-api",
+  "/docs/mcp": "/docs/mcp-server",
+  "/docs/mine": "/docs/quickstart-mine",
+  "/docs/sheets": "/docs/sealed-sheets",
+  "/docs/questions": "/docs/rounds",
+};
+
+function Root() {
+  const { location, navigate, sourceParam, setSourceParam } = useApp();
+  const live = useSummary("live");
+  const replay = useSummary("replay");
+  const names = useNames();
+  const now = useNow();
   const path = location.path;
-  const data = summary.data;
-  const waiting = summary.error ? <Unavailable what="The oracle read model" error={summary.error} /> : <Loading lines={6} />;
 
-  if (path === "/app" || path.startsWith("/app/")) {
-    const sub = path.slice(4) || "/";
-    const roundMatch = sub.match(/^\/round\/(\d+)$/);
-    const minerMatch = sub.match(/^\/miner\/(.+)$/);
-    const subnetMatch = sub.match(/^\/subnet\/(\d+)$/);
-    let page;
-    if (sub === "/simulator") page = <Simulator />;
-    else if (!data) page = waiting;
-    else if (sub === "/subnets") page = <Subnets summary={data} />;
-    else if (subnetMatch) page = <Subnet netuid={Number(subnetMatch[1])} />;
-    else if (sub === "/ask") page = <Ask summary={data} />;
-    else if (sub === "/") page = <Overview summary={data} now={now} />;
-    else if (sub === "/rounds") page = <Rounds summary={data} />;
-    else if (roundMatch) page = <Round summary={data} index={Number(roundMatch[1])} />;
-    else if (sub === "/miners") page = <Miners summary={data} />;
-    else if (minerMatch) page = <Miner summary={data} hotkey={decodeURIComponent(minerMatch[1])} />;
-    else if (sub === "/verify") page = <VerifyLive summary={data} />;
-    else page = <NotFound path={path} />;
-    return (
-      <AppShell summary={data} now={now}>
-        {page}
-      </AppShell>
-    );
-  }
+  useEffect(() => {
+    if (MOVED[path]) navigate(MOVED[path] + window.location.search, { replace: true });
+  }, [path, navigate]);
 
-  const moved: Record<string, string> = { "/mechanism": "/docs/scoring", "/mine": "/docs/mine", "/developers": "/docs/api", "/verify": "/app/verify" };
-  const docsMatch = path.match(/^\/docs(?:\/([a-z-]+))?$/);
+  // The live season is shown once it has a scored epoch. Until then the replay
+  // of mainnet history is the fuller picture, and the visitor can switch.
+  const source: Source = sourceParam ?? (live.data?.epoch ? "live" : "replay");
+  const selected = source === "live" ? live : replay;
+  const section = path === "/app" || path.startsWith("/app/") ? "app" : path === "/docs" || path.startsWith("/docs/") ? "docs" : "product";
+
+  const data = useMemo<Data | null>(
+    () =>
+      selected.data
+        ? { source, setSource: setSourceParam, summary: selected.data, live: live.data, replay: replay.data, names, now }
+        : null,
+    [selected.data, source, setSourceParam, live.data, replay.data, names, now],
+  );
+
   let page;
-  if (docsMatch || moved[path]) page = <Docs slug={docsMatch ? (docsMatch[1] ?? "") : moved[path].replace("/docs/", "")} summary={data} />;
-  else if (!data) page = <div className="wrap" style={{ marginTop: 40 }}>{waiting}</div>;
-  else if (path === "/") page = <Landing summary={data} now={now} />;
-  else page = <NotFound path={path} />;
-  return (
-    <SiteShell summary={data} now={now}>
-      {page}
-    </SiteShell>
-  );
-}
-
-function NotFound({ path }: { path: string }) {
-  return (
-    <div className="wrap">
-      <div className="card empty" style={{ marginTop: 40 }}>
-        <b>Nothing at {path}</b>
-        <a href="/">Back to TaoTell</a>
+  if (!data) page = selected.error ? <Unavailable what="The oracle read model" error={selected.error} /> : <Loading lines={6} />;
+  else if (section === "app") page = <AppPage view={path.split("/")[2] ?? "forecasts"} />;
+  else if (section === "docs") page = <Docs slug={path.split("/")[2] ?? "what-is-taotell"} />;
+  else if (path === "/") page = <Landing />;
+  else
+    page = (
+      <div className="wrap" style={{ paddingTop: "calc(var(--nav-h) + 80px)", paddingBottom: 160 }}>
+        <div className="empty">
+          <b>Nothing lives at {path}</b>
+          The site has three places: the product page, the app and the docs.
+        </div>
       </div>
-    </div>
+    );
+
+  return (
+    <>
+      <Nav active={section} live={live.data} now={now} />
+      {data ? <DataContext.Provider value={data}>{page}</DataContext.Provider> : page}
+      <Footer updated={selected.data?.updated_at} />
+    </>
   );
 }
 
+installFeedback();
 createRoot(document.getElementById("root") as HTMLElement).render(
   <StrictMode>
     <AppProvider>
-      <TipProvider>
-        <Routes />
-      </TipProvider>
+      <Root />
     </AppProvider>
   </StrictMode>,
 );
