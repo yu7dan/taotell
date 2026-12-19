@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 from taotell.subnet.canonical import parse_utc
@@ -32,10 +33,23 @@ def all_questions(store: Store) -> list[dict[str, Any]]:
     if not directory.exists():
         return questions
     for path in sorted(directory.glob("*.json")):
-        document = _question_document(read_json(path))
+        document = _read_question_for_rounds(path)
+        if document is None:
+            continue
         if document.get("schema") == 2 and document.get("closes_at") and document.get("reveal_ends_at"):
             questions.append(document)
     return questions
+
+
+def _read_question_for_rounds(path: Path) -> dict[str, Any] | None:
+    """Read one question for round grouping; unreadable/tampered files are skipped."""
+    try:
+        raw = read_json(path)
+        if not isinstance(raw, dict):
+            return None
+        return _question_document(raw)
+    except Exception:  # noqa: BLE001 - one bad file must not break other rounds
+        return None
 
 
 def rounds(store: Store) -> dict[datetime, list[dict[str, Any]]]:

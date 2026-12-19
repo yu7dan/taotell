@@ -2412,3 +2412,155 @@ def test_runtime_ensure_scores_applies_next_round_cooldown(tmp_path: Path) -> No
         )
     finally:
         server.shutdown()
+
+
+def test_runtime_all_cooled_reveals_verify_with_zero_scores(tmp_path: Path) -> None:
+    from taotell.mechanism.store import Store
+    from taotell.mechanism.verify import verify_all
+    from taotell.subnet.protocol import build_reveal
+
+    first = question(0)
+    first["id"] = "rt-allcool-1-20261214"
+    first.update(
+        {
+            "opens_at": format_utc(T0 - timedelta(minutes=5)),
+            "closes_at": format_utc(T0 + timedelta(seconds=60)),
+            "reveal_ends_at": format_utc(T0 + timedelta(minutes=5)),
+            "resolves_at": format_utc(T0 + timedelta(minutes=10)),
+        }
+    )
+    second = question(1)
+    second["id"] = "rt-allcool-2-20261214"
+    second.update(
+        {
+            "opens_at": format_utc(T0 - timedelta(minutes=5)),
+            "closes_at": format_utc(T0 + timedelta(minutes=6)),
+            "reveal_ends_at": format_utc(T0 + timedelta(minutes=11)),
+            "resolves_at": format_utc(T0 + timedelta(minutes=20)),
+        }
+    )
+    for item in (first, second):
+        item["resolution_anchor"]["at"] = item["resolves_at"]
+    write_questions(tmp_path, [first, second])
+    operator = Keypair.create_from_seed(bytes([62]) * 32)
+    chain = FakeChain(hotkeys={})
+    lazy = Keypair.create_from_seed(bytes([63]) * 32)
+    chain.hotkeys[lazy.ss58_address] = {
+        "coldkey": "5ColdkeyAllCooled",
+        "stake_rao": 10 * 10**9,
+    }
+    validator = make_runtime(tmp_path, chain, operator)
+    server = runtime.RuntimeHTTPServer(validator, port=0).start()
+    try:
+        def submit(item: dict[str, Any], reveal: bool, reveal_at: datetime) -> None:
+            service = validator.services[item["id"]]
+            nonce = new_nonce()
+            commit = build_commit(
+                question=service.question,
+                miner_hotkey=lazy.ss58_address,
+                probability_bp=7000,
+                reason="all-cooled test",
+                nonce=nonce,
+                submission_id=new_submission_id(),
+                created_at=T0 + timedelta(seconds=10),
+                keypair=lazy,
+            )
+            validator.clock.set(T0 + timedelta(seconds=11))
+            runtime_http(server.url + "/commit", commit)
+            if reveal:
+                recorded = build_reveal(
+                    commit_record=commit,
+                    probability_bp=7000,
+                    reason="all-cooled test",
+                    nonce=nonce,
+                    created_at=reveal_at,
+                    miner_hotkey=lazy.ss58_address,
+                    keypair=lazy,
+                )
+                validator.clock.set(reveal_at + timedelta(seconds=1))
+                runtime_http(server.url + "/reveal", recorded)
+
+        submit(first, False, T0 + timedelta(minutes=3))
+        submit(second, True, T0 + timedelta(minutes=7))
+        report = validator.tick(T0 + timedelta(minutes=30))
+        assert report["errors"] == [], report["errors"]
+        assert report["finalized"] == 2
+        assert validator.services[second["id"]].store.records(second["id"], {"score"}) == []
+        joined = json.loads(
+            (tmp_path / "evidence" / f"{second['id']}.json").read_text(encoding="utf-8")
+        )
+        assert joined["n_scores"] == 0
+        assert joined["scores"] == []
+        assert [row["miner_hotkey"] for row in joined["excluded"]] == [lazy.ss58_address]
+        assert joined["excluded"][0]["eligibility"]["reason"] == "missed_reveal"
+        heartbeat = json.loads((tmp_path / "runtime" / "validator.json").read_text())
+        assert heartbeat["evidence_errors"] == []
+        verified = verify_all(Store.open(tmp_path), now=format_utc(T0 + timedelta(minutes=30)))
+        assert verified["ok"] is True, [
+            item["errors"] for item in verified["reports"] if not item["ok"]
+        ]
+        assert verified["n_failed"] == 0
+    finally:
+        server.shutdown()
+
+
+def test_runtime_burn_routes_to_uid0_when_operator_is_not_uid0(tmp_path: Path) -> None:
+    from taotell.subnet.protocol import build_reveal
+
+    item = question(0)
+    write_questions(tmp_path, [item])
+    operator = Keypair.create_from_seed(bytes([65]) * 32)
+    uid0_key = Keypair.create_from_seed(bytes([66]) * 32)
+    miner = Keypair.create_from_seed(bytes([67]) * 32)
+    chain = FakeChain(hotkeys={})
+    # UID 0 is a different hotkey from the operator.
+    chain.hotkeys[uid0_key.ss58_address] = {"coldkey": "5ColdkeyUid0", "stake_rao": 0}
+    chain.hotkeys[miner.ss58_address] = {"coldkey": "5ColdkeyMiner", "stake_rao": 10 * 10**9}
+    validator = make_runtime(tmp_path, chain, operator)
+    server = runtime.RuntimeHTTPServer(validator, port=0).start()
+    try:
+        service = validator.services[item["id"]]
+        nonce = new_nonce()
+        commit = build_commit(
+            question=service.question,
+            miner_hotkey=miner.ss58_address,
+            probability_bp=5000,
+            reason="burn test",
+            nonce=nonce,
+            submission_id=new_submission_id(),
+            created_at=T0 + timedelta(seconds=10),
+            keypair=miner,
+        )
+        validator.clock.set(T0 + timedelta(seconds=11))
+        runtime_http(server.url + "/commit", commit)
+        reveal = build_reveal(
+            commit_record=commit,
+            probability_bp=5000,
+            reason="burn test",
+            nonce=nonce,
+            created_at=T0 + timedelta(seconds=70),
+            miner_hotkey=miner.ss58_address,
+            keypair=miner,
+        )
+        validator.clock.set(T0 + timedelta(seconds=71))
+        runtime_http(server.url + "/reveal", reveal)
+
+        report = validator.tick(T0 + timedelta(minutes=30))
+        assert report["errors"] == [], report["errors"]
+        assert report["finalized"] == 1
+        pushed = report["weights"]
+        assert pushed["pushed"] is True
+        assert pushed["burn_bp"] == 10000
+        assert pushed["burn_target"] == uid0_key.ss58_address
+        assert pushed["u16"] == {uid0_key.ss58_address: 65535}
+        assert operator.ss58_address not in pushed["u16"]
+        stored = json.loads((tmp_path / "runtime" / "weights.json").read_text())
+        assert stored["burn_bp"] == 10000
+        assert stored["burn_target"] == uid0_key.ss58_address
+        # ValidatorService does not assume the operator is UID 0; without an
+        # explicit burn target it reports burn_bp rather than routing to operator.
+        service_weights = service.weights(now=T0 + timedelta(minutes=30))
+        assert service_weights.burn_bp == 10000
+        assert service_weights.u16 == {}
+    finally:
+        server.shutdown()

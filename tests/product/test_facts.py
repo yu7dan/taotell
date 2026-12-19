@@ -211,11 +211,11 @@ def test_weights_copy_names_stake_and_the_coldkey_cap() -> None:
     detail = weights["detail"]
     assert "stake" in detail.lower()
     assert "7500 bp 50/50 floor" in detail
-    assert "linear stake" in detail
+    assert "linear uncapped" in detail
     assert "unallocated weight burns to UID 0" in detail
     assert "Time-decayed score average" not in detail
 
     html = render.render_how(view, generated="2026-12-06T00:00:00Z")
     assert "7500 bp 50/50 floor" in html
-    assert "Raw weight = (decayed score - 7500 bp) x linear stake" in html
+    assert "Raw weight = (decayed score - 7500 bp) x linear uncapped" in html
     assert "unallocated weight burns to UID 0" in html

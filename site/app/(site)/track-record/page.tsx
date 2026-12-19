@@ -199,8 +199,8 @@ export default function TrackRecordPage() {
                   <dd>
                     Time-decayed Brier skill; eligible from {scores.min_ranked_questions}{" "}
                     finalized questions and strictly above the 7500 bp 50/50 floor. Raw weight =
-                    (decayed score − 7500 bp) × linear stake (10,000 TAO effective cap),
-                    exact-vector clones share a cluster cap, and unallocated weight burns to UID 0.
+                    (decayed score − 7500 bp) × linear uncapped stake, exact-vector clones share
+                    a cluster cap, and unallocated weight burns to UID 0.
                   </dd>
                 </dl>
               </Card>

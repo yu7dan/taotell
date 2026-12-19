@@ -301,8 +301,7 @@ Weight rule (contract §6, revised 2026-12-19; `docs/mechanism.md` must match):
 no_information_score_bp = 7500
 eligible      = (questions_finalized >= 5) and (decayed_score_bp > 7500)
 decayed_score = sum(score_bp * 2^(-age_days/14)) / sum(2^(-age_days/14))
-effective_stake_rao = min(stake_rao, 10_000 * 1e9)
-raw_weight    = (decayed_score_bp - 7500) * (effective_stake_rao // 1e9)
+raw_weight    = (decayed_score_bp - 7500) * (stake_rao // 1e9)
 cluster_cap   = identical score vectors: combined raw <= strongest member raw
 weight_bp     = normalize(raw_weight to sum 10000)
 burn_bp       = 10000 - sum(weight_bp) -> UID 0 burn target
@@ -310,7 +309,7 @@ burn_bp       = 10000 - sum(weight_bp) -> UID 0 burn target
 
 - `age_days` uses the finalized time, not the submission time.
 - The floor is strict: 50/50 (score 7500 bp) and any worse forecast earn zero weight. The old 5000 bp floor and `isqrt(stake)` factor are superseded.
-- Stake is linear, capped at `10,000 TAO` effective stake per hotkey. The old per-coldkey 2000 bp cap is removed because it rewarded splitting a wallet across coldkeys.
+- Stake is linear with no per-hotkey or per-coldkey cap: any identity-based cap can be evaded by splitting above it. The old per-coldkey 2000 bp cap and the intermediate per-hotkey 10,000 TAO cap are removed; splitting with the same total stake and skill cannot increase total raw weight.
 - Miners with exactly identical per-question score vectors are grouped; the cluster's combined raw weight is scaled down to at most its strongest member's raw weight. Statistical near-clone correlation is not implemented.
 - Unallocated weight (for example when no miner clears the strict floor) is assigned to UID 0, the validator's burn target (`burn_hotkey`); with burn routing the vector sums to 10000 bp.
 - The coldkey for each hotkey is resolved from the metagraph at the anchor block; it is not carried in the record.

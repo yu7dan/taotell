@@ -447,6 +447,30 @@ def weights_state(network: dict[str, Any]) -> dict[str, str]:
     }
 
 
+def _eligible_revealed(dataset: Dataset, question_id: str) -> list[dict[str, Any]]:
+    """Revealed rows annotated with the mechanism's next-round eligibility.
+
+    Consensus, histogram and board participant counts must exclude a hotkey
+    cooled out after a missed reveal in the previous round, matching the
+    scoring/weight path and docs/mechanism.md §3.
+    """
+    revealed = dataset.revealed(question_id)
+    if not revealed:
+        return []
+    question = dataset.questions.get(question_id)
+    if question is None:
+        return [row for row in revealed if row.get("valid", True) is not False]
+    from taotell.mechanism.eligibility import annotate
+    from taotell.mechanism.store import Store as MechanismStore
+
+    annotated = annotate(MechanismStore.open(dataset.root), question["raw"], revealed)
+    return [
+        row
+        for row in annotated
+        if row.get("eligible") is True and row.get("valid", True) is not False
+    ]
+
+
 def _question_payload(question: dict[str, Any]) -> dict[str, Any]:
     """Contract fields only, no display helpers."""
     raw = dict(question["raw"])
@@ -460,7 +484,8 @@ def question_view(dataset: Dataset, question_id: str) -> dict[str, Any] | None:
     if question is None:
         return None
     forecasts = dataset.forecasts(question_id)
-    revealed = dataset.revealed(question_id)
+    revealed_all = dataset.revealed(question_id)
+    revealed = _eligible_revealed(dataset, question_id)
     resolution = dataset.resolutions.get(question_id)
     scores = dataset.scores.get(question_id, [])
     aggregate = display_consensus(consensus_bp(question_id, revealed))
@@ -478,8 +503,9 @@ def question_view(dataset: Dataset, question_id: str) -> dict[str, Any] | None:
         "settlement_date": (short_utc(question.get("resolves_at")) or "")[:10],
         "consensus": aggregate,
         "forecasts_total": len(forecasts),
-        "revealed_total": len(revealed),
-        "unrevealed_total": len(forecasts) - len(revealed),
+        "revealed_total": len(revealed_all),
+        "eligible_revealed_total": len(revealed),
+        "unrevealed_total": len(forecasts) - len(revealed_all),
         "histogram": histogram(revealed),
         "rules": rules(question),
         "void_conditions": void_conditions(question),
@@ -731,7 +757,10 @@ def evidence_strip(dataset: Dataset) -> list[dict[str, str | None]]:
         {
             "kind": "attacks",
             "label": f"Attacks {attacks}",
-            "detail": "all simulated; failures published as failures",
+            "detail": (
+                "all simulated; collusion is an exact-vector clone cap only "
+                "(near-clone detection not implemented)"
+            ),
             "href": ATTACKS_URL,
         },
         {
@@ -760,7 +789,7 @@ def board(dataset: Dataset, *, now: str | None = None) -> dict[str, Any]:
     rows = []
     for question_id in dataset.question_ids():
         question = dataset.questions[question_id]
-        revealed = dataset.revealed(question_id)
+        revealed = _eligible_revealed(dataset, question_id)
         aggregate = display_consensus(consensus_bp(question_id, revealed))
         rows.append(
             {

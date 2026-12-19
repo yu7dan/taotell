@@ -20,9 +20,8 @@ MIN_FINALIZED_QUESTIONS = 5
 # score = 7500 bp. Only strictly better-than-chance skill earns weight.
 NO_INFORMATION_SCORE_BP = 7500
 MIN_DECAYED_SCORE_BP = NO_INFORMATION_SCORE_BP + 1
-STAKE_CAP_RAO = 10_000 * 10**9
-# Retained as a legacy helper constant; the per-coldkey cap is no longer applied
-# by aggregate_weights because any wallet-level cap rewards coldkey splitting.
+# Legacy constant kept for the standalone cap helper below; aggregate_weights
+# does not apply any identity-based cap (any cap can be evaded by splitting).
 PER_COLDKEY_CAP_BP = 2000
 U16_MAX = 65535
 
@@ -42,7 +41,8 @@ def score_bp(probability_bp: int, outcome: int) -> int:
 
 
 def effective_stake_rao(stake_rao: int) -> int:
-    return max(0, min(int(stake_rao), STAKE_CAP_RAO))
+    """Non-negative linear stake in rao (no per-hotkey or per-coldkey cap)."""
+    return max(0, int(stake_rao))
 
 
 def _decay_weight(age_days: Decimal) -> Decimal:
@@ -73,10 +73,11 @@ def decayed_score_bp(rows: list[ScoreRow], now: datetime) -> int:
 def raw_weight_bp(decayed: int, stake_rao: int) -> int:
     """Skill above the 50/50 floor times linear effective stake.
 
-    ``max(0, (decayed_score_bp - 7500) * effective_stake_tao)``. The floor is
-    strict: a 50/50 forecast (score 7500 bp) and anything worse earn 0. Linear
-    stake is Sybil-neutral: splitting one coldkey into many with the same total
-    stake yields the same total raw weight, unlike the old concave sqrt(stake).
+    ``max(0, (decayed_score_bp - 7500) * stake_tao)``. The floor is strict: a
+    50/50 forecast (score 7500 bp) and anything worse earn 0. Linear stake is
+    Sybil-neutral: with no identity-based cap, splitting one hotkey or coldkey
+    into many with the same total stake and skill yields the same total raw
+    weight, unlike the old concave sqrt(stake) or capped variants.
     """
     stake_tao = effective_stake_rao(stake_rao) // 10**9
     if decayed <= NO_INFORMATION_SCORE_BP or stake_tao <= 0:
@@ -111,7 +112,7 @@ def cap_per_coldkey(
     cap_bp: int = PER_COLDKEY_CAP_BP,
     total_bp: int = BP_DENOMINATOR,
 ) -> dict[str, int]:
-    """Hard per-coldkey cap: no group ever exceeds ``cap_bp``.
+    """Legacy standalone per-coldkey cap helper (not used by aggregate_weights).
 
     Excess from over-cap groups is spread over miners whose coldkey still has
     room. When every coldkey is at the cap (fewer than five coldkeys competing
@@ -187,8 +188,10 @@ class WeightResult:
     decayed_score_bp: dict[str, int] = field(default_factory=dict)
     clusters: list[list[str]] = field(default_factory=list)
     # Weight not assignable to skill-qualified miners; the caller routes this to
-    # the subnet burn target (UID 0) when burn_hotkey is supplied.
+    # the subnet burn target (UID 0) when burn_hotkey is supplied. The amount is
+    # preserved here even after routing so reports show the actual burn.
     burn_bp: int = 0
+    burn_target: str | None = None
 
 
 def _forecast_signature(rows: list[ScoreRow]) -> tuple[tuple[str, int], ...]:
@@ -241,10 +244,11 @@ def aggregate_weights(
 
     A miner is eligible only after 5 finalized questions and a decayed score
     strictly above the 50/50 no-information score (7500 bp). Weight above the
-    floor is multiplied by linear effective stake. Any unallocated weight
-    (typically when no miner clears the floor) is reported in ``burn_bp`` and,
-    when ``burn_hotkey`` is supplied, assigned to that burn target (the
-    validator's UID 0 hotkey) so the vector still sums to ``total_bp``.
+    floor is multiplied by linear stake with no identity-based cap. Any
+    unallocated weight (typically when no miner clears the floor) is reported in
+    ``burn_bp`` and, when ``burn_hotkey`` is supplied, assigned to that burn
+    target (the validator's UID 0 hotkey) so the vector still sums to
+    ``total_bp`` while ``burn_bp`` keeps the amount actually burned.
     """
     by_miner: dict[str, list[ScoreRow]] = {}
     for row in rows:
@@ -277,7 +281,7 @@ def aggregate_weights(
         result.weights_bp[burn_hotkey] = (
             result.weights_bp.get(burn_hotkey, 0) + result.burn_bp
         )
-        result.burn_bp = 0
+        result.burn_target = burn_hotkey
 
     result.u16 = {hotkey: to_u16(weight) for hotkey, weight in result.weights_bp.items()}
     return result

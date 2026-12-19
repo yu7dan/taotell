@@ -166,7 +166,7 @@ export default function ValidatorDocsPage() {
               cells: [
                 "Stake",
                 <span className="mono" key="m">
-                  min(stake_rao, 10,000 TAO)
+                  linear · uncapped
                 </span>,
                 "Stake scales the score, it does not buy a score. Zero stake yields zero weight.",
               ],
@@ -178,7 +178,7 @@ export default function ValidatorDocsPage() {
                 <span className="mono" key="m">
                   &gt; 7500 bp · linear stake
                 </span>,
-                "Stake is linear (10,000 TAO effective cap); identical score vectors share a cluster cap equal to the strongest member's raw weight; unallocated weight burns to UID 0.",
+                "Stake is linear with no per-hotkey or per-coldkey cap; identical score vectors share a cluster cap equal to the strongest member's raw weight; unallocated weight burns to UID 0.",
               ],
             },
             {

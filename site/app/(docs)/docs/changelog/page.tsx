@@ -28,8 +28,8 @@ const ENTRIES: Entry[] = [
     shown: "19 Dec 2026",
     version: "Mechanism revision: strict skill floor, linear stake, clone cap",
     change:
-      "Weight eligibility now requires decayed_score_bp > 7500 (a 50/50 forecast earns zero weight). The concave isqrt(stake) factor and the 2000 bp per-coldkey cap were replaced by linear effective stake (10,000 TAO cap) so splitting a wallet cannot amplify weight. Exact-vector clone clusters are capped at their strongest member's raw weight, unallocated weight burns to UID 0, the runtime HTTP intake enforces server wall-clock windows plus 30s skew, ensure_scores applies the next-round cooldown, and set_weights renews after the weight interval even when the vector matches chain.",
-    source: "src/taotell/subnet/scoring.py, src/taotell/subnet/validator.py, src/taotell/subnet/runtime.py, data/attacks/results.json",
+      "Weight eligibility now requires decayed_score_bp > 7500 (a 50/50 forecast earns zero weight). The concave isqrt(stake) factor and the 2000 bp per-coldkey cap were replaced by linear uncapped stake so splitting hotkeys or coldkeys cannot amplify weight; exact-vector clone clusters are capped at their strongest member's raw weight and unallocated weight is routed to the verified UID 0 burn target with burn_bp reported. The runtime HTTP intake enforces server wall-clock windows plus 30s skew and rejects resolved questions, ensure_scores and the consensus/board views apply the next-round cooldown (including the all-cooled zero-score verify path), and set_weights renews after the weight interval even when the vector matches chain.",
+    source: "src/taotell/subnet/scoring.py, src/taotell/subnet/validator.py, src/taotell/subnet/runtime.py, src/taotell/api/views.py, data/attacks/results.json",
   },
   {
     date: "2026-12-07",
@@ -39,14 +39,6 @@ const ENTRIES: Entry[] = [
       "/mine now signs the payload it shows: the record timestamp is frozen per input set instead of rebuilt at click time, the preview's record id and payload sha256 are the signed ones, and the signed canonical bytes are shown after export. `taotell miner submit` is the arrival-time gate as well as a format check — a commit that arrives after closes_at, or a reveal after reveal_ends_at, is refused with two minutes of clock-drift tolerance and exit 1 with a stable code — and it refuses a commit whose preimage names a domain a reveal could never recompute. Copy no longer implies the page can tell a hotkey from a coldkey or checks UID registration, a question with no genesis hash is refused instead of reported as a match, and a locked extension is told to unlock rather than to approve.",
     source:
       "site/components/mine-console.tsx, site/lib/mine.ts, src/taotell/mechanism/submit.py",
-  },
-  {
-    date: "2026-12-19",
-    shown: "19 Dec 2026",
-    version: "Mechanism revision: strict skill floor, linear stake, clone cap",
-    change:
-      "Weight eligibility now requires decayed_score_bp > 7500 (a 50/50 forecast earns zero weight). The concave isqrt(stake) factor and the 2000 bp per-coldkey cap were replaced by linear effective stake (10,000 TAO cap) so splitting a wallet cannot amplify weight. Exact-vector clone clusters are capped at their strongest member's raw weight, unallocated weight burns to UID 0, the runtime HTTP intake enforces server wall-clock windows plus 30s skew, ensure_scores applies the next-round cooldown, and set_weights renews after the weight interval even when the vector matches chain.",
-    source: "src/taotell/subnet/scoring.py, src/taotell/subnet/validator.py, src/taotell/subnet/runtime.py, data/attacks/results.json",
   },
   {
     date: "2026-12-07",
@@ -130,14 +122,6 @@ const ENTRIES: Entry[] = [
     source: "docs/evidence/attacks.md",
   },
   {
-    date: "2026-12-19",
-    shown: "19 Dec 2026",
-    version: "Mechanism revision: strict skill floor, linear stake, clone cap",
-    change:
-      "Weight eligibility now requires decayed_score_bp > 7500 (a 50/50 forecast earns zero weight). The concave isqrt(stake) factor and the 2000 bp per-coldkey cap were replaced by linear effective stake (10,000 TAO cap) so splitting a wallet cannot amplify weight. Exact-vector clone clusters are capped at their strongest member's raw weight, unallocated weight burns to UID 0, the runtime HTTP intake enforces server wall-clock windows plus 30s skew, ensure_scores applies the next-round cooldown, and set_weights renews after the weight interval even when the vector matches chain.",
-    source: "src/taotell/subnet/scoring.py, src/taotell/subnet/validator.py, src/taotell/subnet/runtime.py, data/attacks/results.json",
-  },
-  {
     date: "2026-12-07",
     shown: "7 Dec 2026",
     version: "Verification and receipts",
@@ -153,14 +137,6 @@ const ENTRIES: Entry[] = [
       "Apache License 2.0, with the project notice and third-party notices for bittensor 11.3.8 and python-socks 3.2.2.",
     source: "LICENSE, NOTICE",
     href: `${REPO_URL}/commit/5da203f`,
-  },
-  {
-    date: "2026-12-19",
-    shown: "19 Dec 2026",
-    version: "Mechanism revision: strict skill floor, linear stake, clone cap",
-    change:
-      "Weight eligibility now requires decayed_score_bp > 7500 (a 50/50 forecast earns zero weight). The concave isqrt(stake) factor and the 2000 bp per-coldkey cap were replaced by linear effective stake (10,000 TAO cap) so splitting a wallet cannot amplify weight. Exact-vector clone clusters are capped at their strongest member's raw weight, unallocated weight burns to UID 0, the runtime HTTP intake enforces server wall-clock windows plus 30s skew, ensure_scores applies the next-round cooldown, and set_weights renews after the weight interval even when the vector matches chain.",
-    source: "src/taotell/subnet/scoring.py, src/taotell/subnet/validator.py, src/taotell/subnet/runtime.py, data/attacks/results.json",
   },
   {
     date: "2026-12-07",

@@ -38,10 +38,11 @@ metric, a fixed source and a fixed expiry:
 - Weights are eligible after five finalized questions and require strictly
   better-than-chance skill: a 50/50 forecast (score 7500 bp) and anything worse
   earn zero weight. Raw weight is `max(0, (decayed score - 7500 bp) x linear
-  stake)`, effective stake is capped at 10,000 TAO, exact-vector clone clusters
-  share a cap equal to their strongest member, and any unallocated weight is
-  burned to UID 0. Linear stake replaces the old `sqrt(stake)` and per-coldkey
-  cap so splitting a wallet across coldkeys cannot increase weight.
+  stake)` with no per-hotkey or per-coldkey stake cap, exact-vector clone
+  clusters share a cap equal to their strongest member, and any unallocated
+  weight is burned to UID 0. Linear uncapped stake replaces the old
+  `sqrt(stake)` and cap rules so splitting a wallet across hotkeys or coldkeys
+  cannot increase weight.
 - The contract default dispute window is 24 hours. The tournament waves use an
   explicit 2-hour window so a 12/24 chain question finalizes by 02:00Z.
 - A committed-but-unrevealed submission scores nothing and cools the hotkey

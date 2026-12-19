@@ -190,8 +190,7 @@ Validator weights use the contract §6 formula, revised 2026-12-19:
 no_information_score_bp = 7500          # 50/50 forecast: Brier 2500 bp
 eligible                = questions_finalized >= 5 and decayed_score_bp > 7500
 decayed_score           = sum(score_bp * 2^(-age_days/14)) / sum(2^(-age_days/14))
-effective_stake_rao     = min(stake_rao, 10_000 TAO)
-raw_weight              = (decayed_score_bp - 7500) * (effective_stake_rao // 1e9)
+raw_weight              = (decayed_score_bp - 7500) * (stake_rao // 1e9)
 cluster_cap             = identical score vectors: combined raw <= strongest member raw
 weight_bp               = normalize(raw_weight to sum 10000)
 burn_bp                 = 10000 - sum(weight_bp); routed to UID 0 burn target
@@ -202,18 +201,22 @@ u16                     = round(weight_bp * 65535 / 10000)
   earn exactly zero weight. The old `MIN_DECAYED_SCORE_BP = 5000` floor let a
   no-information miner capture half of a perfect oracle's raw weight; that rule
   is superseded.
-- **Linear stake, no coldkey-splitting amplifier.** The old concave
-  `isqrt(stake)` rewarded splitting a coldkey into many wallets. Weight now
-  scales linearly with effective stake, and the old hard 2000 bp per-coldkey
-  cap is removed because any wallet-level cap rewards splitting a wallet.
-  Splitting stake across coldkeys cannot increase total raw weight.
+- **Linear stake, no identity-cap splitting amplifier.** The old concave
+  `isqrt(stake)` rewarded splitting a coldkey into many wallets, and any
+  per-hotkey or per-coldkey cap can be evaded by splitting above the cap. Weight
+  now scales linearly with uncapped stake and no identity-based cap is applied:
+  splitting a hotkey or coldkey into many with the same total stake and skill
+  yields the same total raw weight.
 - **Minimal clone-cluster discount.** Miners whose finalized score vectors are
   exactly identical are clustered; the cluster's combined raw weight is capped
   at its strongest member's raw weight, so N clones do not earn N times one
   copy. Statistical near-clone/correlation clustering is not implemented.
 - **Burn target.** Any weight that cannot be assigned (for example when no
-  miner clears the floor) is assigned to UID 0, the validator/operator burn
-  target, so the weight vector still sums to 10000 bp.
+  miner clears the floor) is assigned to the verified UID 0 burn target so the
+  weight vector still sums to 10000 bp. The runtime resolves UID 0 from the
+  metagraph (or verifies the operator is UID 0) instead of assuming the operator
+  is UID 0, and both runtime and CLI reports keep the actual `burn_bp` amount
+  and `burn_target`.
 - **Cooldown on the live runtime path.** `ValidatorService.ensure_scores()`
   applies `taotell.mechanism.eligibility`: a missed reveal makes that hotkey
   ineligible for every question in the next round, producing no Score record.

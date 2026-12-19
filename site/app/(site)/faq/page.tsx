@@ -75,9 +75,9 @@ export default function FaqPage() {
             <p>
               Not on testnet. Emissions have no market value and the site does not present them as
               income. Weights are relative, eligibility starts at five finalized questions and a
-              score strictly above the 7500 bp 50/50 baseline; linear stake prevents coldkey-splitting
-              amplification and exact-vector clones share a cluster cap. The mechanism is real; the
-              money is not.
+              score strictly above the 7500 bp 50/50 baseline; linear uncapped stake prevents
+              splitting amplification and exact-vector clones share a cluster cap. The mechanism is
+              real; the money is not.
             </p>
             <p>
               <Link href="/docs/miner">Miner guide</Link> ·{" "}

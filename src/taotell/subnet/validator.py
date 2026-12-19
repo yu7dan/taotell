@@ -821,7 +821,8 @@ class ValidatorService:
 
         The coldkey for each hotkey is resolved from the *anchored metagraph
         snapshot* of the question, never from the caller, so a fake coldkey map
-        cannot defeat the per-coldkey weight cap.
+        cannot hide identity; weight itself uses linear stake plus the
+        exact-vector clone-cluster cap and UID 0 burn routing.
         """
         question_ids = question_ids or self.all_questions()
         rows: list[ScoreRow] = []
@@ -864,17 +865,24 @@ class ValidatorService:
             return ids
         return [self.question["id"]]
 
-    def weights(self, now: datetime | None = None) -> WeightResult:
+    def weights(
+        self, now: datetime | None = None, *, burn_hotkey: str | None = None
+    ) -> WeightResult:
+        """Aggregate finalized scores. ``burn_hotkey`` must be a verified UID 0 target.
+
+        The service deliberately does not assume the operator is UID 0: the
+        chain-connected runtime resolves UID 0 and passes it explicitly. Without
+        a target, unallocated weight stays in ``burn_bp`` for the caller.
+        """
         rows = self.score_rows()
         # Weights are published only after a resolution is finalized; before that
-        # there is no weight vector to burn, so do not push a UID 0 burn early.
+        # there is no weight vector and no burn to push early.
         finalized_exists = any(
             self.finalized_resolution(question_id) is not None
             for question_id in self.all_questions()
         )
-        burn_hotkey = (
-            getattr(self.operator, "ss58_address", None) if finalized_exists else None
-        )
+        if not finalized_exists:
+            return WeightResult()
         return aggregate_weights(
             rows,
             now or datetime.now().astimezone(),

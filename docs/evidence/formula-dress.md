@@ -1,5 +1,13 @@
 # Mainnet formula dress rehearsal (synthetic, testnet 674 scoring)
 
+> Historical note (2026-12-19): this rehearsal was produced under the earlier
+> weight rule (5000 bp floor, `isqrt(stake)`, and a 2000 bp per-coldkey cap).
+> The current rule is a strict >7500 bp floor with linear uncapped stake,
+> exact-vector clone-cluster cap and UID 0 burn routing; see
+> `docs/mechanism.md` §6. The signed records and reported u16 row are unchanged.
+> The phrases "5000 eligibility floor" and "2000 bp each" below refer to that
+> historical run.
+
 Status: **synthetic rehearsal, not wave evidence.** These five questions were
 generated for this run and are not part of the official registry. The goal was
 to exercise the mainnet formula path end to end before 12/24, when sixteen
@@ -75,7 +83,7 @@ questions):
 | SubnetworkN | 2256–2604 | predicted >= 450, observed 414 (wrong side) |
 
 Per-miner mean score over the five questions: 6800, 6994, 6696 bp — all above
-the 5000 eligibility floor, each with five finalized questions.
+the 5000 eligibility floor (historical rule; current floor is >7500), each with five finalized questions.
 
 ## Weights
 
@@ -84,7 +92,7 @@ above 5000, and the aggregate vector is the same equal-weight vector that is
 already revealed on testnet 674:
 
 ```
-{"5CPt…Ua8": 13107, "5CX…WdfN": 13107, "5HNJ…DxXg": 13107}   (u16, 2000 bp each)
+{"5CPt…Ua8": 13107, "5CX…WdfN": 13107, "5HNJ…DxXg": 13107}   (historical u16, 2000 bp each under the old cap)
 ```
 
 The runtime skipped the push with `reason: already revealed on chain`: the live

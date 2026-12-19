@@ -152,6 +152,41 @@ def test_aggregate_weights_linear_stake_has_no_coldkey_split_amplification() -> 
     assert sybil_split <= sybil_solid
 
 
+
+def test_linear_stake_is_neutral_above_twenty_thousand_tao_with_different_scores() -> None:
+    # No per-hotkey cap: 20,000 TAO in one hotkey has exactly twice the raw
+    # weight of 10,000 TAO, and splitting across hotkeys with different score
+    # vectors (so the clone cap does not apply) cannot increase total raw weight.
+    assert raw_weight_bp(9000, 20_000 * 10**9) == 2 * raw_weight_bp(9000, 10_000 * 10**9)
+    assert raw_weight_bp(9000, 20_000 * 10**9) == 1500 * 20_000
+    questions = [f"q{index}" for index in range(6)]
+    solid_rows = [
+        row("solid", 9000, question=question, stake=20_000 * 10**9)
+        for question in questions[:5]
+    ]
+    split_rows = []
+    for hotkey, question_set in (("split-a", questions[:5]), ("split-b", questions[1:])):
+        for question in question_set:
+            split_rows.append(
+                row(
+                    hotkey,
+                    9000,
+                    question=question,
+                    stake=10_000 * 10**9,
+                    coldkey=f"cold-{hotkey}",
+                )
+            )
+    honest_rows = [
+        row("honest", 9200, question=question, stake=10 * 10**9)
+        for question in questions[:5]
+    ]
+    solid = aggregate_weights(solid_rows + honest_rows, NOW)
+    split = aggregate_weights(split_rows + honest_rows, NOW)
+    assert not split.clusters  # different question sets avoid the exact-vector cap
+    split_total = split.weights_bp["split-a"] + split.weights_bp["split-b"]
+    assert split_total <= solid.weights_bp["solid"]
+
+
 def test_aggregate_strict_floor_burns_50_50_and_worse() -> None:
     rows = [
         row("coin", 7500, question=f"q{index}")
@@ -167,7 +202,9 @@ def test_aggregate_strict_floor_burns_50_50_and_worse() -> None:
     assert result.burn_bp == 10000
     burned = aggregate_weights(rows, NOW, burn_hotkey="uid-0-burn")
     assert burned.weights_bp == {"uid-0-burn": 10000}
-    assert burned.burn_bp == 0
+    # burn_bp keeps the amount actually routed so runtime/CLI reports agree.
+    assert burned.burn_bp == 10000
+    assert burned.burn_target == "uid-0-burn"
     assert burned.u16 == {"uid-0-burn": 65535}
 
 

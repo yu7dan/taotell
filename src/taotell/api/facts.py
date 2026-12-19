@@ -225,9 +225,9 @@ SOURCES: list[dict[str, str]] = [
         "name": "Weights",
         "detail": (
             "Time-decayed Brier skill; eligible from 5 finalized questions and strictly above "
-            "the 7500 bp 50/50 floor. Raw weight = (decayed score - 7500 bp) x linear stake "
-            "(10,000 TAO effective cap), exact-vector clones share a cluster cap, and unallocated "
-            "weight burns to UID 0. A 50/50 or zero-stake hotkey earns no weight."
+            "the 7500 bp 50/50 floor. Raw weight = (decayed score - 7500 bp) x linear uncapped "
+            "stake, exact-vector clones share a cluster cap, and unallocated weight burns to "
+            "UID 0. A 50/50 or zero-stake hotkey earns no weight."
         ),
     },
     {"name": "Records", "detail": "Every commit, reveal, resolution and score has a hash and is append-only."},

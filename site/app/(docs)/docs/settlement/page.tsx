@@ -135,9 +135,9 @@ export default function SettlementDocsPage() {
           </span>
         </div>
         <Code
-          label="docs/interfaces.md §6 — frozen before G2; docs/mechanism.md §6 must match"
+          label="docs/interfaces.md §6 — weight rule revised 2026-12-19; docs/mechanism.md §6 must match"
           blocks={[
-            "eligible      = (questions_finalized >= 5) and (decayed_score_bp > 7500)\ndecayed_score = sum(score_bp * 2^(-age_days/14)) / sum(2^(-age_days/14))\neffective_stake_rao = min(stake_rao, 10_000 * 1e9)\nraw_weight    = (decayed_score_bp - 7500) * (effective_stake_rao // 1e9)\nweight_bp     = normalize(raw_weight to sum 10000)\nburn_bp       = 10000 - sum(weight_bp) -> UID 0 burn target\nu16           = round(weight_bp * 65535 / 10000)",
+            "eligible      = (questions_finalized >= 5) and (decayed_score_bp > 7500)\ndecayed_score = sum(score_bp * 2^(-age_days/14)) / sum(2^(-age_days/14))\nraw_weight    = (decayed_score_bp - 7500) * (stake_rao // 1e9)\nweight_bp     = normalize(raw_weight to sum 10000)\nburn_bp       = 10000 - sum(weight_bp) -> UID 0 burn target\nu16           = round(weight_bp * 65535 / 10000)",
           ]}
         />
         <Table
@@ -166,7 +166,7 @@ export default function SettlementDocsPage() {
               key: "cap",
               cells: [
                 "Clone cluster / coldkey split",
-                "Linear stake removes the old sqrt(stake) coldkey-split amplifier. Identical score vectors share a cluster cap equal to the strongest member's raw weight; any unallocated weight burns to UID 0.",
+                "Linear uncapped stake removes the old sqrt(stake) and per-hotkey cap splitting amplifiers. Identical score vectors share a cluster cap equal to the strongest member's raw weight; any unallocated weight burns to UID 0.",
               ],
             },
             {

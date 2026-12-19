@@ -145,11 +145,12 @@ export default function SecurityPage() {
           </Card>
           <Card title="Sybil weight" meta="simulated pass">
             <p>
-              Weight uses linear stake, so splitting one 100 TAO wallet across ten coldkeys with
-              identical forecasts cannot increase weight; the clone cluster is capped and linear
-              stake has no sqrt amplification. The old 2000 bp per-coldkey cap was removed because
-              wallet-level caps reward splitting. The coldkey is still resolved from the metagraph
-              at the anchor; a missing mapping is an error rather than a synthetic fallback.
+              Weight uses linear uncapped stake, so splitting one wallet across hotkeys or coldkeys
+              with the same total stake and skill cannot increase weight: there is no sqrt
+              concavity and no per-hotkey/per-coldkey cap to evade. Identical exact-score-vector
+              clones are additionally capped by their cluster. The coldkey is still resolved from
+              the metagraph at the anchor; a missing mapping is an error rather than a synthetic
+              fallback.
             </p>
           </Card>
           <Card title="Stale and lazy submissions" meta="simulated pass">
