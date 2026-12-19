@@ -127,9 +127,8 @@ function ReplayBanner() {
 
 const SITE_NAV: [string, string][] = [
   ["/", "Product"],
-  ["/mechanism", "Mechanism"],
-  ["/mine", "Mine"],
-  ["/developers", "Developers"],
+  ["/docs", "Docs"],
+  ["/app/simulator", "Simulator"],
 ];
 
 export function SiteShell({ summary, now, children }: { summary: Summary | null; now: number; children: ReactNode }) {
@@ -156,7 +155,7 @@ export function SiteShell({ summary, now, children }: { summary: Summary | null;
             </Link>
             <nav className="nav" aria-label="Site">
               {SITE_NAV.map(([path, label]) => (
-                <Link key={path} to={path} current={location.path === path}>
+                <Link key={path} to={path} current={path === "/" ? location.path === "/" : location.path.startsWith(path)}>
                   {label}
                 </Link>
               ))}
@@ -198,15 +197,17 @@ export function SiteShell({ summary, now, children }: { summary: Summary | null;
             </div>
             <div>
               <h4>Trust</h4>
-              <Link to="/mechanism">Mechanism</Link>
+              <Link to="/docs/scoring">How miners are paid</Link>
+              <Link to="/docs/attacks">Attacks</Link>
+              <Link to="/docs/limits">What is not solved</Link>
               <Link to="/app/verify">Verify in your browser</Link>
-              <Link to="/mechanism#limits">What is not solved</Link>
               <a href={`${REPO}/blob/main/docs/oracle.md`}>Mechanism paper</a>
             </div>
             <div>
               <h4>Build</h4>
-              <Link to="/mine">Mine</Link>
-              <Link to="/developers">API and MCP</Link>
+              <Link to="/docs/mine">Mine</Link>
+              <Link to="/docs/api">HTTP API</Link>
+              <Link to="/docs/mcp">MCP server</Link>
               <a href={REPO}>GitHub</a>
               <a href={`/data/${source}/summary.json`}>summary.json</a>
             </div>
@@ -264,13 +265,9 @@ export function AppShell({ summary, now, children }: { summary: Summary | null; 
           </Link>
         ))}
         <div className="side-label">Read</div>
-        <Link to="/mechanism" className="item">
+        <Link to="/docs" className="item">
           <Icon name="docs" />
-          Mechanism
-        </Link>
-        <Link to="/developers" className="item">
-          <Icon name="docs" />
-          API and MCP
+          Documentation
         </Link>
         <div className="side-foot">
           Testnet NetUID {summary?.netuid ?? 674}

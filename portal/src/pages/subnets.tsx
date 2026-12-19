@@ -547,7 +547,7 @@ export function Ask({ summary }: { summary: Summary }) {
               </div>
               <p className="small faint" style={{ marginTop: 10 }}>
                 No key. The response carries the round, the anchors and the rungs it interpolated between, so the
-                number can be checked against the bundle. <Link to="/developers">API and MCP →</Link>
+                number can be checked against the bundle. <Link to="/docs/api">API and MCP →</Link>
               </p>
             </div>
           </div>

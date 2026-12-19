@@ -1,0 +1,74 @@
+#!/bin/bash
+# Build the site with fresh data and deploy it.
+#
+#   scripts/portal-publish.sh            build + deploy a preview
+#   scripts/portal-publish.sh --prod     build + deploy to production
+#   scripts/portal-publish.sh --build    build only (portal/dist), no deploy
+#   scripts/portal-publish.sh --data     refresh live data in the last build and redeploy (no rebuild)
+#
+# The deployment is static files plus the functions in portal/api:
+#   public/            the built app, /data/live, /data/replay, /data/evidence.json
+#   api/               forecast, subnet, round, badge, mcp
+# TT_DATA is the live data directory (the bundle is $TT_DATA/oracle).
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PORTAL="$ROOT/portal"
+TT_DATA="${TT_DATA:-$HOME/Library/Application Support/TaoTell/oracle-s1}"
+REPLAY="${TT_REPLAY:-$HOME/Library/Application Support/TaoTell/replay}"
+PROJECT="${VERCEL_PROJECT:-taotell-site}"
+PY="$ROOT/.venv/bin/python"
+TAOTELL="$ROOT/.venv/bin/taotell"
+MODE="${1:-preview}"
+DATA="$PORTAL/public/data"
+
+cd "$ROOT"
+mkdir -p "$DATA"
+
+live() {
+  local roles=()
+  [ -f "$TT_DATA/roles.json" ] && roles=(--roles "$TT_DATA/roles.json")
+  rm -rf "$DATA/live"
+  "$TAOTELL" oracle export --data "$TT_DATA" --out "$DATA/live" "${roles[@]}" >/dev/null
+}
+
+replay() {
+  # the replay only changes when the dataset or the engine does; build it once
+  if [ ! -f "$REPLAY/oracle/config.json" ] || [ "${TT_REBUILD_REPLAY:-0}" = "1" ]; then
+    rm -rf "$REPLAY"
+    "$PY" -m taotell.oracle.backtest --bundle "$REPLAY" >/dev/null
+  fi
+  rm -rf "$DATA/replay"
+  "$TAOTELL" oracle export --data "$REPLAY" --out "$DATA/replay" --now 2026-12-19T19:00:00Z \
+    --roles "$PORTAL/roles.json" --no-sections >/dev/null
+}
+
+if [ "$MODE" = "--data" ]; then
+  [ -d "$PORTAL/dist" ] || { echo "no build yet; run without --data first" >&2; exit 1; }
+  live
+  rm -rf "$PORTAL/dist/data/live" && cp -R "$DATA/live" "$PORTAL/dist/data/live"
+else
+  live
+  replay
+  [ -f "$DATA/evidence.json" ] && [ "${TT_REBUILD_EVIDENCE:-0}" != "1" ] || "$PY" scripts/portal-evidence.py "$DATA/evidence.json" >/dev/null
+  ( cd "$PORTAL" && npm run build >/dev/null )
+fi
+echo "built $PORTAL/dist ($(du -sh "$PORTAL/dist" | cut -f1))"
+[ "$MODE" = "--build" ] && exit 0
+
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+mkdir -p "$TMP/public"
+cp -R "$PORTAL/dist/." "$TMP/public/"
+cp -R "$PORTAL/api" "$TMP/api"
+cp "$PORTAL/vercel.json" "$TMP/vercel.json"
+printf '{ "name": "taotell-site", "private": true, "type": "module" }\n' >"$TMP/package.json"
+
+cd "$TMP"
+LOG="${TMPDIR:-/tmp}/taotell-deploy.log"
+if [ "$MODE" = "--prod" ] || [ "$MODE" = "--data" ]; then
+  vercel deploy --prod --yes --name "$PROJECT" >"$LOG" 2>&1 || { tail -20 "$LOG"; exit 1; }
+else
+  vercel deploy --yes --name "$PROJECT" >"$LOG" 2>&1 || { tail -20 "$LOG"; exit 1; }
+fi
+grep -Eo 'https://[a-z0-9.-]+\.vercel\.app' "$LOG" | sort -u | sed 's/^/deployed  /'

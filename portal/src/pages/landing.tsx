@@ -65,7 +65,7 @@ export function Landing({ summary, now }: { summary: Summary; now: number }) {
               <Link to="/app" className="btn btn-primary">
                 Launch app <Icon name="arrow" size={14} />
               </Link>
-              <Link to="/mechanism" className="btn">
+              <Link to="/docs/scoring" className="btn">
                 How miners are paid
               </Link>
               <Link to="/app/simulator" className="btn btn-ghost">
@@ -184,7 +184,7 @@ export function Landing({ summary, now }: { summary: Summary; now: number }) {
                 </div>
               </div>
               <div className="card-pad" style={{ paddingTop: 0 }}>
-                <Link to="/developers" className="small">
+                <Link to="/docs/api" className="small">
                   API and MCP →
                 </Link>
               </div>
@@ -206,10 +206,10 @@ export function Landing({ summary, now }: { summary: Summary; now: number }) {
               model finds nothing left to remove. Whatever nobody earns is burned.
             </p>
             <div className="hero-actions">
-              <Link to="/mechanism" className="btn">
+              <Link to="/docs/scoring" className="btn">
                 Read the mechanism
               </Link>
-              <Link to="/mechanism#limits" className="btn btn-ghost">
+              <Link to="/docs/limits" className="btn btn-ghost">
                 What is not solved →
               </Link>
             </div>
@@ -293,7 +293,7 @@ export function Landing({ summary, now }: { summary: Summary; now: number }) {
               <Link to="/app" className="btn btn-primary">
                 Launch app
               </Link>
-              <Link to="/mine" className="btn">
+              <Link to="/docs/mine" className="btn">
                 Start mining
               </Link>
               <a href={REPO} className="btn">

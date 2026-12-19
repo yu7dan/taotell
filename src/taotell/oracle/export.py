@@ -407,6 +407,7 @@ def write(
     roles: dict[str, str] | None = None,
     now: int | None = None,
     copy_bundle: bool = True,
+    sections: bool = True,
 ) -> dict:
     document = build(bundle, config, now=now, roles=roles)
     document["summary"]["replay"] = bool(config.document.get("replay"))
@@ -422,12 +423,19 @@ def write(
     public = out / "bundle"
     if public.exists():
         shutil.rmtree(public)
+    archive = out / "bundle.tar.gz"
     if copy_bundle:
-        shutil.copytree(
-            bundle.root,
-            public,
-            ignore=shutil.ignore_patterns("validator", "miners", ".*"),
-        )
+        skip = ["validator", "miners", ".*"] + ([] if sections else ["sections"])
+        shutil.copytree(bundle.root, public, ignore=shutil.ignore_patterns(*skip))
+        if sections:
+            # the whole bundle as one download: unpacks to ./oracle, ready for
+            # `taotell oracle recompute --data .` and `taotell oracle miner --data .`
+            import tarfile
+
+            with tarfile.open(archive, "w:gz") as tar:
+                tar.add(public, arcname="oracle")
+    elif archive.exists():
+        archive.unlink()
     return {
         "summary": str(out / "summary.json"),
         "rounds": len(document["rounds"]),

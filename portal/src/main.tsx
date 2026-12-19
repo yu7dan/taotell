@@ -4,14 +4,14 @@ import { createRoot } from "react-dom/client";
 import { AppShell, Loading, SiteShell, Unavailable } from "./components/shell";
 import { AppProvider, TipProvider, useApp } from "./lib/app";
 import { useNow, useSummary } from "./lib/data";
-import { Mine, Verify } from "./pages/guides";
+import { Docs } from "./pages/docs";
 import { Landing } from "./pages/landing";
-import { Mechanism } from "./pages/mechanism";
 import { Miner, Miners } from "./pages/miners";
 import { Overview } from "./pages/overview";
 import { Round, Rounds } from "./pages/rounds";
 import { Simulator } from "./pages/simulator";
 import { Ask, Subnet, Subnets } from "./pages/subnets";
+import { VerifyLive } from "./pages/verify";
 import "./styles.css";
 
 function Routes() {
@@ -38,7 +38,7 @@ function Routes() {
     else if (roundMatch) page = <Round summary={data} index={Number(roundMatch[1])} />;
     else if (sub === "/miners") page = <Miners summary={data} />;
     else if (minerMatch) page = <Miner summary={data} hotkey={decodeURIComponent(minerMatch[1])} />;
-    else if (sub === "/verify") page = <Verify summary={data} />;
+    else if (sub === "/verify") page = <VerifyLive summary={data} />;
     else page = <NotFound path={path} />;
     return (
       <AppShell summary={data} now={now}>
@@ -47,11 +47,12 @@ function Routes() {
     );
   }
 
+  const moved: Record<string, string> = { "/mechanism": "/docs/scoring", "/mine": "/docs/mine", "/developers": "/docs/api", "/verify": "/app/verify" };
+  const docsMatch = path.match(/^\/docs(?:\/([a-z-]+))?$/);
   let page;
-  if (path === "/mechanism") page = <Mechanism />;
+  if (docsMatch || moved[path]) page = <Docs slug={docsMatch ? (docsMatch[1] ?? "") : moved[path].replace("/docs/", "")} summary={data} />;
   else if (!data) page = <div className="wrap" style={{ marginTop: 40 }}>{waiting}</div>;
   else if (path === "/") page = <Landing summary={data} now={now} />;
-  else if (path === "/mine") page = <Mine summary={data} />;
   else page = <NotFound path={path} />;
   return (
     <SiteShell summary={data} now={now}>

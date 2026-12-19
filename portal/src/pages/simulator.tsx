@@ -224,7 +224,7 @@ export function Simulator() {
           <p className="small faint">
             "Adopted" is the share of a miner's deviation from the reference that the oracle takes on. The numbers
             come from one synthetic world; press "New world" for another. The same attacks, averaged over fixed seeds
-            with pass/fail bounds, run in CI: <Link to="/mechanism#attacks">the attack table</Link>.
+            with pass/fail bounds, run in CI: <Link to="/docs/attacks">the attack table</Link>.
           </p>
         </div>
       </div>

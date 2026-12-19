@@ -1489,40 +1489,215 @@ label.field b {
 
 /* --- docs ---------------------------------------------------------------- */
 
-.prose {
-  max-width: 760px;
+.docs {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr) 190px;
+  gap: 48px;
+  align-items: start;
+  padding-top: 36px;
 }
-.prose h2 {
-  font-size: 24px;
-  margin-top: 44px;
+@media (max-width: 1120px) {
+  .docs {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+  .docs-toc {
+    display: none;
+  }
 }
-.prose h3 {
-  margin-top: 26px;
+@media (max-width: 820px) {
+  .docs {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  .docs-nav {
+    position: static !important;
+    max-height: none !important;
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .docs-nav .docs-group {
+    display: none;
+  }
 }
-.prose p,
-.prose ul {
+.docs-nav {
+  position: sticky;
+  top: 84px;
+  max-height: calc(100vh - 100px);
+  overflow-y: auto;
+  display: grid;
+  gap: 2px;
+  align-content: start;
+}
+.docs-group {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  padding: 22px 10px 6px;
+}
+.docs-group:first-child {
+  padding-top: 0;
+}
+.docs-nav a {
+  display: block;
+  padding: 6px 10px;
+  border-radius: 7px;
   color: var(--ink-2);
-  margin-top: 12px;
+  text-decoration: none;
+  font-size: 13.5px;
+  white-space: nowrap;
+  border-left: 2px solid transparent;
+  transition:
+    color 0.12s,
+    background 0.12s;
 }
-.prose ul {
-  padding-left: 18px;
+.docs-nav a:hover {
+  color: var(--ink);
+  background: var(--panel-2);
 }
-.prose li {
-  margin-top: 6px;
+.docs-nav a[aria-current="page"] {
+  color: var(--ink);
+  background: var(--panel-2);
+  border-left-color: var(--brand);
+  font-weight: 550;
 }
-.prose pre {
+.docs-toc {
+  position: sticky;
+  top: 84px;
+  font-size: 12.5px;
+  display: grid;
+  gap: 6px;
+}
+.docs-toc a {
+  color: var(--ink-3);
+  text-decoration: none;
+}
+.docs-toc a:hover {
+  color: var(--ink);
+}
+.doc {
+  min-width: 0;
+  max-width: 780px;
+}
+.doc > header {
+  padding-bottom: 22px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.doc h1 {
+  font-size: clamp(30px, 3.6vw, 40px);
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+  margin-top: 10px;
+}
+.doc > header p {
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--ink-2);
   margin-top: 14px;
 }
-
-.appbody .section-head h2 {
-  font-size: 20px;
+.doc h2 {
+  font-size: 22px;
+  line-height: 1.25;
   letter-spacing: -0.025em;
+  margin-top: 44px;
+  scroll-margin-top: 90px;
 }
-.appbody .section-head {
-  margin-bottom: 14px;
-  align-items: flex-end;
+.doc h3 {
+  font-size: 16px;
+  margin-top: 28px;
 }
-.appbody .section-head p {
+.doc p,
+.doc ul,
+.doc ol {
+  font-size: 15.5px;
+  line-height: 1.7;
+  color: var(--ink-2);
+  margin-top: 14px;
+}
+.doc ul,
+.doc ol {
+  padding-left: 20px;
+}
+.doc li {
+  margin-top: 6px;
+}
+.doc li::marker {
+  color: var(--ink-3);
+}
+.doc strong,
+.doc b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.doc pre,
+.doc .copy,
+.doc .card,
+.doc .grid {
+  margin-top: 18px;
+}
+.doc .copy pre,
+.doc .card pre,
+.doc .card .copy,
+.doc .grid .card,
+.doc .card .card {
+  margin-top: 0;
+}
+.doc .card p,
+.doc .card ul {
   font-size: 13.5px;
-  margin-top: 4px;
+  line-height: 1.55;
+  margin-top: 6px;
+}
+.doc :not(pre) > code {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 1px 5px;
+  font-size: 0.88em;
+  color: var(--ink);
+}
+.doc table {
+  font-size: 13.5px;
+}
+.note {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--brand);
+  background: var(--panel);
+}
+.doc .note p {
+  margin-top: 0;
+  font-size: 14px;
+}
+.doc-foot {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 56px;
+}
+.doc-foot a {
+  display: block;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  text-decoration: none;
+  transition: border-color 0.15s;
+}
+.doc-foot a:hover {
+  border-color: var(--line-2);
+}
+.doc-foot span {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.doc-foot b {
+  font-weight: 550;
 }

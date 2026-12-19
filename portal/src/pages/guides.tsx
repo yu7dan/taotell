@@ -4,20 +4,18 @@ import { pct, shortKey, utc } from "../lib/format";
 
 const REPO = "https://github.com/yu7dan/taotell";
 
-export function Verify({ summary }: { summary: Summary }) {
+export function Verify({ summary, embedded = false }: { summary: Summary; embedded?: boolean }) {
   const { source } = useApp();
   const epoch = summary.epoch;
   const bundle = `/data/${source}/bundle`;
   return (
-    <div className="wrap">
+    <div className={embedded ? "" : "wrap"}>
       <div className="section-head" style={{ marginTop: 10 }}>
         <div>
-          <span className="eyebrow">Verify</span>
-          <h1 style={{ fontSize: "clamp(28px, 3.6vw, 40px)", marginTop: 8 }}>Do not trust this site. Recompute it.</h1>
-          <p className="lede" style={{ marginTop: 12 }}>
+          <h2>Or do it offline, from the repository</h2>
+          <p>
             A validator here is a pure function of public data. Its inputs are chain reads pinned to a block and one
-            drand signature per round; everything else follows. The inputs and outputs are published as files, and
-            one command rebuilds the outputs from the inputs and compares bytes.
+            drand signature per round; everything else follows.
           </p>
         </div>
       </div>
@@ -168,14 +166,14 @@ plaintext = "TT" | version | round | hotkey | n | n answers`}</pre>
             <h3>The attack lab</h3>
             <pre style={{ marginTop: 8 }}>uv run taotell prove-mechanism --compare</pre>
             <p className="small muted" style={{ marginTop: 8 }}>
-              Nineteen adversarial populations against the deployed scoring function. <Link to="/mechanism#attacks">Results →</Link>
+              Nineteen adversarial populations against the deployed scoring function. <Link to="/docs/attacks">Results →</Link>
             </p>
           </div>
           <div className="card card-pad">
             <h3>The mainnet backtest</h3>
             <pre style={{ marginTop: 8 }}>uv run --extra miner taotell oracle backtest</pre>
             <p className="small muted" style={{ marginTop: 8 }}>
-              27 days of recorded state through the live code path. <Link to="/mechanism#backtest">Results →</Link>
+              27 days of recorded state through the live code path. <Link to="/docs/questions">Results →</Link>
             </p>
           </div>
           <div className="card card-pad">
@@ -187,140 +185,6 @@ plaintext = "TT" | version | round | hotkey | n | n answers`}</pre>
           </div>
         </div>
       </section>
-    </div>
-  );
-}
-
-export function Mine({ summary }: { summary: Summary }) {
-  const { source } = useApp();
-  const open = summary.status.open_round;
-  const round = open ?? Math.max(0, summary.status.rounds - 1);
-  const roundFile = `/data/live/bundle/rounds/${String(round).padStart(5, "0")}/round.json`;
-  return (
-    <div className="wrap">
-      <div className="section-head" style={{ marginTop: 10 }}>
-        <div>
-          <span className="eyebrow">Mine</span>
-          <h1 style={{ fontSize: "clamp(28px, 3.6vw, 40px)", marginTop: 8 }}>One transaction per round.</h1>
-          <p className="lede" style={{ marginTop: 12 }}>
-            A miner needs a registered hotkey and a chain connection. There is no validator endpoint to reach, no
-            reveal step, and nothing to keep secret after sealing: you answer a round with one timelocked commitment,
-            and the chain does the rest.
-          </p>
-        </div>
-        <span className={`pill ${open !== null && source === "live" ? "live" : ""}`}>
-          <span className="dot" />
-          {open !== null
-            ? `round ${open} open until ${utc(summary.status.open_round_closes_at as string, false)}`
-            : `round ${summary.status.next_round} opens ${utc(summary.status.next_round_opens_at)}`}
-        </span>
-      </div>
-
-      <div className="grid grid-2">
-        <div className="card card-pad">
-          <h3>Run a reference miner</h3>
-          <div className="steps" style={{ marginTop: 12 }}>
-            <div className="step">
-              <div>
-                <b>Install</b>
-                <pre style={{ marginTop: 6 }}>{`git clone ${REPO} && cd taotell
-uv sync --extra miner`}</pre>
-              </div>
-            </div>
-            <div className="step">
-              <div>
-                <b>Register a hotkey on testnet NetUID {summary.netuid}</b>
-                <p className="small muted" style={{ marginTop: 4 }}>
-                  With btcli or the SDK; the burn is 0.0005 test TAO. Your coldkey pays the fee of each seal.
-                </p>
-              </div>
-            </div>
-            <div className="step">
-              <div>
-                <b>Get the season config and run</b>
-                <pre style={{ marginTop: 6 }}>{`mkdir -p live/oracle && curl -sL ${typeof window === "undefined" ? "" : window.location.origin}/data/live/bundle.tar.gz | tar xz -C live
-uv run taotell oracle miner --data live \\
-  --wallet-name <wallet> --hotkey <hotkey> --mode trend`}</pre>
-                <p className="small muted" style={{ marginTop: 6 }}>
-                  The miner reads the round's questions, fits its model on what has resolved, and seals one sheet.
-                  Modes: <code>trend</code>, <code>ema</code>, <code>flow</code>, <code>momentum</code>. They are
-                  starting points — running the same model as someone ranked above you pays nothing.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="card card-pad">
-          <h3>Or bring your own model</h3>
-          <p className="muted small" style={{ margin: "6px 0 10px" }}>
-            Everything you need is public. The questions of the current round:
-          </p>
-          <pre>
-            <a href={roundFile}>{roundFile}</a>
-          </pre>
-          <p className="muted small" style={{ margin: "12px 0 6px" }}>
-            Answer in question order, one byte each, and seal the sheet to the round's <code>reveal_round</code>:
-          </p>
-          <pre>{`offset  size  field
-0       2     "TT"
-2       1     version = 1
-3       4     round index, u32 little endian
-7       32    your hotkey public key
-39      2     question count n
-41      n     0 = abstain, 1..199 = probability / 0.5%`}</pre>
-          <pre style={{ marginTop: 10 }}>{`from taotell.oracle import chainio, sheet
-payload = sheet.encode(round_index, hotkey_public_key, values)
-await chainio.seal(client, wallet, ${summary.netuid}, payload, reveal_round)`}</pre>
-        </div>
-      </div>
-
-      <section className="section">
-        <div className="section-head">
-          <h2>The rules that decide your weight</h2>
-        </div>
-        <div className="grid grid-3">
-          <Rule title="Seal before the close block">
-            A sheet counts only if it is in the state of the first block at or after the close time. Seal early: the
-            extrinsic has to land.
-          </Rule>
-          <Rule title="Abstain where you know nothing">
-            A zero byte is scored as the public reference: no gain, no loss. Guessing costs skill; abstaining does
-            not.
-          </Rule>
-          <Rule title="Beat the reference, significantly">
-            Nothing is paid below 3.54 standard errors of skill over the reference, with at least{" "}
-            {summary.scoring.min_batches} resolved batches in the 14-day window.
-          </Rule>
-          <Rule title="Be different, or be better">
-            You are paid for the error you remove from what the miners ranked above you left. To rank above someone
-            you need 5% more skill and a significant difference.
-          </Rule>
-          <Rule title="Do not copy">
-            You cannot read a sheet before the close. Replaying someone's ciphertext names their hotkey and is
-            rejected. Re-running their model ranks below them and finds nothing left.
-          </Rule>
-          <Rule title="Stay calibrated">
-            Half your true deviation loses skill; double fails the gate. The oracle adopts at most 100% of what you
-            say.
-          </Rule>
-        </div>
-        <p className="small faint" style={{ marginTop: 12 }}>
-          The full mechanism, with the attack table: <Link to="/mechanism">Mechanism</Link>. How your sheet was
-          treated in each round: <Link to="/app/miners">Miners</Link>.
-        </p>
-      </section>
-    </div>
-  );
-}
-
-function Rule({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="card card-pad">
-      <h3>{title}</h3>
-      <p className="muted small" style={{ marginTop: 4 }}>
-        {children}
-      </p>
     </div>
   );
 }
