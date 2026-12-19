@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TaoTell — the forecast oracle for Bittensor's economy</title>
+    <meta
+      name="description"
+      content="400 probabilities every six hours on the subnets that receive the most emission: moving price, emission, pool depth, spot price. Forecast by competing miners, sealed on chain, scored against chain state. Testnet NetUID 674."
+    />
+    <meta property="og:title" content="TaoTell — the forecast oracle for Bittensor's economy" />
+    <meta
+      property="og:description"
+      content="Where each subnet's moving price, emission and pool depth will be in 24 hours. Sealed on chain, scored against chain state, recomputable by anyone."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <link rel="alternate icon" type="image/png" href="/favicon-32.png" />
+    <script>
+      // Apply the stored theme before first paint.
+      try {
+        const stored = localStorage.getItem("taotell-theme");
+        if (stored === "light" || stored === "dark") document.documentElement.dataset.theme = stored;
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

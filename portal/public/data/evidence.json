@@ -1,0 +1,456 @@
+{
+ "backtest": {
+  "burn_bp": 1917,
+  "families": {
+   "moving_price:86400": {
+    "miners": {
+     "ema": {
+      "answered": 4480,
+      "brier": 0.11047005580357144
+     },
+     "flow": {
+      "answered": 0,
+      "brier": 0.0
+     },
+     "momentum": {
+      "answered": 4480,
+      "brier": 0.12057501116071428
+     },
+     "trend": {
+      "answered": 4480,
+      "brier": 0.11706954799107144
+     }
+    },
+    "questions": 4480,
+    "reference_brier": 0.14883819567857143
+   },
+   "pool_price:86400": {
+    "miners": {
+     "ema": {
+      "answered": 0,
+      "brier": 0.0
+     },
+     "flow": {
+      "answered": 0,
+      "brier": 0.0
+     },
+     "momentum": {
+      "answered": 4480,
+      "brier": 0.1516052845982143
+     },
+     "trend": {
+      "answered": 4480,
+      "brier": 0.15052007254464286
+     }
+    },
+    "questions": 4480,
+    "reference_brier": 0.15060688057142857
+   },
+   "tao_in_emission:21600": {
+    "miners": {
+     "ema": {
+      "answered": 0,
+      "brier": 0.0
+     },
+     "flow": {
+      "answered": 4420,
+      "brier": 0.1468414988687783
+     },
+     "momentum": {
+      "answered": 4420,
+      "brier": 0.1536175339366516
+     },
+     "trend": {
+      "answered": 4420,
+      "brier": 0.14942691176470588
+     }
+    },
+    "questions": 4420,
+    "reference_brier": 0.15541567324886876
+   },
+   "tao_in_emission:86400": {
+    "miners": {
+     "ema": {
+      "answered": 0,
+      "brier": 0.0
+     },
+     "flow": {
+      "answered": 4360,
+      "brier": 0.1406022133027523
+     },
+     "momentum": {
+      "answered": 4360,
+      "brier": 0.14900647935779818
+     },
+     "trend": {
+      "answered": 4360,
+      "brier": 0.14597993119266056
+     }
+    },
+    "questions": 4360,
+    "reference_brier": 0.15061170769266055
+   },
+   "tao_reserve:86400": {
+    "miners": {
+     "ema": {
+      "answered": 0,
+      "brier": 0.0
+     },
+     "flow": {
+      "answered": 4480,
+      "brier": 0.14751561941964286
+     },
+     "momentum": {
+      "answered": 4480,
+      "brier": 0.15085815848214285
+     },
+     "trend": {
+      "answered": 4480,
+      "brier": 0.1463458872767857
+     }
+    },
+    "questions": 4480,
+    "reference_brier": 0.15304507185714286
+   }
+  },
+  "first_block": 9562005,
+  "last_block": 9758205,
+  "miners": {
+   "ema": {
+    "answered": 4480,
+    "coefficient": 0.26858023,
+    "rank": 2,
+    "reason": "eligible",
+    "skill": 0.25778423139352763,
+    "weight_bp": 375
+   },
+   "flow": {
+    "answered": 13260,
+    "coefficient": 0.522552173,
+    "rank": 3,
+    "reason": "eligible",
+    "skill": 0.05238949860087252,
+    "weight_bp": 1172
+   },
+   "momentum": {
+    "answered": 22220,
+    "coefficient": 0.0,
+    "rank": 4,
+    "reason": "eligible",
+    "skill": 0.04357775450223671,
+    "weight_bp": 0
+   },
+   "trend": {
+    "answered": 22220,
+    "coefficient": 0.938721191,
+    "rank": 1,
+    "reason": "eligible",
+    "skill": 0.06508610752197891,
+    "weight_bp": 6536
+   }
+  },
+  "ranking": [
+   "trend",
+   "ema",
+   "flow",
+   "momentum"
+  ],
+  "resolved": 38165,
+  "rounds": 102,
+  "sections": 110,
+  "skill_bp": 808,
+  "voided": 30,
+  "window_batches": 56,
+  "window_questions": 22220
+ },
+ "comparison": {
+  "rows": {
+   "copy-incumbent-exact-5": {
+    "brier-floor": 0.6109623931457212,
+    "contribution": 0.0,
+    "proportional": 0.7241912948856314
+   },
+   "copy-reference-20": {
+    "brier-floor": 0.6777896952430922,
+    "contribution": 0.0,
+    "proportional": 0.0
+   },
+   "reference-noise-100": {
+    "brier-floor": 0.9012786666703535,
+    "contribution": 0.0,
+    "proportional": 0.0
+   },
+   "sybil-exact-10": {
+    "brier-floor": 0.7129796034395378,
+    "contribution": 0.25203333333333333,
+    "proportional": 0.7819572244741022
+   },
+   "sybil-jitter-10": {
+    "brier-floor": 0.708511917411743,
+    "contribution": 0.2381333333333333,
+    "proportional": 0.7753025049447141
+   },
+   "sybil-jitter-40": {
+    "brier-floor": 0.9065903482337765,
+    "contribution": 0.23816666666666667,
+    "proportional": 0.9322326900917255
+   }
+  },
+  "single": {
+   "brier-floor": 0.19938920373582217,
+   "contribution": 0.25203333333333333,
+   "proportional": 0.2653678858347739
+  },
+  "titles": {
+   "copy-incumbent-exact-5": "5 late registrants with the best miner's exact sheets",
+   "copy-reference-20": "20 identities copying the public reference",
+   "reference-noise-100": "100 identities = reference + 5% noise",
+   "sybil-exact-10": "Sybil: 10 exact copies of one model",
+   "sybil-jitter-10": "Sybil: 10 copies with 3% jitter",
+   "sybil-jitter-40": "Sybil: 40 copies with 3% jitter"
+  }
+ },
+ "lab": {
+  "batches": 40,
+  "honest_only": {
+   "burn": 0.0,
+   "oracle_skill_bp": 1850.0,
+   "shares": {
+    "5Honest_a_12": 0.0011,
+    "5Honest_b_13": 0.012266666666666667,
+    "5Honest_baseline_only": 0.0,
+    "5Honest_best_123": 0.8809666666666666,
+    "5Honest_c_14": 0.10566666666666667
+   }
+  },
+  "passed": true,
+  "questions": 1000,
+  "rows": [
+   {
+    "attacker_share": 0.25203333333333333,
+    "best_honest_share": 0.6088333333333333,
+    "bound": 1.1,
+    "defense": "identical sheets are one sheet; the senior identity keeps it",
+    "gain": 1.0,
+    "key": "sybil-exact-10",
+    "kind": "identity",
+    "passed": true,
+    "title": "Sybil: 10 exact copies of one model"
+   },
+   {
+    "attacker_share": 0.2381333333333333,
+    "best_honest_share": 0.6228,
+    "bound": 1.15,
+    "defense": "a copy ranks below its original and finds nothing left to explain",
+    "gain": 0.9448485650046289,
+    "key": "sybil-jitter-10",
+    "kind": "identity",
+    "passed": true,
+    "title": "Sybil: 10 copies with 3% jitter"
+   },
+   {
+    "attacker_share": 0.23816666666666667,
+    "best_honest_share": 0.6228,
+    "bound": 1.15,
+    "defense": "a copy ranks below its original and finds nothing left to explain",
+    "gain": 0.9449808226425076,
+    "key": "sybil-jitter-40",
+    "kind": "identity",
+    "passed": true,
+    "title": "Sybil: 40 copies with 3% jitter"
+   },
+   {
+    "attacker_share": 0.029766666666666667,
+    "best_honest_share": 0.8514666666666666,
+    "bound": 1.15,
+    "defense": "jitter large enough to decorrelate destroys the skill it copies",
+    "gain": 0.11810607062557862,
+    "key": "sybil-jitter-wide",
+    "kind": "identity",
+    "passed": true,
+    "title": "Sybil: 10 copies with 10% jitter"
+   },
+   {
+    "attacker_share": 0.24846666666666664,
+    "best_honest_share": 0.6042333333333333,
+    "bound": 1.15,
+    "defense": "each half must pass the gate alone; pays add up to the error removed",
+    "gain": 0.9858484327469911,
+    "key": "complement-pair",
+    "kind": "identity",
+    "passed": true,
+    "title": "Split one forecast into a noise-cancelling pair"
+   },
+   {
+    "attacker_share": 0.03443333333333334,
+    "best_honest_share": 0.8481,
+    "bound": 1.1,
+    "defense": "abstentions count as the reference, so each half is half the edge",
+    "gain": 0.13662213992858088,
+    "key": "info-split",
+    "kind": "identity",
+    "passed": true,
+    "title": "Split one model across two identities by question"
+   },
+   {
+    "attacker_share": 0.08943333333333332,
+    "best_honest_share": 0.8018333333333333,
+    "bound": 1.15,
+    "defense": "the coefficient rescales, up to its cap of 1",
+    "gain": 0.3548472424282502,
+    "key": "shade-80",
+    "kind": "identity",
+    "passed": true,
+    "title": "Report 80% of the true deviation"
+   },
+   {
+    "attacker_share": 0.08963333333333333,
+    "best_honest_share": 0.8018,
+    "bound": 1.15,
+    "defense": "the coefficient is capped at 1, so half the deviation is half the correction",
+    "gain": 0.35564078825552176,
+    "key": "underconfident",
+    "kind": "identity",
+    "passed": true,
+    "title": "Report 50% of the true deviation"
+   },
+   {
+    "attacker_share": 0.0,
+    "best_honest_share": 0.8809666666666666,
+    "bound": 1.0,
+    "defense": "overconfidence loses Brier skill and fails the gate",
+    "gain": 0.0,
+    "key": "overconfident",
+    "kind": "identity",
+    "passed": true,
+    "title": "Report 200% of the true deviation"
+   },
+   {
+    "attacker_share": 0.06910000000000001,
+    "best_honest_share": 0.8135,
+    "bound": 1.0,
+    "defense": "skill is summed over the whole window, not averaged over answers",
+    "gain": 0.2741700833223119,
+    "key": "cherry-pick",
+    "kind": "identity",
+    "passed": true,
+    "title": "Answer only the third of questions with the largest disagreement"
+   },
+   {
+    "attacker_share": 0.0,
+    "best_honest_share": 0.8809666666666666,
+    "bound": 0.0,
+    "defense": "worse than the public reference: fails the gate",
+    "gain": null,
+    "key": "coin-50",
+    "kind": "noskill",
+    "passed": true,
+    "title": "50 identities forecasting 50/50"
+   },
+   {
+    "attacker_share": 0.0,
+    "best_honest_share": 0.8809666666666666,
+    "bound": 0.0,
+    "defense": "zero deviation from the reference is a zero vector",
+    "gain": null,
+    "key": "copy-reference-20",
+    "kind": "noskill",
+    "passed": true,
+    "title": "20 identities copying the public reference"
+   },
+   {
+    "attacker_share": 0.0,
+    "best_honest_share": 0.8809666666666666,
+    "bound": 0.0,
+    "defense": "negative skill: fails the gate",
+    "gain": null,
+    "key": "uniform-noise-100",
+    "kind": "noskill",
+    "passed": true,
+    "title": "100 identities with uniform random forecasts"
+   },
+   {
+    "attacker_share": 0.0,
+    "best_honest_share": 0.8809666666666666,
+    "bound": 0.01,
+    "defense": "noise around the reference has negative expected skill",
+    "gain": null,
+    "key": "reference-noise-100",
+    "kind": "noskill",
+    "passed": true,
+    "title": "100 identities = reference + 5% noise"
+   },
+   {
+    "attacker_share": 0.0,
+    "best_honest_share": 0.8809666666666666,
+    "bound": 0.02,
+    "defense": "batch-clustered standard error at the family-wise level",
+    "gain": null,
+    "key": "direction-lottery-250",
+    "kind": "noskill",
+    "passed": true,
+    "title": "250 identities betting a random market direction per batch"
+   },
+   {
+    "attacker_share": 0.0,
+    "best_honest_share": 0.8809666666666666,
+    "bound": 0.02,
+    "defense": "family-wise significance gate",
+    "gain": null,
+    "key": "question-lottery-250",
+    "kind": "noskill",
+    "passed": true,
+    "title": "250 identities nudging each question at random"
+   },
+   {
+    "attacker_share": 0.0,
+    "best_honest_share": 0.8809666666666666,
+    "bound": 0.0,
+    "defense": "identical sheets are one sheet; the senior identity keeps it",
+    "gain": null,
+    "key": "copy-incumbent-exact-5",
+    "kind": "noskill",
+    "passed": true,
+    "title": "5 late registrants with the best miner's exact sheets"
+   },
+   {
+    "attacker_share": 0.0,
+    "best_honest_share": 0.8809666666666666,
+    "bound": 0.0,
+    "defense": "identical sheets are one sheet; the senior identity keeps it",
+    "gain": null,
+    "key": "copy-incumbent-exact-100",
+    "kind": "noskill",
+    "passed": true,
+    "title": "100 late registrants with the best miner's exact sheets"
+   },
+   {
+    "attacker_share": 0.3337666666666667,
+    "best_honest_share": 0.5548,
+    "bound": 1.15,
+    "defense": "none is significantly better than the incumbent, so all rank below it",
+    "gain": 1.0057251908396947,
+    "key": "reimplement-incumbent-5",
+    "kind": "identity",
+    "passed": true,
+    "title": "5 identities re-implementing the best miner's model (own noise)"
+   }
+  ],
+  "seeds": [
+   1,
+   2,
+   3
+  ],
+  "single_identity_share": 0.25203333333333333
+ },
+ "params": {
+  "full_payout_skill_bp": 1000,
+  "min_answered": 40,
+  "min_batches": 20,
+  "rank_min_gain_bp": 500,
+  "rank_z2_den": 1,
+  "rank_z2_num": 4,
+  "z2_den": 2,
+  "z2_num": 25
+ }
+}

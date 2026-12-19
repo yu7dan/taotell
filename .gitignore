@@ -47,3 +47,8 @@ htmlcov/
 *.orig
 *.rej
 
+
+# portal: generated read models and build output
+portal/dist/
+portal/public/data/live/
+portal/public/data/replay/

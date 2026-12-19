@@ -1,0 +1,14 @@
+{
+  "trend": "fitted model: recent changes and volatility of each metric",
+  "ema": "moving-price specialist: knows it is an EMA of the pool price",
+  "flow": "emission and pool-depth specialist: follows the pool's TAO reserve",
+  "momentum": "a weaker trend: last changes only",
+  "generalist": "every feature in one model",
+  "coin": "adversary: 50% on everything",
+  "reference": "adversary: copies the public reference",
+  "noise": "adversary: the reference plus random noise",
+  "clone": "adversary: trend's exact sheet under a second hotkey",
+  "jitter": "adversary: trend's sheet with ±1% noise",
+  "replay": "adversary: replays trend's ciphertext from chain state",
+  "late": "adversary: trend's sheet, sealed after the close block"
+}
