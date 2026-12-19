@@ -188,3 +188,35 @@ def test_bundle_bytes_are_canonical(season):
     bundle, _, _ = season
     path = bundle.root / bundle.round_path(0, "round")
     assert path.read_bytes() == canonical(bundle.read(bundle.round_path(0, "round")))
+
+
+def test_export_builds_the_read_model_and_copies_the_bundle(season, tmp_path):
+    from taotell.oracle import export
+
+    bundle, config, epoch = season
+    good, coin, clone = MINERS
+    now = config.schedule.opens_at(7) + 2 * 3600
+    document = export.build(bundle, config, now=now, roles={good: "reference miner"})
+    summary = document["summary"]
+    assert summary["status"]["rounds"] == 8 and summary["status"]["resolved"] > 0
+    assert summary["epoch"]["weights_bp"] == epoch["weights_bp"]
+    by_hotkey = {row["hotkey"]: row for row in summary["miners"]}
+    assert by_hotkey[good]["role"] == "reference miner"
+    assert by_hotkey[good]["skill"] > 0 > by_hotkey[coin]["skill"]
+    assert by_hotkey[clone]["gate"] == f"duplicate of {good}"
+    assert by_hotkey[VALIDATOR]["uid"] == 0 and by_hotkey[VALIDATOR]["sealed"] == 0
+    families = {row["family"]: row for row in summary["families"]}
+    assert families and all(row["oracle_brier"] <= row["reference_brier"] for row in families.values())
+    assert sum(bucket["n"] for bucket in summary["calibration"]) == summary["status"]["resolved"]
+    view = document["rounds"][0]
+    rung = view["ladders"][0]["rungs"][0]
+    assert rung["title"].startswith("Will ") and rung["resolved"] is True
+    # prospective: round 0 was revealed before any epoch existed, so it shows the reference
+    assert all(r["oracle_bp"] == min(9900, max(100, r["reference_bp"])) for ladder in view["ladders"] for r in ladder["rungs"])
+    late = document["rounds"][7]
+    assert any(r["oracle_bp"] != r["reference_bp"] for ladder in late["ladders"] for r in ladder["rungs"])
+
+    report = export.write(bundle, config, tmp_path / "public")
+    assert (tmp_path / "public" / "summary.json").exists()
+    assert (tmp_path / "public" / "bundle" / "config.json").read_bytes() == (bundle.root / "config.json").read_bytes()
+    assert report["rounds"] == 8
