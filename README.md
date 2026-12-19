@@ -1,280 +1,178 @@
-<p align="center"><img src="site/public/assets/logo.svg" width="88" height="88" alt="TaoTell logo: an abstract eye with an orange star"></p>
 <h1 align="center">TaoTell</h1>
-<p align="center"><strong>A public forecast record for Bittensor.</strong><br>
-Every claim is hashed before the fact and scored after it.</p>
+<p align="center"><strong>A probability oracle for Bittensor, built as a subnet.</strong><br>
+Miners seal forecasts on chain. The chain resolves them. A miner is paid for the error it removes.</p>
 <p align="center">
-  <a href="https://taotell-site.vercel.app"><strong>Live site</strong></a> ·
-  <a href="https://taotell-site.vercel.app/board">Board</a> ·
+  <a href="https://taotell-site.vercel.app"><strong>Site</strong></a> ·
+  <a href="https://taotell-site.vercel.app/app/ask">Ask the oracle</a> ·
+  <a href="https://taotell-site.vercel.app/app/verify">Verify an epoch</a> ·
   <a href="https://taotell-site.vercel.app/docs">Docs</a> ·
-  <a href="docs/evidence/g1.md">Evidence</a>
+  <a href="docs/oracle.md">Mechanism paper</a>
 </p>
-
 <p align="center">
-  <img alt="License: Apache 2.0" src="https://img.shields.io/badge/License-Apache--2.0-0b6e4f?style=flat-square">
-  <img alt="Subnet: NetUID 674" src="https://img.shields.io/badge/Subnet-NetUID%20674-0b6e4f?style=flat-square">
-  <img alt="Python 3.11 and 3.12" src="https://img.shields.io/badge/Python-3.11%20%7C%203.12-0b6e4f?style=flat-square">
-  <img alt="Site: Next.js static export" src="https://img.shields.io/badge/Site-Next.js%20static%20export-0b6e4f?style=flat-square">
-  <img alt="Status: testnet" src="https://img.shields.io/badge/Status-testnet-111111?style=flat-square">
+  <a href="https://github.com/yu7dan/taotell/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/yu7dan/taotell/actions/workflows/ci.yml/badge.svg"></a>
+  <img alt="Testnet NetUID 674" src="https://img.shields.io/badge/testnet-NetUID%20674-338ced?style=flat-square">
+  <img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-555?style=flat-square">
 </p>
 
-<p align="center"><img src="docs/assets/hero-home.png" alt="The TaoTell home page: 'Forecasts, marked by reality' over the Bittensor chrome scene, with live build telemetry injected from the same export as the board"></p>
-<p align="center"><sub>The landing page — one scroll story from a question to a scored forecast.</sub></p>
+<p align="center"><a href="https://taotell-site.vercel.app"><img src="docs/assets/site-ask.png" alt="The Ask console: a subnet, a level, the probability that its moving price ends at or above it, the public reference, the five-level ladder and the request that returns the number"></a></p>
 
-**Contents** · [What it is](#what-it-is-and-what-it-is-not) · [At a glance](#at-a-glance) · [How it works](#how-it-works) · [Quickstart](#quickstart) · [Loops](#validator-and-miner-loops) · [Data and evidence](#data-and-evidence) · [Deploy](#deploying-the-read-only-site) · [Tests](#tests-and-lint) · [Layout](#layout)
+Every six hours TaoTell asks 400 yes-or-no questions about the 16 subnets with
+the most emission: will this subnet's moving price, spot price, emission or TAO
+reserve be at or above a given level 6 or 24 hours after the round closes?
+Miners answer with probabilities, sealed on chain. Outcomes are storage reads.
+What the subnet produces is the combined forecast, served as an API anyone can
+call.
 
-## What it is, and what it is not
+Entry for the 2026 Bittensor Global Hackathon, Track 1. Built from scratch
+during the event (first commit 2026-12-06).
 
-TaoTell is a prediction subnet on Bittensor: miners submit one probability per
-question, validators score those forecasts against delayed ground truth, and
-weights and emissions reward calibration. The web board is a read-only window
-into the subnet; the miner entry point is the CLI.
+## Check it in a few minutes
 
-| What it is | What it is not |
+Nothing here asks you to trust a screenshot. Each line is something you can run.
+
+| What | How | What you should see |
+| --- | --- | --- |
+| The weights are a function of public files | Open [/app/verify](https://taotell-site.vercel.app/app/verify) and press **Verify this epoch** | Your browser downloads 289 evidence files, re-scores 22,220 questions and reports the same weights as the validator |
+| The mechanism survives 19 attacks | `uv run taotell prove-mechanism --compare` | Every row `PASS`; then the same attackers under two simpler rules, where they take 60 to 93% of emission |
+| It works on real data | `uv run taotell oracle backtest` | 27 days of mainnet state through the deployed scoring code: who beats the reference on which metric, and who is paid |
+| A replay rebuilds byte for byte | `uv run taotell oracle backtest --bundle /tmp/replay && uv run taotell oracle recompute --data /tmp/replay` | `"ok": true` over 82 rounds, 159 resolutions and 81 epochs |
+| The live season rebuilds too | `mkdir live && curl -sL https://taotell-site.vercel.app/data/live/bundle.tar.gz \| tar xz -C live && uv run taotell oracle recompute --data live` | Questions rebuilt from the pinned mainnet block; sealed sheets re-opened offline from chain ciphertext and the drand signature |
+| It is on chain | Testnet 674, extrinsic `8698178-0007` (weights), `8696680-0006` (a sealed sheet), `8696684-0006` (a replayed ciphertext, rejected) | The validator's own `set_weights`; a `Commitments.set_commitment` signed by a miner hotkey |
+| It is usable | `curl "https://taotell-site.vercel.app/api/forecast?netuid=64&metric=moving_price&source=replay"` | A probability, the public reference, the five-level ladder and the round it came from |
+
+Setup for the commands: `git clone https://github.com/yu7dan/taotell && cd taotell && uv sync --extra miner` (Python 3.11 or 3.12, [uv](https://docs.astral.sh/uv/)).
+
+## What is live, and what is not
+
+| | State on 2026-12-20 |
 | --- | --- |
-| A Track 1 subnet: forecasts are the digital commodity; miner, validator, weights and emissions are the core. | Not a betting platform. No user funds, no outcome tokens, no order book. |
-| A public board and API: questions, consensus probabilities, settlements and track record. The board is read-only and the API is GET-only. | Not a market dashboard, chat app or TUI. No self-built wallet, staking or trading — Bittensor primitives only. |
-| A miner entry point in two paths: the CLI (always works) and a browser signing console that signs canonical Commit/Reveal records with the hotkey in the Polkadot.js extension and exports a receipt. | No custody anywhere: the console holds no key material, signs only with the hotkey the user connects, and never submits on the user's behalf. |
-| A reproducible evidence system: every question, submission and score is a signed record with a hash, and the store verifies as a journal. | No server-side signing and no seed phrase in the browser. |
+| **Live season** | Testnet NetUID 674, started 2026-12-19 20:00 UTC. A round every six hours. Round 0: 10 sheets sealed on chain, 9 admitted, 1 replayed ciphertext rejected, 1 late seal never read. |
+| **Questions and outcomes** | Read from **mainnet** state at pinned blocks. |
+| **Scores and weights** | On **testnet**. The oracle validator sets the vector; until miners pass the gate (20 resolved batches, about five days) the whole vector burns to UID 0. |
+| **Track record** | A **replay**: 27 days of recorded mainnet state run through the same engine. It is labelled as a replay everywhere on the site. |
+| **Miners** | Eleven hotkeys, all run by the operator: four reference models and seven declared adversaries (coin flip, reference copy, noise, exact clone, jittered clone, ciphertext replay, late seal). Their roles are in the read model. No outside miner has joined yet. |
+| **Validators** | One. A second, independent validator reproducing the bundle is the next milestone. |
 
-## At a glance
+Known rough edge: in round 0 an operator mistake (two processes on one hotkey)
+replaced the main reference miner's sheet with an empty one, so that miner and
+the two adversaries that copy it abstained. The process supervisor is fixed
+(`scripts/oracle-run.sh`); the sheets are on chain as they were sealed.
 
-| Fact | Detail |
+## The mechanism in one screen
+
+<p align="center"><img src="docs/assets/site-scoring.png" alt="The scoring walk on the replay: trend removes 6.24 points of error, ema 0.46, flow 1.36; a jittered copy of trend ranks third and removes nothing; 1.94 points short of the 10-point target is burned" width="860"></p>
+
+1. **Gate.** A miner counts only if its Brier skill over a public reference
+   (the base rate per level) is positive at 3.54 standard errors, clustered by
+   resolution batch, on at least 40 answers in 20 batches.
+2. **Rank.** Seniority first. A newcomer overtakes only with 5% more total
+   skill and a significant paired difference.
+3. **Walk.** Going down the ranking, the oracle adopts as much of each miner's
+   deviation from the reference as lowers its own error, and pays for exactly
+   that drop.
+4. **Burn.** Miners together receive `min(1, skill / 10%)` of emission, where
+   skill is the share of the reference's error the oracle removes. The rest
+   goes to UID 0.
+
+A copy, exact or jittered, ranks behind its original and finds nothing left to
+remove. No similarity detector is involved, so there is nothing to tune and
+nothing to evade.
+
+The same simulated worlds and attackers under three allocation rules
+(`uv run taotell prove-mechanism --compare`):
+
+| Attack | Score above a floor | Gate, then share by skill | TaoTell |
+| --- | ---: | ---: | ---: |
+| One identity, one real model (baseline) | 19.9% | 26.5% | 25.2% |
+| 10 exact copies of one model | 71.3% | 78.2% | 25.2% |
+| 40 copies with 3% jitter | 90.7% | 93.2% | 23.8% |
+| 20 identities copying the public reference | 67.8% | 0% | 0% |
+| 100 identities of reference plus noise | 90.1% | 0% | 0% |
+| 5 newcomers with the best miner's exact sheets | 61.1% | 72.4% | 0% |
+
+The first design fitted all miners jointly and passed every synthetic attack.
+Replaying mainnet history through it did not hold: a second identity
+submitting the best miner's sheet with ±1% noise took 86% of that miner's
+credit. The sequential walk replaced it, and the case is now a test. The full
+reasoning, the limits and the parameters are in [docs/oracle.md](docs/oracle.md).
+
+## How a round works
+
+<p align="center"><img src="docs/assets/site-unlock.png" alt="Round 0 on testnet: nine sheets admitted, a replayed ciphertext rejected with its reason, a late seal not read" width="860"></p>
+
+| Stage | What happens | Where it is recorded |
+| --- | --- | --- |
+| **Open** | The validator pins one mainnet block and builds 400 questions from its state: 16 subnets, five question families over four metrics, five levels each, scaled to each subnet's own volatility. | `rounds/k/round.json` with the block and its hash |
+| **Seal** | Each miner packs its answers into 441 bytes, timelocks them to a future drand round and commits the ciphertext with its hotkey. One transaction. No validator endpoint, no reveal step. | `Commitments.set_commitment` on the scoring chain |
+| **Unlock** | Sixty seconds after the close, one drand signature opens every sheet that was in the state of the close block. A ciphertext copied from another hotkey opens and fails, because a sheet names its owner. | `sealed.json`, `sheets.json`, with a reason for every rejection |
+| **Resolve** | The validator reads each metric at the resolution block and compares it with the level. | `resolution-06h.json`, `resolution-24h.json` |
+| **Score** | Gate, rank, walk, burn, in integer arithmetic. | `epochs/t.json`, then `set_weights` |
+
+Every file is canonical JSON with no local timestamps, so
+`taotell oracle recompute` rebuilds each one from its inputs and compares bytes.
+The scoring core exists twice, in
+[Python](src/taotell/oracle/contribution.py) and in
+[TypeScript](portal/src/engine/contribution.ts); CI checks them against each
+other bit for bit, and the TypeScript one runs the simulator and the in-browser
+verification.
+
+## Against the judging criteria
+
+| Criterion | Where to look |
 | --- | --- |
-| **Network** | Testnet **NetUID 674** is registered. The validator is UID 0; the frozen live snapshot holds six bootstrap miners (UID 1-6). |
-| **Questions** | Thirty schema-2 questions live in `data/questions`: twenty tournament questions in two waves, plus five two-question daily rounds (9, 10, 14, 15 and 16 Dec 2026). The build/board renders the current settled and scored counts from the record store; a settled round with no forecasts is counted as settled, not scored. |
-| **Waves** | Wave 1 opens 2026-12-17T00:00Z; wave 2 opens 2026-12-24T00:00Z. |
-| **Daily rounds** | Each round opens 00:05Z and settles the same day on testnet netuid 674: closes 12:00Z, reveals until 13:00Z, resolves 15:00Z. A round whose commit/reveal window was missed settles truthfully with zero forecasts (no placeholder score). |
-| **Evidence** | [G1](docs/evidence/g1.md): registration, on-chain weights, one settled question. [G2](docs/evidence/g2.md): six-question runtime run, 18 scores, 6 evidence joins, weights revealed. |
-| **Live** | <https://taotell-site.vercel.app> — static, read-only, no CDN, font or environment secret. |
-| **License** | Apache License 2.0, Python 3.11-3.12. |
+| **Mechanism design** | [docs/oracle.md](docs/oracle.md); the attack lab ([lab.py](src/taotell/oracle/lab.py), 19 scenarios with bounds, run in CI); the [simulator](https://taotell-site.vercel.app/app/simulator), which runs the scoring core in your browser against an attacker you configure |
+| **Technical execution** | Chain-native sealing with no validator inbox ([chainio.py](src/taotell/oracle/chainio.py)); deterministic evidence bundle and offline recompute ([store.py](src/taotell/oracle/store.py), [engine.py](src/taotell/oracle/engine.py)); two bit-exact scoring implementations; 600+ tests; CI green |
+| **Market** | A calibrated probability for a staker moving TAO between subnets, a subnet owner watching its own emission, or an agent: [HTTP API](https://taotell-site.vercel.app/docs/http-api), [MCP server](https://taotell-site.vercel.app/docs/mcp-server), [badge](https://taotell-site.vercel.app/docs/badge). Calibration on the replay is on the [track record page](https://taotell-site.vercel.app/docs/track-record). |
+| **Bittensor fit** | The commodity is forecasts about Bittensor itself; questions and outcomes come from Subtensor storage; sealing uses the chain's own commitments and drand timelock; weights are set by the validator; unearned emission burns |
+| **Sustainability** | Pay tracks measured error removed, not participation; a subnet with no skill pays nobody; the reference miners' code is open so outside miners start from a working baseline |
+| **Limits, stated** | [The limits page](https://taotell-site.vercel.app/docs/limits): one validator, 27 days of history, testnet scoring, spot price barely predictable, operator-run miners |
 
-## Hackathon submission
-
-TaoTell is built from scratch during the **2026 Bittensor Global Hackathon**
-(first commit 2026-12-06): no pre-existing code for this project, no prior
-awards, and no fork of another subnet. The subnet runs on testnet **NetUID 674**
-with twenty tournament questions and five two-question daily rounds that settle
-the same day, and the evidence is reproducible from this repository: G1 (registration, on-chain weights, one settled question) in
-[`docs/evidence/g1.md`](docs/evidence/g1.md) and G2 (six-question runtime run,
-18 scores, 6 evidence joins, weights revealed) in
-[`docs/evidence/g2.md`](docs/evidence/g2.md).
-
-The narrative is in [`docs/pitch.md`](docs/pitch.md) and the recording plan is
-in [`docs/video-script.md`](docs/video-script.md). The remaining HackQuest form
-fields (project URL, demo video link, prize wallet) are maintained outside this
-repository.
-
-## How it works
-
-<p align="center"><img src="docs/assets/architecture.svg" alt="Architecture: four stages from sealed questions to miner commit and reveal, validator resolution and Brier scoring, and stake-weighted set_weights; the signed record store feeds the board, the GET-only JSON API and taotell verify --all"></p>
-
-Four stages, one append-only record: questions are sealed before they open,
-miners commit a hash and reveal behind it, the validator resolves and scores,
-and only then does the chain see a weight vector. Nothing is rewritten on the
-way through — corrections append.
-
-- **Solid arrow — signed record.** Commit, Reveal, Resolution and Score are
-  sr25519-signed and appended to `data/journal.jsonl`.
-- **Dashed arrow — read-only read.** The board, the JSON API and
-  `taotell verify --all` read the store and never write to it.
-- The mechanism itself is in [`docs/mechanism.md`](docs/mechanism.md) and
-  `src/taotell/subnet/`.
-
-1. **Questions.** Twenty tournament schema-2 questions in `data/questions`, in
-   two waves, plus two-question daily rounds that settle the same day; each
-   with a source, a threshold, a window and a resolution rule.
-2. **Miners.** Commit `sha256(canonical_json(...))` before `closes_at`, then
-   reveal the probability and nonce before `reveal_ends_at`.
-3. **Validator.** Resolve at `resolves_at` from a pinned block or a closed
-   Gate.io candle, move the resolution `proposed → dispute window → finalized`,
-   and write an integer Brier score per miner.
-4. **Chain.** On Bittensor testnet NetUID 674, push the stake-weighted
-   `set_weights` vector once per weight interval; emissions follow the weights.
-
-## Quickstart
-
-Requires Python 3.11-3.12 and [uv](https://docs.astral.sh/uv/).
+## Run a miner
 
 ```bash
-uv sync
-uv run taotell --version
-uv run taotell doctor --network test
-uv run pytest -q
+uv sync --extra miner
+uv run taotell oracle miner --data live \
+  --bundle-url https://taotell-site.vercel.app/data/live/bundle.tar.gz \
+  --wallet-name <wallet> --hotkey <hotkey> --mode trend
 ```
 
-`python-socks[asyncio]` is a hard dependency: bittensor reaches the chain
-through websockets, and a SOCKS system proxy fails without it.
+The hotkey must be registered on testnet NetUID 674. The miner follows the
+published bundle (questions and history), answers each open round and seals
+one sheet. `--mode` selects a reference strategy (`trend`, `ema`, `flow`,
+`momentum`); writing your own is one function from questions to probabilities.
+See the [miner quickstart](https://taotell-site.vercel.app/docs/quickstart-mine).
 
-### Read-only board and API
+## Run a validator
 
 ```bash
-uv run taotell serve --data data --web web --port 8080
-# http://127.0.0.1:8080/
+uv run taotell oracle init --data season --netuid 674 \
+  --genesis 2026-12-20T06:00:00Z                              # write the season config
+uv run taotell oracle validator --data season \
+  --wallet-name <wallet> --hotkey <hotkey>                    # add --no-weights to only compute
+uv run taotell oracle status --data season
+uv run taotell oracle export --data season --out public/data/live   # the read model the site serves
 ```
 
-`/questions`, `/questions/<id>`, `/questions/<id>/consensus`,
-`/questions/<id>/records`, `/miners/<hotkey>`, `/miners/<hotkey>/calibration`
-and `/health` return the contract envelopes. The same read-only API is frozen
-for the static site as `site/out/api/health.json`, with the same envelope as
-`taotell serve /health`.
+## Repository layout
 
-<p align="center"><img src="docs/assets/board-questions.png" alt="The question board on the production build: 30 questions across two tournament waves and five daily rounds, with settled and scored counts from the record store"></p>
-<p align="center"><sub>The question board on the production build — 30 questions, five daily rounds, with every question frozen with its rules, close time and consensus.</sub></p>
+| Path | What it is |
+| --- | --- |
+| `src/taotell/oracle/` | The subnet: rounds, question factory, sheet format, sealing and admission, scoring, validator, miner, attack lab, backtest, read-model export |
+| `portal/` | The site: product page, app (Forecasts, Ask, Miners, Simulator, Verify), docs, API functions and the MCP server |
+| `data/oracle/backtest/` | The recorded mainnet dataset the backtest and the replay run on |
+| `docs/oracle.md` | The mechanism paper |
+| `.github/workflows/ci.yml` | Lint, tests, the attack lab, the backtest, record verification, engine parity, site build |
+| `src/taotell/{subnet,mechanism,api}`, `site/`, `data/questions`, `data/records` | The first mechanism (below) |
 
-Export the JSON the site is built from, then build the site:
+## The first mechanism
 
-```bash
-uv run taotell build-site --data data --out build --format json
-cd site && npm install && npm run build   # export -> next build -> site/out
-cd site && npm test && npm run typecheck  # pages vs build/*.json, no dead links
-```
-
-`build/questions.json`, `build/questions/<id>.json`, `build/scores.json`,
-`build/status.json` and the frozen `build/api/health.json` are the publish
-contract; `site/` (Next.js App Router, static export) renders them at build
-time. The data export is deterministic for a given store and clock; `--now
-2026-12-06T00:00:00Z` pins the observation instant for a reproducible build,
-while a production build without it carries the real build time (the check
-script rejects the old pinned value).
-
-The old plain-HTML site still builds for reference:
-
-```bash
-uv run python scripts/build_site.py --data data --out web --static-api
-```
-
-It is no longer the deployed artifact: production serves `site/out`.
-
-### Miner CLI
-
-Commit before close, reveal during the reveal window. The signing key comes
-from a bittensor wallet on disk (`--wallet-name` / `--hotkey`, no mnemonic in
-the shell) or, for a development chain only, from an sr25519 URI
-(`--keypair-uri //Alice`; never a funded key, never a real secret).
-
-```bash
-uv run taotell miner commit --question sn58-uids-600-20261224 \
-  --wallet-name <wallet-name> --hotkey <hotkey> --probability 0.72 \
-  --reason "one sentence"
-# prints submission_id and nonce: keep both, the reveal needs them
-
-uv run taotell miner reveal --question sn58-uids-600-20261224 \
-  --wallet-name <wallet-name> --hotkey <hotkey> --submission-id <printed-id> \
-  --probability 0.72 --reason "one sentence" --nonce <printed-nonce>
-
-uv run taotell miner status --hotkey <hotkey>
-```
-
-A commit is valid only before `closes_at`; a reveal only until
-`reveal_ends_at`; a committed-but-unrevealed submission scores nothing and
-cools the miner out of the next round.
-
-## Validator and miner loops
-
-The long-running processes live in `src/taotell/subnet/runtime.py`. The
-validator captures the pinned snapshot or exchange candle at `resolves_at`,
-moves the resolution `proposed -> finalized` through the dispute window, writes
-Brier scores, and pushes the aggregate weight vector on chain at most once per
-weight interval. State is append-only, so a restart does not duplicate scores
-or weight transactions.
-
-```bash
-uv run taotell validator run --data data --network test --netuid 674 \
-  --wallet-name taotell --hotkey validator --port 8091 \
-  --dispute-seconds 7200
-
-uv run taotell miner run --data data --validator-url http://127.0.0.1:8091 \
-  --wallet-name miner --hotkey default --seed 1
-```
-
-The contract default dispute window is 24 hours. The tournament waves settle
-with a 2-hour window (`--dispute-seconds 7200`) so a 12/24 question finalizes
-by 02:00Z and scores land the same night.
-
-## Data and evidence
-
-- `data/questions/` - the 30 official schema-2 questions (20 tournament questions plus 10 daily rounds).
-- `data/baselines/mainnet/9659014.json` - the sealed pinned mainnet baseline,
-  with its sha256 and generation command recorded in the artifact.
-- `data/attacks/` - raw results and `results.json` for the seven attack checks,
-  all simulated and all passing: noise asserts zero weight for 50/50, sybil
-  asserts coldkey splitting cannot increase weight, and collusion implements a
-  minimal exact-vector clone-cluster cap.
-- `data/records/`, `data/evidence/`, `data/journal.jsonl`, `data/events.jsonl`,
-  `data/snapshots/test/` - the frozen real live-store snapshot the published
-  board renders (30 questions, 10 settled daily rounds). Provenance is recorded
-  in `data/PROVENANCE.md`; `uv run taotell verify --all --data data` verifies it
-  offline.
-- `data/demo/` - the demo dataset used for screenshots; it is not official.
-- `data/archive/v1/` - the first demo run, kept for reference.
-- `docs/evidence/g1.md` - the G1 chain run, fixed-code settlement and verify
-  output.
-- `docs/evidence/g2.md` - the G2 runtime run on six questions (five testnet
-  threshold questions on netuid 674 plus one mainnet `Emission` formula
-  question), 18 scores, 6 evidence joins, and the stake-weighted weights row
-  revealed on chain (`Weights[674][0] = {"2": 0.5, "3": 0.5}`).
-
-## Deploying the read-only site
-
-`site/out/` is the deployed static build: HTML, one local stylesheet, inline-SVG
-charts and the frozen `api/health.json`, with no external CDN, font or
-environment secret. Production: <https://taotell-site.vercel.app> (Vercel
-project `taotell-site`). [`deploy/vercel.md`](deploy/vercel.md) has the exact
-deploy step — build `site/`, copy `site/out/` to a temporary directory with
-`vercel.json`, deploy from there — because the repository root triggers Python
-detection via `pyproject.toml` and a project-root `api/` directory is read as
-Functions. `cleanUrls` gives extensionless URLs, and `vercel.json` redirects the
-old `.html` links (`/questions/<id>.html`, `/track-record.html`,
-`/how-it-works.html`, `/index.html`) to their new paths. The live Python API is
-not deployed; the only frozen API file served is `api/health.json`.
-
-## Tests and lint
-
-```bash
-uv run pytest -q          # unit, integration and e2e suites
-uv run ruff check .
-```
-
-`uv run pytest -q` is offline by default: tests marked `live` are skipped
-unless `TAOTELL_LIVE=1` is set explicitly (`TAOTELL_LIVE=1 uv run pytest -q -m live`).
+Until 2026-12-19 this repository implemented a different design: a
+commit-reveal forecasting tournament with hand-written questions in weekly
+waves. Its scoring rule paid copies and its questions did not need a subnet to
+answer, so the oracle replaced it. Its code, its signed record store (`uv run taotell verify --all --data data`
+still passes in CI) and its two open question waves remain; its validator
+keeps resolving them but no longer sets weights.
 
 ## License
 
-Apache License 2.0. The full text is in [`LICENSE`](LICENSE); the project
-copyright notice and the third-party notices are in [`NOTICE`](NOTICE).
-
-The runtime dependencies keep their own licenses: `bittensor` 11.3.8 and
-`python-socks` 3.2.2 are both Apache-2.0, and their notices are preserved in
-[`NOTICE`](NOTICE).
-
-## Docs
-
-- [Product](docs/product.md)
-- [Interfaces (contract v2)](docs/interfaces.md)
-- [Questions v2](docs/questions-v2.md)
-- [Mechanism](docs/mechanism.md)
-- [Runbook](docs/runbook.md)
-- [Pitch](docs/pitch.md)
-- [Demo video script](docs/video-script.md)
-- [Demo script](docs/demo-script.md)
-- [Site design](docs/site-design.md)
-- [Evidence (G1, G2, price, attacks)](docs/evidence/)
-
-## Layout
-
-```text
-docs/            product, interfaces, mechanism, questions, evidence
-docs/assets/     README screenshots and the architecture diagram
-src/taotell/
-  subnet/        protocol, chain I/O, validator, miner, runtime
-  mechanism/     questions, commit-reveal, Brier, settlement, records, attacks
-  api/           read-only API, JSON exporter and legacy HTML renderer
-build/           exported build/*.json (generated, not committed)
-site/            Next.js site v2 (static export from build/*.json)
-web/             legacy static board (not deployed)
-wireframes/      screenshots and mockups
-scripts/         build, evidence and dev/ops scripts
-deploy/          deployment notes
-data/            questions, baselines, records, attacks, demo
-tests/           cross-cutting tests
-```
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

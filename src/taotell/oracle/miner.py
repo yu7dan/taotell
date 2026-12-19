@@ -24,6 +24,7 @@ from __future__ import annotations
 import asyncio
 import random
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -226,11 +227,71 @@ class OracleMiner:
             self.client = None
 
 
-async def run_forever(miner: OracleMiner, interval: float = 30.0, once: bool = False) -> None:
+def sync_bundle(url: str, data_dir: Path, timeout: float = 30.0) -> int:
+    """Fetch the bundle a validator publishes and unpack it under ``data_dir``.
+
+    ``url`` is the address of its ``bundle.tar.gz`` (rounds, sections,
+    resolutions and the season config, under ``oracle/``). A miner needs it to
+    know each round's questions and to train on resolved ones. Only regular
+    files under ``oracle/`` are written, never ``oracle/miners`` (this miner's
+    own receipts) or ``oracle/validator``; unchanged files are left alone.
+    Returns the number of files written.
+    """
+    import io
+    import tarfile
+    import urllib.request
+
+    request = urllib.request.Request(url, headers={"User-Agent": "taotell-miner"})
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        payload = response.read()
+    written = 0
+    with tarfile.open(fileobj=io.BytesIO(payload), mode="r:gz") as archive:
+        for member in archive.getmembers():
+            parts = Path(member.name).parts
+            if not member.isfile() or len(parts) < 2 or parts[0] != "oracle" or ".." in parts:
+                continue
+            if parts[1] in ("miners", "validator"):
+                continue
+            handle = archive.extractfile(member)
+            if handle is None:
+                continue
+            content = handle.read()
+            target = data_dir.joinpath(*parts)
+            if target.exists() and target.read_bytes() == content:
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            partial = target.with_name(target.name + ".part")
+            partial.write_bytes(content)
+            partial.replace(target)
+            written += 1
+    return written
+
+
+async def run_forever(
+    miner: OracleMiner,
+    interval: float = 30.0,
+    once: bool = False,
+    sync: Callable[[], int] | None = None,
+    sync_every: float = 300.0,
+) -> None:
+    """Seal one sheet per round, forever. With ``sync`` (see ``sync_bundle``)
+    the published bundle is refreshed every ``sync_every`` seconds, and at once
+    when a round is open but its questions have not arrived yet."""
+    last_sync = time.monotonic() if sync else 0.0
     try:
         while True:
             try:
                 report = await miner.tick()
+                waiting = report.get("reason") == "round not published yet"
+                if sync and (waiting or time.monotonic() - last_sync >= sync_every):
+                    last_sync = time.monotonic()
+                    try:
+                        fetched = await asyncio.to_thread(sync)
+                    except Exception as error:  # noqa: BLE001 - the publisher may be briefly unreachable
+                        fetched = 0
+                        print(f"{miner.hotkey[:8]} bundle sync failed: {type(error).__name__}: {error}", flush=True)
+                    if fetched and waiting:
+                        report = await miner.tick()
             except Exception as error:  # noqa: BLE001 - reconnect and try again
                 report = {"sealed": False, "reason": f"{type(error).__name__}: {error}"}
                 await miner.close()

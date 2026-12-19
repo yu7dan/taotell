@@ -248,6 +248,10 @@ def write_replay_bundle(sections: list[dict], out: Path, strategies: list[Strate
     epochs = 0
     for index in range(rounds):
         position = first + index
+        # A resolution falls on the instant this position's round closes. The
+        # live validator handles the close first, so an epoch at that instant
+        # takes its registry from the round just sealed; write epochs after it.
+        due: set[int] = set()
         for round_index, horizon in pending.pop(position, []):
             moment = schedule.resolves_at(round_index, horizon)
             bundle.write(bundle.section_path(moment), stamp(sections[position], moment))
@@ -260,8 +264,7 @@ def write_replay_bundle(sections: list[dict], out: Path, strategies: list[Strate
                 if outcome is not None:
                     for strategy in strategies:
                         strategy.observe(question_id, int(outcome))
-            bundle.write(bundle.epoch_path(moment), engine.epoch_document(bundle, config, moment))
-            epochs += 1
+            due.add(moment)
         open_moment = schedule.opens_at(index)
         open_section = stamp(sections[position], open_moment)
         bundle.write(bundle.section_path(open_moment), open_section)
@@ -313,6 +316,9 @@ def write_replay_bundle(sections: list[dict], out: Path, strategies: list[Strate
                 "rejected": {},
             },
         )
+        for moment in sorted(due):
+            bundle.write(bundle.epoch_path(moment), engine.epoch_document(bundle, config, moment))
+            epochs += 1
         for horizon in schedule.horizons:
             lag = max(1, round(horizon / period))
             if position + lag < len(sections):

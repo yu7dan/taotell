@@ -252,14 +252,13 @@ function QuickMine({ ctx }: { ctx: Ctx }) {
         <Step title="Install">
           <Sh text={`git clone ${REPO} && cd taotell\nuv sync --extra miner`} />
         </Step>
-        <Step title="Fetch the published bundle">
-          <Sh text={`mkdir -p live && curl -sL ${origin}/data/live/bundle.tar.gz | tar xz -C live`} />
-          <p>
-            It unpacks to <code>live/oracle</code>: the season config, each round’s questions and the chain history the strategies fit on.
-          </p>
-        </Step>
         <Step title="Start">
-          <Sh text={`uv run taotell oracle miner --data live \\\n  --wallet-name <wallet> --hotkey <hotkey> --mode trend`} />
+          <Sh text={`uv run taotell oracle miner --data live \\\n  --bundle-url ${origin}/data/live/bundle.tar.gz \\\n  --wallet-name <wallet> --hotkey <hotkey> --mode trend`} />
+          <p>
+            <code>--bundle-url</code> points at the bundle the validator publishes: the season config, each round’s questions and the chain history the
+            strategies fit on. The miner unpacks it to <code>live/oracle</code>, refreshes it every few minutes, and fetches it at once when a round is
+            open but its questions have not arrived yet.
+          </p>
           <p>
             Every 30 seconds (<code>--interval</code>) it looks for an open round, answers it, and seals one sheet. <code>--once</code> makes a single pass.
           </p>

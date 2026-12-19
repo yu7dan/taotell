@@ -63,3 +63,20 @@ def test_scoring_pays_for_distinct_information(summary):
 def test_specialists_abstain_outside_their_families(summary):
     spot = summary["families"]["pool_price:86400"]["miners"]
     assert spot["ema"]["answered"] == 0 and spot["flow"]["answered"] == 0
+
+
+def test_a_replay_bundle_recomputes_from_its_own_files(tmp_path):
+    """Epochs are written in the order the live validator handles events, so
+    `taotell oracle recompute` rebuilds every derived file of a replay."""
+    from taotell.oracle.cli import recompute
+    from taotell.oracle.store import Bundle, Config
+    from taotell.oracle.strategies import make
+
+    sections = backtest.load_sections(DATASET)[:36]
+    report = backtest.write_replay_bundle(sections, tmp_path, [make("trend"), make("momentum")])
+    assert report["rounds"] >= 6 and report["epochs"] >= 5
+    bundle = Bundle(Path(report["bundle"]))
+    outcome = recompute(bundle, Config.load(bundle))
+    assert outcome["mismatches"] == []
+    assert outcome["checked"]["epoch"] == report["epochs"]
+    assert outcome["sheets_taken_as_recorded"] == report["rounds"]

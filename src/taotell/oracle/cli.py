@@ -78,9 +78,17 @@ def cmd_miner(args: argparse.Namespace) -> int:
     from taotell.oracle.miner import OracleMiner, run_forever
 
     bundle = _bundle(args)
+    sync = None
+    if args.bundle_url:
+        from functools import partial
+
+        from taotell.oracle.miner import sync_bundle
+
+        sync = partial(sync_bundle, args.bundle_url, Path(args.data))
+        print(f"bundle synced from {args.bundle_url}: {sync()} files written", flush=True)
     config = Config.load(bundle)
     miner = OracleMiner(bundle=bundle, config=config, wallet=_wallet(args), mode=args.mode)
-    asyncio.run(run_forever(miner, interval=args.interval, once=args.once))
+    asyncio.run(run_forever(miner, interval=args.interval, once=args.once, sync=sync))
     return 0
 
 
@@ -143,6 +151,10 @@ def recompute(bundle: Bundle, config: Config) -> dict:
     """
     schedule = config.schedule
     checked: dict[str, int] = {"round": 0, "sheets": 0, "resolution": 0, "epoch": 0}
+    # A replay bundle (`taotell oracle backtest --bundle`) holds sheets written
+    # by local strategies: nothing was sealed, so there is no ciphertext to open
+    # again. Its sheets are inputs; everything after them is still rebuilt.
+    recorded_sheets = 0
     mismatches: list[str] = []
     scratch = Bundle(bundle.root)  # same files; documents are rebuilt in memory
 
@@ -164,7 +176,9 @@ def recompute(bundle: Bundle, config: Config) -> dict:
         compare(round_path, engine.build_round_document(scratch, config, index, section), "round")
         sealed_doc = bundle.read(bundle.round_path(index, "sealed"))
         sheets_doc = bundle.read(bundle.round_path(index, "sheets"))
-        if sealed_doc is not None and sheets_doc is not None:
+        if sealed_doc is not None and sheets_doc is not None and sealed_doc["close_anchor"].get("chain") == "replay":
+            recorded_sheets += 1
+        elif sealed_doc is not None and sheets_doc is not None:
             compare(
                 bundle.round_path(index, "sheets"),
                 engine.sheets_document(round_doc, sealed_doc, sheets_doc["drand_signature"]),
@@ -192,6 +206,7 @@ def recompute(bundle: Bundle, config: Config) -> dict:
     return {
         "ok": not mismatches,
         "checked": checked,
+        "sheets_taken_as_recorded": recorded_sheets,
         "mismatches": mismatches,
         "latest_epoch": None
         if latest is None
@@ -278,6 +293,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     miner.add_argument("--interval", type=float, default=30.0)
     miner.add_argument("--once", action="store_true")
+    miner.add_argument(
+        "--bundle-url",
+        default=None,
+        help="address of a validator's published bundle.tar.gz; kept in sync under --data so a miner "
+        "on another machine sees each round's questions (the operator's own fleet shares the data directory)",
+    )
     miner.set_defaults(func=cmd_miner)
 
     status = sub.add_parser("status", help="rounds, latest epoch and weights")
