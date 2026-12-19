@@ -138,7 +138,7 @@ uv run taotell oracle recompute --data live`}</pre>
             <h3>An outcome</h3>
             <p className="muted small" style={{ margin: "6px 0 10px" }}>
               A question says “pool price of subnet N at or above X at the first block at or after T”. Open the{" "}
-              <Link to="/rounds">round</Link>, take the resolve block, and read two storage values at it:
+              <Link to="/app/rounds">round</Link>, take the resolve block, and read two storage values at it:
             </p>
             <pre>{`SubtensorModule.SubnetTAO[N]      # rao
 SubtensorModule.SubnetAlphaIn[N]  # rao
@@ -307,7 +307,7 @@ await chainio.seal(client, wallet, ${summary.netuid}, payload, reveal_round)`}</
         </div>
         <p className="small faint" style={{ marginTop: 12 }}>
           The full mechanism, with the attack table: <Link to="/mechanism">Mechanism</Link>. How your sheet was
-          treated in each round: <Link to="/miners">Miners</Link>.
+          treated in each round: <Link to="/app/miners">Miners</Link>.
         </p>
       </section>
     </div>

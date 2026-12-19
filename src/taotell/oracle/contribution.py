@@ -381,6 +381,28 @@ def oracle_forecast_bp(
     return min(9900, max(100, value))
 
 
+def monotone(values: list[int]) -> list[int]:
+    """The closest non-increasing sequence (pool adjacent violators, integers).
+
+    A ladder asks "at or above X" for rising X, so its probabilities must not
+    rise. Miners answer rungs independently and their combination need not
+    obey that; the published forecast does. Violating neighbours are pooled to
+    their floored mean, which is the least-squares projection up to rounding.
+    """
+    blocks: list[list[int]] = []  # [sum, count]
+    for value in values:
+        blocks.append([int(value), 1])
+        # non-increasing: an earlier block must not have a smaller mean than a later one
+        while len(blocks) > 1 and blocks[-2][0] * blocks[-1][1] < blocks[-1][0] * blocks[-2][1]:
+            total, count = blocks.pop()
+            blocks[-1][0] += total
+            blocks[-1][1] += count
+    out: list[int] = []
+    for total, count in blocks:
+        out.extend([total // count] * count)
+    return out
+
+
 def to_u16(weights_bp: dict[str, int], burn_hotkey: str | None, burn_bp: int) -> dict[str, int]:
     """On-chain u16 weights; the burn share goes to ``burn_hotkey`` when given."""
     merged = dict(weights_bp)

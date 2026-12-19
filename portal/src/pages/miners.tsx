@@ -70,7 +70,7 @@ export function Miners({ summary }: { summary: Summary }) {
               return (
                 <tr key={miner.hotkey}>
                   <td>
-                    <Link to={`/miner/${miner.hotkey}`} className="mono">
+                    <Link to={`/app/miner/${miner.hotkey}`} className="mono">
                       {shortKey(miner.hotkey)}
                     </Link>
                     {miner.uid !== null && <div className="faint small">uid {miner.uid}</div>}
@@ -120,7 +120,7 @@ export function Miner({ summary, hotkey }: { summary: Summary; hotkey: string })
       <div className="wrap">
         <div className="card empty" style={{ marginTop: 10 }}>
           <b>Unknown hotkey</b>
-          <Link to="/miners">All miners</Link>
+          <Link to="/app/miners">All miners</Link>
         </div>
       </div>
     );
@@ -132,7 +132,7 @@ export function Miner({ summary, hotkey }: { summary: Summary; hotkey: string })
       <div className="section-head" style={{ marginTop: 10 }}>
         <div>
           <div className="small">
-            <Link to="/miners">Miners</Link> <span className="faint">/</span>
+            <Link to="/app/miners">Miners</Link> <span className="faint">/</span>
           </div>
           <h2 style={{ marginTop: 4, overflowWrap: "anywhere" }} className="mono">
             {hotkey}
@@ -175,7 +175,7 @@ export function Miner({ summary, hotkey }: { summary: Summary; hotkey: string })
                   return (
                     <tr key={item.index}>
                       <td>
-                        <Link to={`/round/${item.index}`}>#{item.index}</Link>
+                        <Link to={`/app/round/${item.index}`}>#{item.index}</Link>
                       </td>
                       <td>
                         {item.admitted ? (

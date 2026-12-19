@@ -13,14 +13,15 @@
       property="og:description"
       content="Where each subnet's moving price, emission and pool depth will be in 24 hours. Sealed on chain, scored against chain state, recomputable by anyone."
     />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#07080a" />
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
     <link rel="alternate icon" type="image/png" href="/favicon-32.png" />
     <script>
       // Apply the stored theme before first paint.
       try {
         const stored = localStorage.getItem("taotell-theme");
-        if (stored === "light" || stored === "dark") document.documentElement.dataset.theme = stored;
+        if (stored === "light") document.documentElement.dataset.theme = "light";
       } catch {}
     </script>
   </head>

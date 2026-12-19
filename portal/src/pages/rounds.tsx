@@ -44,9 +44,9 @@ export function Rounds({ summary }: { summary: Summary }) {
             </thead>
             <tbody>
               {rows.map((row) => (
-                <tr key={row.index} className="row-link" onClick={() => navigate(`/round/${row.index}${window.location.search}`)}>
+                <tr key={row.index} className="row-link" onClick={() => navigate(`/app/round/${row.index}${window.location.search}`)}>
                   <td>
-                    <Link to={`/round/${row.index}`}>
+                    <Link to={`/app/round/${row.index}`}>
                       <b>#{row.index}</b>
                     </Link>
                   </td>
@@ -123,7 +123,7 @@ export function Round({ summary, index }: { summary: Summary; index: number }) {
         {round.error ? (
           <div className="card empty">
             <b>Round {index} is not published</b>
-            {round.error}. <Link to="/rounds">All rounds</Link>
+            {round.error}. <Link to="/app/rounds">All rounds</Link>
           </div>
         ) : (
           <Loading lines={6} />
@@ -139,7 +139,7 @@ export function Round({ summary, index }: { summary: Summary; index: number }) {
       <div className="section-head" style={{ marginTop: 10 }}>
         <div>
           <div className="small">
-            <Link to="/rounds">Rounds</Link> <span className="faint">/</span>
+            <Link to="/app/rounds">Rounds</Link> <span className="faint">/</span>
           </div>
           <h2 style={{ marginTop: 4 }}>
             Round #{view.index}{" "}
@@ -155,12 +155,12 @@ export function Round({ summary, index }: { summary: Summary; index: number }) {
         </div>
         <div style={{ display: "flex", gap: 8 }}>
           {index > 0 && (
-            <Link className="btn" to={`/round/${index - 1}`}>
+            <Link className="btn" to={`/app/round/${index - 1}`}>
               ← #{index - 1}
             </Link>
           )}
           {index + 1 < summary.status.rounds && (
-            <Link className="btn" to={`/round/${index + 1}`}>
+            <Link className="btn" to={`/app/round/${index + 1}`}>
               #{index + 1} →
             </Link>
           )}
@@ -224,7 +224,7 @@ function Sheets({ view, roles }: { view: RoundView; roles: Record<string, string
               {sealed.map((hotkey) => (
                 <tr key={hotkey}>
                   <td>
-                    <Link to={`/miner/${hotkey}`} className="mono">
+                    <Link to={`/app/miner/${hotkey}`} className="mono">
                       {shortKey(hotkey)}
                     </Link>
                   </td>

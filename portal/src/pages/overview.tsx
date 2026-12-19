@@ -24,62 +24,42 @@ const FAMILY_ORDER: [Metric, number][] = [
   ["pool_price", 86400],
 ];
 
-export function Home({ summary, now }: { summary: Summary; now: number }) {
+export function Overview({ summary, now }: { summary: Summary; now: number }) {
   return (
-    <div className="wrap">
-      <section className="hero">
+    <>
+      <div className="grid" style={{ gridTemplateColumns: "minmax(0, 1.35fr) minmax(0, 1fr)", alignItems: "start" }}>
         <div>
-          <span className="eyebrow">Bittensor testnet · NetUID {summary.netuid}</span>
-          <h1 style={{ marginTop: 10 }}>
-            Where Bittensor's economy will be <em>tomorrow</em>, as a probability.
-          </h1>
-          <p className="lede">
-            Every six hours TaoTell asks 400 questions about the subnets that receive the most emission — moving
-            price, emission, pool depth, spot price — and publishes one probability for each. Miners compete to move
-            those probabilities toward the truth. Forecasts are sealed on chain, outcomes are read from chain, and
-            anyone can recompute every number.
-          </p>
-          <div className="hero-actions">
-            <a className="btn btn-primary" href="#board">
-              See the forecasts
-            </a>
-            <Link className="btn" to="/verify">
-              Recompute it yourself
-            </Link>
-            <Link className="btn" to="/mine">
-              Mine
-            </Link>
+          <div className="page-head" style={{ marginBottom: 16 }}>
+            <div>
+              <h2>Overview</h2>
+              <p>
+                {summary.status.questions.toLocaleString()} questions asked in {summary.status.rounds} rounds,{" "}
+                {summary.status.resolved.toLocaleString()} resolved from chain state.
+              </p>
+            </div>
           </div>
-          <div className="facts">
-            <div className="fact">
-              <b className="num">{summary.status.rounds.toLocaleString()}</b>
-              <span>rounds</span>
-            </div>
-            <div className="fact">
-              <b className="num">{summary.status.questions.toLocaleString()}</b>
-              <span>questions asked</span>
-            </div>
-            <div className="fact">
-              <b className="num">{summary.status.resolved.toLocaleString()}</b>
-              <span>resolved from chain state</span>
-            </div>
-            <div className="fact">
-              <b className="num">{summary.status.sheets_admitted.toLocaleString()}</b>
-              <span>sheets admitted</span>
-            </div>
-            <div className="fact">
-              <b className="num">{summary.status.sheets_rejected.toLocaleString()}</b>
-              <span>sheets rejected</span>
-            </div>
+          <div className="grid grid-4">
+            <Tile label="Oracle vs reference" value={summary.epoch ? signedPct(-summary.epoch.skill_bp / 10000, 2) : "–"} note="Brier, 14-day window" />
+            <Tile label="Paid to miners" value={summary.epoch ? pct(summary.epoch.miners_total_bp, 1) : "–"} note={summary.epoch ? `${pct(summary.epoch.burn_bp, 1)} burned` : "no epoch yet"} />
+            <Tile label="Sheets admitted" value={summary.status.sheets_admitted.toLocaleString()} note={`${summary.status.sheets_rejected} rejected`} />
+            <Tile label="Scoring window" value={summary.epoch ? `${summary.epoch.batches}` : "0"} note={`batches · ${summary.scoring.min_batches} needed to pay`} />
           </div>
         </div>
         <StatusCard summary={summary} now={now} />
-      </section>
-
+      </div>
       <Board summary={summary} now={now} />
       <Record summary={summary} />
       <Paid summary={summary} />
-      <Trust />
+    </>
+  );
+}
+
+function Tile({ label, value, note }: { label: string; value: string; note: string }) {
+  return (
+    <div className="card card-pad tile">
+      <div className="eyebrow">{label}</div>
+      <b className="num">{value}</b>
+      <div className="small faint">{note}</div>
     </div>
   );
 }
@@ -100,8 +80,8 @@ function StatusCard({ summary, now }: { summary: Summary; now: number }) {
   ];
   const epoch = summary.epoch;
   return (
-    <aside className="card status" aria-label="Current round">
-      <div className="status-head">
+    <aside className="card" aria-label="Current round">
+      <div className="card-head">
         <div>
           <div className="eyebrow">{open ? `Round ${status.open_round} is open` : `Next: round ${status.next_round}`}</div>
           <div className="small muted" style={{ marginTop: 2 }}>
@@ -113,16 +93,16 @@ function StatusCard({ summary, now }: { summary: Summary; now: number }) {
           {summary.replay ? "replay" : "live"}
         </span>
       </div>
-      <div className="status-body">
+      <div className="card-pad">
         <div className="clock num">{countdown(target - now)}</div>
         <div className="small faint" style={{ marginTop: 6 }}>
           {open ? `closes ${utc(status.open_round_closes_at as string)}` : `opens ${utc(status.next_round_opens_at)}`} ·
           a round every {schedule.period_hours} h, {schedule.commit_window_minutes} min to answer
         </div>
-        <div className="phase-track" aria-hidden="true">
+        <div className="grid grid-4" style={{ gap: 6, marginTop: 16 }} aria-hidden="true">
           {steps.map(([name, detail, done, current]) => (
-            <div key={name} className={`phase-step ${current ? "now" : done ? "done" : ""}`}>
-              <b>{name}</b>
+            <div key={name} className="small faint" style={{ paddingTop: 8, borderTop: `3px solid ${current ? "var(--brand)" : done ? "var(--ink-3)" : "var(--line)"}` }}>
+              <b style={{ display: "block", color: current ? "var(--ink)" : "var(--ink-2)", fontWeight: 550 }}>{name}</b>
               {detail}
             </div>
           ))}
@@ -131,7 +111,7 @@ function StatusCard({ summary, now }: { summary: Summary; now: number }) {
           <dt>Latest round</dt>
           <dd>
             {latest ? (
-              <Link to={`/round/${latest.index}`}>
+              <Link to={`/app/round/${latest.index}`}>
                 #{latest.index} · {latest.phase}
                 {latest.admitted !== null && ` · ${latest.admitted} sheets`}
               </Link>
@@ -183,7 +163,7 @@ function Board({ summary, now }: { summary: Summary; now: number }) {
   const options = summary.rounds.slice(-8).reverse();
 
   return (
-    <section className="section" id="board">
+    <section className="section tight" id="board">
       <div className="section-head">
         <div>
           <h2>The board</h2>
@@ -269,7 +249,7 @@ function Board({ summary, now }: { summary: Summary; now: number }) {
                 where it landed
               </span>
             </div>
-            <Link className="small" to={`/round/${index}`}>
+            <Link className="small" to={`/app/round/${index}`}>
               Round #{index}: anchors, sheets and every question →
             </Link>
           </div>
@@ -315,7 +295,7 @@ function LadderRow({ ladder, now }: { ladder: Ladder; now: number }) {
 function Record({ summary }: { summary: Summary }) {
   const scored = summary.families.some((row) => row.questions > 0);
   return (
-    <section className="section" id="record">
+    <section className="section tight" id="record">
       <div className="section-head">
         <div>
           <h2>The record</h2>
@@ -383,7 +363,7 @@ function Paid({ summary }: { summary: Summary }) {
   const burn = summary.epoch?.burn_bp ?? 10000;
   const top = Math.max(burn, ...miners.map((miner) => miner.weight_bp), 1);
   return (
-    <section className="section" id="paid">
+    <section className="section tight" id="paid">
       <div className="section-head">
         <div>
           <h2>Who is paid</h2>
@@ -393,7 +373,7 @@ function Paid({ summary }: { summary: Summary }) {
             forecasters and seven adversaries, run side by side so the defences face real chain traffic.
           </p>
         </div>
-        <Link className="small" to="/miners">
+        <Link className="small" to="/app/miners">
           All miners →
         </Link>
       </div>
@@ -415,7 +395,7 @@ function Paid({ summary }: { summary: Summary }) {
                 return (
                   <tr key={miner.hotkey}>
                     <td>
-                      <Link to={`/miner/${miner.hotkey}`} className="mono">
+                      <Link to={`/app/miner/${miner.hotkey}`} className="mono">
                         {shortKey(miner.hotkey)}
                       </Link>
                       {miner.uid !== null && <span className="faint small"> · uid {miner.uid}</span>}
@@ -464,40 +444,3 @@ function Paid({ summary }: { summary: Summary }) {
   );
 }
 
-/* --- why believe it ------------------------------------------------------- */
-
-function Trust() {
-  return (
-    <section className="section">
-      <div className="section-head">
-        <div>
-          <h2>Why believe any of it</h2>
-        </div>
-      </div>
-      <div className="grid grid-3">
-        <div className="card card-pad">
-          <h3>The chain is the only channel</h3>
-          <p className="muted" style={{ marginTop: 6 }}>
-            A miner answers a round with one timelocked commitment on chain. The validator never hears from a miner:
-            it reads the chain, opens the sheets with the public drand signature, and reads outcomes from a pinned
-            block. Two validators that have never met compute the same weights.
-          </p>
-        </div>
-        <div className="card card-pad">
-          <h3>Copies earn nothing</h3>
-          <p className="muted" style={{ marginTop: 6 }}>
-            Nineteen attacks run against the deployed scoring code in CI: clones, jittered clones, split forecasts,
-            lottery armies, replayed ciphertexts. <Link to="/mechanism">The table, and what is still not solved →</Link>
-          </p>
-        </div>
-        <div className="card card-pad">
-          <h3>Recompute it</h3>
-          <p className="muted" style={{ marginTop: 6 }}>
-            Every input and output is a file of canonical JSON. One command rebuilds every question, opened sheet,
-            outcome and weight from the stored chain reads and compares bytes. <Link to="/verify">How →</Link>
-          </p>
-        </div>
-      </div>
-    </section>
-  );
-}

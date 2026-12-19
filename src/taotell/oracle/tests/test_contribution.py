@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import random
 
 import pytest
@@ -15,6 +16,7 @@ from taotell.oracle.contribution import (
     brier_units,
     compute_epoch,
     floor_div,
+    monotone,
     normalize,
     oracle_forecast_bp,
     to_u16,
@@ -243,3 +245,14 @@ def test_rank_margin_blocks_a_lucky_near_copy():
     result = compute_epoch(world.resolved, sheets, seniority)
     assert result.ranking[0] == "5Original"
     assert result.weights_bp["5Original"] >= 9800 - result.burn_bp
+
+
+def test_monotone_projects_a_ladder_onto_non_increasing_values():
+    assert monotone([9000, 7000, 5000, 3000, 1000]) == [9000, 7000, 5000, 3000, 1000]
+    assert monotone([8700, 6700, 6800, 7600, 6100]) == [8700, 7033, 7033, 7033, 6100]
+    assert monotone([1000, 2000, 3000]) == [2000, 2000, 2000]
+    assert monotone([5000]) == [5000] and monotone([]) == []
+    for values in ([3, 9, 1, 8, 2], [100, 100, 101], [0, 10000, 0, 10000]):
+        out = monotone(values)
+        assert all(a >= b for a, b in itertools.pairwise(out))
+        assert abs(sum(out) - sum(values)) < len(values)  # pooling keeps the mean, up to flooring

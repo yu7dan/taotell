@@ -16,6 +16,7 @@ from taotell.oracle.contribution import (
     EpochResult,
     Resolved,
     compute_epoch,
+    monotone,
     oracle_forecast_bp,
 )
 from taotell.oracle.store import Bundle, Config, digest
@@ -268,11 +269,20 @@ def oracle_forecasts(round_document: dict, sheets_doc: dict | None, epoch: dict 
     }
     answers = answers_of(round_document, sheets_doc)
     forecasts = {}
+    ladders: dict[tuple, list[str]] = {}
     for question in round_document["questions"]:
         values = {h: a[question["id"]] for h, a in answers.items() if question["id"] in a}
         forecasts[question["id"]] = oracle_forecast_bp(
             int(question["reference_bp"]), values, coefficients
         )
+        key = (question["netuid"], question["metric"], question["horizon"])
+        ladders.setdefault(key, []).append(question["id"])
+    # A ladder's thresholds rise, so its published probabilities must not.
+    thresholds = {q["id"]: int(q["threshold"]) for q in round_document["questions"]}
+    for ids in ladders.values():
+        ordered = sorted(ids, key=lambda question_id: thresholds[question_id])
+        for question_id, value in zip(ordered, monotone([forecasts[i] for i in ordered])):
+            forecasts[question_id] = value
     return forecasts
 
 

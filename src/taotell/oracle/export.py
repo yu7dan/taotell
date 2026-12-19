@@ -310,7 +310,76 @@ def build(bundle: Bundle, config: Config, now: int | None = None, roles: dict[st
         }
         for hotkey in sorted(set(miner_rows) | set(registry))
     }
-    return {"summary": summary, "rounds": rounds, "miners": miner_views}
+    subnet_index, subnet_details = subnet_views(rounds)
+    return {
+        "summary": summary,
+        "rounds": rounds,
+        "miners": miner_views,
+        "subnets": subnet_index,
+        "subnet_details": subnet_details,
+    }
+
+
+def subnet_views(rounds: dict[int, dict]) -> tuple[list[dict], dict[int, dict]]:
+    """Per-subnet read models: an index row for the latest round each subnet
+    appears in, and its full history (one entry per round and family)."""
+    history: dict[int, list[dict]] = {}
+    latest: dict[int, dict] = {}
+    for index in sorted(rounds):
+        view = rounds[index]
+        for ladder in view["ladders"]:
+            netuid = int(ladder["netuid"])
+            entry = {
+                "round": index,
+                "opens_at": view["opens_at"],
+                "phase": view["phase"],
+                "metric": ladder["metric"],
+                "horizon": ladder["horizon"],
+                "base_value": ladder["base_value"],
+                "scale_ppm": ladder["scale_ppm"],
+                "resolves_at": ladder["resolves_at"],
+                "rungs": [
+                    {
+                        "rung": rung["rung"],
+                        "threshold": rung["threshold"],
+                        "reference_bp": rung["reference_bp"],
+                        "oracle_bp": rung["oracle_bp"],
+                        "outcome": rung["outcome"],
+                    }
+                    for rung in ladder["rungs"]
+                ],
+            }
+            history.setdefault(netuid, []).append(entry)
+            slot = latest.setdefault(netuid, {"netuid": netuid, "round": index, "families": {}})
+            if slot["round"] != index:
+                slot["round"] = index
+                slot["families"] = {}
+            middle = next((r for r in ladder["rungs"] if r["rung"] == "z00"), ladder["rungs"][len(ladder["rungs"]) // 2])
+            slot["families"][factory.family_key(ladder["metric"], ladder["horizon"])] = {
+                "base_value": ladder["base_value"],
+                "scale_ppm": ladder["scale_ppm"],
+                "oracle_bp": middle["oracle_bp"],
+                "reference_bp": middle["reference_bp"],
+            }
+    index_rows = []
+    details: dict[int, dict] = {}
+    for netuid in sorted(history):
+        scored = [
+            (rung["oracle_bp"] if rung["oracle_bp"] is not None else rung["reference_bp"], rung["reference_bp"], rung["outcome"])
+            for entry in history[netuid]
+            for rung in entry["rungs"]
+            if rung["outcome"] is not None
+        ]
+        row = {
+            **latest[netuid],
+            "rounds": len({entry["round"] for entry in history[netuid]}),
+            "resolved": len(scored),
+            "oracle_brier": _mean_brier([(p, y) for p, _, y in scored]),
+            "reference_brier": _mean_brier([(r, y) for _, r, y in scored]),
+        }
+        index_rows.append(row)
+        details[netuid] = {**row, "history": history[netuid]}
+    return index_rows, details
 
 
 def _blank_miner() -> dict:
@@ -347,6 +416,9 @@ def write(
         target.write(f"rounds/{index:05d}.json", view)
     for hotkey, view in document["miners"].items():
         target.write(f"miners/{hotkey}.json", view)
+    target.write("subnets.json", {"updated_at": document["summary"]["updated_at"], "subnets": document["subnets"]})
+    for netuid, view in document["subnet_details"].items():
+        target.write(f"subnets/{netuid}.json", view)
     public = out / "bundle"
     if public.exists():
         shutil.rmtree(public)
@@ -360,5 +432,6 @@ def write(
         "summary": str(out / "summary.json"),
         "rounds": len(document["rounds"]),
         "miners": len(document["miners"]),
+        "subnets": len(document["subnets"]),
         "bundle": str(public),
     }

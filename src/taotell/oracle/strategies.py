@@ -30,6 +30,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from taotell.oracle.contribution import monotone
 from taotell.oracle.factory import (
     PPM,
     RUNG_ORDER,
@@ -203,7 +204,8 @@ class Strategy:
             if len(ids) < MIN_TRAINING_ROWS:
                 continue
             models[family] = fit_logistic([self.rows[i] for i in ids], [self.labels[i] for i in ids])
-        sheet: dict[str, int] = {}
+        raw: dict[str, int] = {}
+        ladders: dict[tuple, list[Question]] = {}
         self.seen_rounds.update(question.round_index for question in questions)
         for question in questions:
             if question.id not in fresh:
@@ -211,8 +213,15 @@ class Strategy:
             self.rows[question.id] = fresh[question.id]
             self.family_of[question.id] = question.family
             if question.family in models:
-                probability = predict(models[question.family], fresh[question.id])
-                sheet[question.id] = value_from_bp(round(probability * 10000)) * STEP_BP
+                raw[question.id] = round(predict(models[question.family], fresh[question.id]) * 10000)
+                ladders.setdefault((question.netuid, question.family), []).append(question)
+        # Each rung is predicted on its own; a ladder's answers must still fall
+        # as its threshold rises. Project before sealing.
+        sheet: dict[str, int] = {}
+        for ladder in ladders.values():
+            ordered = sorted(ladder, key=lambda question: question.threshold)
+            for question, value in zip(ordered, monotone([raw[q.id] for q in ordered])):
+                sheet[question.id] = value_from_bp(value) * STEP_BP
         return sheet
 
     def state(self) -> dict:
