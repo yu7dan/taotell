@@ -46,10 +46,35 @@ jobs:
       - run: uv sync
       - name: Export the data the site is built from
         run: uv run taotell build-site --data data --out build --format json
-      - name: Build, test and typecheck the site
+      - name: Build, test and typecheck the tournament site
         working-directory: site
         run: |
           npm ci
           npm run build
           npm test
           npm run typecheck
+
+  portal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: portal/package-lock.json
+      - run: uv sync --extra miner
+      - name: Parity vectors are current (Python scoring core)
+        run: |
+          uv run python scripts/portal-vectors.py /tmp/vectors
+          diff -r /tmp/vectors portal/tests/vectors
+      - name: TypeScript scoring core matches Python bit for bit; build the site
+        working-directory: portal
+        run: |
+          npm ci
+          npm test
+          npm run build
