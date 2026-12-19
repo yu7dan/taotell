@@ -1,5 +1,10 @@
 # Mechanism
 
+> This document describes the per-question tournament (two waves of twenty
+> questions, settled 2026-12-24/25 and 2026-12-31/2027-01-01). The mechanism the
+> subnet runs now — questions generated from chain state, sheets sealed on
+> chain, contribution scoring — is in [`oracle.md`](oracle.md).
+
 Status: v2 · weight rule revised 2026-12-19 · matches `src/taotell/mechanism/` and `docs/interfaces.md`
 
 The mechanism layer is the validator-side implementation of the contract. It
