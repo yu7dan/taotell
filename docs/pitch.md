@@ -1,109 +1,127 @@
-# TaoTell — Pitch
+# TaoTell: who needs it, who pays, and how it gets to mainnet
 
-## One line
-
-TaoTell is a prediction subnet on Bittensor: miners submit one probability per
-question, validators score the forecasts against delayed ground truth, and
-weights and emissions reward calibration. The board is the public track record.
+This is the commercial side of the project, written the same way as the
+mechanism paper: what is measured is stated as measured, what is a plan is
+stated as a plan, and nothing here is a signed customer or a partnership.
 
 ## The problem
 
-Subnets already emit measurable structure: registered UIDs, validator permits,
-emission concentration, incentive shares, and the prices of the assets around
-them. Readers can see today's number, but there is no public, scored record of
-who predicted the next one well. Dashboards show state; they do not create an
-incentive to be calibrated.
+Since dTAO, every subnet has its own token, its own pool and its own emission.
+Three groups make decisions about tomorrow's state of those pools every day:
 
-## The commodity
+- **Stakers and allocators** decide which subnets hold their TAO. What they
+  earn depends on where emission and price go next, not where they are now.
+- **Subnet owners** watch their own moving price: the subnet with the lowest
+  one among those out of immunity is the next to be deregistered.
+- **Agents and tools** (staking dashboards, portfolio bots, risk models) need
+  a number they can act on, with a known error, through an API.
 
-A forecast is the commodity. Each question is one probability on a fixed
-metric, a fixed source and a fixed expiry:
+What exists today is descriptive: explorers and dashboards show the current
+price, the current emission, the current reserve. Nobody publishes a forecast
+with a track record, and nobody is accountable for one. A forecast without a
+score is an opinion.
 
-- chain questions pin a block at or after a UTC time and read one Subtensor
-  item (SubnetworkN, ValidatorPermit, Emission, Incentive);
-- price questions use a named exchange daily candle that must already be
-  closed;
-- every question carries structured VOID conditions, so a missing subnet or
-  exchange outage is settled as VOID, not guessed.
+## The product
 
-## The mechanism
+A probability, with a record behind it.
 
-- Commit before close, reveal during the reveal window. Before close only the
-  hash is public, so copying does not work.
-- Score by Brier: `1 - Brier` is the question score, computed against the
-  pinned snapshot or candle.
-- Consensus is the median of revealed forecasts, with the mean, p25/p75 and
-  IQR published next to it. It is stake-weighted only when at least five
-  miners hold at least 1 TAO; otherwise it is unweighted.
-- Weights are eligible after five finalized questions and require strictly
-  better-than-chance skill: a 50/50 forecast (score 7500 bp) and anything worse
-  earn zero weight. Raw weight is `max(0, (decayed score - 7500 bp) x linear
-  stake)` with no per-hotkey or per-coldkey stake cap, exact-vector clone
-  clusters share a cap equal to their strongest member, and any unallocated
-  weight is burned to UID 0. Linear uncapped stake replaces the old
-  `sqrt(stake)` and cap rules so splitting a wallet across hotkeys or coldkeys
-  cannot increase weight.
-- The contract default dispute window is 24 hours. The tournament waves use an
-  explicit 2-hour window so a 12/24 chain question finalizes by 02:00Z.
-- A committed-but-unrevealed submission scores nothing and cools the hotkey
-  out of the next round.
+> "Will Chutes' moving price be at or above 0.0540 τ in 24 hours?" → **61%**
+> (public base rate 6%), from round 81, resolved by one storage read.
 
-## What is live
+- 400 questions every six hours on the 16 subnets with the most emission:
+  moving price, spot price, emission (6 h and 24 h) and TAO reserve, five
+  levels each. Any level in between is interpolated.
+- Served three ways: an [HTTP API](https://taotell-site.vercel.app/docs/http-api),
+  an [MCP server](https://taotell-site.vercel.app/docs/mcp-server) so an agent
+  can call it as a tool, and a [badge](https://taotell-site.vercel.app/docs/badge)
+  a subnet can put in its README.
+- Every answer names its round. Every round can be recomputed from public
+  files, in a browser.
 
-- Public Bittensor testnet **NetUID 674**; validator UID 0; three clearly
-  labelled bootstrap miners (UID 1-3) with independent coldkeys.
-- G1 evidence: registration, `Weights[674]` at block 8597956, one settled
-  question with a real snapshot and a verified attestation.
-- G2 evidence: a multi-question runtime run on testnet with three miners,
-  finalized scores and a non-zero on-chain weight row.
-- Twenty tournament questions in two waves: wave 1 opens 2026-12-17, wave 2
-  opens 2026-12-24. Sixteen chain questions and four price questions, all with
-  a pinned baseline at mainnet block 9659014.
-- A ten-question daily series on testnet netuid 674: four questions opened
-  2026-12-09 and 2026-12-10, six more on 2026-12-14, 15 and 16, each closing at
-  12:00Z and resolving at 15:00Z the same day.
-- A read-only board and API: board, question detail, consensus, records,
-  miner view and calibration. The site is a static build; no wallet connect,
-  no write endpoint.
+Why a subnet and not a model behind an API: one model can forecast these
+numbers, but it cannot keep being the best one, and its owner grades its own
+homework. The subnet pays whoever removes error from the published forecast,
+measured against a base rate anyone can compute, and it pays nothing to a copy.
 
-## Evidence, not claims
+## What has been measured
 
-Every commit, reveal, resolution and score is a signed record with a hash in an
-append-only journal. `taotell verify --all` recomputes a question from its
-pinned snapshot and checks the signatures; the G1 evidence and a clean
-multi-question runtime store both verify today.
+From 27 days of recorded mainnet state, replayed through the deployed engine
+(82 rounds, 31,180 resolved questions; `uv run taotell oracle backtest`):
 
-Seven attack classes were run as a simulated harness with raw results:
-honest, lazy, copy, collusion, sybil, stale and noise all pass. Collusion is a
-minimal exact-vector clone-cluster cap (statistical near-clone detection is not
-claimed), noise asserts zero weight for 50/50, and sybil asserts that splitting
-a coldkey across ten wallets cannot increase weight. Synthetic checks are
-labelled simulated; no failed or unimplemented check is presented as a pass.
+| | |
+| --- | --- |
+| Error removed vs the public base rate, moving price | 16.3% |
+| TAO reserve / emission 24 h / emission 6 h | 3.8% / 3.1% / 2.3% |
+| Spot price | 0.2% (close to a coin flip; published anyway) |
+| Calibration | Ten bins; forecasts of 60 to 70% came true 67.9% of the time |
+| Emission paid / burned in the last replay epoch | 80.6% / 19.4% |
 
-## Who it is for
+These are four simple open-source reference models written in a week. They are
+the floor an outside miner has to beat, not the ceiling.
 
-- **Miners**: a CLI to commit and reveal forecasts; a calibration record that
-  compounds across questions.
-- **Validators**: one loop that resolves, scores, and pushes weights with a
-  restart-safe record store.
-- **Readers**: a board and API that show the forecasts and the outcomes
-  without asking anyone to trust a model.
-- **Question authors**: a fixed schema with a source, anchor, rule, window and
-  VOID conditions, so a new question is auditable before it opens.
+## Who would pay, and for what
 
-## Go to market
+Reading the published forecast is free and stays free: it is the track record,
+and the track record is the product's credibility. Revenue is planned from
+what sits around it. These are hypotheses to be tested after the hackathon,
+in this order:
 
-The hackathon MVP is the 20-question, three-miner testnet run plus the
-reproducible evidence. The next steps are a 40-question pipeline, external
-miners, a calibration leaderboard sliced by category, and API consumers who
-want a public forecast track record rather than another dashboard.
+| Offer | Buyer | Why they would pay | Status |
+| --- | --- | --- | --- |
+| **Commissioned question families** | A subnet owner | "Will my moving price stay above the deregistration line this week?" answered by a market of forecasters, on a page they can show their own stakers | Not built. The question factory takes a family as five lines of configuration. |
+| **Delivery, not secrecy** | Staking tools, bots | The forecast is public the minute a round unlocks. A subscriber pays for having it pushed (webhook or stream at unlock), for request volume, and for an uptime commitment | Not built. The API is stateless and already per-round. |
+| **History and bulk** | Analysts, funds | The full resolved question set with every miner's answers is a labelled dataset that does not exist elsewhere | The data exists; packaging does not. |
 
-## Limits we state plainly
+On mainnet the subnet's own token adds the usual second leg: emission to
+miners and validators, and a reason for subscribers to hold alpha if access is
+priced in it. That is a design choice for the mainnet launch, not a claim
+about today.
 
-- The three miners are bootstrap identities, not external users.
-- Collusion defense is a minimal exact-vector clone-cluster cap only; statistical near-clone detection is not implemented and is disclosed.
-- v1 is operator-validator authoritative; independent validators can reproduce
-  the records, but the operator attestation is the one used for weights.
-- The site is a static snapshot; the live Python API is optional.
-- There are no user funds, no order book, no outcome tokens, and no self-built
-  wallet or staking.
+## What it costs to run
+
+- **Validator:** one small VPS. It reads chain state four times per round and
+  does integer arithmetic. No GPU, no model hosting, no inbound endpoint.
+- **Miner:** the reference strategies are logistic models in numpy. A miner's
+  cost is its own research, which is the thing the subnet is meant to buy.
+- **Site and API:** static files plus stateless functions.
+
+Because pay tracks measured error removed, a period with no real skill costs
+the network nothing: emission is burned instead of being paid for showing up.
+
+## Getting to users
+
+1. **Now (testnet, during the hackathon).** Free API, MCP server and badge are
+   live. The live season builds its own record next to the replay.
+2. **Outside miners.** The pitch to a quant-minded miner is short: no GPU, one
+   transaction per round, open baseline code, and a rule under which a copy of
+   your model earns nothing. Target: ten outside hotkeys beating the reference
+   models before mainnet.
+3. **Distribution through tools people already use.** A badge in subnet
+   READMEs; the MCP server in agent frameworks; a column of probabilities in
+   the staking dashboards and explorers stakers already open. Each of these is
+   an integration to ask for, none is agreed.
+4. **Mainnet.** Register when three things are true, each of which can be
+   checked from outside: a second, independent validator reproduces the bundle;
+   at least 60 days of live record; outside miners hold a majority of the
+   weight.
+
+## Risks, stated
+
+- **The edge may be small where it matters most.** Spot price is barely
+  predictable and the product says so. The value is in moving price, emission
+  and reserve, where the base rate can be beaten.
+- **One operator today.** One validator and operator-run miners. The
+  mechanism is built so this is checkable rather than a matter of trust, but
+  decentralisation is still ahead.
+- **Short history.** 27 days is one market regime.
+- **Free riders on a public forecast.** Anyone can read the published ladder.
+  That is why the paid offers are about delivery, custom questions and bulk
+  history rather than about hiding the forecast.
+
+## Asks
+
+- Miners who think they can beat four logistic models: the
+  [quickstart](https://taotell-site.vercel.app/docs/quickstart-mine) is one command.
+- Subnet owners who want a question family about their own subnet.
+- Dashboard and tool builders who want a probability column: the
+  [API](https://taotell-site.vercel.app/docs/http-api) needs no key.
