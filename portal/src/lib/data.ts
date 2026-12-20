@@ -189,11 +189,13 @@ export function useJson<T>(url: string | null, poll = true): Loaded<T> {
     current.current = url;
     if (changed) setState((previous) => ({ data: null, error: null, stale: previous.data !== null }));
 
+    let ready = false;
     const load = async () => {
       try {
         const response = await fetch(url, { cache: "no-store" });
         if (!response.ok) throw new Error(response.status === 404 ? "not published yet" : `HTTP ${response.status}`);
         const data = (await response.json()) as T;
+        ready = true;
         if (!cancelled) setState({ data, error: null, stale: false });
       } catch (error) {
         if (!cancelled)
@@ -204,13 +206,29 @@ export function useJson<T>(url: string | null, poll = true): Loaded<T> {
           }));
       }
     };
-    void load();
-    if (!poll) return () => void (cancelled = true);
+    // A first load that fails (a dropped connection, a deployment switching over)
+    // is retried a few times on its own; waiting for the next poll would leave a
+    // page empty for half a minute, or for good in a background tab.
+    let retry = 0;
+    let tries = 0;
+    const first = async () => {
+      await load();
+      if (cancelled || ready) return;
+      tries += 1;
+      if (tries < 5) retry = window.setTimeout(() => void first(), 1500 * tries);
+    };
+    void first();
+    if (!poll)
+      return () => {
+        cancelled = true;
+        window.clearTimeout(retry);
+      };
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") void load();
     }, POLL_MS);
     return () => {
       cancelled = true;
+      window.clearTimeout(retry);
       window.clearInterval(timer);
     };
   }, [url, poll]);
