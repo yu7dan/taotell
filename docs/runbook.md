@@ -396,3 +396,45 @@ weights). Also confirm the old Desktop runner is gone (`screen -ls`,
 - `$LIVE_ROOT/data/evidence/<question>.json` (including truthful `n_scores: 0` joins)
 - `uv run taotell verify --all --data "$LIVE_ROOT/data"` output after each settlement
 - `docs/evidence/g1.md` and `docs/evidence/g2.md` for the pre-wave chain runs
+
+## Oracle season (2026-12-19 onwards)
+
+The chain-native oracle in `src/taotell/oracle/` is the live product; the wave
+runtime above keeps resolving its old questions and no longer sets weights
+(`TAOTELL_SET_WEIGHTS=off` in `~/.config/taotell/wave.env`).
+
+- **Data and fleet.** `TT_DATA="$HOME/Library/Application Support/TaoTell/oracle-s1"`
+  holds the bundle (`oracle/`), logs (`logs/`), pid files (`run/`) and
+  `fleet.tsv`. Season genesis is 2026-12-19T20:00Z; rounds open every 6 hours,
+  close one hour later, and resolve 6 h and 24 h after close. An epoch is
+  written at every resolve time (03, 09, 15, 21 UTC).
+- **Process owner.** launchd `com.taotell.oracle` runs
+  `scripts/oracle-run.sh supervise`, which starts whatever is missing every
+  ten seconds, restarts a validator whose heartbeat is stale, and logs
+  `taotell oracle health` failures once a minute. Before a manual
+  `scripts/oracle-run.sh stop|start`, unload the agent
+  (`launchctl bootout gui/$(id -u)/com.taotell.oracle`), or the supervisor
+  will treat the stopped workers as dead and restart them.
+- **Checks.** `taotell oracle health --data "$TT_DATA"` (exit 1 names what is
+  missing), `taotell oracle status --data "$TT_DATA"`, and
+  `taotell oracle recompute --data "$TT_DATA"` for the offline byte check.
+- **Second validator.** A clean checkout with its own data directory
+  (`~/Library/Application Support/TaoTell/oracle-s2`, run with `--no-weights`)
+  reads the chain again; `taotell oracle compare --data "$TT_DATA" --other
+  <other>` names every differing file, and `scripts/portal-publish.sh` puts the
+  result at `/data/live/crosscheck.json`. A validator on a second host is the
+  next step when a VPS is available.
+- **Miners on another machine.** `taotell oracle miner --data <dir>
+  --bundle-url https://taotell-site.vercel.app/data/live/bundle.tar.gz
+  --wallet-name <w> --hotkey <h> --mode plugin:<file.py>` syncs the published
+  bundle and seals one sheet per round. The testnet fleet in `fleet.tsv`
+  shares `$TT_DATA` instead.
+- **Site data.** launchd `com.taotell.portal-refresh` runs
+  `scripts/portal-publish.sh --data` at minutes 5, 25 and 45, exporting
+  `$TT_DATA` (plus the replay and the second-validator crosscheck) to
+  `https://taotell-site.vercel.app`.
+- **Weights.** The oracle validator sets weights from the latest epoch
+  (`validator/weights.json`); before any epoch scores it burns the whole vector
+  to UID 0. On chain, check `SubtensorModule.Weights[674][0]` and
+  `LastUpdate[674][0]` on testnet; `taotell oracle status` prints
+  `validator/weights.json`.
