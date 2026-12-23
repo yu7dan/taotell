@@ -35,7 +35,7 @@ live() {
   if [ -f "$other/oracle/config.json" ]; then
     cross="$("$TAOTELL" oracle compare --data "$TT_DATA" --other "$other" 2>/dev/null || true)"
     if [ -n "$cross" ]; then
-      printf '%s' "$cross" | "$PY" -c 'import json, sys, time; d = json.load(sys.stdin); d["checked_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()); print(json.dumps(d, indent=1, sort_keys=True))' > "$DATA/live/crosscheck.json"
+      printf '%s' "$cross" | "$PY" -c 'import json, sys, time; d = json.load(sys.stdin); d["checked_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()); d["first"] = "operator validator"; d["second"] = "second validator (clean checkout, own data directory)"; print(json.dumps(d, indent=1, sort_keys=True))' > "$DATA/live/crosscheck.json"
     fi
   fi
 }
