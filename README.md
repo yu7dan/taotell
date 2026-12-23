@@ -157,6 +157,7 @@ uv run taotell oracle init --data season --netuid 674 \
 uv run taotell oracle validator --data season \
   --wallet-name <wallet> --hotkey <hotkey>                    # add --no-weights to only compute
 uv run taotell oracle status --data season
+uv run taotell oracle health --data season                  # exit 1 when a due event has no file
 uv run taotell oracle export --data season --out public/data/live   # the read model the site serves
 ```
 

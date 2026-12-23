@@ -6,6 +6,7 @@
     taotell oracle status     where every round stands, and the latest weights
     taotell oracle recompute  rebuild every output from the stored inputs and compare
     taotell oracle compare    check a second validator's bundle file by file
+    taotell oracle health     is every event the schedule says is due on disk?
     taotell oracle export     write the public read model and a copy of the bundle
     taotell oracle history    extend the recorded mainnet dataset the backtest replays
     taotell oracle backtest   replay recorded mainnet history through the live code
@@ -227,6 +228,15 @@ def cmd_recompute(args: argparse.Namespace) -> int:
     return 0 if report["ok"] else 1
 
 
+def cmd_health(args: argparse.Namespace) -> int:
+    from taotell.oracle.health import check
+
+    bundle = _bundle(args)
+    report = check(bundle, Config.load(bundle), now=parse_iso(args.now) if args.now else None)
+    print(json.dumps(report, indent=1, sort_keys=True))
+    return 0 if report["ok"] else 1
+
+
 def cmd_compare(args: argparse.Namespace) -> int:
     from taotell.oracle.compare import compare_bundles
 
@@ -337,6 +347,11 @@ def build_parser() -> argparse.ArgumentParser:
     again = sub.add_parser("recompute", help="rebuild every output from stored inputs and compare")
     common(again)
     again.set_defaults(func=cmd_recompute)
+
+    healthy = sub.add_parser("health", help="is every event the schedule says is due on disk?")
+    common(healthy)
+    healthy.add_argument("--now", default=None, help="check as of this RFC3339 time (default: now)")
+    healthy.set_defaults(func=cmd_health)
 
     against = sub.add_parser("compare", help="check a second validator's bundle file by file")
     common(against)
