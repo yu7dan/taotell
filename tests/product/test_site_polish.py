@@ -304,7 +304,7 @@ def test_logo_is_built_and_wired_into_the_header(tmp_path: Path) -> None:
     svg = out / "assets" / "logo.svg"
     png = out / "assets" / "logo.png"
     assert svg.is_file() and png.is_file()
-    assert 'viewBox="0 0 64 64"' in svg.read_text(encoding="utf-8")
+    assert 'viewBox="0 0 512 512"' in svg.read_text(encoding="utf-8")
     assert png_size(png) == (512, 512)
 
     index = (out / "index.html").read_text(encoding="utf-8")
