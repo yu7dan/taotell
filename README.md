@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.png">
+    <img src="docs/assets/logo-light.png" width="300" alt="TaoTell: a forecast curve inside its envelope, converging to a single point">
+  </picture>
+</p>
+
 <h1 align="center">TaoTell</h1>
 <p align="center"><strong>A probability oracle for Bittensor, built as a subnet.</strong><br>
 Miners seal forecasts on chain. The chain resolves them. A miner is paid for the error it removes.</p>

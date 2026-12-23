@@ -56,9 +56,7 @@ export function Nav({ active, live, now }: { active: "product" | "app" | "docs";
     <header className={`nav${stuck || active !== "product" ? " is-stuck" : ""}`}>
       <div className="wrap-wide nav-in">
         <Link className="brand" to="/">
-          <span className="brand-mark">
-            <Icon name="mark" />
-          </span>
+          <img className="brand-logo" src="/logo-white.png" alt="" width={36} height={26} />
           taotell
         </Link>
         <nav className="nav-links" aria-label="Site">
@@ -134,9 +132,7 @@ export function Footer({ updated }: { updated?: string }) {
         <div className="foot-grid">
           <div>
             <Link className="brand" to="/">
-              <span className="brand-mark">
-                <Icon name="mark" />
-              </span>
+              <img className="brand-logo" src="/logo-white.png" alt="" width={36} height={26} />
               taotell
             </Link>
             <p className="small dim" style={{ maxWidth: "34ch", marginTop: 14 }}>
