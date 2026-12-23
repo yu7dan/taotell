@@ -304,6 +304,64 @@ trend,ema,flow,momentum,generalist`) gives it 92% and leaves the specialists
 under 1% between them. That is the intended reading of "pay for what you add",
 and it is harsh.
 
+### Experiments: stickiness and payouts
+
+`taotell oracle experiment` measures two properties the attack lab does not:
+how long a better newcomer stays locked out, and how emission is split across
+epochs. It runs the same `compute_epoch` the validator runs and writes nothing.
+
+**Stickiness.** Five 30-day incumbents (the lab's honest population) and one
+challenger registered `k` six-hour batches before the latest resolution, over
+20 seeds of 40 batches. The challenger is either *richer* (one information
+component the incumbent lacks) or a *re-implementation* (the incumbent's own
+information, independent noise). "Overtakes" is the share of seeds where it
+ranks above the incumbent `5Honest_best_123`; shares are mean / median emission
+weights, the rest burns.
+
+| k | richer: overtakes | richer: share | re-implementation: overtakes | re-implementation: share |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 (6 h) | 0% | 3.6% / 4.0% | 0% | 0.0% / 0.0% |
+| 2 (12 h) | 15% | 18.4% / 4.9% | 5% | 5.0% / 0.0% |
+| 4 (1 day) | 10% | 14.4% / 5.5% | 0% | 0.1% / 0.0% |
+| 8 (2 days) | 25% | 28.9% / 7.2% | 0% | 0.2% / 0.0% |
+| 12 (3 days) | 30% | 34.5% / 7.9% | 0% | 0.3% / 0.0% |
+| 16 (4 days) | 60% | 61.8% / 98.4% | 0% | 0.3% / 0.0% |
+| 20 (5 days) | 70% | 71.4% / 98.8% | 0% | 0.3% / 0.0% |
+| 32 (8 days) | 90% | 89.8% / 99.2% | 5% | 5.3% / 0.0% |
+| 40 (10 days) | 95% | 94.5% / 99.3% | 5% | 5.3% / 0.0% |
+
+The gate is over the whole window, so the richer challenger is eligible from
+day one; the ranking is over its own span, so seniority still holds it back.
+It overtakes on more than half the seeds from four days of answers, on nine in
+ten by eight days, and on nineteen in twenty by ten days; while it ranks below
+it is paid only for what it adds (a few percent, mean 3.6% at six hours). Once
+it overtakes, the median share jumps to about 99% — the winner-take-most rule
+on shared information. A re-implementation of the incumbent's own model has a
+median share of 0% at every tenure: it found nothing left to explain. It
+overtook on at most 2 of 20 seeds at any tenure (realized noise that happened
+to clear the 5% margin and Z = 2), which is why its mean share is not zero.
+
+**Payout concentration.** Every resolving round of the 60-day replay is scored
+as an epoch over its trailing 14-day window (212 epochs, of which 201 paid at
+least one miner; the first 11 paid nobody while the reference strategies had
+no history yet):
+
+| per epoch | mean | median | min | max |
+| --- | ---: | ---: | ---: | ---: |
+| oracle skill (bp) | 630 | 647 | 306 | 972 |
+| burned (bp of 10,000) | 3,697 | 3,527 | 278 | 6,933 |
+| largest single miner (bp) | 5,321 | 5,201 | 3,067 | 7,874 |
+| miners paid (count) | 2.8 | 3 | 1 | 4 |
+| HHI, miners + burn | 0.475 | — | 0.337 | 0.646 |
+
+One miner takes over half the emission in 130 of 201 paid epochs; the largest
+recipient is `ema` in 173 and `trend` in 28. The four reference strategies are
+equally senior in the replay, so their order is decided by rate alone: `ema`
+answers only moving price but has the largest per-question edge there, and
+`trend`, the broadest model, overtakes the top spot when its overall rate
+clears the 5% margin. Burn moves with skill because payout is pro rata below
+10%: between 2.8% and 69.3% burned, never the whole emission after warm-up.
+
 ## 5. Attacks
 
 `taotell prove-mechanism` runs the deployed `compute_epoch` — not a model of
@@ -352,15 +410,18 @@ Stated so nobody has to find it.
   only, which can be nothing (see the backtest with a fifth strategy above).
 - **Incumbents are sticky.** A newcomer overtakes only with a 5% skill-rate
   margin and a significant paired difference over the batches since it
-  registered. In the lab, with 40 batches, a hotkey registered four days ago
-  (16 of the 40 batches) with a strictly richer model overtakes a 60-day
-  incumbent; the same sheet from an old hotkey that sat out the first 24
-  batches stays below it. One that is better by less than the margin never
-  overtakes, and is paid only for what it adds. The gate itself is still
-  measured over the whole window with abstentions as zero, so a newcomer needs
-  a few days of answers before it is eligible at all. Row 19 shows the other
-  side of the margin: five noisy re-implementations of the incumbent's model
-  still collect a third of the emission for the noise they average out.
+  registered. `taotell oracle experiment` measures the curve over 20 seeds: a
+  challenger with a strictly richer model overtakes a 60-day incumbent on 60%
+  of seeds at four days (16 batches), 90% at eight days and 95% at ten days,
+  and until then is paid only for what it adds. The same sheet from an old
+  hotkey that sat out the first 24 batches stays below it. A re-implementation
+  with its own noise, typical share 0%, still overtook on at most 2 of 20
+  seeds at any tenure — realized noise that cleared the margin and the test —
+  which is the other side of a statistical rule: it pays observed skill, not
+  intent. Row 19 shows the size of that effect when five copies pool: they
+  still collect a third of the emission for the noise they average out. The
+  gate itself is still measured over the whole window with abstentions as
+  zero, so a newcomer needs a few days of answers before it is eligible at all.
 - **The first few days pay nobody.** 20 batches are required before any
   weight. Batches resolve every six hours, so that is about five days. A model whose skill is
   near 3.54 standard errors lands on either side of the gate by luck; fewer
@@ -449,7 +510,8 @@ other, so the defences are exercised by real chain traffic:
 
 ```bash
 uv sync --extra miner
-uv run pytest -q src/taotell/oracle     # scoring, sheets, factory, engine, lab, backtest
+uv run pytest -q src/taotell/oracle     # scoring, sheets, factory, engine, lab, backtest, experiments
 uv run taotell prove-mechanism --compare
 uv run taotell oracle backtest
+uv run taotell oracle experiment         # stickiness and payout concentration (about a minute)
 ```

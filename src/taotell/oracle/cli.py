@@ -10,6 +10,7 @@
     taotell oracle export     write the public read model and a copy of the bundle
     taotell oracle history    extend the recorded mainnet dataset the backtest replays
     taotell oracle backtest   replay recorded mainnet history through the live code
+    taotell oracle experiment measure stickiness and payout concentration
 """
 
 from __future__ import annotations
@@ -384,6 +385,10 @@ def main(argv: list[str] | None = None) -> int:
         from taotell.oracle import backtest
 
         return backtest.main(raw[1:])
+    if raw[:1] == ["experiment"]:
+        from taotell.oracle import experiments
+
+        return experiments.main(raw[1:])
     parser = build_parser()
     args = parser.parse_args(raw)
     if not hasattr(args, "func"):
