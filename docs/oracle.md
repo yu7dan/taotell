@@ -359,8 +359,11 @@ Stated so nobody has to find it.
   The gate keeps noise out; it does not punish it.
 - **One operator today.** Every miner and the validator on NetUID 674 are run
   by the author. The design does not need them to be: an independent validator
-  needs only the chain. Proving that with a second validator on a separate
-  machine is in progress.
+  needs only the chain. A second validator has been run from a clean checkout,
+  with its own data directory and no wallet; it read the chain again and
+  reproduced the operator's bundle file for file (`taotell oracle compare`,
+  published at `/data/live/crosscheck.json`). The same validator on a separate
+  machine is the next step.
 - **Late validators need an archive node.** The public finney endpoint keeps
   about three hours of state. A validator that was down reads older anchors
   from the archive, which rate-limits bursts.

@@ -126,7 +126,7 @@ verification.
 | **Market, sustainability, go-to-market** | [docs/pitch.md](docs/pitch.md): who needs it, what would be paid for, what it costs to run, the path to mainnet. A calibrated probability for a staker moving TAO between subnets, a subnet owner watching its own moving price, or an agent: [HTTP API](https://taotell-site.vercel.app/docs/http-api), [MCP server](https://taotell-site.vercel.app/docs/mcp-server), [badge](https://taotell-site.vercel.app/docs/badge). Calibration on the replay is on the [track record page](https://taotell-site.vercel.app/docs/track-record). |
 | **Bittensor fit** | The commodity is forecasts about Bittensor itself; questions and outcomes come from Subtensor storage; sealing uses the chain's own commitments and drand timelock; weights are set by the validator; unearned emission burns |
 | **Incentive sustainability** | Pay tracks measured error removed, not participation; a subnet with no skill pays nobody; the reference miners' code is open so outside miners start from a working baseline |
-| **Limits, stated** | [The limits page](https://taotell-site.vercel.app/docs/limits): one validator, 27 days of history, testnet scoring, spot price barely predictable, operator-run miners |
+| **Limits, stated** | [The limits page](https://taotell-site.vercel.app/docs/limits): one operator (a second validator on the same host reproduces the bundle; another machine is next), 27 days of history, testnet scoring, spot price barely predictable, operator-run miners |
 
 ## Run a miner
 

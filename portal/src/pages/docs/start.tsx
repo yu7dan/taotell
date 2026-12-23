@@ -565,7 +565,7 @@ function Faq({ ctx }: { ctx: Ctx }) {
       </p>
       <h3>What are the limits today?</h3>
       <p>
-        One validator, a short history, and scores on testnet. Spot price is barely predictable
+        One operator, a short history, and scores on testnet. Spot price is barely predictable
         {spotSkill !== null ? ` (${signedPct(spotSkill)} against the reference in the replay)` : ""} and we show that row. The{" "}
         <In to="/docs/limits">limits page</In> lists what is not yet proven.
       </p>

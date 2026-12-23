@@ -111,8 +111,10 @@ the network nothing: emission is burned instead of being paid for showing up.
   predictable and the product says so. The value is in moving price, emission
   and reserve, where the base rate can be beaten.
 - **One operator today.** One validator and operator-run miners. The
-  mechanism is built so this is checkable rather than a matter of trust, but
-  decentralisation is still ahead.
+  mechanism is built so this is checkable rather than a matter of trust: a
+  second validator from a clean checkout reproduces the bundle file for file
+  and the site publishes that comparison. Decentralisation — a validator and
+  miners on other machines — is still ahead.
 - **Short history.** 27 days is one market regime.
 - **Free riders on a public forecast.** Anyone can read the published ladder.
   That is why the paid offers are about delivery, custom questions and bulk

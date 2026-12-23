@@ -1074,14 +1074,16 @@ function Limits({ ctx }: { ctx: Ctx }) {
     <>
       <p>Each item is something a careful reader would find. It is cheaper for everyone if it is written down first.</p>
 
-      <H2 id="one-validator">One validator</H2>
+      <H2 id="one-validator">One operator</H2>
       <p>
-        One validator runs on NetUID {season.netuid}, and the operator runs it. The design does not need that: a validator is a pure function of public
-        data, and a second one needs only the chain. That claim has not been demonstrated on a separate machine yet.
+        The operator runs the validator and the miners on NetUID {season.netuid}. The design does not need the operator to: a validator is a pure function
+        of public data, and a second one needs only the chain. A second validator has been run from a clean checkout, with its own data directory and no
+        wallet: it read the chain again and reproduced the operator’s bundle file for file. The site publishes that comparison at{" "}
+        <code>/data/live/crosscheck.json</code>.
       </p>
       <Note warn>
-        Until a second, independent validator publishes the same bytes, “anyone can recompute it” is proven only by{" "}
-        <In to="/docs/verify">recomputation from the published files</In>, not by an independent read of the chain.
+        Until a second validator runs on another host under a different operator, “anyone can recompute it” is proven by{" "}
+        <In to="/docs/verify">recomputation from the published files</In> and by a second process on this host — not yet by an independent operator.
       </Note>
 
       <H2 id="history">27 days</H2>

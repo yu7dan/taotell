@@ -83,7 +83,7 @@ function answers({ summary, live, replay, days, subnets }: Facts): Record<Catego
       [
         "What are the limits today?",
         <>
-          One validator, {days !== null ? `${days} days` : "a few weeks"} of history, and scores on testnet. {spotIsHard(replay) ? "Spot price is barely predictable and we show that row. " : ""}The{" "}
+          One operator, {days !== null ? `${days} days` : "a few weeks"} of history, and scores on testnet. {spotIsHard(replay) ? "Spot price is barely predictable and we show that row. " : ""}The{" "}
           <Link to="/docs/limits">limits page</Link> lists what is not yet proven.
         </>,
       ],
