@@ -307,7 +307,7 @@ over its bound fails the test suite.
 | 7 | report 80% of the true deviation | 8.9% | 0.35× | lower skill ranks lower |
 | 8 | report 50% of the true deviation | 9.0% | 0.36× | same; and the coefficient is capped at 1 |
 | 9 | report 200% of the true deviation | 0% | 0× | overconfidence loses Brier skill and fails the gate |
-| 10 | answer only the third of questions with the largest disagreement | 6.9% | 0.27× | skill is summed over the window, not averaged over answers |
+| 10 | answer only the third of questions with the largest disagreement | 6.9% | 0.27× | skill is measured over the window's batches, not averaged over answered questions |
 | 11 | 50 identities forecasting 50/50 | 0% | | worse than the reference |
 | 12 | 20 identities copying the public reference | 0% | | zero deviation is a zero vector |
 | 13 | 100 identities with uniform random forecasts | 0% | | negative skill |
@@ -316,7 +316,7 @@ over its bound fails the test suite.
 | 16 | 250 identities nudging each question at random | 0% | | family-wise significance level |
 | 17 | 5 late registrants with the best miner's exact sheets | 0% | | identical sheets are one sheet; the senior identity keeps it |
 | 18 | 100 late registrants with the best miner's exact sheets | 0% | | same |
-| 19 | 5 identities re-implementing the best miner's model, each with its own noise | 33.4% | 1.01× | none is significantly better than the incumbent; together they earn what one identity averaging them would |
+| 19 | 5 identities re-implementing the best miner's model, each with its own noise | 33.0% | 1.00× | none is significantly better than the incumbent; together they earn what one identity averaging them would |
 
 Averages over three seeds, 1,000 questions in 40 batches. Chain-level attacks
 — replaying a ciphertext, sealing after the close — are covered in section 3
