@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.png">
-    <img src="docs/assets/logo-light.png" width="300" alt="TaoTell: a forecast curve inside its envelope, converging to a single point">
+    <img src="docs/assets/logo-light.png" width="170" alt="TaoTell: a forecast curve inside its envelope, converging to a single point">
   </picture>
 </p>
 

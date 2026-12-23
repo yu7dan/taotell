@@ -160,7 +160,7 @@ svg { display: block; }
 .nav.is-stuck { background: rgb(6 8 11 / 72%); backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4); border-bottom-color: var(--line); }
 .nav-in { display: flex; align-items: center; height: 100%; gap: 24px; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 17px; letter-spacing: -0.03em; }
-.brand-logo { height: 26px; width: auto; display: block; flex: none; }
+.brand-logo { height: 32px; width: auto; display: block; flex: none; }
 .nav-links { display: flex; align-items: center; gap: 2px; margin-left: 12px; }
 .nav-link { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border-radius: 8px; font-size: 14px; color: var(--ink-2); transition: color .15s, background .15s; }
 .nav-link:hover { color: var(--ink); background: var(--s3); }
