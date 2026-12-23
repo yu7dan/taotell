@@ -38,6 +38,7 @@ from taotell.oracle.strategies import (
     features_ema,
     features_flow,
     features_momentum,
+    features_regime,
     features_trend,
     make,
 )
@@ -50,6 +51,7 @@ __all__ = [
     "features_ema",
     "features_flow",
     "features_momentum",
+    "features_regime",
     "features_trend",
     "load_plugin",
     "resolve_strategy",

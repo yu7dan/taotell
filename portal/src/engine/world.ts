@@ -9,7 +9,7 @@
  * Python's, so the figures are close to the lab's, not equal to them. The
  * scoring function they are fed to is the bit-exact port.
  */
-import { BP, computeEpoch, type EpochResult, type Params, type Resolved } from "./contribution";
+import { BP, computeEpoch, type EpochResult, type Params, type Resolved } from "./contribution.ts";
 
 const WEIGHTS = [1.0, 0.9, 0.9, 0.7, 0.7];
 const SHOCK = 1.0;
@@ -88,7 +88,9 @@ export function makeWorld(seed: number, batches = 24, perBatch = 20): World {
     const referenceBp = quantize(referenceValues[q]);
     resolved.push({
       question_id: ids[q],
-      batch: `b${String(Math.floor(q / perBatch)).padStart(3, "0")}`,
+      batch: new Date(Date.UTC(2026, 0, 1) + Math.floor(q / perBatch) * 6 * 3600 * 1000)
+        .toISOString()
+        .replace(".000Z", "Z"),
       reference_bp: referenceBp,
       outcome: random() < truth ? 1 : 0,
     });

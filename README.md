@@ -140,7 +140,7 @@ uv run taotell oracle miner --data live \
 The hotkey must be registered on testnet NetUID 674. The miner follows the
 published bundle (questions and history), answers each open round and seals
 one sheet. `--mode` selects a reference strategy (`trend`, `ema`, `flow`,
-`momentum`, `generalist`) or your own file: `--mode plugin:my_strategy.py`.
+`momentum`, `generalist`, `regime`) or your own file: `--mode plugin:my_strategy.py`.
 A strategy file defines `forecast(questions, history, period)` returning
 `{question_id: probability}`, or `strategy()` returning a
 [`Strategy`](src/taotell/oracle/strategies.py); try it offline first with

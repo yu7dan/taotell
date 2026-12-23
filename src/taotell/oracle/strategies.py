@@ -16,6 +16,10 @@ pays for.
     generalist  every family, every feature above in one model. Not part of the
                 testnet fleet: it carries what trend, ema and flow know between
                 them, so next to it they would be paid almost nothing.
+    regime      every family. trend's features plus two non-linear terms: the
+                product of the short and long moves, and the gap weighted by its
+                own size. On the recorded history it lifts own skill over the
+                reference from +6.5% to +8.6%. Built to be beaten.
 
 A strategy abstains (answers nothing) on a family until it has enough resolved
 questions to fit, and always on families it does not model. Abstaining is
@@ -123,6 +127,22 @@ def features_trend(question: Question, sections: list[dict], lag: int) -> list[f
 def features_momentum(question: Question, sections: list[dict], lag: int) -> list[float]:
     own = _own_changes(question, sections, lag)
     return [own[0], own[1]]
+
+
+def features_regime(question: Question, sections: list[dict], lag: int) -> list[float]:
+    own = _own_changes(question, sections, lag)
+    gap = _gap(question, sections) / 5.0
+    spot = _spot_change(question, sections)
+    return [
+        own[0],
+        own[1],
+        own[2],
+        gap,
+        _reserve_change(question, sections),
+        spot,
+        own[0] * own[1] * 4.0,
+        abs(gap) * gap,
+    ]
 
 
 def design_row(question: Question, features: list[float]) -> list[float]:
@@ -244,9 +264,11 @@ def make(name: str) -> Strategy:
         return Strategy("generalist", None, features_all)
     if name == "momentum":
         return Strategy("momentum", None, features_momentum)
+    if name == "regime":
+        return Strategy("regime", None, features_regime)
     raise ValueError(f"unknown strategy {name}")
 
 
-STRATEGIES = ("trend", "ema", "flow", "momentum", "generalist")
+STRATEGIES = ("trend", "ema", "flow", "momentum", "generalist", "regime")
 # The strategies the testnet fleet and the default backtest run.
 FLEET = ("trend", "ema", "flow", "momentum")

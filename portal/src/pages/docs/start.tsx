@@ -209,6 +209,7 @@ const MODES: [string, string, string][] = [
   ["flow", "emission and TAO reserve", "Recent changes of emission and of the pool’s TAO reserve."],
   ["momentum", "every family", "Last-change features only: a weaker trend."],
   ["generalist", "every family", "Every feature above in one model. Not part of the testnet fleet."],
+  ["regime", "every family", "Trend plus two non-linear terms: the product of the short and long moves, and the gap weighted by its size. A stronger baseline, not part of the testnet fleet."],
 ];
 
 const QUESTION_FIELDS: [string, string][] = [
