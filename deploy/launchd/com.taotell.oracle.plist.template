@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Launchd agent template for the oracle fleet supervisor.
+
+  `scripts/oracle-run.sh supervise` keeps the validator and every miner in
+  $TT_DATA/fleet.tsv alive: every ten seconds it starts whatever is not
+  running, and it restarts the validator when its heartbeat file stops moving.
+  KeepAlive restarts the supervisor itself if it ever exits, so a crash or a
+  reboot comes back to the full fleet without anyone logging in.
+
+  Render and load from a checkout the background process can read (not under
+  ~/Desktop, ~/Documents or ~/Downloads — see the wave template):
+
+    sed -e "s|__REPO__|$REPO|g" -e "s|__HOME__|$HOME|g" \
+       deploy/launchd/com.taotell.oracle.plist.template \
+       > ~/Library/LaunchAgents/com.taotell.oracle.plist
+    launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.taotell.oracle.plist
+    tail "$HOME/Library/Application Support/TaoTell/oracle-s1/logs/supervise.log"
+
+  The supervisor sources ~/.config/taotell/wave.env first (proxy variables on
+  hosts that need them); launchd starts with a minimal environment.
+  `scripts/oracle-run.sh start` is idempotent, so the supervisor never stacks
+  a second process on a live pid. Unload the agent before manual stop/start:
+  otherwise the supervisor treats the stopped workers as dead and restarts them.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.taotell.oracle</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>-c</string>
+    <string>[ -f "$HOME/.config/taotell/wave.env" ] &amp;&amp; . "$HOME/.config/taotell/wave.env"; exec "__REPO__/scripts/oracle-run.sh" supervise</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>__REPO__</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>15</integer>
+  <key>StandardOutPath</key>
+  <string>__HOME__/Library/Application Support/TaoTell/oracle-s1/logs/supervise.log</string>
+  <key>StandardErrorPath</key>
+  <string>__HOME__/Library/Application Support/TaoTell/oracle-s1/logs/supervise.log</string>
+</dict>
+</plist>

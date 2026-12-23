@@ -5,6 +5,7 @@
     taotell oracle miner      run a miner (reference or adversarial strategy)
     taotell oracle status     where every round stands, and the latest weights
     taotell oracle recompute  rebuild every output from the stored inputs and compare
+    taotell oracle compare    check a second validator's bundle file by file
     taotell oracle export     write the public read model and a copy of the bundle
     taotell oracle backtest   replay recorded mainnet history through the live code
 """
@@ -225,6 +226,14 @@ def cmd_recompute(args: argparse.Namespace) -> int:
     return 0 if report["ok"] else 1
 
 
+def cmd_compare(args: argparse.Namespace) -> int:
+    from taotell.oracle.compare import compare_bundles
+
+    report = compare_bundles(_bundle(args), Bundle(Path(args.other) / "oracle"))
+    print(json.dumps(report, indent=1, sort_keys=True))
+    return 0 if report["ok"] else 1
+
+
 def cmd_export(args: argparse.Namespace) -> int:
     from taotell.oracle import export
 
@@ -309,6 +318,11 @@ def build_parser() -> argparse.ArgumentParser:
     again = sub.add_parser("recompute", help="rebuild every output from stored inputs and compare")
     common(again)
     again.set_defaults(func=cmd_recompute)
+
+    against = sub.add_parser("compare", help="check a second validator's bundle file by file")
+    common(against)
+    against.add_argument("--other", required=True, help="data directory of the other validator (bundle at <other>/oracle)")
+    against.set_defaults(func=cmd_compare)
 
     out = sub.add_parser("export", help="write the public read model and a copy of the bundle")
     common(out)
