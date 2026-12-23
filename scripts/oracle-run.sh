@@ -113,7 +113,7 @@ heartbeat_age() { # seconds since the validator last wrote its heartbeat
 }
 
 supervise() {
-  local missed age sleeper
+  local missed age sleeper health last_health=0
   echo "$(stamp) supervise $TT_DATA (pid $$)"
   sweep
   while true; do
@@ -130,6 +130,12 @@ supervise() {
     if [ -n "$missed" ]; then
       echo "$(stamp) restarting:$missed"
       start_fleet
+    elif [ "$(( $(date +%s) - last_health ))" -ge 60 ]; then
+      # processes alive but a due round or epoch missing: say so, once a minute
+      last_health=$(date +%s)
+      if ! health="$("$TAOTELL" oracle health --data "$TT_DATA" 2>/dev/null)"; then
+        echo "$(stamp) health: $(printf '%s' "$health" | tr -d '\n' | cut -c1-400)"
+      fi
     fi
     sleep 10 &
     sleeper=$!
