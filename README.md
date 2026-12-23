@@ -41,7 +41,7 @@ Nothing here asks you to trust a screenshot. Each line is something you can run.
 | --- | --- | --- |
 | The weights are a function of public files | Open [/app/verify](https://taotell-site.vercel.app/app/verify) and press **Verify this epoch** | Your browser downloads 289 evidence files, re-scores 22,220 questions and reports the same weights as the validator |
 | The mechanism survives 19 attacks | `uv run taotell prove-mechanism --compare` | Every row `PASS`; then the same attackers under two simpler rules, where they take 60 to 93% of emission |
-| It works on real data | `uv run taotell oracle backtest` | 27 days of mainnet state through the deployed scoring code: who beats the reference on which metric, and who is paid |
+| It works on real data | `uv run taotell oracle backtest` | 27 days of mainnet state through the deployed scoring code: who beats the reference on which metric, and who is paid. Add `--data data/oracle/backtest/finney-sections-60d.json.gz` for the 60-day extension: same ranking, 8.5% of the reference loss removed |
 | A replay rebuilds byte for byte | `uv run taotell oracle backtest --bundle /tmp/replay && uv run taotell oracle recompute --data /tmp/replay` | `"ok": true` over 82 rounds, 159 resolutions and 81 epochs |
 | The live season rebuilds too | `mkdir live && curl -sL https://taotell-site.vercel.app/data/live/bundle.tar.gz \| tar xz -C live && uv run taotell oracle recompute --data live` | Questions rebuilt from the pinned mainnet block; sealed sheets re-opened offline from chain ciphertext and the drand signature |
 | It is on chain | Testnet 674, extrinsic `8698178-0007` (weights), `8696680-0006` (a sealed sheet), `8696684-0006` (a replayed ciphertext, rejected) | The validator's own `set_weights`; a `Commitments.set_commitment` signed by a miner hotkey |
@@ -133,7 +133,7 @@ verification.
 | **Market, sustainability, go-to-market** | [docs/pitch.md](docs/pitch.md): who needs it, what would be paid for, what it costs to run, the path to mainnet. A calibrated probability for a staker moving TAO between subnets, a subnet owner watching its own moving price, or an agent: [HTTP API](https://taotell-site.vercel.app/docs/http-api), [MCP server](https://taotell-site.vercel.app/docs/mcp-server), [badge](https://taotell-site.vercel.app/docs/badge). Calibration on the replay is on the [track record page](https://taotell-site.vercel.app/docs/track-record). |
 | **Bittensor fit** | The commodity is forecasts about Bittensor itself; questions and outcomes come from Subtensor storage; sealing uses the chain's own commitments and drand timelock; weights are set by the validator; unearned emission burns |
 | **Incentive sustainability** | Pay tracks measured error removed, not participation; a subnet with no skill pays nobody; the reference miners' code is open so outside miners start from a working baseline |
-| **Limits, stated** | [The limits page](https://taotell-site.vercel.app/docs/limits): one operator (a second validator on the same host reproduces the bundle; another machine is next), 27 days of history, testnet scoring, spot price barely predictable, operator-run miners |
+| **Limits, stated** | [The limits page](https://taotell-site.vercel.app/docs/limits): one operator (a second validator on the same host reproduces the bundle; another machine is next), 27 days of history (60 days in the extension set), testnet scoring, spot price barely predictable, operator-run miners |
 
 ## Run a miner
 
@@ -190,7 +190,7 @@ all identical.
 | `src/taotell/oracle/` | The subnet: rounds, question factory, sheet format, sealing and admission, scoring, validator, miner and its SDK, attack lab, backtest, history collector, read-model export |
 | `examples/strategy_regime.py` | A complete third-party miner strategy for `--mode plugin:` |
 | `portal/` | The site: product page, app (Forecasts, Ask, Miners, Simulator, Verify), docs, API functions and the MCP server |
-| `data/oracle/backtest/` | The recorded mainnet dataset the backtest and the replay run on |
+| `data/oracle/backtest/` | The recorded mainnet datasets (27 days, and a 60-day extension) the backtest and the replay run on |
 | `docs/oracle.md` | The mechanism paper |
 | `.github/workflows/ci.yml` | Lint, tests, the attack lab, the backtest, record verification, engine parity, site build |
 | `src/taotell/{subnet,mechanism,api}`, `site/`, `data/questions`, `data/records` | The first mechanism (below) |

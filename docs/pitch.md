@@ -57,7 +57,10 @@ From 27 days of recorded mainnet state, replayed through the deployed engine
 | Emission paid / burned in the last replay epoch | 80.6% / 19.4% |
 
 These are four simple open-source reference models written in a week. They are
-the floor an outside miner has to beat, not the ceiling.
+the floor an outside miner has to beat, not the ceiling. Extending the recorded
+history to 60 days (240 sections, 232 rounds, 89,960 resolved questions) leaves
+the conclusions where they were: same ranking, the oracle removes 8.5% instead
+of 8.1% of the reference loss, trend +7.2% instead of +6.5%.
 
 ## Who would pay, and for what
 
@@ -115,7 +118,7 @@ the network nothing: emission is burned instead of being paid for showing up.
   second validator from a clean checkout reproduces the bundle file for file
   and the site publishes that comparison. Decentralisation — a validator and
   miners on other machines — is still ahead.
-- **Short history.** 27 days is one market regime.
+- **Short history.** 27 days is one market regime; a 60-day extension agrees with it, but both cover the same season.
 - **Free riders on a public forecast.** Anyone can read the published ladder.
   That is why the paid offers are about delivery, custom questions and bulk
   history rather than about hiding the forecast.

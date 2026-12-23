@@ -27,3 +27,18 @@ Run the backtest:
 ```bash
 uv run --extra miner python -m taotell.oracle.backtest
 ```
+
+## Extended 60-day set
+
+`finney-sections-60d.json.gz` holds 240 consecutive sections in the same format,
+1,800 blocks (6 hours) apart, from block 9,328,121 to block 9,758,205
+(2026-10-20 to 2026-12-19 UTC). It extends the 110-section set with 130 earlier
+sections; the 110 sections above are its last 110 entries, byte for byte.
+
+Collected on 2026-12-24 with `taotell oracle history --sections 129`, stepping
+back 6 hours at a time from block 9,562,005. sha256 of the uncompressed JSON:
+`6be6969cdaebe4b03a4226b9a96ff77147ebf13207e36e49dae7aeaea6f69951`.
+
+```bash
+uv run --extra miner python -m taotell.oracle.backtest --data data/oracle/backtest/finney-sections-60d.json.gz
+```

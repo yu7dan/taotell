@@ -108,6 +108,18 @@ abstain — which costs nothing.
 uv run --extra miner taotell oracle backtest
 ```
 
+The same replay on the extended 60-day set (240 sections from 2026-10-20,
+`--data data/oracle/backtest/finney-sections-60d.json.gz`) moves nothing:
+
+| | 27 days (110 sections) | 60 days (240 sections) |
+| --- | ---: | ---: |
+| rounds / resolved questions | 102 / 38,165 | 232 / 89,960 |
+| moving price, best reference miner | −26% | −26% |
+| emission, 6 h / 24 h | −6% / −7% | −5% / −6% |
+| pool depth, 24 h | −4% | −6% |
+| spot price, 24 h | 0% | −1% |
+| oracle: share of the reference loss removed | 8.1% | 8.5% |
+
 ## 3. Sheets on chain
 
 A miner answers a whole round with one transaction: a
@@ -281,6 +293,10 @@ of another and is left with nothing:
 | burned | | | | 19.2% |
 
 The oracle removes 8.1% of the reference's Brier loss; full payout is at 10%.
+On the 60-day extension the ordering is unchanged and every figure moves by
+less than a point: oracle 8.5%, trend +7.2%, flow +5.8%, ema +26.0%,
+momentum 0.0%, burned 15.2% (240 sections, 232 rounds, 89,960 resolved
+questions, `--data data/oracle/backtest/finney-sections-60d.json.gz`).
 
 The rule is winner-take-most on shared information. Adding a fifth strategy
 that combines everything the other four know (`--strategies
