@@ -34,7 +34,8 @@ from taotell.oracle.contribution import (
     compute_epoch,
 )
 from taotell.oracle.rounds import Schedule
-from taotell.oracle.strategies import FLEET, Strategy, make
+from taotell.oracle.sdk import resolve_strategy
+from taotell.oracle.strategies import FLEET, Strategy
 
 DATASET = Path("data/oracle/backtest/finney-sections.json.gz")
 DAY_BLOCKS = 7200
@@ -336,7 +337,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--bundle", default=None, help="also write the replay as an evidence bundle here")
     args = parser.parse_args(argv)
     sections = load_sections(Path(args.data))
-    strategies = [make(name) for name in args.strategies.split(",") if name]
+    strategies = [resolve_strategy(name) for name in args.strategies.split(",") if name]
     if args.bundle:
         report = write_replay_bundle(sections, Path(args.bundle), strategies)
         print(json.dumps(report, indent=1))

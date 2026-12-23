@@ -7,6 +7,7 @@
     taotell oracle recompute  rebuild every output from the stored inputs and compare
     taotell oracle compare    check a second validator's bundle file by file
     taotell oracle export     write the public read model and a copy of the bundle
+    taotell oracle history    extend the recorded mainnet dataset the backtest replays
     taotell oracle backtest   replay recorded mainnet history through the live code
 """
 
@@ -255,6 +256,24 @@ def cmd_export(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_history(args: argparse.Namespace) -> int:
+    from taotell.oracle import history
+
+    path = Path(args.dataset)
+    recorded = history.load(path)
+    sections = recorded["sections"]
+
+    def progress(section: dict) -> None:
+        stamp = time.strftime("%Y-%m-%d %H:%M", time.gmtime(int(section["timestamp_ms"]) / 1000))
+        print(f"section at block {section['block']} ({stamp} UTC): {len(section['subnets'])} subnets", flush=True)
+
+    merged = asyncio.run(history.extend(sections, args.sections, forward=args.forward, progress=progress))
+    document = history.document_for(merged)
+    history.save(path, document)
+    print(json.dumps({"dataset": str(path), **history.summary(document)}, indent=1, sort_keys=True))
+    return 0
+
+
 def cmd_backtest(args: argparse.Namespace) -> int:
     from taotell.oracle import backtest
 
@@ -298,7 +317,7 @@ def build_parser() -> argparse.ArgumentParser:
     miner.add_argument(
         "--mode",
         default="trend",
-        help="trend | ema | flow | momentum | generalist | coin | reference | noise | clone:<s> | jitter:<s> | replay:<hotkey> | late:<s>",
+        help="trend | ema | flow | momentum | generalist | coin | reference | noise | clone:<s> | jitter:<s> | replay:<hotkey> | late:<s> | plugin:<strategy.py>",
     )
     miner.add_argument("--interval", type=float, default=30.0)
     miner.add_argument("--once", action="store_true")
@@ -332,6 +351,12 @@ def build_parser() -> argparse.ArgumentParser:
     out.add_argument("--no-bundle", action="store_true", help="do not copy the bundle next to the read model")
     out.add_argument("--no-sections", action="store_true", help="copy the bundle without its sections (enough to recompute epochs)")
     out.set_defaults(func=cmd_export)
+
+    more = sub.add_parser("history", help="extend the recorded mainnet dataset the backtest replays")
+    more.add_argument("--dataset", default="data/oracle/backtest/finney-sections.json.gz")
+    more.add_argument("--sections", type=int, required=True, help="how many 6-hour sections to fetch")
+    more.add_argument("--forward", action="store_true", help="fetch newer sections instead of older ones")
+    more.set_defaults(func=cmd_history)
 
     back = sub.add_parser("backtest", help="replay recorded mainnet history", add_help=False)
     back.set_defaults(func=cmd_backtest)

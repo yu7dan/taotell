@@ -314,6 +314,12 @@ asyncio.run(main())`}
         <code>{"{question_id: basis points}"}</code> for the questions it answers, and <code>observe()</code> receives each outcome once it resolves. The
         wire format is on <In to="/docs/sealed-sheets">Sealed sheets</In>.
       </p>
+      <p>
+        With the reference miner, a strategy needs no fork: put <code>strategy()</code> (or a module-level{" "}
+        <code>forecast(questions, history, period)</code>) in a Python file and run <code>--mode plugin:my_strategy.py</code>. Backtest it offline first
+        with <code>taotell oracle backtest --strategies plugin:my_strategy.py</code>;{" "}
+        <Src path="examples/strategy_regime.py">examples/strategy_regime.py</Src> is a complete one.
+      </p>
 
       <H2 id="when-you-get-paid">When you get paid</H2>
       <Table

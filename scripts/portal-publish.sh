@@ -30,6 +30,14 @@ live() {
   [ -f "$TT_DATA/roles.json" ] && roles=(--roles "$TT_DATA/roles.json")
   rm -rf "$DATA/live"
   "$TAOTELL" oracle export --data "$TT_DATA" --out "$DATA/live" "${roles[@]}" >/dev/null
+  # a second validator's bundle, compared file by file, when one is configured
+  local other="${TT_SECOND:-$HOME/Library/Application Support/TaoTell/oracle-s2}" cross
+  if [ -f "$other/oracle/config.json" ]; then
+    cross="$("$TAOTELL" oracle compare --data "$TT_DATA" --other "$other" 2>/dev/null || true)"
+    if [ -n "$cross" ]; then
+      printf '%s' "$cross" | "$PY" -c 'import json, sys, time; d = json.load(sys.stdin); d["checked_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()); print(json.dumps(d, indent=1, sort_keys=True))' > "$DATA/live/crosscheck.json"
+    fi
+  fi
 }
 
 replay() {

@@ -119,12 +119,19 @@ def answers_for(
         return {
             q.id: min(9950, max(50, q.reference_bp + int(rng.gauss(0, 1500)))) for q in questions
         }
-    if base not in STRATEGIES:
+    if kind == "plugin":
+        from taotell.oracle.sdk import load_plugin
+
+        if mode not in cache:
+            cache[mode] = load_plugin(base)
+        strategy = cache[mode]
+    elif base not in STRATEGIES:
         raise ValueError(f"unknown miner mode {mode}")
-    if base not in cache:
-        cache[base] = make(base)
-        pretrain(cache[base])
-    strategy = cache[base]
+    else:
+        if base not in cache:
+            cache[base] = make(base)
+            pretrain(cache[base])
+        strategy = cache[base]
     replay_strategy(bundle, config, strategy, index)
     answers = strategy.forecast(
         questions, engine.history_sections(bundle, config, index), config.schedule.period

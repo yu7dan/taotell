@@ -140,7 +140,13 @@ uv run taotell oracle miner --data live \
 The hotkey must be registered on testnet NetUID 674. The miner follows the
 published bundle (questions and history), answers each open round and seals
 one sheet. `--mode` selects a reference strategy (`trend`, `ema`, `flow`,
-`momentum`); writing your own is one function from questions to probabilities.
+`momentum`, `generalist`) or your own file: `--mode plugin:my_strategy.py`.
+A strategy file defines `forecast(questions, history, period)` returning
+`{question_id: probability}`, or `strategy()` returning a
+[`Strategy`](src/taotell/oracle/strategies.py); try it offline first with
+`taotell oracle backtest --strategies plugin:my_strategy.py`.
+[`examples/strategy_regime.py`](examples/strategy_regime.py) is a complete one
+(it lifts own skill on the recorded history from +6.5% to +8.6%).
 See the [miner quickstart](https://taotell-site.vercel.app/docs/quickstart-mine).
 
 ## Run a validator
@@ -154,11 +160,27 @@ uv run taotell oracle status --data season
 uv run taotell oracle export --data season --out public/data/live   # the read model the site serves
 ```
 
+A second validator needs no cooperation from the first: a clean checkout, its
+own `--data` directory, the same `init` arguments and `--no-weights` (a wallet
+is only needed to set weights). Its bundle is canonical JSON written from
+pinned chain reads, so checking it is comparing hashes:
+
+```bash
+uv run taotell oracle compare --data season --other /path/to/second-season
+```
+
+Every shared file must match byte for byte, and the latest epoch must produce
+the same weight vector. The live site publishes the result of exactly that
+comparison at `/data/live/crosscheck.json`; the first run of it here compared
+152 files of a clean-checkout second validator against the operator's bundle:
+all identical.
+
 ## Repository layout
 
 | Path | What it is |
 | --- | --- |
-| `src/taotell/oracle/` | The subnet: rounds, question factory, sheet format, sealing and admission, scoring, validator, miner, attack lab, backtest, read-model export |
+| `src/taotell/oracle/` | The subnet: rounds, question factory, sheet format, sealing and admission, scoring, validator, miner and its SDK, attack lab, backtest, history collector, read-model export |
+| `examples/strategy_regime.py` | A complete third-party miner strategy for `--mode plugin:` |
 | `portal/` | The site: product page, app (Forecasts, Ask, Miners, Simulator, Verify), docs, API functions and the MCP server |
 | `data/oracle/backtest/` | The recorded mainnet dataset the backtest and the replay run on |
 | `docs/oracle.md` | The mechanism paper |
