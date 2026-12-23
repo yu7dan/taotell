@@ -70,7 +70,7 @@ in this order:
 | --- | --- | --- | --- |
 | **Commissioned question families** | A subnet owner | "Will my moving price stay above the deregistration line this week?" answered by a market of forecasters, on a page they can show their own stakers | Not built. The question factory takes a family as five lines of configuration. |
 | **Delivery, not secrecy** | Staking tools, bots | The forecast is public the minute a round unlocks. A subscriber pays for having it pushed (webhook or stream at unlock), for request volume, and for an uptime commitment | Not built. The API is stateless and already per-round. |
-| **History and bulk** | Analysts, funds | The full resolved question set with every miner's answers is a labelled dataset that does not exist elsewhere | The data exists; packaging does not. |
+| **History and bulk** | Analysts, funds | The full resolved question set with every miner's answers is a labelled dataset that does not exist elsewhere | Partly packaged: every resolved question is one line of `/data/replay/history.jsonl` (reference, published forecast, outcome); every miner's sheets are in the published bundle. Bulk delivery and support are the paid part. |
 
 On mainnet the subnet's own token adds the usual second leg: emission to
 miners and validators, and a reason for subscribers to hold alpha if access is

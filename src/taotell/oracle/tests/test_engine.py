@@ -220,6 +220,13 @@ def test_export_builds_the_read_model_and_copies_the_bundle(season, tmp_path):
     assert (tmp_path / "public" / "summary.json").exists()
     assert (tmp_path / "public" / "bundle" / "config.json").read_bytes() == (bundle.root / "config.json").read_bytes()
     assert report["rounds"] == 8
+    import json as jsonlib
+
+    lines = (tmp_path / "public" / "history.jsonl").read_text().splitlines()
+    assert len(lines) == summary["status"]["resolved"] == report["history_rows"]
+    first = jsonlib.loads(lines[0])
+    assert first["outcome"] in (0, 1) and first["reference_bp"] >= 0 and first["resolves_at"].endswith("Z")
+    assert {"id", "round", "netuid", "metric", "horizon", "rung", "threshold", "reference_bp", "oracle_bp"} <= set(first)
 
 
 def test_before_the_first_epoch_the_whole_vector_burns() -> None:

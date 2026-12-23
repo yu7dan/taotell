@@ -8,6 +8,8 @@ writes, under ``<dir>``:
     rounds/<k>.json         one round: questions with reference, published
                             forecast and outcome, grouped into ladders
     miners/<hotkey>.json    one miner: per-round sheets and scores
+    history.jsonl           every resolved question on one line: reference,
+                            published forecast, outcome (the bulk dataset)
     bundle/...              the evidence bundle itself, byte for byte
 
 The bundle copy is what a miner on another machine reads to learn a round's
@@ -21,6 +23,7 @@ shown for a resolved question is the one that existed before its outcome did.
 
 from __future__ import annotations
 
+import json
 import shutil
 import time
 from pathlib import Path
@@ -139,6 +142,7 @@ def build(bundle: Bundle, config: Config, now: int | None = None, roles: dict | 
     family_rows: dict[str, dict] = {}
     calibration = [{"n": 0, "forecast_sum": 0, "yes": 0} for _ in range(CALIBRATION_BINS)]
     resolved_total = 0
+    history_rows: list[dict] = []
     for index, view in rounds.items():
         round_doc = bundle.read(bundle.round_path(index, "round"))
         sheets_doc = bundle.read(bundle.round_path(index, "sheets"))
@@ -161,6 +165,21 @@ def build(bundle: Bundle, config: Config, now: int | None = None, roles: dict | 
                 outcome = int(rung["outcome"])
                 resolved_total += 1
                 slot["questions"] += 1
+                history_rows.append(
+                    {
+                        "id": rung["id"],
+                        "round": index,
+                        "netuid": ladder["netuid"],
+                        "metric": ladder["metric"],
+                        "horizon": ladder["horizon"],
+                        "rung": rung["rung"],
+                        "threshold": int(rung["threshold"]),
+                        "resolves_at": ladder["resolves_at"],
+                        "reference_bp": rung["reference_bp"],
+                        "oracle_bp": rung["oracle_bp"],
+                        "outcome": outcome,
+                    }
+                )
                 slot["reference"].append((rung["reference_bp"], outcome))
                 published = rung["oracle_bp"] if rung["oracle_bp"] is not None else rung["reference_bp"]
                 slot["oracle"].append((published, outcome))
@@ -295,6 +314,7 @@ def build(bundle: Bundle, config: Config, now: int | None = None, roles: dict | 
             for index, bucket in enumerate(calibration)
         ],
         "history": history,
+        "history_rows": len(history_rows),
         "rounds": [
             {key: view[key] for key in ("index", "phase", "opens_at", "closes_at", "reveals_at", "questions")}
             | {
@@ -330,6 +350,7 @@ def build(bundle: Bundle, config: Config, now: int | None = None, roles: dict | 
         "miners": miner_views,
         "subnets": subnet_index,
         "subnet_details": subnet_details,
+        "history_rows": history_rows,
     }
 
 
@@ -433,6 +454,10 @@ def write(
     target.write("subnets.json", {"updated_at": document["summary"]["updated_at"], "subnets": document["subnets"]})
     for netuid, view in document["subnet_details"].items():
         target.write(f"subnets/{netuid}.json", view)
+    with open(out / "history.jsonl", "w", encoding="utf-8") as handle:
+        handle.writelines(
+            json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n" for row in document["history_rows"]
+        )
     public = out / "bundle"
     if public.exists():
         shutil.rmtree(public)
@@ -454,5 +479,6 @@ def write(
         "rounds": len(document["rounds"]),
         "miners": len(document["miners"]),
         "subnets": len(document["subnets"]),
+        "history_rows": len(document["history_rows"]),
         "bundle": str(public),
     }
