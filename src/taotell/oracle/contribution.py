@@ -15,10 +15,14 @@ One epoch, over the resolved questions in the scoring window:
    by resolution batch (questions resolved at one block share the market move,
    so they are not independent draws).
 2. Rank. Eligible miners start in order of seniority. A miner moves ahead of a
-   more senior one only when its skill is higher by a margin (5%) *and* the
-   paired difference is significant under the same batch-clustered test.
-   Proven skill ranks first; among miners the data cannot tell apart, the one
-   who was there first.
+   more senior one only when its *rate* — skill per question over the batches
+   resolved since it registered, unanswered questions counting zero — is higher
+   by a margin (5%) *and* the paired difference over the same span is
+   significant under the same batch-clustered test. Normalising by the batches
+   a miner could have answered keeps a newcomer from being charged for the days
+   before it existed; an older miner that abstains still pays for it. Proven
+   skill ranks first; among miners the data cannot tell apart, the one who was
+   there first.
 3. Pay. Walk the ranking once. Each miner is fitted against what the miners
    ranked above it left unexplained,
 
@@ -57,9 +61,14 @@ implementation in another language reproduces every number bit for bit.
 
 from __future__ import annotations
 
+from calendar import timegm
 from dataclasses import dataclass, field
+from datetime import datetime
 
 BP = 10000
+# Seconds per block, the slot the chain timestamps anchors on. Seniority is
+# kept in blocks; this converts it to the time a hotkey has been registered.
+SLOT_SECONDS = 12
 # Fixed-point scale of the fitted coefficients (1.0 == COEF_ONE).
 COEF_ONE = 10**9
 U16_MAX = 65535
@@ -212,6 +221,11 @@ def _gate(report: MinerReport, batch_skill: dict[str, int], batch_sizes: dict[st
         report.reason = "skill not significant"
 
 
+def batch_time(batch: str) -> int:
+    """Unix seconds of a resolution batch id (the ``rounds.iso`` format)."""
+    return timegm(datetime.strptime(batch, "%Y-%m-%dT%H:%M:%SZ").timetuple())
+
+
 def rank(
     hotkeys: list[str],
     batch_skill: dict[str, dict[str, int]],
@@ -221,23 +235,53 @@ def rank(
 ) -> list[str]:
     """Order eligible miners: seniority, overridden only by significant skill.
 
-    Miners are inserted from most to least senior (ties on the hotkey). Each new
-    miner starts last and moves up past the miner above it for as long as its
-    total skill exceeds that miner's by ``rank_min_gain_bp`` and the paired,
-    batch-clustered difference of their per-question skill is significant.
+    A miner's rate is its skill per question over the batches resolved since it
+    registered (an unanswered question counts zero), so the window is the same
+    for a newcomer and an old hand: both are measured over the time they could
+    have answered. Miners are inserted from most to least senior (ties on the
+    hotkey). Each new miner starts last and moves up past the miner above it
+    for as long as its rate exceeds that miner's by ``rank_min_gain_bp`` and
+    the paired, batch-clustered difference over the mover's own span is
+    significant.
     """
+    times = {batch: batch_time(batch) for batch in batch_sizes}
+    latest = max(times.values())
+    spans = {
+        hotkey: [
+            batch
+            for batch in sorted(batch_sizes)
+            if times[batch] > latest - int(seniority_blocks.get(hotkey, 0)) * SLOT_SECONDS
+        ]
+        for hotkey in hotkeys
+    }
+    rates = {
+        hotkey: (
+            sum(batch_skill[hotkey].get(batch, 0) for batch in spans[hotkey]),
+            sum(batch_sizes[batch] for batch in spans[hotkey]),
+        )
+        for hotkey in hotkeys
+    }
     order: list[str] = []
-    totals = {hotkey: sum(batch_skill[hotkey].values()) for hotkey in hotkeys}
     for hotkey in sorted(hotkeys, key=lambda h: (-int(seniority_blocks.get(h, 0)), h)):
         position = len(order)
         own = batch_skill[hotkey]
-        while position > 0:
+        span = spans[hotkey]
+        own_skill, own_questions = rates[hotkey]
+        while position > 0 and len(span) >= 2:
             rival = order[position - 1]
-            if totals[hotkey] * BP < totals[rival] * (BP + params.rank_min_gain_bp):
+            rival_skill, rival_questions = rates[rival]
+            # own rate >= rival rate * (BP + gain) / BP, cross-multiplied
+            if own_questions == 0 or rival_questions == 0:
+                break
+            if (
+                own_skill * rival_questions * BP
+                < rival_skill * own_questions * (BP + params.rank_min_gain_bp)
+            ):
                 break
             above = batch_skill[rival]
-            difference = {batch: own.get(batch, 0) - above.get(batch, 0) for batch in batch_sizes}
-            if not significant(difference, batch_sizes, params.rank_z2_num, params.rank_z2_den)[0]:
+            difference = {batch: own.get(batch, 0) - above.get(batch, 0) for batch in span}
+            sizes = {batch: batch_sizes[batch] for batch in span}
+            if not significant(difference, sizes, params.rank_z2_num, params.rank_z2_den)[0]:
                 break
             position -= 1
         order.insert(position, hotkey)

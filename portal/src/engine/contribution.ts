@@ -118,7 +118,21 @@ function seniorityOrder(hotkeys: string[], seniority: Record<string, number>): s
   return [...hotkeys].sort((a, b) => (seniority[b] ?? 0) - (seniority[a] ?? 0) || compareText(a, b));
 }
 
-/** Order eligible miners: seniority, overridden only by a 5% margin plus significance. */
+export const SLOT_SECONDS = 12;
+
+/** Unix seconds of a resolution batch id (`rounds.iso` format). */
+export function batchTime(batch: string): number {
+  const parsed = Date.parse(batch);
+  if (Number.isNaN(parsed)) throw new Error(`not a batch id: ${batch}`);
+  return Math.floor(parsed / 1000);
+}
+
+/**
+ * Order eligible miners: seniority, overridden only by a 5% margin plus
+ * significance. A miner's rate is its skill per question over the batches
+ * resolved since it registered (unanswered counts zero); the paired test runs
+ * over the mover's own span.
+ */
 export function rank(
   hotkeys: string[],
   batchSkill: Map<string, Map<string, bigint>>,
@@ -126,23 +140,50 @@ export function rank(
   seniority: Record<string, number>,
   params: Params,
 ): string[] {
-  const totals = new Map<string, bigint>();
+  const timeOf = new Map<string, number>();
+  let latest = -Infinity;
+  for (const [batch] of batchSizes) {
+    const t = batchTime(batch);
+    timeOf.set(batch, t);
+    if (t > latest) latest = t;
+  }
+  const sortedBatches = batchSizes.map(([batch]) => batch).sort(compareText);
+  const sizeOf = new Map<string, number>(batchSizes);
+  const spans = new Map<string, string[]>();
+  const rates = new Map<string, [bigint, bigint]>();
   for (const hotkey of hotkeys) {
-    let sum = 0n;
-    for (const value of batchSkill.get(hotkey)!.values()) sum += value;
-    totals.set(hotkey, sum);
+    const start = latest - Math.trunc(seniority[hotkey] ?? 0) * SLOT_SECONDS;
+    const span = sortedBatches.filter((batch) => timeOf.get(batch)! > start);
+    spans.set(hotkey, span);
+    const own = batchSkill.get(hotkey)!;
+    let skill = 0n;
+    let questions = 0n;
+    for (const batch of span) {
+      skill += own.get(batch) ?? 0n;
+      questions += BigInt(sizeOf.get(batch)!);
+    }
+    rates.set(hotkey, [skill, questions]);
   }
   const order: string[] = [];
   for (const hotkey of seniorityOrder(hotkeys, seniority)) {
     let position = order.length;
     const own = batchSkill.get(hotkey)!;
-    while (position > 0) {
+    const span = spans.get(hotkey)!;
+    const [ownSkill, ownQuestions] = rates.get(hotkey)!;
+    while (position > 0 && span.length >= 2) {
       const rival = order[position - 1];
-      if (totals.get(hotkey)! * BigInt(BP) < totals.get(rival)! * BigInt(BP + params.rank_min_gain_bp)) break;
+      const [rivalSkill, rivalQuestions] = rates.get(rival)!;
+      if (ownQuestions === 0n || rivalQuestions === 0n) break;
+      if (ownSkill * rivalQuestions * BigInt(BP) < rivalSkill * ownQuestions * BigInt(BP + params.rank_min_gain_bp))
+        break;
       const above = batchSkill.get(rival)!;
       const difference = new Map<string, bigint>();
-      for (const [batch] of batchSizes) difference.set(batch, (own.get(batch) ?? 0n) - (above.get(batch) ?? 0n));
-      if (!significant(difference, batchSizes, params.rank_z2_num, params.rank_z2_den)[0]) break;
+      const sizes: [string, number][] = [];
+      for (const batch of span) {
+        difference.set(batch, (own.get(batch) ?? 0n) - (above.get(batch) ?? 0n));
+        sizes.push([batch, sizeOf.get(batch)!]);
+      }
+      if (!significant(difference, sizes, params.rank_z2_num, params.rank_z2_den)[0]) break;
       position -= 1;
     }
     order.splice(position, 0, hotkey);

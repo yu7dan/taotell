@@ -160,7 +160,7 @@ export const Scoring = memo(function Scoring({ scored, scoring, failed }: { scor
     },
     {
       title: "Seniority first",
-      body: `Older hotkeys go first. A newcomer moves up only with ${gain}% more total skill and a significant paired difference. That one rule is the defence against copying.`,
+      body: `Older hotkeys go first. A newcomer moves up only with ${gain}% higher skill per question over the batches since it registered, and a significant paired difference. That one rule is the defence against copying.`,
     },
     {
       title: "Each miner gets what is left",

@@ -33,12 +33,16 @@ from taotell.oracle.contribution import (
     Resolved,
     compute_epoch,
 )
+from taotell.oracle.rounds import iso
 
 COMPONENT_WEIGHTS = (1.0, 0.9, 0.9, 0.7, 0.7)
 BATCH_SHOCK = 1.0
 SHEET_STEP_BP = 50  # sheets carry probabilities in 0.5% steps
 DAY_BLOCKS = 7200
 ATTACKER = "5Attacker"
+# Batch ids carry their resolve time, as on chain: batch j resolves at j*6h
+# after this epoch.
+WORLD_START = 1_767_225_600  # 2026-01-01T00:00:00Z
 
 Sheets = dict[str, dict[str, int]]
 Seniority = dict[str, int]
@@ -116,7 +120,7 @@ def make_world(seed: int, batches: int = 40, per_batch: int = 25) -> World:
         world.resolved.append(
             Resolved(
                 question_id=qid,
-                batch=f"b{q // per_batch:03d}",
+                batch=iso(WORLD_START + (q // per_batch) * 6 * 3600),
                 reference_bp=reference_bp,
                 outcome=1 if rng.random() < truth else 0,
             )

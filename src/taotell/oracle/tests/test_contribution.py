@@ -220,15 +220,50 @@ def test_nothing_ranked_below_a_miner_can_reduce_its_pay():
 def test_a_newcomer_overtakes_only_with_a_margin_and_significance():
     world = make_world(5)
     incumbent = world.sheet((0, 1, 2), 0.03, "incumbent")
-    seniority = {"5Old": 60 * DAY_BLOCKS, "5New": DAY_BLOCKS}
+    # a hotkey registered 4 days ago can only have answered the last 16 of the 40 batches
+    tail = set(world.ids[len(world.ids) - 16 * world.per_batch :])
+    seniority = {"5Old": 60 * DAY_BLOCKS, "5New": 16 * 1800}  # 1800 blocks = 6 h = one batch
+
+    def recent(sheet):
+        return {q: v for q, v in sheet.items() if q in tail}
+
     # the same information, re-derived with its own noise: not better, stays below
-    same = compute_epoch(world.resolved, {"5Old": incumbent, "5New": world.sheet((0, 1, 2), 0.03, "again")}, seniority)
-    assert same.ranking == ["5Old", "5New"]
+    same = compute_epoch(
+        world.resolved, {"5Old": incumbent, "5New": recent(world.sheet((0, 1, 2), 0.03, "again"))}, seniority
+    )
+    assert same.ranking[0] == "5Old"
     assert same.weights_bp["5Old"] > 5 * same.weights_bp.get("5New", 0)
     # strictly more information: better by far more than 5%, and significantly
-    better = compute_epoch(world.resolved, {"5Old": incumbent, "5New": world.sheet((0, 1, 2, 3, 4), 0.03, "more")}, seniority)
+    better = compute_epoch(
+        world.resolved,
+        {"5Old": incumbent, "5New": recent(world.sheet((0, 1, 2, 3, 4), 0.03, "more"))},
+        seniority,
+    )
     assert better.ranking == ["5New", "5Old"]
     assert better.weights_bp["5New"] > better.weights_bp.get("5Old", 0)
+
+
+def test_ranking_normalises_by_the_batches_a_hotkey_could_have_answered():
+    world = make_world(7)
+    incumbent = world.sheet((0, 1, 2), 0.03, "incumbent")
+    tail = set(world.ids[len(world.ids) - 16 * world.per_batch :])
+    better = {q: v for q, v in world.sheet((0, 1, 2, 3, 4), 0.03, "more").items() if q in tail}
+    # the same sheet from a 4-day-old hotkey: it existed only for those batches
+    newcomer = compute_epoch(
+        world.resolved,
+        {"5Old": incumbent, "5New": better},
+        {"5Old": 60 * DAY_BLOCKS, "5New": 16 * 1800},
+    )
+    assert newcomer.ranking == ["5New", "5Old"]
+    # the same sheet from an old hotkey that sat out the first 24 batches: charged for them
+    abstainer = compute_epoch(
+        world.resolved,
+        {"5Old": incumbent, "5Old2": better},
+        {"5Old": 60 * DAY_BLOCKS, "5Old2": 60 * DAY_BLOCKS},
+    )
+    assert abstainer.ranking == ["5Old", "5Old2"]
+    assert abstainer.weights_bp["5Old2"] < newcomer.weights_bp.get("5Old", 0)
+    assert abstainer.miners["5Old2"].weight_bp < abstainer.weights_bp["5Old"]
 
 
 def test_rank_margin_blocks_a_lucky_near_copy():

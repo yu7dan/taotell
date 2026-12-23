@@ -177,10 +177,16 @@ block share the market move and are not independent draws. `Z` is the one-sided
 identities from passing by luck. The window must hold at least 20 batches and
 the miner at least 40 answers.
 
-**Rank.** Eligible miners start in order of seniority. A miner moves ahead of a
-more senior one only when its total skill is higher by 5% *and* the paired,
-batch-clustered difference of their skill clears `Z = 2`. Proven skill ranks
-first; among miners the data cannot tell apart, the one who was there first.
+**Rank.** A miner's *rate* is its Brier skill per question over the batches
+resolved since it registered (the batches weighted by their questions, an
+unanswered question counting zero). A newcomer is therefore measured over the
+window it could have answered instead of being charged for the days before it
+existed, and an older miner that abstains is still charged for what it sat
+out. Eligible miners start in order of seniority. A miner moves ahead of a
+more senior one only when its rate is higher by 5% *and* the paired,
+batch-clustered difference of their skill over the mover's own span clears
+`Z = 2`. Proven skill ranks first; among miners the data cannot tell apart,
+the one who was there first.
 Sheets that are identical over the whole window are one sheet, kept by the most
 senior identity.
 
@@ -222,7 +228,7 @@ Both are tests (`test_nothing_ranked_below_a_miner_can_reduce_its_pay`,
 `test_rank_margin_blocks_a_lucky_near_copy`).
 
 The margin in the ranking, not the significance test, is what stops a jittered
-copy from overtaking by luck. Tiny jitter cannot change total skill by 5%, and
+copy from overtaking by luck. Tiny jitter cannot change the skill rate by 5%, and
 jitter large enough to vary that much costs more skill than luck returns. With
 the backtest's figures (a mean skill of 0.012 per question, a residual standard
 deviation of 0.37) the attacker's best choice of jitter is still about
@@ -328,13 +334,17 @@ Stated so nobody has to find it.
 - **Winner-take-most.** Shared information is credited to whoever ranks first.
   A specialist whose knowledge a generalist also has is paid for the difference
   only, which can be nothing (see the backtest with a fifth strategy above).
-- **Incumbents are sticky.** A newcomer overtakes only with a 5% skill margin
-  and a significant paired difference. In the lab, with 40 batches, a miner
-  with 1.5 to 2 times an incumbent's skill overtook it in all three seeds; one
-  that is better by less than the margin never does, and is paid only for what
-  it adds. Row 19 shows the other side of that rule: five noisy
-  re-implementations of the incumbent's model still collect a third of the
-  emission for the noise they average out.
+- **Incumbents are sticky.** A newcomer overtakes only with a 5% skill-rate
+  margin and a significant paired difference over the batches since it
+  registered. In the lab, with 40 batches, a hotkey registered four days ago
+  (16 of the 40 batches) with a strictly richer model overtakes a 60-day
+  incumbent; the same sheet from an old hotkey that sat out the first 24
+  batches stays below it. One that is better by less than the margin never
+  overtakes, and is paid only for what it adds. The gate itself is still
+  measured over the whole window with abstentions as zero, so a newcomer needs
+  a few days of answers before it is eligible at all. Row 19 shows the other
+  side of the margin: five noisy re-implementations of the incumbent's model
+  still collect a third of the emission for the noise they average out.
 - **The first few days pay nobody.** 20 batches are required before any
   weight. Batches resolve every six hours, so that is about five days. A model whose skill is
   near 3.54 standard errors lands on either side of the gate by luck; fewer

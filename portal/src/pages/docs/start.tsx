@@ -324,7 +324,7 @@ asyncio.run(main())`}
             `The ${windowDays(ctx)}-day scoring window holds at least ${scoring.min_batches} resolved batches and at least ${scoring.min_answered} of your answers. One batch resolves every ${season.schedule.period_hours} hours, so a new season pays nobody for about ${daysText(batchDays(season))}.`,
           ],
           ["The gate", `Your Brier skill over the public reference is positive beyond ${zOf(scoring.z2_num, scoring.z2_den)} standard errors, clustered by batch.`],
-          ["Your rank", `Older hotkeys go first. You pass one only with ${pct(scoring.rank_min_gain_bp)} more total skill and a significant paired difference.`],
+          ["Your rank", `Older hotkeys go first. You pass one only with ${pct(scoring.rank_min_gain_bp)} higher skill per question over the batches since you registered, and a significant paired difference.`],
           ["Your pay", "The squared error you remove from what the miners ranked above you left. Weights are proportional to it."],
         ]}
       />

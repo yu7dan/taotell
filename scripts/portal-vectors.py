@@ -53,6 +53,10 @@ def build(name: str, seed: int, batches: int, per_batch: int, keys: list[str], o
             sheets[renamed] = sheet
             seniority[renamed] = extra_seniority[hotkey] + index
     params = Params(**{**asdict(Params()), **overrides})
+    return epoch_document(name, world, sheets, seniority, params)
+
+
+def epoch_document(name: str, world: lab.World, sheets: dict, seniority: dict, params: Params) -> dict:
     result = compute_epoch(world.resolved, sheets, seniority, params)
     coefficients = result.coefficients()
     forecasts = {}
@@ -109,6 +113,26 @@ def main(out: Path) -> None:
         path.write_text(json.dumps(document, sort_keys=True, separators=(",", ":")))
         expected = document["expected"]
         print(f"{path.name}: {len(document['sheets'])} sheets, ranking {len(expected['ranking'])}, burn {expected['burn_bp']}")
+    # A strictly better model registered four days ago has answered only the
+    # last 16 of 40 batches: measured over the batches it could have answered,
+    # it overtakes a 60-day incumbent. The same sheet from an old hotkey that
+    # sat out the first 24 batches is charged for them and stays below.
+    world = lab.make_world(7, 40, 25)
+    incumbent = world.sheet((0, 1, 2), 0.03, "best")
+    tail = set(world.ids[len(world.ids) - 16 * world.per_batch :])
+    recent = {
+        q: v for q, v in world.sheet((0, 1, 2, 3, 4), 0.03, "newcomer").items() if q in tail
+    }
+    cases = (
+        ("newcomer-overtakes", {"5Old": incumbent, "5New": recent}, {"5Old": 60 * lab.DAY_BLOCKS, "5New": 16 * 1800}),
+        ("abstainer-below", {"5Old": incumbent, "5Idle": recent}, {"5Old": 60 * lab.DAY_BLOCKS, "5Idle": 60 * lab.DAY_BLOCKS}),
+    )
+    for name, sheets, seniority in cases:
+        epoch = epoch_document(name, world, sheets, seniority, Params())
+        path = out / f"epoch-{name}.json"
+        path.write_text(json.dumps(epoch, sort_keys=True, separators=(",", ":")))
+        expected = epoch["expected"]
+        print(f"{path.name}: ranking {expected['ranking']}, weights {expected['weights_bp']}")
     primitives = {
         "coef_one": big(COEF_ONE),
         "floor_div": [[big(n), big(d), big(floor_div(n, d))] for n in (-10**20 - 7, -9, -8, -1, 0, 1, 7, 10**20 + 3) for d in (1, 2, 3, 10**9)],

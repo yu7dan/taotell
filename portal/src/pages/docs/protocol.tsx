@@ -613,7 +613,7 @@ function Scoring({ ctx }: { ctx: Ctx }) {
             label: "1 · Gate",
             text: `A miner counts only if its Brier skill over the reference is positive beyond ${zOf(scoring.z2_num, scoring.z2_den)} standard errors, clustered by resolution batch, on at least ${scoring.min_answered} answers in ${scoring.min_batches} batches.`,
           },
-          { label: "2 · Rank", text: `Seniority first. A miner overtakes a more senior one only with ${pct(scoring.rank_min_gain_bp)} more total skill and a significant paired difference.` },
+          { label: "2 · Rank", text: `Seniority first. A miner overtakes a more senior one only with ${pct(scoring.rank_min_gain_bp)} higher skill per question over the batches since it registered, and a significant paired difference.` },
           { label: "3 · Walk", text: "Go down the ranking once. Each miner is fitted against the error still unexplained. Its pay is exactly the squared error that removes." },
           { label: "4 · Burn", text: `Miners together receive min(1, skill ÷ ${pct(target)}) of emission, where skill is the share of the reference’s error the oracle removes.` },
         ]}
@@ -869,7 +869,7 @@ function Attacks({ ctx }: { ctx: Ctx }) {
           [
             "Seniority",
             "Late copies of an incumbent.",
-            `A newcomer overtakes only with ${pct(scoring.rank_min_gain_bp)} more total skill and a paired difference significant at Z = ${zOf(scoring.rank_z2_num, scoring.rank_z2_den)}. One that is better by less is paid only for what it adds.`,
+            `A newcomer overtakes only with ${pct(scoring.rank_min_gain_bp)} higher skill per question over the batches since it registered, and a paired difference significant at Z = ${zOf(scoring.rank_z2_num, scoring.rank_z2_den)} over the same span. One that is better by less is paid only for what it adds.`,
           ],
           [
             "The walk",
@@ -1173,8 +1173,8 @@ function Limits({ ctx }: { ctx: Ctx }) {
           [
             "Incumbents are sticky",
             <>
-              A newcomer overtakes only with a {pct(scoring.rank_min_gain_bp)} skill margin and a significant paired difference. One that is better by less is
-              paid only for what it adds.
+              A newcomer overtakes only with a {pct(scoring.rank_min_gain_bp)} skill-rate margin over the batches since it registered, and a significant
+              paired difference. One that is better by less is paid only for what it adds.
               {reimplement ? ` Five noisy re-implementations of an incumbent’s model still collect ${percent(reimplement.attacker_share)} of emission in the lab.` : ""}
             </>,
           ],

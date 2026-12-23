@@ -539,7 +539,7 @@ function Parameters({ ctx }: { ctx: Ctx }) {
     z2_den: null,
     min_batches: [String(scoring.min_batches), `Resolved batches the window must hold before anyone is eligible: about ${daysText(batchDays(summary))} of rounds.`],
     min_answered: [String(scoring.min_answered), "Answers a miner must have inside the window."],
-    rank_min_gain_bp: [pct(scoring.rank_min_gain_bp), "The margin. A miner overtakes a more senior one only with this much more total skill. It is what stops a jittered copy from overtaking by luck."],
+    rank_min_gain_bp: [pct(scoring.rank_min_gain_bp), "The margin. A miner overtakes a more senior one only with this much higher skill per question over the batches since it registered. It is what stops a jittered copy from overtaking by luck."],
     rank_z2_num: [`Z² = ${scoring.rank_z2_num}/${scoring.rank_z2_den}, Z = ${rankZ}`, "…and only if the paired, batch-clustered difference of their skill clears this."],
     rank_z2_den: null,
     full_payout_skill_bp: [pct(scoring.full_payout_skill_bp), "Miners receive all the emission once the oracle removes this share of the reference’s error; below it, pro rata, and the rest is burned."],

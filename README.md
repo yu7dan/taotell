@@ -65,8 +65,9 @@ the two adversaries that copy it abstained. The process supervisor is fixed
 1. **Gate.** A miner counts only if its Brier skill over a public reference
    (the base rate per level) is positive at 3.54 standard errors, clustered by
    resolution batch, on at least 40 answers in 20 batches.
-2. **Rank.** Seniority first. A newcomer overtakes only with 5% more total
-   skill and a significant paired difference.
+2. **Rank.** Seniority first. A newcomer overtakes only with 5% higher skill
+   per question over the batches resolved since it registered, and a
+   significant paired difference over the same span.
 3. **Walk.** Going down the ranking, the oracle adopts as much of each miner's
    deviation from the reference as lowers its own error, and pays for exactly
    that drop.
