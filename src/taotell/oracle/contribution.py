@@ -447,6 +447,90 @@ def monotone(values: list[int]) -> list[int]:
     return out
 
 
+def compute_epoch_per_family(
+    resolved: list[Resolved],
+    sheets: dict[str, dict[str, int]],
+    family_of: dict[str, str],
+    seniority_blocks: dict[str, int] | None = None,
+    params: Params = DEFAULT_PARAMS,
+) -> tuple[EpochResult, dict[str, EpochResult]]:
+    """Season-2 experimental rule: run :func:`compute_epoch` independently per
+    question family, then combine each miner's removed squared error across
+    families.
+
+    Inside each family, the gate, seniority-first ranking, sequential
+    orthogonal walk, and anti-copy guarantees are identical to the deployed
+    global walk. Partitioning by family prevents a generalist's coverage on
+    other families from ranking it ahead of a specialist on the specialist's
+    own domain.
+    """
+    grouped: dict[str, list[Resolved]] = {}
+    for item in resolved:
+        family = family_of.get(item.question_id)
+        if not family:
+            raise ValueError(f"missing family for question {item.question_id}")
+        grouped.setdefault(family, []).append(item)
+
+    sub_results: dict[str, EpochResult] = {}
+    miner_removed: dict[str, int] = {hotkey: 0 for hotkey in sorted(sheets)}
+    combined = EpochResult(questions=len(resolved), batches=len({item.batch for item in resolved}))
+
+    for family in sorted(grouped):
+        items = grouped[family]
+        ids = {item.question_id for item in items}
+        scoped = {
+            hotkey: {qid: value for qid, value in answers.items() if qid in ids}
+            for hotkey, answers in sheets.items()
+        }
+        sub = compute_epoch(items, scoped, seniority_blocks, params)
+        sub_results[family] = sub
+        combined.reference_loss += sub.reference_loss
+        combined.oracle_loss += sub.oracle_loss
+        removed_f = max(0, sub.reference_loss - sub.oracle_loss)
+        if removed_f > 0:
+            raw_pays = {h: r.pay for h, r in sub.miners.items() if r.pay > 0}
+            allocated = normalize(raw_pays, removed_f)
+            for hotkey, share in allocated.items():
+                miner_removed[hotkey] = miner_removed.get(hotkey, 0) + share
+
+    for hotkey in sorted(sheets):
+        report = MinerReport(hotkey=hotkey)
+        for sub in sub_results.values():
+            sub_r = sub.miners.get(hotkey)
+            if not sub_r:
+                continue
+            report.answered += sub_r.answered
+            report.brier_sum += sub_r.brier_sum
+            report.reference_brier_sum += sub_r.reference_brier_sum
+            report.skill_sum += sub_r.skill_sum
+            if sub_r.eligible:
+                report.eligible = True
+        report.pay = miner_removed.get(hotkey, 0)
+        report.reason = "eligible" if report.eligible else "ineligible in all families"
+        combined.miners[hotkey] = report
+
+    removed_total = max(0, combined.reference_loss - combined.oracle_loss)
+    if combined.reference_loss > 0 and removed_total > 0:
+        combined.skill_bp = removed_total * BP // combined.reference_loss
+        if sum(miner_removed.values()) > 0:
+            total = min(
+                BP,
+                removed_total * BP * BP // (combined.reference_loss * params.full_payout_skill_bp),
+            )
+            combined.weights_bp = {
+                hotkey: value for hotkey, value in normalize(miner_removed, total).items() if value > 0
+            }
+            for hotkey, value in combined.weights_bp.items():
+                combined.miners[hotkey].weight_bp = value
+    combined.miners_total_bp = sum(combined.weights_bp.values())
+    combined.burn_bp = BP - combined.miners_total_bp
+    combined.ranking = sorted(
+        (h for h, r in combined.miners.items() if r.pay > 0),
+        key=lambda h: (-combined.miners[h].pay, h),
+    )
+    return combined, sub_results
+
+
 def to_u16(weights_bp: dict[str, int], burn_hotkey: str | None, burn_bp: int) -> dict[str, int]:
     """On-chain u16 weights; the burn share goes to ``burn_hotkey`` when given."""
     merged = dict(weights_bp)

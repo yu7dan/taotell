@@ -139,3 +139,68 @@ export async function forecast(req, { source, netuid, metric, horizon, level }) 
     },
   };
 }
+
+/** Actionable dTAO risk & flow signals derived from the latest revealed round. */
+export async function signals(req, { source, limit = 5 }) {
+  const summary = await load(req, source, "summary.json");
+  const readable = (summary.rounds || []).filter((r) => r.phase === "revealed" || r.phase === "resolved");
+  const latestRow = readable[readable.length - 1];
+  if (!latestRow) {
+    return { ok: true, source, round: null, deregistration_watch: [], emission_shifts: [], reserve_flows: [] };
+  }
+  const index = String(latestRow.index).padStart(5, "0");
+  const round = await load(req, source, `rounds/${index}.json`);
+  const pickRung = (ladder, code, fallbackIdx) => ladder.rungs.find((r) => r.rung === code) || ladder.rungs[fallbackIdx];
+  const prob = (rung) => (rung.oracle_bp ?? rung.reference_bp) / 10000;
+  const ref = (rung) => rung.reference_bp / 10000;
+
+  const deregistration = [];
+  const emission = [];
+  const reserve = [];
+  for (const ladder of round.ladders || []) {
+    const z00 = pickRung(ladder, "z00", 2);
+    const m08 = pickRung(ladder, "m08", 1);
+    const m25 = pickRung(ladder, "m25", 0);
+    if (!z00) continue;
+    const pOpen = prob(z00);
+    const rOpen = ref(z00);
+    const deltaPts = Math.round((pOpen - rOpen) * 1000) / 10;
+    const baseItem = {
+      netuid: ladder.netuid,
+      metric: ladder.metric,
+      horizon_hours: Math.round(ladder.horizon / 3600),
+      value_at_open: Number(ladder.base_value) / RAO,
+      volatility_scale: ladder.scale_ppm / 1e6,
+      p_at_or_above_open: Math.round(pOpen * 10000) / 10000,
+      reference_p: Math.round(rOpen * 10000) / 10000,
+      delta_pts: deltaPts,
+      resolves_at: ladder.resolves_at,
+    };
+    if (ladder.metric === "moving_price") {
+      const pBelowOpen = Math.round((1 - pOpen) * 10000) / 10000;
+      const pBelowM08 = m08 ? Math.round((1 - prob(m08)) * 10000) / 10000 : null;
+      const pBelowM25 = m25 ? Math.round((1 - prob(m25)) * 10000) / 10000 : null;
+      deregistration.push({ ...baseItem, p_below_open: pBelowOpen, p_drop_08sigma: pBelowM08, p_drop_25sigma: pBelowM25 });
+    } else if (ladder.metric === "tao_in_emission") {
+      emission.push({ ...baseItem, direction: deltaPts >= 0 ? "rising" : "falling" });
+    } else if (ladder.metric === "tao_reserve") {
+      reserve.push({ ...baseItem, direction: deltaPts >= 0 ? "inflow" : "outflow" });
+    }
+  }
+  deregistration.sort((a, b) => (b.p_drop_08sigma ?? 0) - (a.p_drop_08sigma ?? 0) || b.p_below_open - a.p_below_open);
+  emission.sort((a, b) => Math.abs(b.delta_pts) - Math.abs(a.delta_pts));
+  reserve.sort((a, b) => Math.abs(b.delta_pts) - Math.abs(a.delta_pts));
+  const cap = Math.max(1, Math.min(16, Number(limit) || 5));
+  return {
+    ok: true,
+    source,
+    round: round.index,
+    opens_at: round.opens_at,
+    closes_at: round.closes_at,
+    oracle_active: Boolean(round.oracle_active ?? true),
+    deregistration_watch: deregistration.slice(0, cap),
+    emission_shifts: emission.slice(0, cap),
+    reserve_flows: reserve.slice(0, cap),
+    verify: { round_file: `${origin(req)}/data/${source}/rounds/${index}.json`, how: `${origin(req)}/app/verify` },
+  };
+}

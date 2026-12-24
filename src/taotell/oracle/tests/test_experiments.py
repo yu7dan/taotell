@@ -5,7 +5,12 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from taotell.oracle import experiments, lab
-from taotell.oracle.contribution import BP, DEFAULT_PARAMS, compute_epoch
+from taotell.oracle.contribution import (
+    BP,
+    DEFAULT_PARAMS,
+    compute_epoch,
+    compute_epoch_per_family,
+)
 
 
 def test_stickiness_rich_newcomer_needs_tenure_and_reimplementation_rarely_wins():
@@ -98,3 +103,46 @@ def test_render_names_both_experiments():
         "first_majority_overtake": {"better": None, "reimplementation": None},
     }
     assert "Stickiness" in experiments.render_stickiness(tiny)
+
+
+def test_ratchet_zeroes_promoted_baseline_and_burns_without_new_signal():
+    world = lab.make_world(1, batches=40, per_batch=25)
+    best = world.sheet((0, 1, 2), 0.03, "best")
+    richer = world.sheet((0, 1, 2, 3), 0.03, "richer")
+    weaker = world.sheet((0, 1), 0.03, "weaker")
+    run = _run_world(1, sheets={"best": best, "richer": richer, "weaker": weaker})
+
+    report = experiments.ratchet(run, baselines=(None, "best", "richer"), window_rounds=40)
+    by_base = {row["baseline"]: row for row in report["rows"]}
+    # Under base_rate, best and richer earn emission.
+    assert by_base["base_rate"]["miners_total_bp"] > 0
+    # Once `best` is promoted to the reference, `best` and `weaker` earn nothing; `richer` still earns.
+    assert by_base["best"]["weights_bp"].get("best", 0) == 0
+    assert by_base["best"]["weights_bp"].get("weaker", 0) == 0
+    assert by_base["best"]["weights_bp"].get("richer", 0) > 0
+    # Once `richer` is promoted and nobody beats it, everything burns.
+    assert by_base["richer"]["weights_bp"] == {}
+    assert by_base["richer"]["burn_bp"] == BP
+    assert "Reference Ratchet" in experiments.render_ratchet(report)
+
+
+def test_per_family_walk_protects_specialists_and_blocks_copies():
+    world = lab.make_world(3, batches=40, per_batch=25)
+    family_of = {
+        item.question_id: ("fam_a" if idx % 2 == 0 else "fam_b")
+        for idx, item in enumerate(world.resolved)
+    }
+    full_a = world.sheet((0, 1, 2), 0.02, "spec_a")
+    full_b = world.sheet((0, 3, 4), 0.02, "spec_b")
+    spec_a = {q: v for q, v in full_a.items() if family_of[q] == "fam_a"}
+    spec_b = {q: v for q, v in full_b.items() if family_of[q] == "fam_b"}
+    # Exact clone of spec_a registered later must still receive 0 weight.
+    sheets = {"spec_a": spec_a, "spec_b": spec_b, "clone_a": dict(spec_a)}
+    seniority = {"spec_a": 30 * lab.DAY_BLOCKS, "spec_b": 30 * lab.DAY_BLOCKS, "clone_a": lab.DAY_BLOCKS}
+
+    combined, subs = compute_epoch_per_family(world.resolved, sheets, family_of, seniority, DEFAULT_PARAMS)
+    assert set(subs) == {"fam_a", "fam_b"}
+    assert sum(combined.weights_bp.values()) + combined.burn_bp == BP
+    assert combined.weights_bp.get("spec_a", 0) > 0
+    assert combined.weights_bp.get("spec_b", 0) > 0
+    assert combined.weights_bp.get("clone_a", 0) == 0

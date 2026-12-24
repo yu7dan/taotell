@@ -4,7 +4,7 @@
 // agent gets exactly what the site shows and what the bundle proves. No key.
 //
 //   { "mcpServers": { "taotell": { "url": "https://<host>/api/mcp" } } }
-import { METRICS, forecast, load, origin } from "./_lib.js";
+import { METRICS, forecast, load, origin, signals } from "./_lib.js";
 
 const SERVER = { name: "taotell", version: "1.0.0" };
 const PROTOCOL = "2025-03-26";
@@ -48,6 +48,18 @@ const TOOLS = [
     description: "Why a miner has the weight it has: its skill against the reference, whether it passed the significance gate, its rank, the share of its deviation the oracle adopts, and its sheets admitted or rejected. Omit hotkey to list every miner.",
     inputSchema: { type: "object", properties: { hotkey: { type: "string" }, source } },
   },
+  {
+    name: "get_dtao_signals",
+    description:
+      "Actionable Bittensor dTAO risk and flow signals from the latest round: moving-price downside risk (deregistration watch for subnet owners), emission yield shifts (6h/24h), and TAO pool reserve flows, ranked by miner conviction vs. the public base rate.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        limit: { type: "integer", description: "Max signals per category (1..16, default 5)." },
+        source,
+      },
+    },
+  },
 ];
 
 const pick = (value) => (value === "replay" ? "replay" : "live");
@@ -56,6 +68,9 @@ async function call(req, name, args) {
   const src = pick(args.source);
   if (name === "get_forecast") {
     return forecast(req, { source: src, netuid: Number(args.netuid), metric: String(args.metric), horizon: args.horizon, level: args.at_or_above });
+  }
+  if (name === "get_dtao_signals") {
+    return signals(req, { source: src, limit: args.limit });
   }
   if (name === "list_subnets") {
     const list = await load(req, src, "subnets.json");

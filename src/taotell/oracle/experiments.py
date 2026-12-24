@@ -36,6 +36,7 @@ from taotell.oracle.contribution import (
     EpochResult,
     Params,
     compute_epoch,
+    compute_epoch_per_family,
 )
 
 # One 6-hour batch in blocks (12-second slots).
@@ -146,6 +147,8 @@ def concentration(
     params: Params = DEFAULT_PARAMS,
     window_rounds: int = 56,
     step: int = 1,
+    *,
+    per_family: bool = False,
 ) -> dict[str, Any]:
     """Emission split across every resolving round of a replay.
 
@@ -177,7 +180,11 @@ def concentration(
             name: {qid: value for qid, value in sheet.items() if qid in ids}
             for name, sheet in run.sheets.items()
         }
-        result = compute_epoch(window, sheets, seniority, params)
+        if per_family:
+            family_of = {item.question_id: run.questions[item.question_id].family for item in window}
+            result, _ = compute_epoch_per_family(window, sheets, family_of, seniority, params)
+        else:
+            result = compute_epoch(window, sheets, seniority, params)
         shares = _epoch_shares(result)
         first = r if first is None else first
         last = r
@@ -229,6 +236,126 @@ def replay_concentration(
     run = backtest.replay(sections, [make(name) for name in FLEET])
     report = concentration(run, params, window_rounds=window_rounds, step=step)
     return {"dataset": str(dataset), **report}
+
+
+RATCHET_STRATEGIES = ("trend", "ema", "flow", "momentum", "generalist", "regime")
+RATCHET_BASELINES = (None, "ema", "trend", "generalist")
+
+
+def ratchet(
+    run: Any,
+    baselines: tuple[str | None, ...] = RATCHET_BASELINES,
+    params: Params = DEFAULT_PARAMS,
+    window_rounds: int = 56,
+) -> dict[str, Any]:
+    """Measure the Season-2 reference ratchet on a replay.
+
+    For each baseline (``None`` = public base rate, then promoted open-source
+    models), replace the public reference with the baseline's answers and score
+    the final window with :func:`compute_epoch`. Proves that promoting a model
+    drives copies of it to 0% weight, burns unearned emission, and pays only
+    genuinely new signal.
+    """
+    from taotell.oracle import backtest
+
+    last = max(run.resolved_round.values())
+    base_window = [r for r in run.resolved if run.resolved_round[r.question_id] > last - window_rounds]
+    ids = {r.question_id for r in base_window}
+    sheets = {name: {q: v for q, v in sheet.items() if q in ids} for name, sheet in run.sheets.items()}
+    seniority = {name: 30 * lab.DAY_BLOCKS for name in sheets}
+    rows: list[dict[str, Any]] = []
+    for baseline in baselines:
+        if baseline is not None and baseline not in run.sheets:
+            continue
+        window = (
+            backtest.apply_ratchet(base_window, run.sheets[baseline])
+            if baseline is not None
+            else base_window
+        )
+        result = compute_epoch(window, sheets, seniority, params)
+        rows.append(
+            {
+                "baseline": baseline or "base_rate",
+                "skill_bp": result.skill_bp,
+                "burn_bp": result.burn_bp,
+                "miners_total_bp": result.miners_total_bp,
+                "weights_bp": dict(sorted(result.weights_bp.items())),
+                "eligible": result.eligible,
+            }
+        )
+    return {"window_rounds": window_rounds, "questions": len(base_window), "rows": rows}
+
+
+def replay_ratchet(
+    dataset: Path = DATASET,
+    params: Params = DEFAULT_PARAMS,
+    window_rounds: int = 56,
+) -> dict[str, Any]:
+    from taotell.oracle import backtest
+    from taotell.oracle.strategies import make
+
+    sections = backtest.load_sections(dataset)
+    run = backtest.replay(sections, [make(name) for name in RATCHET_STRATEGIES])
+    return {"dataset": str(dataset), **ratchet(run, params=params, window_rounds=window_rounds)}
+
+
+def per_family_comparison(
+    run: Any,
+    params: Params = DEFAULT_PARAMS,
+    window_rounds: int = 56,
+    step: int = 1,
+) -> dict[str, Any]:
+    """Compare global walk vs. Season-2 per-family walk on the same replay."""
+    last = max(run.resolved_round.values())
+    window = [r for r in run.resolved if run.resolved_round[r.question_id] > last - window_rounds]
+    ids = {r.question_id for r in window}
+    sheets = {name: {q: v for q, v in sheet.items() if q in ids} for name, sheet in run.sheets.items()}
+    seniority = {name: 30 * lab.DAY_BLOCKS for name in sheets}
+    family_of = {r.question_id: run.questions[r.question_id].family for r in window}
+    global_last = compute_epoch(window, sheets, seniority, params)
+    family_last, sub = compute_epoch_per_family(window, sheets, family_of, seniority, params)
+    return {
+        "window_rounds": window_rounds,
+        "global": {
+            "latest": {
+                "skill_bp": global_last.skill_bp,
+                "burn_bp": global_last.burn_bp,
+                "weights_bp": dict(sorted(global_last.weights_bp.items())),
+            },
+            "concentration": concentration(run, params, window_rounds=window_rounds, step=step, per_family=False),
+        },
+        "per_family": {
+            "latest": {
+                "skill_bp": family_last.skill_bp,
+                "burn_bp": family_last.burn_bp,
+                "weights_bp": dict(sorted(family_last.weights_bp.items())),
+                "by_family": {
+                    fam: {"skill_bp": res.skill_bp, "weights_bp": dict(sorted(res.weights_bp.items()))}
+                    for fam, res in sorted(sub.items())
+                },
+            },
+            "concentration": concentration(run, params, window_rounds=window_rounds, step=step, per_family=True),
+        },
+    }
+
+
+def replay_per_family(
+    dataset: Path = DATASET,
+    params: Params = DEFAULT_PARAMS,
+    window_rounds: int = 56,
+    step: int = 1,
+    strategies: tuple[str, ...] = ("trend", "ema", "flow", "momentum", "generalist"),
+) -> dict[str, Any]:
+    from taotell.oracle import backtest
+    from taotell.oracle.strategies import make
+
+    sections = backtest.load_sections(dataset)
+    run = backtest.replay(sections, [make(name) for name in strategies])
+    return {
+        "dataset": str(dataset),
+        "strategies": list(strategies),
+        **per_family_comparison(run, params=params, window_rounds=window_rounds, step=step),
+    }
 
 
 def render_stickiness(report: dict[str, Any]) -> str:
@@ -300,13 +427,65 @@ def render_concentration(report: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def render_ratchet(report: dict[str, Any]) -> str:
+    lines = [
+        (
+            f"Reference Ratchet  |  {report.get('dataset', 'replay')}  |  "
+            f"{report['questions']} questions in final {report['window_rounds']}-round window"
+        ),
+        "",
+        f"{'promoted reference':18s} {'skill':>7s} {'burned':>8s}  paid weights",
+    ]
+    for row in report["rows"]:
+        paid = ", ".join(
+            f"{name} {bp / 100:.2f}%"
+            for name, bp in sorted(row["weights_bp"].items(), key=lambda item: (-item[1], item[0]))
+        )
+        lines.append(
+            f"{row['baseline']:18s} {row['skill_bp'] / 100:6.2f}% {row['burn_bp'] / 100:7.2f}%  {paid or 'none (all burned)'}"
+        )
+    return "\n".join(lines)
+
+
+def render_per_family(report: dict[str, Any]) -> str:
+    lines = [
+        (
+            f"Global vs. Per-Family Walk  |  {report.get('dataset', 'replay')}  |  "
+            f"strategies: {', '.join(report.get('strategies', []))}"
+        ),
+        "",
+        f"{'rule':12s} {'latest skill':>12s} {'mean HHI':>10s} {'mean top':>10s} {'mean paid':>10s} {'top>50%':>10s}",
+    ]
+    for label, key in (("global", "global"), ("per-family", "per_family")):
+        block = report[key]
+        conc = block["concentration"]
+        lines.append(
+            f"{label:12s} {block['latest']['skill_bp'] / 100:11.2f}% {conc['hhi']['mean']:10.4f}"
+            f" {conc['top_share_bp']['mean'] / 100:9.2f}% {conc['paid_miners']['mean']:10.2f}"
+            f" {conc['top_over_half']:4d}/{conc['paid_epochs']:<5d}"
+        )
+    lines.append("")
+    for label, key in (("global", "global"), ("per-family", "per_family")):
+        latest = report[key]["latest"]
+        paid = ", ".join(
+            f"{name} {bp / 100:.2f}%"
+            for name, bp in sorted(latest["weights_bp"].items(), key=lambda item: (-item[1], item[0]))
+        )
+        lines.append(f"  latest {label:10s}: {paid} (burned {latest['burn_bp'] / 100:.2f}%)")
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="taotell oracle experiment",
         description=__doc__.split("\n\n")[0],
     )
-    parser.add_argument("--only", choices=("stickiness", "concentration"), default=None)
-    parser.add_argument("--data", default=str(DATASET), help="recorded sections for the concentration run")
+    parser.add_argument(
+        "--only",
+        choices=("stickiness", "concentration", "ratchet", "per-family"),
+        default=None,
+    )
+    parser.add_argument("--data", default=str(DATASET), help="recorded sections for the replay runs")
     parser.add_argument("--seeds", default=",".join(str(seed) for seed in DEFAULT_SEEDS))
     parser.add_argument("--window-rounds", type=int, default=56)
     parser.add_argument("--step", type=int, default=1, help="score every Nth resolving round")
@@ -320,6 +499,12 @@ def main(argv: list[str] | None = None) -> int:
         report["concentration"] = replay_concentration(
             Path(args.data), window_rounds=args.window_rounds, step=args.step
         )
+    if args.only == "ratchet":
+        report["ratchet"] = replay_ratchet(Path(args.data), window_rounds=args.window_rounds)
+    if args.only == "per-family":
+        report["per_family"] = replay_per_family(
+            Path(args.data), window_rounds=args.window_rounds, step=args.step
+        )
     if args.json:
         print(json.dumps(report, indent=1, sort_keys=True))
         return 0
@@ -328,6 +513,10 @@ def main(argv: list[str] | None = None) -> int:
         parts.append(render_stickiness(report["stickiness"]))
     if "concentration" in report:
         parts.append(render_concentration(report["concentration"]))
+    if "ratchet" in report:
+        parts.append(render_ratchet(report["ratchet"]))
+    if "per_family" in report:
+        parts.append(render_per_family(report["per_family"]))
     print("\n\n".join(parts))
     return 0
 

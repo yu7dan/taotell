@@ -9,6 +9,7 @@ import { Icon, type IconName } from "../../ui/icons";
 import { AskView } from "./ask";
 import { Forecasts } from "./forecasts";
 import { Miners } from "./miners";
+import { Radar } from "./radar";
 import { plural, unscored, useLateSeals, type Season, type Shared } from "./shared";
 import { Simulator } from "./simulator";
 import { Verify } from "./verify";
@@ -17,6 +18,7 @@ import { Verify } from "./verify";
 
 const TABS: { key: string; label: string; icon: IconName }[] = [
   { key: "forecasts", label: "Forecasts", icon: "chart" },
+  { key: "radar", label: "Radar", icon: "radar" },
   { key: "ask", label: "Ask", icon: "ask" },
   { key: "miners", label: "Miners", icon: "users" },
   { key: "simulator", label: "Simulator", icon: "swords" },
@@ -216,6 +218,9 @@ export function AppPage({ view }: { view: string }) {
       <main className="wrap-wide app-main">
         <section className={`view${active === "forecasts" ? " is-on" : ""}`} data-view="forecasts">
           {on("forecasts") && <Forecasts app={shared} now={clock} />}
+        </section>
+        <section className={`view${active === "radar" ? " is-on" : ""}`} data-view="radar">
+          {on("radar") && <Radar app={shared} />}
         </section>
         <section className={`view${active === "ask" ? " is-on" : ""}`} data-view="ask">
           {on("ask") && <AskView app={shared} hour={hour} selection={selection ?? fallback} onSelect={setSelection} />}

@@ -20,6 +20,7 @@ const STROKE: Record<string, string> = {
   pause: '<path d="M8 5v14M16 5v14"/>',
   ext: '<path d="M9 5H6.5A1.5 1.5 0 0 0 5 6.5v11A1.5 1.5 0 0 0 6.5 19h11a1.5 1.5 0 0 0 1.5-1.5V15M13 5h6v6M19 5l-8 8"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 7.6v.4"/>',
+  radar: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><path d="M12 12l6-6"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
 };
 

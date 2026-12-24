@@ -362,6 +362,67 @@ answers only moving price but has the largest per-question edge there, and
 clears the 5% margin. Burn moves with skill because payout is pro rata below
 10%: between 2.8% and 69.3% burned, never the whole emission after warm-up.
 
+### Season-2 upgrades: Reference Ratchet & Per-Family Walk
+
+Two mechanism upgrades are implemented and benchmarked offline on the 60-day
+mainnet dataset (`taotell oracle experiment --only ratchet` and
+`taotell oracle experiment --only per-family`), while keeping the live
+NetUID 674 Season-1 scoring parameters frozen for uninterrupted continuity.
+
+**1. Reference Ratchet (`--ratchet`).** To prevent mainnet emissions from
+paying indefinitely for reproducing a known public formula (such as the EMA
+moving-price update), Season 2 promotes the prior season's best public baseline
+to become the new public reference. On the final 56-round window (22,220
+questions, 60-day dataset) with six strategies (`trend`, `ema`, `flow`,
+`momentum`, `generalist`, `regime`):
+
+| promoted reference | oracle skill | burned | paid weights |
+| --- | ---: | ---: | --- |
+| `base_rate` (Season 1) | 9.74% | 2.55% | `generalist` 96.94%, `regime` 0.38%, `flow` 0.13% |
+| `ema` | 4.96% | 50.38% | `generalist` 48.17%, `regime` 1.45% (`ema` → **0%**) |
+| `trend` | 2.87% | 71.28% | `generalist` 27.25%, `regime` 1.47% (`trend`, `momentum` → **0%**) |
+| `generalist` | 0.00% | **100.00%** | none — all burned until genuinely new signal arrives |
+
+Promoting `ema` immediately drops copies of the EMA formula to **0% weight**
+and burns 50.38% of emission; promoting `generalist` burns **100.00%** until
+outside miners bring new information beyond the public model.
+
+**2. Per-Family Walk (`--per-family`).** Running `compute_epoch` independently
+per question family (`compute_epoch_per_family` in `contribution.py`) preserves
+every anti-copy guarantee inside each family while stopping a generalist's
+breadth on other families from crowding out a specialist on its own domain.
+Across the 60-day replay with `trend, ema, flow, momentum, generalist`:
+
+| rule | latest skill | mean HHI | mean top share | mean paid miners | top > 50% | latest split |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Global walk (Season 1) | 9.73% | 0.5837 | 62.74% | 2.60 | 38 / 50 | `generalist` 96.94%, `flow` 0.43% (burn 2.63%) |
+| Per-family walk (Season 2) | 8.43% | **0.4552** | **50.97%** | **3.20** | **32 / 50** | `ema` **51.84%**, `generalist` 19.31%, `flow` **12.42%**, `trend` 0.74% (burn 15.69%) |
+
+Per-family walk cuts mean HHI by 22% (`0.5837 → 0.4552`) and restores both
+specialists (`ema` `0% → 51.84%`, `flow` `0.43% → 12.42%`) at the cost of a
+modest drop in combined skill (`9.73% → 8.43%`) because weaker families like
+`pool_price` must clear the gate on their own.
+
+### Scaling beyond 440 questions (Two-Tier Architecture)
+
+Subtensor's ~500-byte commitment limit bounds a single on-chain sheet to 440
+questions (currently 16 subnets × 5 families × 5 rungs = 400 questions, already
+covering 58.5% of daily Finney emission and 38.4% of total subnet pool TAO).
+Scaling to all 140+ subnets and commissioned question families follows a
+two-tier architecture without sacrificing trustless sealing:
+
+- **Tier 1 (Core Top-16, live today):** Full 441-byte sheet sealed directly on
+  chain via `Commitments.set_commitment` + drand timelock — zero off-chain
+  storage dependency.
+- **Tier 2 (Long-tail subnets & commissioned families):** Two compatible paths:
+  (a) **Round sharding** across staggered 6-hour windows (e.g., 4 shards × 16
+  subnets = 64 subnets on pure on-chain commitments with zero protocol changes),
+  and (b) **Content-addressed sealed commitments**, where a miner seals a 68-byte
+  payload (`magic + round + hotkey_pk + sha256_sheet_root + content_cid`) to
+  drand on chain and publishes the encrypted blob to IPFS/Arweave before close,
+  scaling to 10,000+ questions per round while preserving no-inbox, no-reveal
+  guarantees.
+
 ## 5. Attacks
 
 `taotell prove-mechanism` runs the deployed `compute_epoch` — not a model of

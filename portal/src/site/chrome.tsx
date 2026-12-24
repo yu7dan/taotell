@@ -94,6 +94,7 @@ export function Nav({ active, live, now }: { active: "product" | "app" | "docs";
               Try <Icon name="chevron" />
             </button>
             <div className="menu-pop" role="menu">
+              <MenuItem to="/app/radar" icon="radar" title="dTAO risk radar" text="Deregistration risk, yield shifts and reserve flows." />
               <MenuItem to="/app/ask" icon="ask" title="Ask a question" text="Pick a subnet and a level. Get a probability." />
               <MenuItem to="/app/simulator" icon="swords" title="Attack the mechanism" text="Bring 60 identities. See what they earn." />
               <MenuItem to="/app/verify" icon="shield" title="Verify an epoch" text="Recompute the weights in your browser." />
@@ -111,7 +112,7 @@ export function Nav({ active, live, now }: { active: "product" | "app" | "docs";
   );
 }
 
-function MenuItem({ to, icon, title, text }: { to: string; icon: "ask" | "swords" | "shield"; title: string; text: string }) {
+function MenuItem({ to, icon, title, text }: { to: string; icon: "radar" | "ask" | "swords" | "shield"; title: string; text: string }) {
   return (
     <Link className="menu-item" to={to} role="menuitem">
       <span className="ic">

@@ -10,10 +10,11 @@
 Miners seal forecasts on chain. The chain resolves them. A miner is paid for the error it removes.</p>
 <p align="center">
   <a href="https://taotell-site.vercel.app"><strong>Site</strong></a> ·
+  <a href="https://taotell-site.vercel.app/app/radar">dTAO Radar</a> ·
   <a href="https://taotell-site.vercel.app/app/ask">Ask the oracle</a> ·
   <a href="https://taotell-site.vercel.app/app/verify">Verify an epoch</a> ·
-  <a href="https://taotell-site.vercel.app/docs">Docs</a> ·
-  <a href="docs/oracle.md">Mechanism paper</a>
+  <a href="docs/oracle.md">Mechanism paper</a> ·
+  <a href="docs/TaoTell-Pitch-Deck.pdf">Pitch deck (PDF)</a>
 </p>
 <p align="center">
   <a href="https://github.com/yu7dan/taotell/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/yu7dan/taotell/actions/workflows/ci.yml/badge.svg"></a>
@@ -41,12 +42,12 @@ Nothing here asks you to trust a screenshot. Each line is something you can run.
 | --- | --- | --- |
 | The weights are a function of public files | Open [/app/verify](https://taotell-site.vercel.app/app/verify) and press **Verify this epoch** | Your browser downloads 289 evidence files, re-scores 22,220 questions and reports the same weights as the validator |
 | The mechanism survives 19 attacks | `uv run taotell prove-mechanism --compare` | Every row `PASS`; then the same attackers under two simpler rules, where they take 60 to 93% of emission |
-| Stickiness and payouts are measured | `uv run taotell oracle experiment` | Over 20 seeds a richer newcomer overtakes a 60-day incumbent on 60% of seeds after 4 days and 95% after 10; over 201 paid epochs the largest miner averages 53% of emission and 37% burns |
+| Stickiness, ratchet & per-family walk | `uv run taotell oracle experiment --only ratchet` and `--only per-family` | Promoting `ema` zeroes EMA copies and burns 50.4%; promoting `generalist` burns 100%; per-family walk cuts mean HHI by 22% (`0.58 → 0.46`) and restores `ema` (`0% → 51.8%`) and `flow` (`0.4% → 12.4%`) |
 | It works on real data | `uv run taotell oracle backtest` | 27 days of mainnet state through the deployed scoring code: who beats the reference on which metric, and who is paid. Add `--data data/oracle/backtest/finney-sections-60d.json.gz` for the 60-day extension: same ranking, 8.5% of the reference loss removed |
 | A replay rebuilds byte for byte | `uv run taotell oracle backtest --bundle /tmp/replay && uv run taotell oracle recompute --data /tmp/replay` | `"ok": true` over 82 rounds, 159 resolutions and 81 epochs |
 | The live season rebuilds too | `mkdir live && curl -sL https://taotell-site.vercel.app/data/live/bundle.tar.gz \| tar xz -C live && uv run taotell oracle recompute --data live` | Questions rebuilt from the pinned mainnet block; sealed sheets re-opened offline from chain ciphertext and the drand signature |
 | It is on chain | Testnet 674, extrinsic `8733580-0006` / `8733886-0006` (live post-gate weights), `8696680-0006` (a sealed sheet), `8696684-0006` (a replayed ciphertext, rejected) | Non-zero validator `set_weights` after 20 batches (`jitter` adversary weighted 0%); a `Commitments.set_commitment` signed by a miner hotkey |
-| It is usable | `curl "https://taotell-site.vercel.app/api/forecast?netuid=64&metric=moving_price&source=replay"` | A probability, the public reference, the five-level ladder and the round it came from |
+| It is usable | `curl "https://taotell-site.vercel.app/api/signals?source=live&limit=5"` or `python3 examples/dtao_alert_bot.py --once` | Actionable dTAO deregistration watch, emission shifts and pool reserve flows, plus `/api/forecast` and remote MCP (`/api/mcp`) |
 
 Setup for the commands: `git clone https://github.com/yu7dan/taotell && cd taotell && uv sync --extra miner` (Python 3.11 or 3.12, [uv](https://docs.astral.sh/uv/)).
 
@@ -190,7 +191,10 @@ all identical, with matching non-zero u16 weights.
 | --- | --- |
 | `src/taotell/oracle/` | The subnet: rounds, question factory, sheet format, sealing and admission, scoring, validator, miner and its SDK, attack lab, backtest, history collector, read-model export |
 | `examples/strategy_regime.py` | A complete third-party miner strategy for `--mode plugin:` |
-| `portal/` | The site: product page, app (Forecasts, Ask, Miners, Simulator, Verify), docs, API functions and the MCP server |
+| `examples/dtao_alert_bot.py` | Zero-dependency Telegram/Discord/Webhook alert bot for `/api/signals` |
+| `contracts/` | Subtensor EVM (Chain 945) `TaoTellCommissionHub.sol` commercial prototype (50/30/20 burn/miner/treasury fee routing) |
+| `portal/` | The site: product page, app (Forecasts, Radar, Ask, Miners, Simulator, Verify), docs, API functions and the MCP server |
+| `docs/TaoTell-Pitch-Deck.pdf` | 10-slide hackathon pitch deck (market sizing, live proof, mechanism, GTM) |
 | `data/oracle/backtest/` | The recorded mainnet datasets (27 days, and a 60-day extension) the backtest and the replay run on |
 | `docs/oracle.md` | The mechanism paper |
 | `.github/workflows/ci.yml` | Lint, tests, the attack lab, the backtest, record verification, engine parity, site build |

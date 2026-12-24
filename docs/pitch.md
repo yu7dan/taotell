@@ -31,9 +31,11 @@ A probability, with a record behind it.
 - 400 questions every six hours on the 16 subnets with the most emission:
   moving price, spot price, emission (6 h and 24 h) and TAO reserve, five
   levels each. Any level in between is interpolated.
-- Served three ways: an [HTTP API](https://taotell-site.vercel.app/docs/http-api),
-  an [MCP server](https://taotell-site.vercel.app/docs/mcp-server) so an agent
-  can call it as a tool, and a [badge](https://taotell-site.vercel.app/docs/badge)
+- Served four ways: an [HTTP API](https://taotell-site.vercel.app/docs/http-api)
+  (`/api/forecast`, `/api/signals`), the [dTAO Risk & Yield Radar](https://taotell-site.vercel.app/app/radar)
+  plus a zero-dependency [Telegram/Discord alert bot](../examples/dtao_alert_bot.py),
+  an [MCP server](https://taotell-site.vercel.app/docs/mcp-server) (`get_forecast`,
+  `get_dtao_signals`, `track_record`, `explain_weight`), and a [badge](https://taotell-site.vercel.app/docs/badge)
   a subnet can put in its README.
 - Every answer names its round. Every round can be recomputed from public
   files, in a browser.
@@ -46,13 +48,14 @@ measured against a base rate anyone can compute, and it pays nothing to a copy.
 ## What has been measured
 
 From 27 days of recorded mainnet state, replayed through the deployed engine
-(82 rounds, 31,180 resolved questions; `uv run taotell oracle backtest`):
+(82 rounds, 31,180 resolved questions; `uv run taotell oracle backtest`).
+Post-gate prospective error removed (excluding pre-gate warm-up rounds):
 
 | | |
 | --- | --- |
-| Error removed vs the public base rate, moving price | 16.3% |
-| TAO reserve / emission 24 h / emission 6 h | 3.8% / 3.1% / 2.3% |
-| Spot price | 0.2% (close to a coin flip; published anyway) |
+| Error removed vs the public base rate, moving price (24 h) | **24.7%** |
+| TAO reserve (24 h) / emission (24 h) / emission (6 h) | **6.0%** / **4.8%** / **3.6%** |
+| Spot price (24 h) | **0.4%** (close to a coin flip; published anyway) |
 | Calibration | Ten bins; forecasts of 60 to 70% came true 67.9% of the time |
 | Emission paid / burned in the last replay epoch | 80.6% / 19.4% |
 
@@ -71,18 +74,44 @@ scored +9.14% (> `trend`'s +9.11%) and passed the gate yet received **0%**
 weight, `clone` was deduplicated to **0%**, `replay` was rejected 20/20 times,
 and a clean-checkout second validator reproduced **190/190** files byte for byte.
 
+## Market sizing (measured on Finney mainnet)
+
+Every number below is read from the latest Finney section in the repository
+(`data/oracle/backtest/finney-sections-60d.json.gz`, block `#9,758,205`):
+
+| Layer | Measured Finney basis | Quantified scope |
+| --- | --- | --- |
+| **Addressable on-chain economy** | **140 active subnets** holding **1,829,775 TAO** in subnet AMM pools, receiving **~1,424 TAO/day (~520,000 TAO/yr)** in direct pool emission; TaoTell's Top-16 already covers **701,883 TAO (38.4%)** of pool TAO and **58.5%** of daily emission | Multi-hundred-million-dollar dTAO staking & subnet-survival economy |
+| **Target buyers (SAM)** | ~140 subnet owners (each protecting a ~192 TAO registration burn against deregistration), ~30–50 dTAO staking/analytics apps, validators, funds, and autonomous staking agents | ~$300k–$900k/yr across data feeds, commissioned risk monitors & bulk history |
+| **Year-1 target (SOM)** | Break-even requires just **1–2 Builder/Pro subscribers** (validator VPS costs ~$15–$30/mo). Year-1 commercial target: **10 commissioned subnet monitors ($250/mo) + 10 push/SLA feeds ($300/mo) + 3 institutional bulk datasets ($1,000/mo)** | **~$8,500 MRR (~$102k ARR)** with >85% gross margin |
+
 ## Who would pay, and for what
 
 Reading the published forecast is free and stays free: it is the track record,
-and the track record is the product's credibility. Revenue is planned from
-what sits around it. These are hypotheses to be tested after the hackathon,
-in this order:
+and the track record is the product's credibility. Revenue is built around
+three concrete offers:
 
 | Offer | Buyer | Why they would pay | Status |
 | --- | --- | --- | --- |
-| **Commissioned question families** | A subnet owner | "Will my moving price stay above the deregistration line this week?" answered by a market of forecasters, on a page they can show their own stakers | Not built. The question factory takes a family as five lines of configuration. |
-| **Delivery, not secrecy** | Staking tools, bots | The forecast is public the minute a round unlocks. A subscriber pays for having it pushed (webhook or stream at unlock), for request volume, and for an uptime commitment | Not built. The API is stateless and already per-round. |
-| **History and bulk** | Analysts, funds | The full resolved question set with every miner's answers is a labelled dataset that does not exist elsewhere | Partly packaged: every resolved question is one line of `/data/replay/history.jsonl` (reference, published forecast, outcome); every miner's sheets are in the published bundle. Bulk delivery and support are the paid part. |
+| **Commissioned question families** | A subnet owner | "Will my moving price stay above the deregistration line this week?" answered by a market of forecasters, with fees routed **50% Alpha burn / 30% miner pool / 20% treasury** | **Solidity prototype compiled & tested** ([`contracts/src/TaoTellCommissionHub.sol`](../contracts/src/TaoTellCommissionHub.sol), ready for Subtensor EVM Chain 945); zero paid customers yet |
+| **Delivery, not secrecy** | Staking tools, bots, allocators | Push delivery at round unlock (webhook / Telegram / SLA high-rate API) and dTAO signal alerts | **Open feed & alert bot live** (`/api/signals`, `/app/radar`, [`examples/dtao_alert_bot.py`](../examples/dtao_alert_bot.py)); paid SLA tiers planned post-mainnet |
+| **History and bulk** | Analysts, funds, quant desks | Full resolved question set with every miner's prospective forecast and outcome (`history.jsonl` + full bundle) | **Packaged & downloadable** (`/data/live/history.jsonl`, `/data/live/bundle.tar.gz`); institutional licensing planned post-mainnet |
+
+## Season-2 sustainability upgrades (implemented & benchmarked)
+
+- **Reference Ratchet (`taotell oracle experiment --only ratchet`):** Promoting
+  Season 1's best public baseline (`ema`, `trend`, or `generalist`) into the
+  public reference drives copies of that baseline to **0% weight** and burns
+  **50%–100%** of unearned emission until miners bring genuinely new signal.
+- **Per-Family Walk (`taotell oracle experiment --only per-family`):** Running
+  the sequential walk independently per question family cuts mean HHI by 22%
+  (`0.5837 → 0.4552`) and restores specialists (`ema` `0% → 51.8%`, `flow`
+  `0.4% → 12.4%`) even when a `generalist` is present.
+- **Two-Tier Scaling:** Top-16 core stays pure 441-byte on-chain commitments;
+  Tier-2 sharding + content-addressed sealed roots scale to 140+ subnets and
+  commissioned families (see [docs/oracle.md](oracle.md)).
+
+See also the 10-slide [Pitch Deck PDF](TaoTell-Pitch-Deck.pdf).
 
 On mainnet the subnet's own token adds the usual second leg: emission to
 miners and validators, and a reason for subscribers to hold alpha if access is

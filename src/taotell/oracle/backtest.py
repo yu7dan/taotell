@@ -32,6 +32,7 @@ from taotell.oracle.contribution import (
     Resolved,
     brier_units,
     compute_epoch,
+    compute_epoch_per_family,
 )
 from taotell.oracle.rounds import Schedule
 from taotell.oracle.sdk import resolve_strategy
@@ -107,14 +108,43 @@ def _brier(values: list[tuple[int, int]]) -> float:
     return sum(brier_units(p, y) for p, y in values) / len(values) / (BP * BP) if values else 0.0
 
 
-def summarize(run: Replay, params: Params = DEFAULT_PARAMS, window_rounds: int = 56) -> dict:
+def apply_ratchet(resolved: list[Resolved], baseline_sheet: dict[str, int]) -> list[Resolved]:
+    """Replace the public reference with a promoted baseline strategy's answers
+    where it answered (the Season-2 reference ratchet)."""
+    return [
+        Resolved(
+            item.question_id,
+            item.batch,
+            int(baseline_sheet.get(item.question_id, item.reference_bp)),
+            item.outcome,
+        )
+        for item in resolved
+    ]
+
+
+def summarize(
+    run: Replay,
+    params: Params = DEFAULT_PARAMS,
+    window_rounds: int = 56,
+    *,
+    ratchet: str | None = None,
+    per_family: bool = False,
+) -> dict:
     """Scores over the final ``window_rounds`` resolving rounds (14 days)."""
     last = max(run.resolved_round.values())
     window = [r for r in run.resolved if run.resolved_round[r.question_id] > last - window_rounds]
+    if ratchet:
+        if ratchet not in run.sheets:
+            raise ValueError(f"ratchet baseline {ratchet!r} is not among the backtest strategies")
+        window = apply_ratchet(window, run.sheets[ratchet])
     ids = {r.question_id for r in window}
     sheets = {name: {q: v for q, v in sheet.items() if q in ids} for name, sheet in run.sheets.items()}
     seniority = {name: 30 * DAY_BLOCKS for name in sheets}
-    epoch: EpochResult = compute_epoch(window, sheets, seniority, params)
+    if per_family:
+        family_of = {r.question_id: run.questions[r.question_id].family for r in window}
+        epoch, _ = compute_epoch_per_family(window, sheets, family_of, seniority, params)
+    else:
+        epoch = compute_epoch(window, sheets, seniority, params)
     families: dict[str, dict] = {}
     for item in window:
         family = run.questions[item.question_id].family
@@ -140,6 +170,8 @@ def summarize(run: Replay, params: Params = DEFAULT_PARAMS, window_rounds: int =
         "voided": run.voided,
         "window_questions": len(window),
         "window_batches": epoch.batches,
+        "ratchet": ratchet,
+        "per_family": per_family,
         "families": table,
         "base_rates": {k: (y, n) for k, (y, n) in sorted(run.base_rates.items())},
         "epoch": epoch,
@@ -148,10 +180,16 @@ def summarize(run: Replay, params: Params = DEFAULT_PARAMS, window_rounds: int =
 
 def render(summary: dict) -> str:
     epoch: EpochResult = summary["epoch"]
+    mode_tags = []
+    if summary.get("ratchet"):
+        mode_tags.append(f"ratchet={summary['ratchet']}")
+    if summary.get("per_family"):
+        mode_tags.append("per-family walk")
+    suffix = f"  |  {', '.join(mode_tags)}" if mode_tags else ""
     heading = (
         f"TaoTell backtest  |  {summary['rounds']} rounds, {summary['resolved']} resolved questions"
         f" ({summary['voided']} void)  |  scoring window: {summary['window_questions']} questions"
-        f" in {summary['window_batches']} batches"
+        f" in {summary['window_batches']} batches{suffix}"
     )
     lines = [
         heading,
@@ -334,16 +372,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--data", default=str(DATASET))
     parser.add_argument("--strategies", default=",".join(FLEET))
     parser.add_argument("--window-rounds", type=int, default=56)
+    parser.add_argument("--ratchet", default=None, help="promote a strategy as the public reference (Season-2 ratchet)")
+    parser.add_argument("--per-family", action="store_true", help="score each question family independently (Season-2 per-family walk)")
     parser.add_argument("--bundle", default=None, help="also write the replay as an evidence bundle here")
     args = parser.parse_args(argv)
     sections = load_sections(Path(args.data))
-    strategies = [resolve_strategy(name) for name in args.strategies.split(",") if name]
+    names = [name for name in args.strategies.split(",") if name]
+    if args.ratchet and args.ratchet not in names:
+        names.append(args.ratchet)
+    strategies = [resolve_strategy(name) for name in names]
     if args.bundle:
         report = write_replay_bundle(sections, Path(args.bundle), strategies)
         print(json.dumps(report, indent=1))
         return 0
     run = replay(sections, strategies)
-    print(render(summarize(run, window_rounds=args.window_rounds)))
+    print(render(summarize(run, window_rounds=args.window_rounds, ratchet=args.ratchet, per_family=args.per_family)))
     return 0
 
 
