@@ -437,4 +437,12 @@ runtime above keeps resolving its old questions and no longer sets weights
   (`validator/weights.json`); before any epoch scores it burns the whole vector
   to UID 0. On chain, check `SubtensorModule.Weights[674][0]` and
   `LastUpdate[674][0]` on testnet; `taotell oracle status` prints
-  `validator/weights.json`.
+  `validator/weights.json`. NetUID 674 has commit-reveal weights enabled
+  (`SubtensorModule.CommitRevealWeightsEnabled[674] = true`), so a push lands
+  as a `TimelockedWeightsCommitted` extrinsic and the storage changes only at
+  its drand reveal round, about 15-20 minutes later: the first scored epoch was
+  committed at block 8733580 (`8733580-0006`, reveal round 35114955 =
+  2026-12-24 21:37:09 UTC) and `Weights[674][0]` then read
+  `[(1, 65535), (2, 1272), (3, 20250), (4, 78)]` — the pallet max-upscales the
+  largest weight to 65535, keeping the ratios. `weights.json` records the push
+  at commit time; read the storage after the reveal round to confirm.
