@@ -50,6 +50,7 @@ export interface RoundView {
   admitted: string[] | null;
   rejected: Record<string, string> | null;
   drand_signature: string | null;
+  oracle_active?: boolean;
   ladders: Ladder[];
 }
 
@@ -100,6 +101,7 @@ export interface FamilyRow {
   metric: Metric;
   horizon: number;
   questions: number;
+  scored_questions?: number;
   reference_brier: number | null;
   oracle_brier: number | null;
 }
@@ -267,6 +269,7 @@ export interface SubnetRow {
   round: number;
   rounds: number;
   resolved: number;
+  scored_resolved?: number;
   oracle_brier: number | null;
   reference_brier: number | null;
   families: Record<string, { base_value: string; oracle_bp: number | null; reference_bp: number; scale_ppm: number }>;

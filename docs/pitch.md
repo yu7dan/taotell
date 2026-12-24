@@ -62,6 +62,15 @@ history to 60 days (240 sections, 232 rounds, 89,960 resolved questions) leaves
 the conclusions where they were: same ranking, the oracle removes 8.5% instead
 of 8.1% of the reference loss, trend +7.2% instead of +6.5%.
 
+On **live testnet NetUID 674** (started 2026-12-19 20:00 UTC), the season
+crossed the 20-batch gate on 2026-12-24 21:00 UTC (21 rounds, 7,040 resolved
+questions, oracle skill **+10.92%**, **0% burned**) and set non-zero weights on
+chain (`8733580-0006` / `8733886-0006`): `trend` 75.2%, `flow` 23.2%, `ema`
+1.5%, `momentum` 0.1%. In the same live epoch, the ±1% `jitter` adversary
+scored +9.14% (> `trend`'s +9.11%) and passed the gate yet received **0%**
+weight, `clone` was deduplicated to **0%**, `replay` was rejected 20/20 times,
+and a clean-checkout second validator reproduced **190/190** files byte for byte.
+
 ## Who would pay, and for what
 
 Reading the published forecast is free and stays free: it is the track record,

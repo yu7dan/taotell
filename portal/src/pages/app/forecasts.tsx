@@ -248,7 +248,10 @@ export const Forecasts = memo(function Forecasts({ app, now }: { app: Shared; no
                 {family.short}
               </span>
             ))}
-            <span style={{ textAlign: "right" }} data-tip={`Share of the reference’s error the oracle removed on this subnet, over the ${source === "replay" ? "replay" : "live season"}`}>
+            <span
+              style={{ textAlign: "right" }}
+              data-tip={`Share of the reference’s error the oracle removed on this subnet across post-gate rounds in the ${source === "replay" ? "replay" : "live season"}. Warm-up rounds before the gate opened are excluded.`}
+            >
               Skill
             </span>
             <span />
@@ -257,7 +260,11 @@ export const Forecasts = memo(function Forecasts({ app, now }: { app: Shared; no
             {list.map((subnet) => {
               const name = nameOf(names, subnet.netuid);
               const own = record(subnet.netuid);
-              const skill = own?.oracle_brier && own.reference_brier ? (1 - own.oracle_brier / own.reference_brier) * 100 : null;
+              const skill =
+                own && own.oracle_brier !== null && own.reference_brier !== null && own.reference_brier > 0
+                  ? (1 - own.oracle_brier / own.reference_brier) * 100
+                  : null;
+              const warmupOnly = skill === null && source === "live" && Boolean(summary.epoch && summary.epoch.skill_bp > 0);
               const isOpen = open === subnet.netuid;
               const marked = FAMILIES.some((family) => subnet.ladders[family.key]?.rungs.some((rung) => rung.outcome !== null));
               return (
@@ -295,7 +302,16 @@ export const Forecasts = memo(function Forecasts({ app, now }: { app: Shared; no
                         </span>
                       );
                     })}
-                    <span className="sk">{skill === null ? "–" : `${signed(skill)}%`}</span>
+                    <span
+                      className="sk"
+                      data-tip={
+                        warmupOnly && summary.epoch
+                          ? tip("Awaiting first post-gate resolution", [], `The live season passed the 20-batch gate (current window skill +${(summary.epoch.skill_bp / 100).toFixed(2)}%). Earlier resolved rounds were during warm-up when oracle coefficients were zero; per-subnet skill appears once post-gate rounds resolve.`)
+                          : undefined
+                      }
+                    >
+                      {skill === null ? "–" : `${signed(skill)}%`}
+                    </span>
                     <span className="ch">
                       <Icon name="chevron" />
                     </span>

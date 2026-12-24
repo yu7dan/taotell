@@ -1,4 +1,7 @@
-# Live Wave Runbook
+# Live Runbook
+
+> [!NOTE]
+> **Live product (2026-12-19 onwards):** Jump to [Oracle season (2026-12-19 onwards)](#oracle-season-2026-12-19-onwards) at the bottom of this file. The wave sections below document the retired first mechanism, which continues settling its two open legacy waves without setting weights.
 
 The live waves run on a single host. There is no VPS: the read-only site is a
 static build, and the validator plus the live miner roster are local processes.
@@ -299,7 +302,7 @@ a live view.
 | 12/25 10:05 | 12/25 02:05 | Wave 1 price questions finalized (candle 12/24 close + 2h): +12 scores = 60 total for Wave 1. Price settlements go through `price_waiting` -> finalized; verify and rebuild/deploy with live data |
 | 12/30 20:00 | 12/30 12:00 | Wave 2 close; 12/31 02:00Z chain finalize (8 × 6 = 48 scores); 12/31 10:00 CST verify |
 | 01/01 10:05 | 01/01 02:05 | Wave 2 price questions finalized (candle 12/31 close + 2h; +12 scores); final verify and site rebuild with live data |
-| 01/12 23:59 | 01/12 15:59 | HackQuest submission deadline (CST); freeze code, no functional edits after this |
+| 01/19 23:59 | 01/19 15:59 | HackQuest submission deadline (UTC+8); freeze code, no functional edits after this |
 
 Per-checkpoint commands:
 

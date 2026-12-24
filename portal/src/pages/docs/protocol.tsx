@@ -1067,6 +1067,7 @@ function Limits({ ctx }: { ctx: Ctx }) {
   const moving = replay?.families.find((row) => row.metric === "moving_price");
   const fleet = live ? live.miners.filter((miner) => miner.role) : [];
   const undeclared = live ? live.miners.filter((miner) => !miner.role) : [];
+  const externalLike = live ? live.miners.filter((miner) => !miner.role || /outside/i.test(miner.role)) : [];
   const history = replay?.history ?? [];
   const firstPaid = history.find((epoch) => epoch.burn_bp < 10000);
   const window = replay?.epoch;
@@ -1086,15 +1087,16 @@ function Limits({ ctx }: { ctx: Ctx }) {
         <In to="/docs/verify">recomputation from the published files</In> and by a second process on this host — not yet by an independent operator.
       </Note>
 
-      <H2 id="history">27 days</H2>
+      <H2 id="history">27 days (60-day extension)</H2>
       <p>
         The track record is short.{" "}
         {backtest
-          ? `The dataset is ${backtest.sections} sections, six hours apart: one continuous stretch of about 27 days.`
-          : "The dataset is one continuous stretch of about 27 days."}{" "}
+          ? `The site replay uses ${backtest.sections} sections, six hours apart: one continuous stretch of about 27 days.`
+          : "The site replay covers one continuous stretch of about 27 days."}{" "}
         {replay ? `After the history needed for the volatility scale, that leaves ${replay.status.rounds} rounds` : "That leaves a few dozen rounds"}
-        {window ? ` and a latest scoring window of ${thousands(window.questions)} questions in ${window.batches} batches` : ""}. It is one market regime.
-        Nothing here says how the oracle does in a different one.
+        {window ? ` and a latest scoring window of ${thousands(window.questions)} questions in ${window.batches} batches` : ""}. A 60-day extension dataset
+        in the repository (240 sections, 232 rounds, 89,960 resolved questions) keeps the same ranking and removes 8.5% of the reference loss. Even so, both
+        datasets come from one market season; nothing here proves how the oracle does in a different regime.
       </p>
       <p>
         The coefficients are fitted in-sample, in one pass, with no cross-fitting. Each ranked miner can pick up about one degree of freedom of chance fit:
@@ -1116,7 +1118,7 @@ function Limits({ ctx }: { ctx: Ctx }) {
         rows={[
           ["Sheets seal, unlock and are admitted by rule", `Live, on testnet NetUID ${season.netuid}`],
           ["Questions and outcomes come from mainnet state", "Live and replay"],
-          ["The scoring pays for added information", "Replay and the attack lab"],
+          ["The scoring pays for added information", state === "paying" ? "Live (testnet), replay and the attack lab" : "Replay and the attack lab"],
           ["Weights are set on chain from an epoch", live?.weights_on_chain ? `Live, at block ${thousands(live.weights_on_chain.block)}` : "Not yet in the live season"],
           ["A miner is paid on a live network", state === "paying" ? "Live, on testnet" : "Not yet"],
         ]}
@@ -1139,15 +1141,15 @@ function Limits({ ctx }: { ctx: Ctx }) {
         That is a plan, not a feature.
       </p>
 
-      <H2 id="operator">The operator runs the fleet</H2>
+      <H2 id="operator">Mostly operator-run fleet</H2>
       <p>
-        {live && undeclared.length > 0
-          ? "The operator runs the validator, the reference miners and the adversaries that attack them. "
+        {live && externalLike.length > 0
+          ? "Most hotkeys on the testnet subnet today are run by the operator: the validator, the reference miners, the adversaries that attack them, and clean-checkout rehearsals, alongside early external/bundle-syncing hotkeys. "
           : "Every hotkey on the testnet subnet today is the operator’s: the validator, the reference miners and the adversaries that attack them. "}
         {live
-          ? `The live read model declares ${fleet.length} hotkeys with a role, ${fleet.filter(isAdversary).length} of them adversaries${undeclared.length ? `, and lists ${undeclared.length} without one` : "; no hotkey is listed without one"}.`
+          ? `The live read model lists ${live.miners.length} registered hotkeys (${fleet.filter(isAdversary).length} declared adversaries${undeclared.length ? `, ${undeclared.length} without a declared role` : ""}).`
           : "Each of its hotkeys is declared with a role in the read model."}
-        {live && undeclared.length === 0 ? " No outside miner has taken part yet." : ""}
+        {live && externalLike.length === 0 ? " No outside miner has taken part yet." : " Broad independent miner competition is still ahead."}
       </p>
       {live ? (
         <Table
@@ -1269,7 +1271,7 @@ export const PROTOCOL: Page[] = [
     id: "track-record",
     group: "Protocol",
     title: "Track record",
-    lede: "27 days of mainnet state through the deployed engine.",
+    lede: "27 days of mainnet state through the deployed engine (plus a 60-day extension in the repository).",
     data: true,
     file: FILE,
     body: (ctx) => <TrackRecord ctx={ctx} />,

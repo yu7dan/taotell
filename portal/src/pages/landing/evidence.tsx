@@ -269,7 +269,7 @@ function VerifyCard({ scored }: { scored: Summary | null }) {
   );
 }
 
-const PROOFS: { tag: string; label: string; id: string; text: string }[] = [
+const SHEET_PROOFS: { tag: string; label: string; id: string; text: string }[] = [
   { tag: "tag is-good", label: "admitted", id: "8696680-0006", text: "A sealed sheet, committed on testnet with a hotkey signature and read back out of chain state." },
   { tag: "tag is-bad", label: "rejected", id: "8696684-0006", text: "The same ciphertext, replayed by another hotkey. The sheet names its owner, so it opens and fails." },
   { tag: "tag is-bad", label: "not read", id: "8696688-0006", text: "A seal that landed two blocks after the close block 8,696,686. It is not in that block’s state." },
@@ -277,6 +277,12 @@ const PROOFS: { tag: string; label: string; id: string; text: string }[] = [
 
 export const EvidenceSection = memo(function EvidenceSection({ scored }: { scored: Summary | null }) {
   const lines = useMemo(() => termLines(scored), [scored]);
+  const weightsId = scored?.weights_on_chain?.extrinsic ?? "8733886-0006";
+  const weightsText =
+    scored && !scored.replay && scored.epoch && scored.epoch.miners_total_bp > 0
+      ? `Live post-gate weights on testnet NetUID ${scored.netuid}: ${(scored.epoch.skill_bp / 100).toFixed(2)}% error removed, ${(scored.epoch.burn_bp / 100).toFixed(1)}% burned.`
+      : "Live post-gate weights on testnet NetUID 674: non-zero weights set after 20 batches, jittered copy weighted 0%.";
+  const proofs = [{ tag: "tag is-acc", label: "weights", id: weightsId, text: weightsText }, ...SHEET_PROOFS];
   return (
     <section className="sec" id="evidence">
       <div className="wrap">
@@ -312,7 +318,7 @@ export const EvidenceSection = memo(function EvidenceSection({ scored }: { score
           <VerifyCard scored={scored} />
         </div>
         <div className="proofs">
-          {PROOFS.map((proof, index) => (
+          {proofs.map((proof, index) => (
             <div className="card proof rv" style={delay(index * 70)} key={proof.id}>
               <span className={proof.tag}>{proof.label}</span>
               <div className="id">

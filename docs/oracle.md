@@ -489,6 +489,30 @@ other, so the defences are exercised by real chain traffic:
 | replay | trend's ciphertext bytes, copied from chain state | rejected: sealed for a different hotkey |
 | late | trend's sheet, sealed after the close block | not admitted |
 
+### Live testnet milestone (2026-12-24, NetUID 674)
+
+On 2026-12-24 21:00 UTC the live season crossed the 20-batch gate (21 rounds,
+7,040 resolved questions, 185 admitted sheets, 20 rejected replays) and set its
+first non-burn weight vector on testnet (`8733580-0006` / `8733886-0006`,
+oracle skill **+10.92%**, **0% burned**):
+
+| miner (UID) | own skill | gate | rank | live weight |
+| --- | ---: | --- | ---: | ---: |
+| `trend` (UID 1) | +9.11% | eligible | 1 | **75.21%** |
+| `flow` (UID 3) | +9.41% | eligible | 3 | **23.24%** |
+| `ema` (UID 2) | +20.61% | eligible | 2 | **1.46%** |
+| `momentum` (UID 4) | +7.76% | eligible | 4 | **0.09%** |
+| `jitter` (UID 9, adversary: `trend` ±1% noise) | +9.14% | eligible | 5 | **0.00%** |
+| `clone` (UID 6, adversary: exact copy of `trend`) | +9.11% | duplicate of `trend` | — | **0.00%** |
+| `replay` (UID 10, adversary: copied ciphertext) | — | 20/20 rejected | — | **0.00%** |
+| `coin` / `noise` / `reference` / `late` | ≤ 0% / — | failed gate / not admitted | — | **0.00%** |
+
+`jitter` happened to score +9.14% vs `trend`'s +9.11% by luck and passed the
+gate, yet seniority + the 5% rank margin kept it behind `trend`, so the walk
+paid it **0.00%** on real chain traffic. The clean-checkout second validator
+reproduced **190/190** bundle files and identical u16 weights
+(`/data/live/crosscheck.json`).
+
 ## 8. Parameters
 
 | parameter | value | where |

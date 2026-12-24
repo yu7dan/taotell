@@ -140,12 +140,21 @@ function Detail({ app, miner }: { app: Shared; miner: MinerRow }) {
   const to = rounds?.[rounds.length - 1]?.index ?? summary.rounds[summary.rounds.length - 1]?.index ?? 0;
   const removed = epoch ? ((miner.pay_bp / 10000) * epoch.skill_bp) / 100 : 0;
   const adversary = isAdversary(miner);
+  const validator = isValidator(miner);
+  const outside = /^outside/i.test(miner.role ?? "");
+  const badge = validator
+    ? { cls: "", text: "validator" }
+    : adversary
+      ? { cls: "is-warn", text: "adversary" }
+      : outside
+        ? { cls: "is-good", text: "bundle-sync" }
+        : { cls: "is-acc", text: "honest model" };
 
   return (
     <aside className="panel md">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
         <h3>{minerName(miner)}</h3>
-        {miner.role && <span className={`tag ${adversary ? "is-warn" : "is-acc"}`}>{adversary ? "adversary" : "honest model"}</span>}
+        {miner.role && <span className={`tag ${badge.cls}`}>{badge.text}</span>}
       </div>
       <p className="small dim" style={{ marginTop: 6 }}>
         {miner.role ?? "No declared role."}

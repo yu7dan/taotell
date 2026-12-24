@@ -186,7 +186,7 @@
 .vstep.is-done .ic svg { opacity: 1; }
 .vres { border-radius: 11px; padding: 13px 14px; border: 1px dashed var(--line-2); font-size: 13px; color: var(--ink-3); transition: all .3s; }
 .vres.is-ok { border: 1px solid var(--good-line); background: var(--good-soft); color: var(--ink); box-shadow: 0 18px 40px -26px var(--good); }
-.proofs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 20px; }
+.proofs { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-top: 20px; }
 .proof { padding: 16px; }
 .proof .id { font: 450 12.5px/1 var(--mono); color: var(--ink); margin: 12px 0 6px; display: flex; align-items: center; gap: 8px; }
 .proof p { font-size: 13px; color: var(--ink-3); }

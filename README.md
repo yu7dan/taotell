@@ -45,21 +45,21 @@ Nothing here asks you to trust a screenshot. Each line is something you can run.
 | It works on real data | `uv run taotell oracle backtest` | 27 days of mainnet state through the deployed scoring code: who beats the reference on which metric, and who is paid. Add `--data data/oracle/backtest/finney-sections-60d.json.gz` for the 60-day extension: same ranking, 8.5% of the reference loss removed |
 | A replay rebuilds byte for byte | `uv run taotell oracle backtest --bundle /tmp/replay && uv run taotell oracle recompute --data /tmp/replay` | `"ok": true` over 82 rounds, 159 resolutions and 81 epochs |
 | The live season rebuilds too | `mkdir live && curl -sL https://taotell-site.vercel.app/data/live/bundle.tar.gz \| tar xz -C live && uv run taotell oracle recompute --data live` | Questions rebuilt from the pinned mainnet block; sealed sheets re-opened offline from chain ciphertext and the drand signature |
-| It is on chain | Testnet 674, extrinsic `8698178-0007` (weights), `8696680-0006` (a sealed sheet), `8696684-0006` (a replayed ciphertext, rejected) | The validator's own `set_weights`; a `Commitments.set_commitment` signed by a miner hotkey |
+| It is on chain | Testnet 674, extrinsic `8733580-0006` / `8733886-0006` (live post-gate weights), `8696680-0006` (a sealed sheet), `8696684-0006` (a replayed ciphertext, rejected) | Non-zero validator `set_weights` after 20 batches (`jitter` adversary weighted 0%); a `Commitments.set_commitment` signed by a miner hotkey |
 | It is usable | `curl "https://taotell-site.vercel.app/api/forecast?netuid=64&metric=moving_price&source=replay"` | A probability, the public reference, the five-level ladder and the round it came from |
 
 Setup for the commands: `git clone https://github.com/yu7dan/taotell && cd taotell && uv sync --extra miner` (Python 3.11 or 3.12, [uv](https://docs.astral.sh/uv/)).
 
 ## What is live, and what is not
 
-| | State on 2026-12-20 |
+| | State on 2026-12-25 |
 | --- | --- |
-| **Live season** | Testnet NetUID 674, started 2026-12-19 20:00 UTC. A round every six hours. Round 0: 10 sheets sealed on chain, 9 admitted, 1 replayed ciphertext rejected, 1 late seal never read. |
+| **Live season** | Testnet NetUID 674, started 2026-12-19 20:00 UTC. A round every six hours: 21 rounds opened, 8,400 questions asked, 7,040 resolved across 20 batches, 185 sheets admitted, 20 replayed ciphertexts rejected, late seals never read. |
 | **Questions and outcomes** | Read from **mainnet** state at pinned blocks. |
-| **Scores and weights** | On **testnet**. The oracle validator sets the vector; until miners pass the gate (20 resolved batches, about five days) the whole vector burns to UID 0. |
-| **Track record** | A **replay**: 27 days of recorded mainnet state run through the same engine. It is labelled as a replay everywhere on the site. |
-| **Miners** | Eleven hotkeys, all run by the operator: four reference models and seven declared adversaries (coin flip, reference copy, noise, exact clone, jittered clone, ciphertext replay, late seal). Their roles are in the read model. No outside miner has joined yet. |
-| **Validators** | One. A second, independent validator reproducing the bundle is the next milestone. |
+| **Scores and weights** | On **testnet**. Crossed the 20-batch gate on 2026-12-24 21:00 UTC (`skill +10.92%`, `0%` burned): live weights set on chain (`8733580-0006` / `8733886-0006`, revealed as `trend` 75.2%, `flow` 23.2%, `ema` 1.5%, `momentum` 0.1%). Live adversarial proof: `jitter` (±1% noise copy of `trend`) reached +9.14% own skill (> `trend`'s +9.11%) and cleared the gate, yet ranked behind `trend` and received **0% weight**. |
+| **Track record** | **27-day replay** on the site (and a **60-day extension** of 89,960 questions in `data/oracle/backtest/`), both run through the same engine and labelled as replays. Live post-gate forecasts started at round 20 and accumulate as rounds resolve. |
+| **Miners** | Thirteen registered hotkeys: validator (UID 0), four reference models, seven declared adversaries (coin flip, reference copy, noise, exact clone, jittered clone, ciphertext replay, late seal), plus clean-checkout bundle-syncing miner UID 12. Most hotkeys are operator-run (plus early external/rehearsal runs); broad open miner competition is the next milestone. |
+| **Validators** | One operator running the weight-setting validator plus a clean-checkout second validator that independently reads the chain and reproduces **190/190** shared files byte for byte (`/data/live/crosscheck.json`). An independent validator on another operator's machine is the next milestone. |
 
 Known rough edge: in round 0 an operator mistake (two processes on one hotkey)
 replaced the main reference miner's sheet with an empty one, so that miner and
@@ -134,7 +134,7 @@ verification.
 | **Market, sustainability, go-to-market** | [docs/pitch.md](docs/pitch.md): who needs it, what would be paid for, what it costs to run, the path to mainnet. A calibrated probability for a staker moving TAO between subnets, a subnet owner watching its own moving price, or an agent: [HTTP API](https://taotell-site.vercel.app/docs/http-api), [MCP server](https://taotell-site.vercel.app/docs/mcp-server), [badge](https://taotell-site.vercel.app/docs/badge). Calibration on the replay is on the [track record page](https://taotell-site.vercel.app/docs/track-record). |
 | **Bittensor fit** | The commodity is forecasts about Bittensor itself; questions and outcomes come from Subtensor storage; sealing uses the chain's own commitments and drand timelock; weights are set by the validator; unearned emission burns |
 | **Incentive sustainability** | Pay tracks measured error removed, not participation; a subnet with no skill pays nobody; the reference miners' code is open so outside miners start from a working baseline |
-| **Limits, stated** | [The limits page](https://taotell-site.vercel.app/docs/limits): one operator (a second validator on the same host reproduces the bundle; another machine is next), 27 days of history (60 days in the extension set), testnet scoring, spot price barely predictable, operator-run miners |
+| **Limits, stated** | [The limits page](https://taotell-site.vercel.app/docs/limits): single operator for the weight-setting validator (second clean-checkout validator matches 190/190 files; another host/operator is next), 27-day site replay (60-day extension in repo), testnet scoring, spot price barely predictable, mostly operator-run fleet |
 
 ## Run a miner
 
@@ -180,9 +180,9 @@ uv run taotell oracle compare --data season --other /path/to/second-season
 
 Every shared file must match byte for byte, and the latest epoch must produce
 the same weight vector. The live site publishes the result of exactly that
-comparison at `/data/live/crosscheck.json`; the first run of it here compared
-152 files of a clean-checkout second validator against the operator's bundle:
-all identical.
+comparison at `/data/live/crosscheck.json`; as of 2026-12-24 it compares
+190 files of a clean-checkout second validator against the operator's bundle:
+all identical, with matching non-zero u16 weights.
 
 ## Repository layout
 

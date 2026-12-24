@@ -1,3 +1,6 @@
+> [!WARNING]
+> **LEGACY (First Mechanism — Superseded on 2026-12-19).** This script describes the retired hand-written wave tournament. The live subnet is the chain-native probability oracle documented in [README.md](../README.md) and [docs/oracle.md](oracle.md).
+
 # 2-Minute Demo Script
 
 Principle: write the shots first, then the code. Every shot has a "must be true" check; if it cannot be true, do not shoot it.

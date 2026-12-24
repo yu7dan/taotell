@@ -102,11 +102,12 @@ async function call(req, name, args) {
         metric: row.metric,
         horizon_hours: row.horizon / 3600,
         resolved_questions: row.questions,
+        scored_questions: row.scored_questions ?? row.questions,
         oracle_brier: row.oracle_brier,
         reference_brier: row.reference_brier,
       })),
       calibration: summary.calibration.filter((bin) => bin.n > 0).map((bin) => ({ forecast: bin.mean_forecast_bp / 10000, observed: bin.observed_bp / 10000, n: bin.n })),
-      note: "Lower Brier is better. A published forecast is prospective: it uses coefficients fitted before the round's sheets unlocked.",
+      note: "Lower Brier is better. A published forecast is prospective: it uses coefficients fitted before the round's sheets unlocked. Warm-up rounds before the gate opened are excluded from oracle_brier/reference_brier (null until the first post-gate round resolves).",
     };
   }
   if (name === "explain_weight") {

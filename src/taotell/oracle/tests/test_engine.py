@@ -206,14 +206,20 @@ def test_export_builds_the_read_model_and_copies_the_bundle(season, tmp_path):
     assert by_hotkey[clone]["gate"] == f"duplicate of {good}"
     assert by_hotkey[VALIDATOR]["uid"] == 0 and by_hotkey[VALIDATOR]["sealed"] == 0
     families = {row["family"]: row for row in summary["families"]}
-    assert families and any(row["oracle_brier"] < row["reference_brier"] for row in families.values())
+    assert families and any(
+        row["oracle_brier"] is not None and row["oracle_brier"] < row["reference_brier"]
+        for row in families.values()
+    )
+    assert all(row["scored_questions"] < row["questions"] for row in families.values())
     assert sum(bucket["n"] for bucket in summary["calibration"]) == summary["status"]["resolved"]
     view = document["rounds"][0]
+    assert view["oracle_active"] is False
     rung = view["ladders"][0]["rungs"][0]
     assert rung["title"].startswith("Will ") and rung["resolved"] is True
     # prospective: round 0 was revealed before any epoch existed, so it shows the reference
     assert all(r["oracle_bp"] == min(9900, max(100, r["reference_bp"])) for ladder in view["ladders"] for r in ladder["rungs"])
     late = document["rounds"][7]
+    assert late["oracle_active"] is True
     assert any(r["oracle_bp"] != r["reference_bp"] for ladder in late["ladders"] for r in ladder["rungs"])
 
     report = export.write(bundle, config, tmp_path / "public")
@@ -227,6 +233,25 @@ def test_export_builds_the_read_model_and_copies_the_bundle(season, tmp_path):
     first = jsonlib.loads(lines[0])
     assert first["outcome"] in (0, 1) and first["reference_bp"] >= 0 and first["resolves_at"].endswith("Z")
     assert {"id", "round", "netuid", "metric", "horizon", "rung", "threshold", "reference_bp", "oracle_bp"} <= set(first)
+
+
+def test_export_excludes_warmup_rounds_from_oracle_brier(season):
+    """Rounds revealed while all miner coefficients are zero do not dilute oracle_brier."""
+    from taotell.oracle import export
+
+    bundle, config, _ = season
+    # Remove epochs at or after the first active coefficient so every resolved round is warm-up.
+    for moment in bundle.epoch_times():
+        doc = bundle.read(bundle.epoch_path(moment))
+        if doc and any(int(r.get("coefficient") or 0) > 0 for r in doc["miners"].values()):
+            (bundle.root / bundle.epoch_path(moment)).unlink()
+    now = config.schedule.opens_at(7) + 2 * 3600
+    document = export.build(bundle, config, now=now)
+    summary = document["summary"]
+    assert summary["status"]["resolved"] > 0
+    assert all(row["scored_questions"] == 0 for row in summary["families"])
+    assert all(row["oracle_brier"] is None and row["reference_brier"] is None for row in summary["families"])
+    assert all(row["scored_resolved"] == 0 and row["oracle_brier"] is None for row in document["subnets"])
 
 
 def test_before_the_first_epoch_the_whole_vector_burns() -> None:

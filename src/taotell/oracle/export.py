@@ -62,10 +62,13 @@ def round_view(bundle: Bundle, config: Config, index: int, now: int) -> dict | N
             outcomes.update(resolution["outcomes"])
             anchors[str(horizon)] = resolution["anchor"]
     forecasts: dict[str, int] = {}
+    oracle_active = False
     if sheets_doc is not None:
-        forecasts = engine.oracle_forecasts(
-            round_doc, sheets_doc, _epoch_before(bundle, schedule.reveals_at(index))
+        prior = _epoch_before(bundle, schedule.reveals_at(index))
+        oracle_active = bool(
+            prior and any(int(report.get("coefficient") or 0) > 0 for report in prior.get("miners", {}).values())
         )
+        forecasts = engine.oracle_forecasts(round_doc, sheets_doc, prior)
     answers = engine.answers_of(round_doc, sheets_doc)
     ladders: dict[str, dict] = {}
     for raw in round_doc["questions"]:
@@ -111,6 +114,7 @@ def round_view(bundle: Bundle, config: Config, index: int, now: int) -> dict | N
         "admitted": None if sheets_doc is None else sorted(sheets_doc["sheets"]),
         "rejected": None if sheets_doc is None else sheets_doc["rejected"],
         "drand_signature": None if sheets_doc is None else sheets_doc["drand_signature"],
+        "oracle_active": oracle_active,
         "ladders": [ladders[key] for key in sorted(ladders, key=lambda k: (int(k.split(":")[0]), k))],
     }
 
@@ -158,7 +162,7 @@ def build(bundle: Bundle, config: Config, now: int | None = None, roles: dict | 
             row["last_rejection"] = {"round": index, "reason": reason}
         for ladder in view["ladders"]:
             family = factory.family_key(ladder["metric"], ladder["horizon"])
-            slot = family_rows.setdefault(family, {"reference": [], "oracle": [], "questions": 0})
+            slot = family_rows.setdefault(family, {"reference": [], "oracle": [], "questions": 0, "scored_questions": 0})
             for rung in ladder["rungs"]:
                 if rung["outcome"] is None:
                     continue
@@ -180,9 +184,11 @@ def build(bundle: Bundle, config: Config, now: int | None = None, roles: dict | 
                         "outcome": outcome,
                     }
                 )
-                slot["reference"].append((rung["reference_bp"], outcome))
                 published = rung["oracle_bp"] if rung["oracle_bp"] is not None else rung["reference_bp"]
-                slot["oracle"].append((published, outcome))
+                if view.get("oracle_active"):
+                    slot["scored_questions"] += 1
+                    slot["reference"].append((rung["reference_bp"], outcome))
+                    slot["oracle"].append((published, outcome))
                 bucket = min(CALIBRATION_BINS - 1, published * CALIBRATION_BINS // BP)
                 calibration[bucket]["n"] += 1
                 calibration[bucket]["forecast_sum"] += published
@@ -238,6 +244,7 @@ def build(bundle: Bundle, config: Config, now: int | None = None, roles: dict | 
                 "metric": metric,
                 "horizon": int(horizon),
                 "questions": slot["questions"],
+                "scored_questions": slot["scored_questions"],
                 "reference_brier": reference,
                 "oracle_brier": oracle,
             }
@@ -367,6 +374,7 @@ def subnet_views(rounds: dict[int, dict]) -> tuple[list[dict], dict[int, dict]]:
                 "round": index,
                 "opens_at": view["opens_at"],
                 "phase": view["phase"],
+                "oracle_active": bool(view.get("oracle_active")),
                 "metric": ladder["metric"],
                 "horizon": ladder["horizon"],
                 "base_value": ladder["base_value"],
@@ -398,16 +406,24 @@ def subnet_views(rounds: dict[int, dict]) -> tuple[list[dict], dict[int, dict]]:
     index_rows = []
     details: dict[int, dict] = {}
     for netuid in sorted(history):
+        resolved_count = sum(
+            1
+            for entry in history[netuid]
+            for rung in entry["rungs"]
+            if rung["outcome"] is not None
+        )
         scored = [
             (rung["oracle_bp"] if rung["oracle_bp"] is not None else rung["reference_bp"], rung["reference_bp"], rung["outcome"])
             for entry in history[netuid]
+            if entry.get("oracle_active")
             for rung in entry["rungs"]
             if rung["outcome"] is not None
         ]
         row = {
             **latest[netuid],
             "rounds": len({entry["round"] for entry in history[netuid]}),
-            "resolved": len(scored),
+            "resolved": resolved_count,
+            "scored_resolved": len(scored),
             "oracle_brier": _mean_brier([(p, y) for p, _, y in scored]),
             "reference_brier": _mean_brier([(r, y) for _, r, y in scored]),
         }

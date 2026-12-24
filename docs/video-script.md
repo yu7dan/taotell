@@ -1,3 +1,6 @@
+> [!WARNING]
+> **LEGACY (First Mechanism — Superseded on 2026-12-19).** This script describes the retired hand-written wave tournament (7500 bp floor + Gate.io daily candles). The live subnet is the chain-native probability oracle documented in [README.md](../README.md) and [docs/oracle.md](oracle.md).
+
 # Demo video script — 2 minutes, Chinese narration, English subtitles
 
 Purpose: the HackQuest "Demo & Pitch Video Link" for the 2026 Bittensor Global
