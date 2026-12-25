@@ -47,56 +47,20 @@ export const HalftoneDots = memo(function HalftoneDots({ compact = false }: { co
     let my = -9999;
     let tmx = -9999;
     let tmy = -9999;
+    let lastT = performance.now() / 1000;
     let raf = 0;
 
-    const size = () => {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      W = cv.clientWidth;
-      H = cv.clientHeight;
-      if (!W || !H) return;
-      cv.width = W * dpr;
-      cv.height = H * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      step = Math.max(14, Math.min(W / 1600, Math.max(H, 680) / 940) * 20.5);
-      cols = Math.ceil(W / step) + 1;
-      rows = Math.ceil(H / step) + 1;
-      seed = [];
-      for (let j = 0; j < rows; j++) {
-        for (let i = 0; i < cols; i++) {
-          seed.push([hash(i, j), hash(i + 71, j + 13), hash(i + 9, j + 97)]);
-        }
-      }
-    };
-
-    const ro = new ResizeObserver(size);
-    ro.observe(cv);
-    size();
-
-    const onMove = (e: PointerEvent) => {
-      const r = cv.getBoundingClientRect();
-      if (e.clientY < r.top - 120 || e.clientY > r.bottom + 120) {
-        tmx = tmy = -9999;
-        return;
-      }
-      tmx = e.clientX - r.left;
-      tmy = e.clientY - r.top;
-    };
-    const onLeave = () => {
-      tmx = tmy = -9999;
-    };
-
-    window.addEventListener("pointermove", onMove, { passive: true });
-    document.addEventListener("pointerleave", onLeave);
-
     const draw = (t: number) => {
+      lastT = t;
       if (!W || !H) return;
       ctx.clearRect(0, 0, W, H);
       mx += (tmx - mx) * 0.12;
       my += (tmy - my) * 0.12;
 
       const { C0, C1, C2 } = PALETTES[themeRef.current];
-      const top = H * (compact ? 0.04 : 0.165);
-      const full = H * (compact ? 0.34 : 0.42);
+      const refH = Math.max(window.innerHeight || 900, 680);
+      const top = refH * (compact ? 0.04 : 0.165);
+      const full = refH * (compact ? 0.34 : 0.42);
       const R = step * 0.37;
 
       for (let j = 0; j < rows; j++) {
@@ -129,6 +93,59 @@ export const HalftoneDots = memo(function HalftoneDots({ compact = false }: { co
         }
       }
     };
+
+    const size = () => {
+      const nextDpr = Math.min(window.devicePixelRatio || 1, 2);
+      const nextW = cv.clientWidth;
+      const nextH = cv.clientHeight;
+      if (!nextW || !nextH) return;
+      if (nextW === W && nextH === H && nextDpr === dpr) return;
+
+      dpr = nextDpr;
+      W = nextW;
+      H = nextH;
+      cv.width = Math.round(W * dpr);
+      cv.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Anchor dot pitch to viewport so FAQ accordion height changes never rescale the grid
+      const nextStep = Math.max(14, Math.min(W / 1600, Math.max(window.innerHeight || 900, 680) / 940) * 20.5);
+      const nextCols = Math.ceil(W / nextStep) + 1;
+      const nextRows = Math.ceil(H / nextStep) + 1;
+      if (nextStep !== step || nextCols !== cols || nextRows > rows) {
+        step = nextStep;
+        cols = nextCols;
+        rows = Math.max(rows, nextRows);
+        seed = [];
+        for (let j = 0; j < rows; j++) {
+          for (let i = 0; i < cols; i++) {
+            seed.push([hash(i, j), hash(i + 71, j + 13), hash(i + 9, j + 97)]);
+          }
+        }
+      }
+      // Redraw synchronously right after canvas resize so the browser never composites a blank frame
+      draw(lastT);
+    };
+
+    const ro = new ResizeObserver(size);
+    ro.observe(cv);
+    size();
+
+    const onMove = (e: PointerEvent) => {
+      const r = cv.getBoundingClientRect();
+      if (e.clientY < r.top - 120 || e.clientY > r.bottom + 120) {
+        tmx = tmy = -9999;
+        return;
+      }
+      tmx = e.clientX - r.left;
+      tmy = e.clientY - r.top;
+    };
+    const onLeave = () => {
+      tmx = tmy = -9999;
+    };
+
+    window.addEventListener("pointermove", onMove, { passive: true });
+    document.addEventListener("pointerleave", onLeave);
 
     const loop = (ms: number) => {
       draw(ms / 1000);

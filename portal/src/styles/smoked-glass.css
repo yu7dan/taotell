@@ -527,7 +527,7 @@
   color: var(--ink);
 }
 
-.sf-spacer { flex: 1; min-height: calc(68 * var(--u)); }
+.sf-spacer { flex: 1; min-height: calc(44 * var(--u)); }
 
 .sf-foot {
   width: 100%;
