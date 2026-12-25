@@ -126,12 +126,12 @@ Every card below is an animated live capture from [`taotell-site.vercel.app`](ht
       <a href="https://taotell-site.vercel.app/app/simulator">
         <picture>
           <source srcset="docs/assets/readme-features/scoring-attacks.webp" type="image/webp">
-          <img src="docs/assets/readme-features/scoring-attacks.poster.jpg" alt="Sequential error-removal credit walk and interactive 60-Sybil / jitter attack simulator" width="100%">
+          <img src="docs/assets/readme-features/scoring-attacks.poster.jpg" alt="Interactive Attack Defense Simulator comparing Score above a floor, Gate then share by skill, and TaoTell against 60 Sybils and leader copies" width="100%">
         </picture>
       </a>
-      <p align="center"><strong>6 · Sequential Scoring &amp; Attack Simulator</strong><br>
-      <sub>Walk through <code>Gate → Rank → Walk → Burn</code> (<code>trend</code> 76.0%, <code>flow</code> 22.1%, <code>jitter</code> 0.0%) and test 60 Sybils or ±1% copies live in your browser.</sub><br>
-      <a href="https://taotell-site.vercel.app/#scoring">Scoring Walk →</a> · <a href="https://taotell-site.vercel.app/app/simulator">Attack Simulator →</a></p>
+      <p align="center"><strong>6 · Attack Defense Simulator</strong><br>
+      <sub>Inject 10–60 Sybil clones, ±3–10% jitter, or leader copies in real time — watch naive rules leak 85–93% while <strong>TaoTell pays the copycat 0.0%</strong>.</sub><br>
+      <a href="https://taotell-site.vercel.app/app/simulator">Attack Simulator →</a> · <a href="https://taotell-site.vercel.app/#scoring">Scoring Walk →</a></p>
     </td>
   </tr>
   <tr>
@@ -147,15 +147,15 @@ Every card below is an animated live capture from [`taotell-site.vercel.app`](ht
       <a href="https://taotell-site.vercel.app/app/verify">Verify an Epoch →</a></p>
     </td>
     <td width="50%" valign="top">
-      <a href="https://taotell-site.vercel.app/#faq">
+      <a href="https://taotell-site.vercel.app/docs/http-api">
         <picture>
-          <source srcset="docs/assets/readme-features/portal-theme.webp" type="image/webp">
-          <img src="docs/assets/readme-features/portal-theme.poster.jpg" alt="Halftone FAQ and frosted glass footer with Oracle Cobalt and Moonlight Silver theme switcher and Chain 945 EVM contract status" width="100%">
+          <source srcset="docs/assets/readme-features/code-workflow.webp" type="image/webp">
+          <img src="docs/assets/readme-features/code-workflow.poster.jpg" alt="End-to-end Python user workflow pulling zero-key /api/signals, guarding against 24h deregistration risk, querying /api/ask interpolation, and settling via Chain 945 EVM" width="100%">
         </picture>
       </a>
-      <p align="center"><strong>8 · Halftone Portal, Dual Theme &amp; Chain 945</strong><br>
-      <sub>Live NetUID 674 &amp; Chain 945 EVM status, interactive FAQ, and footer-tucked <strong>Oracle Cobalt ↔ Moonlight Silver</strong> surface switch.</sub><br>
-      <a href="https://taotell-site.vercel.app/#faq">Explore Portal →</a> · <a href="contracts/README.md">Chain 945 EVM →</a></p>
+      <p align="center"><strong>8 · End-to-End Code &amp; SDK Workflow</strong><br>
+      <sub>Pull zero-key <code>/api/signals</code>, auto-hedge 24h drop risk, interpolate custom thresholds via <code>/api/ask</code>, and verify against Chain 945 EVM (<code>0xfd48…6ae8</code>).</sub><br>
+      <a href="https://taotell-site.vercel.app/docs/http-api">HTTP API →</a> · <a href="contracts/README.md">Chain 945 EVM →</a></p>
     </td>
   </tr>
 </table>
