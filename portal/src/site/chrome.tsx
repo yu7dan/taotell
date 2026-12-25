@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, REPO, useApp } from "../lib/app";
 import type { Summary } from "../lib/data";
 import { countdown } from "../lib/format";
+import { BrandIcon } from "../ui/brandIcons";
 import { Icon } from "../ui/icons";
 
 /** Where the live season is right now: sealing a round, or waiting for the next one. */
@@ -142,13 +143,19 @@ export function Footer({ updated }: { updated?: string }) {
             <div style={{ display: "flex", gap: 8, marginTop: 18, flexWrap: "wrap" }}>
               <span className="chip">
                 <span className="dot live" />
+                <BrandIcon name="bittensor" size={12} />
                 testnet <b>NetUID 674</b>
               </span>
+              <a className="chip" href="https://t.me/taotell_radar_bot" target="_blank" rel="noreferrer">
+                <BrandIcon name="telegram" size={13} />
+                @taotell_radar_bot
+              </a>
               <span className="chip">Apache-2.0</span>
             </div>
           </div>
           <FootColumn title="Product">
             <Link className="fl" to="/app/forecasts">Forecasts</Link>
+            <Link className="fl" to="/app/radar">dTAO Radar</Link>
             <Link className="fl" to="/app/ask">Ask</Link>
             <Link className="fl" to="/app/miners">Miners</Link>
             <Link className="fl" to="/app/simulator">Simulator</Link>
@@ -163,9 +170,11 @@ export function Footer({ updated }: { updated?: string }) {
           </FootColumn>
           <FootColumn title="Project">
             <a className="fl" href={REPO} target="_blank" rel="noreferrer">GitHub</a>
+            <a className="fl" href="https://t.me/taotell_radar_bot" target="_blank" rel="noreferrer">Telegram Bot</a>
+            <a className="fl" href={`${REPO}/blob/main/contracts/deployment-chain945.json`} target="_blank" rel="noreferrer">Chain 945 Contract</a>
+            <a className="fl" href={`${REPO}/blob/main/docs/TaoTell-Pitch-Deck.pdf`} target="_blank" rel="noreferrer">Pitch Deck (PDF)</a>
             <Link className="fl" to="/docs/limits">Limits</Link>
             <Link className="fl" to="/docs/attacks">Attack table</Link>
-            <Link className="fl" to="/docs/faq">FAQ</Link>
           </FootColumn>
         </div>
         <div className="foot-base">

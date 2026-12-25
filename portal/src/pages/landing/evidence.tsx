@@ -6,6 +6,7 @@ import { Link, REPO } from "../../lib/app";
 import { minerName, type Summary } from "../../lib/data";
 import { thousands } from "../../lib/format";
 import { copyText, useInView } from "../../ui/feedback";
+import { BrandIcon } from "../../ui/brandIcons";
 import { Icon } from "../../ui/icons";
 import { delay, SecHead } from "./shared";
 
@@ -234,8 +235,13 @@ function VerifyCard({ scored }: { scored: Summary | null }) {
   };
   return (
     <div className="panel rv" style={{ ...delay(100), padding: 20 }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-        <span className="micro">Or right here, in this tab</span>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+        <span className="micro" style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
+          <span>Or right here, in this tab</span>
+          <BrandIcon name="python" size={12} />
+          <span className="faint">↔</span>
+          <BrandIcon name="typescript" size={12} />
+        </span>
         <span className={tag[phase][0]}>{tag[phase][1]}</span>
       </div>
       <div className="vsteps">
@@ -282,7 +288,17 @@ export const EvidenceSection = memo(function EvidenceSection({ scored }: { score
     scored && !scored.replay && scored.epoch && scored.epoch.miners_total_bp > 0
       ? `Live post-gate weights on testnet NetUID ${scored.netuid}: ${(scored.epoch.skill_bp / 100).toFixed(2)}% error removed, ${(scored.epoch.burn_bp / 100).toFixed(1)}% burned.`
       : "Live post-gate weights on testnet NetUID 674: non-zero weights set after 20 batches, jittered copy weighted 0%.";
-  const proofs = [{ tag: "tag is-acc", label: "weights", id: weightsId, text: weightsText }, ...SHEET_PROOFS];
+  const proofs: { tag: string; label: string; id: string; text: string; chain?: "bittensor" | "evm" }[] = [
+    { tag: "tag is-acc", label: "weights", id: weightsId, text: weightsText, chain: "bittensor" },
+    ...SHEET_PROOFS.map((p) => ({ ...p, chain: "bittensor" as const })),
+    {
+      tag: "tag is-good",
+      label: "chain 945",
+      id: "0xfd4841fd5CF17335Fd939bC829158999b22C6ae8",
+      text: "Live Subtensor EVM TaoTellCommissionHub contract: verified commissionFamily tx 0xaddfd6… routing 50% burn / 30% miner / 20% treasury.",
+      chain: "evm",
+    },
+  ];
   return (
     <section className="sec" id="evidence">
       <div className="wrap">
@@ -317,17 +333,34 @@ export const EvidenceSection = memo(function EvidenceSection({ scored }: { score
           </div>
           <VerifyCard scored={scored} />
         </div>
-        <div className="proofs">
+        <div className="proofs" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))" }}>
           {proofs.map((proof, index) => (
             <div className="card proof rv" style={delay(index * 70)} key={proof.id}>
-              <span className={proof.tag}>{proof.label}</span>
-              <div className="id">
-                {proof.id}{" "}
-                <button type="button" aria-label="Copy extrinsic id" onClick={() => void copyText(proof.id)}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                <span className={proof.tag}>{proof.label}</span>
+                {proof.chain === "evm" ? (
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                    <BrandIcon name="solidity" size={13} />
+                    <BrandIcon name="ethereum" size={13} />
+                  </span>
+                ) : (
+                  <BrandIcon name="bittensor" size={12} color="var(--ink-4)" />
+                )}
+              </div>
+              <div className="id" style={{ wordBreak: "break-all" }}>
+                {proof.chain === "evm" ? "0xfd4841…C6ae8" : proof.id}{" "}
+                <button type="button" aria-label="Copy id" onClick={() => void copyText(proof.id)}>
                   <Icon name="copy" />
                 </button>
               </div>
               <p>{proof.text}</p>
+              {proof.chain === "evm" && (
+                <div style={{ display: "flex", height: 3, borderRadius: 99, overflow: "hidden", gap: 2, marginTop: 10 }} title="50% Alpha burn · 30% miner pool · 20% treasury">
+                  <span style={{ width: "50%", background: "var(--good)" }} />
+                  <span style={{ width: "30%", background: "var(--accent)" }} />
+                  <span style={{ width: "20%", background: "var(--warn)" }} />
+                </div>
+              )}
             </div>
           ))}
         </div>

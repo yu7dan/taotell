@@ -4,6 +4,7 @@ import { METRICS, forecast } from "../../../api/_lib.js";
 import { REPO } from "../../lib/app";
 import { minerName } from "../../lib/data";
 import { pct, thousands, when } from "../../lib/format";
+import { BrandIcon, type BrandName } from "../../ui/brandIcons";
 import {
   ARCHIVE,
   DRAND,
@@ -235,9 +236,18 @@ const TOOL_ROWS: [string, string, string][] = [
   ["explain_weight", "optional hotkey, source", "Why a miner has the weight it has: skill, gate, share of its deviation adopted, sheets admitted and rejected. Without a hotkey: every miner."],
 ];
 
+const MCP_CLIENTS: { id: "claude-code" | "codex" | "cursor" | "claude-desktop" | "windsurf" | "gemini-cli"; name: string; icon: BrandName }[] = [
+  { id: "claude-code", name: "Claude Code", icon: "claudecode" },
+  { id: "codex", name: "Codex", icon: "codex" },
+  { id: "cursor", name: "Cursor", icon: "cursor" },
+  { id: "claude-desktop", name: "Claude Desktop", icon: "claude" },
+  { id: "windsurf", name: "Windsurf", icon: "windsurf" },
+  { id: "gemini-cli", name: "Gemini CLI", icon: "geminicli" },
+];
+
 function McpServer({ ctx }: { ctx: Ctx }) {
   const { origin, example } = ctx;
-  const [clientTab, setClientTab] = useState<"claude-code" | "cursor" | "claude-desktop">("claude-code");
+  const [clientTab, setClientTab] = useState<(typeof MCP_CLIENTS)[number]["id"]>("claude-code");
   const [probe, setProbe] = useState<{ state: "idle" | "loading" | "done" | "error"; text: string }>({ state: "idle", text: "" });
   const rpc = (id: number, name: string, args: Record<string, unknown>) =>
     `curl -s ${origin}/api/mcp -H 'content-type: application/json' \\\n  -d '${JSON.stringify({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } })}'`;
@@ -266,21 +276,24 @@ function McpServer({ ctx }: { ctx: Ctx }) {
       </p>
 
       <H2 id="connect">1-minute setup</H2>
-      <div className="seg seg-mono" role="group" aria-label="MCP client" style={{ marginBottom: 14 }}>
-        <button type="button" aria-pressed={clientTab === "claude-code"} onClick={() => setClientTab("claude-code")}>
-          Claude Code
-        </button>
-        <button type="button" aria-pressed={clientTab === "cursor"} onClick={() => setClientTab("cursor")}>
-          Cursor / Windsurf
-        </button>
-        <button type="button" aria-pressed={clientTab === "claude-desktop"} onClick={() => setClientTab("claude-desktop")}>
-          Claude Desktop
-        </button>
+      <div className="agent-tabs" role="group" aria-label="MCP client" style={{ marginBottom: 14 }}>
+        {MCP_CLIENTS.map((client) => (
+          <button key={client.id} type="button" className="agent-tab" aria-pressed={clientTab === client.id} onClick={() => setClientTab(client.id)}>
+            <BrandIcon name={client.icon} size={15} />
+            <span>{client.name}</span>
+          </button>
+        ))}
       </div>
       {clientTab === "claude-code" && (
         <>
-          <Sh title="Run once in terminal" text={`claude mcp add --transport http taotell ${origin}/api/mcp`} />
+          <Sh title="Run once in terminal · Claude Code" text={`claude mcp add --transport http taotell ${origin}/api/mcp`} />
           <p className="dcap">Verify with <code>claude mcp list</code>, then ask Claude: “Check TaoTell dTAO signals for the highest deregistration risk.”</p>
+        </>
+      )}
+      {clientTab === "codex" && (
+        <>
+          <Sh title="Run once in terminal · OpenAI Codex CLI" text={`codex mcp add taotell --url ${origin}/api/mcp`} />
+          <p className="dcap">Registers TaoTell in <code>~/.codex/config.toml</code> so Codex can call <code>get_dtao_signals</code> and <code>get_forecast</code> natively.</p>
         </>
       )}
       {clientTab === "cursor" && (
@@ -298,6 +311,33 @@ function McpServer({ ctx }: { ctx: Ctx }) {
           <p className="dcap">Restart Claude Desktop after saving. Uses the standard remote HTTP bridge with no API key.</p>
         </>
       )}
+      {clientTab === "windsurf" && (
+        <>
+          <Json title="~/.codeium/windsurf/mcp_config.json" text={`{\n  "mcpServers": {\n    "taotell": {\n      "serverUrl": "${origin}/api/mcp"\n    }\n  }\n}`} />
+          <p className="dcap">Save and click Refresh in Cascade’s MCP drawer. All six TaoTell tools appear with zero auth.</p>
+        </>
+      )}
+      {clientTab === "gemini-cli" && (
+        <>
+          <Json title="~/.gemini/settings.json" text={`{\n  "mcpServers": {\n    "taotell": {\n      "httpUrl": "${origin}/api/mcp"\n    }\n  }\n}`} />
+          <p className="dcap">Add under <code>mcpServers</code> in Gemini CLI settings to expose all six oracle tools.</p>
+        </>
+      )}
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", margin: "10px 0 16px" }}>
+        <span className="small dim">Also compatible with:</span>
+        <span className="chip" style={{ height: 26, padding: "0 9px", fontSize: 12 }}>
+          <BrandIcon name="cline" size={13} />
+          Cline
+        </span>
+        <span className="chip" style={{ height: 26, padding: "0 9px", fontSize: 12 }}>
+          <BrandIcon name="copilot" size={13} />
+          GitHub Copilot
+        </span>
+        <span className="chip" style={{ height: 26, padding: "0 9px", fontSize: 12 }}>
+          <BrandIcon name="mcp" size={13} />
+          Any MCP HTTP client
+        </span>
+      </div>
 
       <div className="card" style={{ padding: 16, margin: "18px 0" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
@@ -724,7 +764,7 @@ export const BUILD: Page[] = [
     id: "mcp-server",
     group: "Build and verify",
     title: "MCP server",
-    lede: "The oracle as five tools an agent can call.",
+    lede: "The oracle as six tools an agent can call.",
     data: false,
     file: FILE,
     body: (ctx) => <McpServer ctx={ctx} />,

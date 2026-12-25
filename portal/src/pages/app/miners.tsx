@@ -4,6 +4,7 @@ import { Link } from "../../lib/app";
 import { dataUrl, minerName, useJson, type MinerRow, type Summary } from "../../lib/data";
 import { shortKey, signed, thousands, when } from "../../lib/format";
 import { escapeHtml, tip } from "../../ui/feedback";
+import { BrandIcon } from "../../ui/brandIcons";
 import { Icon } from "../../ui/icons";
 import { admissionOf, isAdversary, isValidator, LiveNote, Meter, ordinal, plural, registered, Timeline, type Shared } from "./shared";
 
@@ -245,6 +246,18 @@ export const Miners = memo(function Miners({ app, now }: { app: Shared; now: num
         <div style={{ minWidth: 0 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <span className="micro">How mining works</span>
+            <span className="chip" style={{ height: 24, padding: "0 9px", fontSize: 11.5 }}>
+              <BrandIcon name="bittensor" size={12} />
+              NetUID {summary.netuid}
+            </span>
+            <span className="chip" style={{ height: 24, padding: "0 9px", fontSize: 11.5 }}>
+              <BrandIcon name="python" size={12} />
+              Python 3.11+
+            </span>
+            <span className="chip" style={{ height: 24, padding: "0 9px", fontSize: 11.5 }}>
+              <BrandIcon name="uv" size={12} />
+              uv sync
+            </span>
             <span className="tag is-good">0 stake at risk</span>
             <span className="tag">0 GPU</span>
             <span className="tag">0 open ports</span>

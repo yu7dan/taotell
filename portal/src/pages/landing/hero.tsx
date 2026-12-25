@@ -5,6 +5,7 @@ import { Link, REPO } from "../../lib/app";
 import type { Loaded, RoundView, Source, SubnetRow, Summary } from "../../lib/data";
 import { FAMILIES, RUNG_MULTIPLES, thousands } from "../../lib/format";
 import { tip } from "../../ui/feedback";
+import { BrandIcon } from "../../ui/brandIcons";
 import { Icon } from "../../ui/icons";
 import { delay, stamp, word } from "./shared";
 
@@ -57,15 +58,32 @@ export const Hero = memo(function Hero({
               data-tip={tip("The live season.", [], `Sheets are sealed, opened and scored on Bittensor testnet. Round 0 opened on ${stamp(live.schedule.genesis)}.`)}
             >
               <span className="dot live" />
+              <BrandIcon name="bittensor" size={12} />
               Live on testnet <b>NetUID {live.netuid}</b>
             </span>
           )}
           {liveBlock !== null && (
             <span className="chip" data-tip={tip("Real questions.", [], "Every question and every outcome is read from mainnet state at a pinned block.")}>
+              <BrandIcon name="bittensor" size={12} color="var(--accent-ink)" />
               Questions from mainnet <b>#{thousands(liveBlock)}</b>
             </span>
           )}
+          <a className="chip" href="https://t.me/taotell_radar_bot" target="_blank" rel="noreferrer" data-tip="<b>Live Telegram Bot.</b><br>Query /signals, /watch, /ask 64, or /verify directly in Telegram.">
+            <BrandIcon name="telegram" size={13} />
+            <b>@taotell_radar_bot</b>
+          </a>
+          <a
+            className="chip"
+            href={`${REPO}/blob/main/contracts/deployment-chain945.json`}
+            target="_blank"
+            rel="noreferrer"
+            data-tip="<b>Live Subtensor EVM Testnet (Chain 945).</b><br>TaoTellCommissionHub deployed at 0xfd4841…C6ae8 with verified 50/30/20 fee routing."
+          >
+            <BrandIcon name="ethereum" size={13} />
+            Chain 945 <b>0xfd4841…C6ae8</b>
+          </a>
           <a className="chip" href={REPO} target="_blank" rel="noreferrer">
+            <BrandIcon name="github" size={13} />
             Open source · Apache-2.0
           </a>
         </div>

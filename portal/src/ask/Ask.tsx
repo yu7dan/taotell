@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import { familyKey, nameOf, type Ladder, type RoundView, type Source, type SubnetRow } from "../lib/data";
 import { FAMILIES, FAMILY, RUNG_MULTIPLES, signed, val, when } from "../lib/format";
 import { clamp, CopyButton, Scale, Seg, useTweens } from "../ui/feedback";
+import { BrandIcon } from "../ui/brandIcons";
 import { Icon } from "../ui/icons";
 
 /** What the console is pointed at. */
@@ -242,9 +243,9 @@ export function Ask({
           label="Client"
           value={tab}
           options={[
-            { value: "curl", label: "curl" },
-            { value: "js", label: "fetch" },
-            { value: "mcp", label: "MCP" },
+            { value: "curl", label: <><BrandIcon name="curl" size={13} />curl</> },
+            { value: "js", label: <><BrandIcon name="javascript" size={13} />fetch</> },
+            { value: "mcp", label: <><BrandIcon name="mcp" size={13} />MCP</> },
           ]}
           onChange={setTab}
         />
@@ -449,7 +450,7 @@ function requestOf(input: {
         <span className="p">{"}"}</span>
         {"\n\n"}
         <C>
-          # 5 tools: get_forecast, list_subnets,{"\n"}# get_round, track_record, explain_weight
+          # 6 tools: get_forecast, get_dtao_signals,{"\n"}# list_subnets, get_round, track_record, explain_weight
         </C>
       </>
     ),

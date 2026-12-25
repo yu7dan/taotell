@@ -4,6 +4,7 @@ import { defaultSelection, subnetsOf } from "../../ask/Ask";
 import { Link } from "../../lib/app";
 import { nameOf, type RoundView } from "../../lib/data";
 import { FAMILY, val } from "../../lib/format";
+import { BrandIcon } from "../../ui/brandIcons";
 import { Icon } from "../../ui/icons";
 import { delay, published, SecHead } from "./shared";
 
@@ -73,15 +74,23 @@ export const Build = memo(function Build({ round, names }: { round: RoundView | 
           </Link>
           <Link className="card bcard rv" style={delay(70)} to="/docs/mcp-server">
             <span className="ic">
-              <Icon name="grid" />
+              <BrandIcon name="mcp" size={18} />
             </span>
             <h4>MCP server</h4>
-            <p>Five tools an agent can call: a forecast, the board, a round, the track record, and why a miner has its weight.</p>
+            <p>Six tools an agent can call: forecasts, dTAO risk signals, the board, a round, the track record, and why a miner has its weight.</p>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", margin: "2px 0 10px" }} aria-label="Supported AI agents">
+              <BrandIcon name="claudecode" size={16} />
+              <BrandIcon name="codex" size={16} />
+              <BrandIcon name="cursor" size={16} />
+              <BrandIcon name="claude" size={16} />
+              <BrandIcon name="windsurf" size={16} />
+              <BrandIcon name="geminicli" size={16} />
+            </div>
             <div className="code">
               <pre>
                 <span className="hl">claude mcp add</span> --transport http \{"\n  "}taotell <span className="s">…/api/mcp</span>
                 {"\n"}
-                <span className="c"># get_forecast · explain_weight · …</span>
+                <span className="c"># get_dtao_signals · get_forecast · …</span>
               </pre>
             </div>
             <span className="more">

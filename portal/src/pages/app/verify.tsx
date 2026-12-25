@@ -4,6 +4,7 @@ import type { Params } from "../../engine/contribution";
 import { verifyEpoch, type Outcome, type Progress } from "../../engine/verify";
 import { dataUrl, minerName } from "../../lib/data";
 import { shortKey, thousands, when } from "../../lib/format";
+import { BrandIcon } from "../../ui/brandIcons";
 import { Icon } from "../../ui/icons";
 import { Hints, plural, words, type Shared } from "./shared";
 
@@ -119,6 +120,13 @@ export const Verify = memo(function Verify({ app }: { app: Shared }) {
           <p>Recompute an epoch from its raw files, in this tab, and compare every weight with what the validator published.</p>
         </div>
         <div className="vh-r">
+          <span className="chip" data-tip="<b>Bit-exact dual engine.</b><br>CI verifies the TypeScript port against the Python validator on every commit.">
+            <BrandIcon name="python" size={13} />
+            <b>Python</b>
+            <span className="mono faint">↔</span>
+            <BrandIcon name="typescript" size={13} />
+            <b>TypeScript</b>
+          </span>
           <span className={`tag ${state.tone}`}>{state.text}</span>
         </div>
       </header>
