@@ -5,7 +5,6 @@ import type { Summary } from "../lib/data";
 import { countdown } from "../lib/format";
 import { ThemeToggle } from "../lib/theme";
 import { BrandIcon } from "../ui/brandIcons";
-import { HalftoneDots } from "../ui/HalftoneDots";
 import { Icon } from "../ui/icons";
 
 /** Where the live season is right now: sealing a round, or waiting for the next one. */
@@ -212,18 +211,6 @@ export function FooterPanel({ updated }: { updated?: string }) {
         </div>
       </div>
     </footer>
-  );
-}
-
-/** Standalone halftone footer used on /app/* and /docs/* routes. */
-export function Footer({ updated }: { updated?: string }) {
-  return (
-    <div className="sf-stage sf-stage-compact">
-      <HalftoneDots compact />
-      <div className="sf-content sf-content-compact">
-        <FooterPanel updated={updated} />
-      </div>
-    </div>
   );
 }
 

@@ -7,7 +7,7 @@ import { ThemeProvider } from "./lib/theme";
 import { AppPage } from "./pages/app";
 import { Docs } from "./pages/docs";
 import { Landing } from "./pages/landing";
-import { Footer, Loading, Nav, Unavailable } from "./site/chrome";
+import { Loading, Nav, Unavailable } from "./site/chrome";
 import { installFeedback } from "./ui/feedback";
 import "./styles/base.css";
 import "./styles/landing.css";
@@ -71,13 +71,10 @@ function Root() {
       </div>
     );
 
-  const landingHasFooter = data !== null && section === "product" && path === "/";
-
   return (
     <>
       <Nav active={section} live={live.data} now={now} />
       {data ? <DataContext.Provider value={data}>{page}</DataContext.Provider> : page}
-      {!landingHasFooter && <Footer updated={selected.data?.updated_at} />}
     </>
   );
 }
