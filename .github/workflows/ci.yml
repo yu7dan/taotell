@@ -27,8 +27,8 @@ jobs:
         run: uv run taotell prove-mechanism
       - name: Backtest — recorded mainnet history through the live code path
         run: uv run taotell oracle backtest
-      - name: Verify the committed record store
-        run: uv run taotell verify --all --data data
+      - name: Verify the committed record store (archived 2026-12-19 snapshot)
+        run: uv run taotell verify --all --data data --now 2026-12-19T19:00:00Z
 
   site:
     runs-on: ubuntu-latest

@@ -271,7 +271,7 @@ uv run taotell oracle compare --data season --other /path/to/second-season
 <details>
 <summary><strong>Historical Note: First Mechanism (Pre-2026-12-19)</strong></summary>
 
-Until `2026-12-19`, this repository implemented an earlier commit-reveal forecasting tournament with hand-written weekly waves (`src/taotell/{subnet,mechanism,api}`, `site/`, `data/questions`, `data/records`). Its scoring rule allowed copies to capture credit and its questions did not require chain-native resolution, so it was replaced by the current probability oracle. Its signed record store (`uv run taotell verify --all --data data`) remains intact and verified in CI, while its validator no longer sets weights.
+Until `2026-12-19`, this repository implemented an earlier commit-reveal forecasting tournament with hand-written weekly waves (`src/taotell/{subnet,mechanism,api}`, `site/`, `data/questions`, `data/records`). Its scoring rule allowed copies to capture credit and its questions did not require chain-native resolution, so it was replaced by the current probability oracle. Its signed record store (`uv run taotell verify --all --data data --now 2026-12-19T19:00:00Z`) remains intact and verified in CI, while its validator no longer sets weights.
 
 </details>
 
