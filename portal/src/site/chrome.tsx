@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Link, REPO, useApp } from "../lib/app";
 import type { Summary } from "../lib/data";
 import { countdown } from "../lib/format";
+import { ThemeToggle } from "../lib/theme";
 import { BrandIcon } from "../ui/brandIcons";
+import { HalftoneDots } from "../ui/HalftoneDots";
 import { Icon } from "../ui/icons";
 
 /** Where the live season is right now: sealing a round, or waiting for the next one. */
@@ -16,7 +18,6 @@ export function roundClock(live: Summary | null, now: number): { label: string; 
     const closes = Date.parse(status.open_round_closes_at);
     if (closes > now) return { label: `Round ${status.open_round} sealing`, left: countdown(closes - now), fraction: 1 - (closes - now) / window, sealing: true };
   }
-  // the read model is a snapshot; derive the schedule position from the clock so the ticker never stalls
   const genesis = Date.parse(schedule.genesis);
   const since = now - genesis;
   if (since < 0) return { label: "Round 0 opens in", left: countdown(-since), fraction: 0, sealing: false };
@@ -127,70 +128,101 @@ function MenuItem({ to, icon, title, text }: { to: string; icon: "radar" | "ask"
   );
 }
 
-export function Footer({ updated }: { updated?: string }) {
+/** Frosted-glass footer panel floating over the living halftone dot field. */
+export function FooterPanel({ updated }: { updated?: string }) {
   return (
-    <footer className="foot">
-      <div className="wrap">
-        <div className="foot-grid">
-          <div>
-            <Link className="brand" to="/">
-              <img className="brand-logo" src="/logo-white.png" alt="" width={44} height={32} />
-              taotell
-            </Link>
-            <p className="small dim" style={{ maxWidth: "34ch", marginTop: 14 }}>
-              A probability oracle for Bittensor. Sealed forecasts, resolved by the chain, paid by error removed.
-            </p>
-            <div style={{ display: "flex", gap: 8, marginTop: 18, flexWrap: "wrap" }}>
-              <span className="chip">
-                <span className="dot live" />
-                <BrandIcon name="bittensor" size={12} />
-                testnet <b>NetUID 674</b>
-              </span>
-              <a className="chip" href="https://t.me/taotell_radar_bot" target="_blank" rel="noreferrer">
-                <BrandIcon name="telegram" size={13} />
-                @taotell_radar_bot
-              </a>
-              <span className="chip">Apache-2.0</span>
-            </div>
-          </div>
-          <FootColumn title="Product">
-            <Link className="fl" to="/app/forecasts">Forecasts</Link>
-            <Link className="fl" to="/app/radar">dTAO Radar</Link>
-            <Link className="fl" to="/app/ask">Ask</Link>
-            <Link className="fl" to="/app/miners">Miners</Link>
-            <Link className="fl" to="/app/simulator">Simulator</Link>
-            <Link className="fl" to="/app/verify">Verify</Link>
-          </FootColumn>
-          <FootColumn title="Docs">
-            <Link className="fl" to="/docs">What is TaoTell</Link>
-            <Link className="fl" to="/docs/quickstart-ask">Quickstart</Link>
-            <Link className="fl" to="/docs/scoring">Scoring</Link>
-            <Link className="fl" to="/docs/http-api">HTTP API</Link>
-            <Link className="fl" to="/docs/mcp-server">MCP server</Link>
-          </FootColumn>
-          <FootColumn title="Project">
-            <a className="fl" href={REPO} target="_blank" rel="noreferrer">GitHub</a>
-            <a className="fl" href="https://t.me/taotell_radar_bot" target="_blank" rel="noreferrer">Telegram Bot</a>
-            <a className="fl" href={`${REPO}/blob/main/contracts/deployment-chain945.json`} target="_blank" rel="noreferrer">Chain 945 Contract</a>
-            <a className="fl" href={`${REPO}/blob/main/docs/TaoTell-Pitch-Deck.pdf`} target="_blank" rel="noreferrer">Pitch Deck (PDF)</a>
-            <Link className="fl" to="/docs/limits">Limits</Link>
-            <Link className="fl" to="/docs/attacks">Attack table</Link>
-          </FootColumn>
+    <footer className="sf-foot">
+      <div>
+        <Link className="sf-brand" to="/" aria-label="TaoTell">
+          <img src="/logo-white.png" alt="" width={44} height={32} />
+          taotell
+        </Link>
+        <p className="sf-tag">A probability oracle for Bittensor. Sealed forecasts, resolved by the chain, paid by error removed.</p>
+        <div className="sf-status">
+          <span className="sf-pill">
+            <span className="live-dot" />
+            <BrandIcon name="bittensor" size={12} />
+            testnet <b>NetUID 674</b>
+          </span>
+          <a className="sf-pill" href={`${REPO}/blob/main/contracts/deployment-chain945.json`} target="_blank" rel="noreferrer">
+            <BrandIcon name="ethereum" size={12} />
+            Chain 945 <b>0xfd48…6ae8</b>
+          </a>
+          <span className="sf-pill">Apache-2.0</span>
         </div>
-        <div className="foot-base">
-          <span>Built for the Bittensor Global Hackathon · Track 1</span>
-          <span>{updated ? `Read model published ${updated.slice(0, 16).replace("T", " ")} UTC` : "Open source · Apache-2.0"}</span>
+        <nav className="sf-social" aria-label="Channels">
+          <a href={REPO} target="_blank" rel="noreferrer" aria-label="GitHub" title="GitHub">
+            <BrandIcon name="github" size={16} />
+          </a>
+          <a className="is-tg" href="https://t.me/taotell_radar_bot" target="_blank" rel="noreferrer" aria-label="Telegram Bot" title="Telegram @taotell_radar_bot">
+            <BrandIcon name="telegram" size={16} />
+          </a>
+          <Link className="is-dc" to="/app/radar" aria-label="Discord Webhook" title="Discord Alerts">
+            <BrandIcon name="discord" size={16} />
+          </Link>
+          <Link className="is-mcp" to="/docs/mcp-server" aria-label="MCP Server" title="MCP Server (6 tools)">
+            <BrandIcon name="mcp" size={16} />
+          </Link>
+        </nav>
+        <div className="sf-foot-meta">
+          <p className="sf-copy">
+            Built for the Bittensor Global Hackathon · Track 1
+            {updated ? ` · Read model published ${updated.slice(0, 16).replace("T", " ")} UTC` : " · Open source · Apache-2.0"}
+          </p>
+        </div>
+      </div>
+      <div className="sf-right">
+        <div className="sf-links">
+          <div>
+            <h3>Product</h3>
+            <ul>
+              <li><Link to="/app/forecasts">Forecasts</Link></li>
+              <li><Link to="/app/radar">dTAO Radar</Link></li>
+              <li><Link to="/app/ask">Ask</Link></li>
+              <li><Link to="/app/miners">Miners</Link></li>
+              <li><Link to="/app/simulator">Simulator</Link></li>
+              <li><Link to="/app/verify">Verify</Link></li>
+            </ul>
+          </div>
+          <div>
+            <h3>Docs</h3>
+            <ul>
+              <li><Link to="/docs">What is TaoTell</Link></li>
+              <li><Link to="/docs/quickstart-ask">Quickstart</Link></li>
+              <li><Link to="/docs/scoring">Scoring</Link></li>
+              <li><Link to="/docs/http-api">HTTP API</Link></li>
+              <li><Link to="/docs/mcp-server">MCP server</Link></li>
+            </ul>
+          </div>
+          <div>
+            <h3>Project</h3>
+            <ul>
+              <li><a href={REPO} target="_blank" rel="noreferrer">GitHub</a></li>
+              <li><a href="https://t.me/taotell_radar_bot" target="_blank" rel="noreferrer">Telegram Bot</a></li>
+              <li><a href={`${REPO}/blob/main/contracts/deployment-chain945.json`} target="_blank" rel="noreferrer">Chain 945 Contract</a></li>
+              <li><a href={`${REPO}/blob/main/docs/TaoTell-Pitch-Deck.pdf`} target="_blank" rel="noreferrer">Pitch Deck (PDF)</a></li>
+              <li><Link to="/docs/limits">Limits</Link></li>
+              <li><Link to="/docs/attacks">Attack table</Link></li>
+            </ul>
+          </div>
+        </div>
+        <div className="sf-theme-slot">
+          <span className="sf-theme-lbl">Theme</span>
+          <ThemeToggle />
         </div>
       </div>
     </footer>
   );
 }
 
-function FootColumn({ title, children }: { title: string; children: ReactNode }) {
+/** Standalone halftone footer used on /app/* and /docs/* routes. */
+export function Footer({ updated }: { updated?: string }) {
   return (
-    <div>
-      <h4>{title}</h4>
-      {children}
+    <div className="sf-stage sf-stage-compact">
+      <HalftoneDots compact />
+      <div className="sf-content sf-content-compact">
+        <FooterPanel updated={updated} />
+      </div>
     </div>
   );
 }

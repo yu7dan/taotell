@@ -2,11 +2,13 @@ import { memo, useState, type ReactNode } from "react";
 
 import { Link } from "../../lib/app";
 import type { Summary } from "../../lib/data";
-import { Seg } from "../../ui/feedback";
-import { delay, isValidator, longDay, shareWord, spotIsHard, word } from "./shared";
+import { FooterPanel } from "../../site/chrome";
+import { HalftoneDots } from "../../ui/HalftoneDots";
+import { Icon } from "../../ui/icons";
+import { isValidator, longDay, shareWord, spotIsHard, word } from "./shared";
 
-/* 07 · Questions. The prototype's answers; every figure in them is read from
-   the read model, and a sentence that the data would contradict is left out. */
+/* 07 · Questions + CTA + Footer unified over the living halftone dot field.
+   Every figure in the answers is read live from the published read model. */
 
 type Category = "Product" | "Mechanism" | "Mining" | "Trust";
 const CATEGORIES: Category[] = ["Product", "Mechanism", "Mining", "Trust"];
@@ -16,8 +18,8 @@ interface Facts {
   live: Summary | null;
   replay: Summary | null;
   days: number | null;
-  /** subnets in a round */
   subnets: number | null;
+  updated?: string;
 }
 
 function answers({ summary, live, replay, days, subnets }: Facts): Record<Category, [string, ReactNode][]> {
@@ -26,7 +28,6 @@ function answers({ summary, live, replay, days, subnets }: Facts): Record<Catego
   const target = scoring.full_payout_skill_bp / 100;
   const span = days !== null ? `${days}-day ` : "";
 
-  // the specialist: a paid miner in the replay that answers only part of the sheet
   const paid = replay?.epoch ? replay.miners.filter((miner) => !isValidator(miner) && miner.weight_bp > 0) : [];
   const total = replay?.epoch?.questions ?? 0;
   const specialist = total > 0 ? paid.filter((miner) => miner.epoch_answered > 0 && miner.epoch_answered / total < 0.5).sort((a, b) => a.epoch_answered - b.epoch_answered)[0] : undefined;
@@ -64,7 +65,7 @@ function answers({ summary, live, replay, days, subnets }: Facts): Record<Catego
       [
         "What does a miner have to do?",
         <>
-          Register a hotkey, run <span className="mono">taotell oracle miner</span>, and seal one sheet per round: a single transaction with all your answers, at no fee on testnet. You are scored once you
+          Register a hotkey, run <code className="sf-code">taotell oracle miner</code>, and seal one sheet per round: a single transaction with all your answers, at no fee on testnet. You are scored once you
           have {scoring.min_answered} answers across {scoring.min_batches} batches.
         </>,
       ],
@@ -93,64 +94,64 @@ function answers({ summary, live, replay, days, subnets }: Facts): Record<Catego
 
 export const Faq = memo(function Faq(facts: Facts) {
   const [category, setCategory] = useState<Category>("Product");
-  const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set([0]));
+  const [openIndex, setOpenIndex] = useState<number | null>(0);
   const list = answers(facts)[category];
+
   const pick = (next: Category) => {
     setCategory(next);
-    setOpen(new Set([0]));
+    setOpenIndex(0);
   };
-  const toggle = (index: number) =>
-    setOpen((current) => {
-      const next = new Set(current);
-      if (!next.delete(index)) next.add(index);
-      return next;
-    });
+
   return (
-    <section className="sec" id="faq">
-      <div className="wrap">
-        <div className="ruler rv">
-          <span className="micro">
-            <span className="idx">07</span> — Questions
-          </span>
+    <section className="sf-stage" id="faq">
+      <HalftoneDots />
+      <div className="sf-content">
+        <h2 className="sf-title">
+          Asked <em>before you did</em>.
+        </h2>
+        <div className="sf-cta">
+          <Link className="btn btn-primary" to="/app/ask">
+            Launch the app <Icon name="arrow" />
+          </Link>
+          <Link className="btn" to="/docs/quickstart-mine">
+            Run a miner
+          </Link>
         </div>
-        <div className="faq">
-          <div className="rv">
-            <h2 className="h2" style={{ fontSize: "clamp(30px,3.4vw,44px)" }}>
-              Asked
-              <br />
-              <span className="tone">before you did.</span>
-            </h2>
-            <div style={{ marginTop: 26, display: "flex" }}>
-              <Seg value={category} options={CATEGORIES.map((value) => ({ value, label: value }))} onChange={pick} label="Question category" />
-            </div>
-            <p className="small dim" style={{ marginTop: 22, maxWidth: "30ch" }}>
-              Longer answers, with the numbers behind them, live in the{" "}
-              <Link className="acc" to="/docs">
-                docs
-              </Link>
-              .
-            </p>
-          </div>
-          <div className="rv" style={delay(80)}>
-            {list.map(([question, answer], index) => {
-              const isOpen = open.has(index);
-              const id = `faq-${category}-${index}`;
-              return (
-                <div className={`qa${isOpen ? " is-open" : ""}`} key={`${category}-${index}`}>
-                  <button type="button" aria-expanded={isOpen} aria-controls={id} onClick={() => toggle(index)}>
-                    <span>{question}</span>
-                    <i className="pm" />
-                  </button>
-                  <div className="an" id={id}>
-                    <div>
-                      <p>{answer}</p>
-                    </div>
+        <div className="sf-cats" role="tablist" aria-label="Question category">
+          {CATEGORIES.map((value) => (
+            <button key={value} type="button" aria-pressed={category === value} onClick={() => pick(value)}>
+              {value}
+            </button>
+          ))}
+        </div>
+        <div className="sf-faq">
+          {list.map(([question, answer], index) => {
+            const isOpen = openIndex === index;
+            const id = `faq-${category}-${index}`;
+            return (
+              <div className="sf-q" data-open={isOpen ? "" : undefined} key={`${category}-${index}`}>
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  aria-controls={id}
+                  onClick={() => setOpenIndex((cur) => (cur === index ? null : index))}
+                >
+                  <span>{question}</span>
+                  <svg viewBox="0 0 14 14" aria-hidden="true">
+                    <path d="M3 5l4 4 4-4" />
+                  </svg>
+                </button>
+                <div className="sf-a" id={id}>
+                  <div>
+                    <p>{answer}</p>
                   </div>
                 </div>
-              );
-            })}
-          </div>
+              </div>
+            );
+          })}
         </div>
+        <div className="sf-spacer" aria-hidden="true" />
+        <FooterPanel updated={facts.updated} />
       </div>
     </section>
   );

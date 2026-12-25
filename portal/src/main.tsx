@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 
 import { AppProvider, useApp } from "./lib/app";
 import { DataContext, useNames, useNow, useSummary, type Data, type Source } from "./lib/data";
+import { ThemeProvider } from "./lib/theme";
 import { AppPage } from "./pages/app";
 import { Docs } from "./pages/docs";
 import { Landing } from "./pages/landing";
@@ -12,6 +13,7 @@ import "./styles/base.css";
 import "./styles/landing.css";
 import "./styles/app.css";
 import "./styles/docs.css";
+import "./styles/smoked-glass.css";
 
 /** Addresses from earlier versions of the site keep working. */
 const MOVED: Record<string, string> = {
@@ -69,11 +71,13 @@ function Root() {
       </div>
     );
 
+  const landingHasFooter = data !== null && section === "product" && path === "/";
+
   return (
     <>
       <Nav active={section} live={live.data} now={now} />
       {data ? <DataContext.Provider value={data}>{page}</DataContext.Provider> : page}
-      <Footer updated={selected.data?.updated_at} />
+      {!landingHasFooter && <Footer updated={selected.data?.updated_at} />}
     </>
   );
 }
@@ -81,8 +85,10 @@ function Root() {
 installFeedback();
 createRoot(document.getElementById("root") as HTMLElement).render(
   <StrictMode>
-    <AppProvider>
-      <Root />
-    </AppProvider>
+    <ThemeProvider>
+      <AppProvider>
+        <Root />
+      </AppProvider>
+    </ThemeProvider>
   </StrictMode>,
 );

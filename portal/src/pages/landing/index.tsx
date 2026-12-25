@@ -5,7 +5,6 @@ import { latestReadable, useData, useEvidence, useRound, useSubnets } from "../.
 import { useReveal } from "../../ui/feedback";
 import { Attacks } from "./attacks";
 import { Build } from "./build";
-import { Closing } from "./closing";
 import { EvidenceSection } from "./evidence";
 import { Faq } from "./faq";
 import { Hero } from "./hero";
@@ -54,8 +53,7 @@ export function Landing() {
       <TrackRecord replay={replay} days={days} />
       <EvidenceSection scored={scored} />
       <Build round={round.data} names={names} />
-      <Faq summary={summary} live={live} replay={replay} days={days} subnets={subnetCount} />
-      <Closing round={round.data} />
+      <Faq summary={summary} live={live} replay={replay} days={days} subnets={subnetCount} updated={summary.updated_at} />
     </main>
   );
 }
