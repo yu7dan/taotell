@@ -33,7 +33,7 @@ A probability, with a record behind it.
   levels each. Any level in between is interpolated.
 - Served four ways: an [HTTP API](https://taotell-site.vercel.app/docs/http-api)
   (`/api/forecast`, `/api/signals`), the [dTAO Risk & Yield Radar](https://taotell-site.vercel.app/app/radar)
-  plus a zero-dependency [Telegram/Discord alert bot](../examples/dtao_alert_bot.py),
+  plus a live [Telegram bot (`@taotell_radar_bot`)](https://t.me/taotell_radar_bot) and CLI [alert script](../examples/dtao_alert_bot.py),
   an [MCP server](https://taotell-site.vercel.app/docs/mcp-server) (`get_forecast`,
   `get_dtao_signals`, `track_record`, `explain_weight`), and a [badge](https://taotell-site.vercel.app/docs/badge)
   a subnet can put in its README.
@@ -93,8 +93,8 @@ three concrete offers:
 
 | Offer | Buyer | Why they would pay | Status |
 | --- | --- | --- | --- |
-| **Commissioned question families** | A subnet owner | "Will my moving price stay above the deregistration line this week?" answered by a market of forecasters, with fees routed **50% Alpha burn / 30% miner pool / 20% treasury** | **Solidity prototype compiled & tested** ([`contracts/src/TaoTellCommissionHub.sol`](../contracts/src/TaoTellCommissionHub.sol), ready for Subtensor EVM Chain 945); zero paid customers yet |
-| **Delivery, not secrecy** | Staking tools, bots, allocators | Push delivery at round unlock (webhook / Telegram / SLA high-rate API) and dTAO signal alerts | **Open feed & alert bot live** (`/api/signals`, `/app/radar`, [`examples/dtao_alert_bot.py`](../examples/dtao_alert_bot.py)); paid SLA tiers planned post-mainnet |
+| **Commissioned question families** | A subnet owner | "Will my moving price stay above the deregistration line this week?" answered by a market of forecasters, with fees routed **50% Alpha burn / 30% miner pool / 20% treasury** | **Live on Subtensor EVM Testnet (Chain 945)**: [`0xfd4841fd5CF17335Fd939bC829158999b22C6ae8`](../contracts/deployment-chain945.json) (live `commissionFamily` tx `0xaddfd6…` verified); zero paid mainnet customers yet |
+| **Delivery, not secrecy** | Staking tools, bots, allocators | Push delivery at round unlock (webhook / Telegram / SLA high-rate API) and dTAO signal alerts | **Open feed & live Telegram bot** (`/api/signals`, `/app/radar`, [`@taotell_radar_bot`](https://t.me/taotell_radar_bot), [`examples/dtao_alert_bot.py`](../examples/dtao_alert_bot.py)); paid SLA tiers planned post-mainnet |
 | **History and bulk** | Analysts, funds, quant desks | Full resolved question set with every miner's prospective forecast and outcome (`history.jsonl` + full bundle) | **Packaged & downloadable** (`/data/live/history.jsonl`, `/data/live/bundle.tar.gz`); institutional licensing planned post-mainnet |
 
 ## Season-2 sustainability upgrades (implemented & benchmarked)

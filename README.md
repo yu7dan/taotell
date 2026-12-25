@@ -11,6 +11,7 @@ Miners seal forecasts on chain. The chain resolves them. A miner is paid for the
 <p align="center">
   <a href="https://taotell-site.vercel.app"><strong>Site</strong></a> ·
   <a href="https://taotell-site.vercel.app/app/radar">dTAO Radar</a> ·
+  <a href="https://t.me/taotell_radar_bot">Telegram Bot</a> ·
   <a href="https://taotell-site.vercel.app/app/ask">Ask the oracle</a> ·
   <a href="https://taotell-site.vercel.app/app/verify">Verify an epoch</a> ·
   <a href="docs/oracle.md">Mechanism paper</a> ·
@@ -47,7 +48,8 @@ Nothing here asks you to trust a screenshot. Each line is something you can run.
 | A replay rebuilds byte for byte | `uv run taotell oracle backtest --bundle /tmp/replay && uv run taotell oracle recompute --data /tmp/replay` | `"ok": true` over 82 rounds, 159 resolutions and 81 epochs |
 | The live season rebuilds too | `mkdir live && curl -sL https://taotell-site.vercel.app/data/live/bundle.tar.gz \| tar xz -C live && uv run taotell oracle recompute --data live` | Questions rebuilt from the pinned mainnet block; sealed sheets re-opened offline from chain ciphertext and the drand signature |
 | It is on chain | Testnet 674, extrinsic `8733580-0006` / `8733886-0006` (live post-gate weights), `8696680-0006` (a sealed sheet), `8696684-0006` (a replayed ciphertext, rejected) | Non-zero validator `set_weights` after 20 batches (`jitter` adversary weighted 0%); a `Commitments.set_commitment` signed by a miner hotkey |
-| It is usable | `curl "https://taotell-site.vercel.app/api/signals?source=live&limit=5"` or `python3 examples/dtao_alert_bot.py --once` | Actionable dTAO deregistration watch, emission shifts and pool reserve flows, plus `/api/forecast` and remote MCP (`/api/mcp`) |
+| It is usable | `curl "https://taotell-site.vercel.app/api/signals?source=live&limit=5"`, [Telegram Bot (`@taotell_radar_bot`)](https://t.me/taotell_radar_bot), or `python3 examples/dtao_alert_bot.py --once` | Actionable dTAO deregistration watch, emission shifts and pool reserve flows, plus `/api/forecast` and remote MCP (`/api/mcp`) |
+| On-chain commission contract | Subtensor EVM Testnet (Chain 945): `0xfd4841fd5CF17335Fd939bC829158999b22C6ae8` (`contracts/deployment-chain945.json`) | Live `commissionFamily` tx (`0xaddfd6…`, Block `8734542`) proving atomic 50% burn / 30% miner / 20% treasury routing |
 
 Setup for the commands: `git clone https://github.com/yu7dan/taotell && cd taotell && uv sync --extra miner` (Python 3.11 or 3.12, [uv](https://docs.astral.sh/uv/)).
 
@@ -192,7 +194,7 @@ all identical, with matching non-zero u16 weights.
 | `src/taotell/oracle/` | The subnet: rounds, question factory, sheet format, sealing and admission, scoring, validator, miner and its SDK, attack lab, backtest, history collector, read-model export |
 | `examples/strategy_regime.py` | A complete third-party miner strategy for `--mode plugin:` |
 | `examples/dtao_alert_bot.py` | Zero-dependency Telegram/Discord/Webhook alert bot for `/api/signals` |
-| `contracts/` | Subtensor EVM (Chain 945) `TaoTellCommissionHub.sol` commercial prototype (50/30/20 burn/miner/treasury fee routing) |
+| `contracts/` | Subtensor EVM (Chain 945) `TaoTellCommissionHub.sol` live at `0xfd4841fd5CF17335Fd939bC829158999b22C6ae8` (50/30/20 burn/miner/treasury fee routing) |
 | `portal/` | The site: product page, app (Forecasts, Radar, Ask, Miners, Simulator, Verify), docs, API functions and the MCP server |
 | `docs/TaoTell-Pitch-Deck.pdf` | 10-slide hackathon pitch deck (market sizing, live proof, mechanism, GTM) |
 | `data/oracle/backtest/` | The recorded mainnet datasets (27 days, and a 60-day extension) the backtest and the replay run on |

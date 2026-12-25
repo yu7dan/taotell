@@ -39,7 +39,7 @@ import {
 /* Start here: the overview, the two quickstarts, the architecture and the FAQ. */
 
 const FILE = "start.tsx";
-const TOOLS = ["get_forecast", "list_subnets", "get_round", "track_record", "explain_weight"];
+const TOOLS = ["get_forecast", "get_dtao_signals", "list_subnets", "get_round", "track_record", "explain_weight"];
 
 const possessive = (name: string) => `${name}’${name.endsWith("s") ? "" : "s"}`;
 const horizonsOf = (metric: string) => METRICS[metric].horizons.map((hours) => `${hours} h`).join(", ");
@@ -237,6 +237,39 @@ function QuickMine({ ctx }: { ctx: Ctx }) {
   const next = (live?.status.open_round ?? live?.status.next_round ?? 1).toString().padStart(5, "0");
   return (
     <>
+      <Note>
+        <b>Not a betting market: zero stake at risk, zero GPU, zero open ports.</b> Miners never wager funds or expose an HTTP server. You register one
+        hotkey on testnet NetUID {netuid}, test a Python strategy offline, and run one command that automatically downloads each round and seals a
+        drand-timelocked sheet on chain.
+      </Note>
+
+      <H2 id="four-step-path">The 4-step path</H2>
+      <Steps>
+        <Step title="1. Register a hotkey (once)">
+          <p>
+            Install Python 3.11/3.12 + <code>uv</code> and register a hotkey on testnet NetUID {netuid} (only the standard subnet registration fee is
+            needed; no extra stake).
+          </p>
+        </Step>
+        <Step title="2. Backtest your strategy offline">
+          <p>
+            Start from <Src path="examples/strategy_regime.py">examples/strategy_regime.py</Src> (31 lines) and score it against 27–60 days of recorded
+            mainnet state with <code>uv run taotell oracle backtest --strategies plugin:my_strategy.py</code>.
+          </p>
+        </Step>
+        <Step title="3. Run one miner command (auto-sync + auto-seal)">
+          <p>
+            Run <code>taotell oracle miner --bundle-url ... --mode plugin:my_strategy.py</code>. Every 6 hours it pulls the open round, packs 400
+            probabilities into 441 bytes, timelocks them to drand, and submits one <code>set_commitment</code> transaction. No reveal step.
+          </p>
+        </Step>
+        <Step title="4. Track gate, rank and weights live">
+          <p>
+            Open <In to="/app/miners">Miners</In> to verify your admitted sheets, batch-clustered Z-score gate, rank, adopted share, and live weights.
+          </p>
+        </Step>
+      </Steps>
+
       <H2 id="requirements">Requirements</H2>
       <Table
         wrap

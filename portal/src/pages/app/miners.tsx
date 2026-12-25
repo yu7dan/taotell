@@ -222,13 +222,43 @@ export const Miners = memo(function Miners({ app, now }: { app: Shared; now: num
   const { summary, season } = app;
   const [pick, setPick] = useState<string | null>(null);
   const header = (chips: ReactNode) => (
-    <header className="vh">
-      <div>
-        <h1>Miners</h1>
-        <p>Who is paid, who is not, and the reason in one line. Select a miner to see how its weight was reached.</p>
+    <>
+      <header className="vh">
+        <div>
+          <h1>Miners</h1>
+          <p>Who is paid, who is not, and the reason in one line. Select a miner to see how its weight was reached.</p>
+        </div>
+        <div className="vh-r">{chips}</div>
+      </header>
+      <div
+        className="panel"
+        style={{
+          padding: "14px 18px",
+          marginBottom: 18,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 16,
+          flexWrap: "wrap",
+        }}
+      >
+        <div style={{ minWidth: 0 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <span className="micro">How mining works</span>
+            <span className="tag is-good">0 stake at risk</span>
+            <span className="tag">0 GPU</span>
+            <span className="tag">0 open ports</span>
+          </div>
+          <p className="small dim" style={{ marginTop: 6 }}>
+            Not a betting market: miners never wager TAO on outcomes. <b>1.</b> Register a hotkey on NetUID {summary.netuid} · <b>2.</b> Sync the public bundle · <b>3.</b> Score 400 questions locally ·{" "}
+            <b>4.</b> Seal your sheet hash on chain &amp; open before close.
+          </p>
+        </div>
+        <Link className="btn btn-sm" to="/docs/quickstart-mine" style={{ flex: "none" }}>
+          Miner quickstart <Icon name="arrow" />
+        </Link>
       </div>
-      <div className="vh-r">{chips}</div>
-    </header>
+    </>
   );
 
   /* the live season before its first scored epoch: who sealed, and what happened to each sheet */

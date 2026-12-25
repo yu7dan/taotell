@@ -228,6 +228,7 @@ ${origin}/data/live/bundle.tar.gz`}
 
 const TOOL_ROWS: [string, string, string][] = [
   ["get_forecast", "netuid, metric; optional horizon, at_or_above, source", "A probability for a subnet, metric and level: the same body as GET /api/forecast."],
+  ["get_dtao_signals", "optional limit (1..16), source", "Actionable dTAO radar: 24h moving-price downside risk (deregistration watch), emission shifts and pool reserve flows."],
   ["list_subnets", "optional source", "The subnets that have been in a round, with the probability of ending at or above the opening value for each family, and the oracle’s Brier score on each."],
   ["get_round", "optional index, source", "Phase, times and sheets of the latest or a given round."],
   ["track_record", "optional source", "Brier against the reference by family, calibration bins, and what the latest window removed, paid and burned."],
@@ -236,18 +237,92 @@ const TOOL_ROWS: [string, string, string][] = [
 
 function McpServer({ ctx }: { ctx: Ctx }) {
   const { origin, example } = ctx;
+  const [clientTab, setClientTab] = useState<"claude-code" | "cursor" | "claude-desktop">("claude-code");
+  const [probe, setProbe] = useState<{ state: "idle" | "loading" | "done" | "error"; text: string }>({ state: "idle", text: "" });
   const rpc = (id: number, name: string, args: Record<string, unknown>) =>
     `curl -s ${origin}/api/mcp -H 'content-type: application/json' \\\n  -d '${JSON.stringify({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } })}'`;
+
+  const runLiveProbe = async () => {
+    setProbe({ state: "loading", text: "" });
+    try {
+      const response = await fetch(`${origin}/api/mcp`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "get_dtao_signals", arguments: { limit: 2, source: "live" } } }),
+      });
+      const json = await response.json();
+      const inner = json?.result?.content?.[0]?.text ?? JSON.stringify(json, null, 2);
+      setProbe({ state: "done", text: inner });
+    } catch (error) {
+      setProbe({ state: "error", text: error instanceof Error ? error.message : String(error) });
+    }
+  };
+
   return (
     <>
       <p>
         One URL gives an agent {word(TOOL_ROWS.length)} tools. The server is stateless and read-only: every call is answered from the published read model,
-        so an agent gets exactly what the site shows. No key.
+        so an agent gets exactly what the site shows. No API key, no account.
       </p>
 
-      <H2 id="connect">Connect</H2>
-      <Sh title="Claude Code" text={`claude mcp add --transport http taotell ${origin}/api/mcp`} />
-      <Json title="other clients" text={`{\n  "mcpServers": {\n    "taotell": { "url": "${origin}/api/mcp" }\n  }\n}`} />
+      <H2 id="connect">1-minute setup</H2>
+      <div className="seg seg-mono" role="group" aria-label="MCP client" style={{ marginBottom: 14 }}>
+        <button type="button" aria-pressed={clientTab === "claude-code"} onClick={() => setClientTab("claude-code")}>
+          Claude Code
+        </button>
+        <button type="button" aria-pressed={clientTab === "cursor"} onClick={() => setClientTab("cursor")}>
+          Cursor / Windsurf
+        </button>
+        <button type="button" aria-pressed={clientTab === "claude-desktop"} onClick={() => setClientTab("claude-desktop")}>
+          Claude Desktop
+        </button>
+      </div>
+      {clientTab === "claude-code" && (
+        <>
+          <Sh title="Run once in terminal" text={`claude mcp add --transport http taotell ${origin}/api/mcp`} />
+          <p className="dcap">Verify with <code>claude mcp list</code>, then ask Claude: “Check TaoTell dTAO signals for the highest deregistration risk.”</p>
+        </>
+      )}
+      {clientTab === "cursor" && (
+        <>
+          <Json title="~/.cursor/mcp.json (or .cursor/mcp.json)" text={`{\n  "mcpServers": {\n    "taotell": {\n      "url": "${origin}/api/mcp"\n    }\n  }\n}`} />
+          <p className="dcap">Save the file and reload Cursor MCP servers in Settings → Tools &amp; MCP. All six tools appear automatically.</p>
+        </>
+      )}
+      {clientTab === "claude-desktop" && (
+        <>
+          <Json
+            title="~/Library/Application Support/Claude/claude_desktop_config.json"
+            text={`{\n  "mcpServers": {\n    "taotell": {\n      "command": "npx",\n      "args": ["-y", "mcp-remote", "${origin}/api/mcp"]\n    }\n  }\n}`}
+          />
+          <p className="dcap">Restart Claude Desktop after saving. Uses the standard remote HTTP bridge with no API key.</p>
+        </>
+      )}
+
+      <div className="card" style={{ padding: 16, margin: "18px 0" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <div>
+            <b>Test the live MCP endpoint right here</b>
+            <p className="small dim" style={{ margin: "4px 0 0" }}>
+              Sends a real JSON-RPC 2.0 <code>tools/call</code> for <code>get_dtao_signals</code> to <code>{origin}/api/mcp</code>.
+            </p>
+          </div>
+          <button type="button" className="btn btn-sm btn-primary" disabled={probe.state === "loading"} onClick={() => void runLiveProbe()}>
+            {probe.state === "loading" ? "Calling…" : "Call get_dtao_signals"}
+          </button>
+        </div>
+        {probe.state === "done" && (
+          <div className="dscroll" style={{ marginTop: 12 }}>
+            <Json title="200 · live MCP response" text={probe.text} />
+          </div>
+        )}
+        {probe.state === "error" && (
+          <p className="small bad" style={{ marginTop: 10 }}>
+            Request failed: {probe.text}
+          </p>
+        )}
+      </div>
+
       <p>
         The server speaks JSON-RPC 2.0 over POST and answers <code>initialize</code>, <code>ping</code>, <code>tools/list</code> and{" "}
         <code>tools/call</code>. A batch is an array. A GET returns the server’s name and tool list.
@@ -291,7 +366,7 @@ function McpServer({ ctx }: { ctx: Ctx }) {
         rows={[
           [code("-32700"), "The body is not JSON. HTTP status 400."],
           [code("-32601"), "The method is not one of the four above."],
-          [code("-32602"), "The tool name is not one of the five."],
+          [code("-32602"), "The tool name is not one of the six."],
         ]}
       />
     </>

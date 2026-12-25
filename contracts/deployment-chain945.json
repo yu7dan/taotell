@@ -1,0 +1,50 @@
+{
+  "contract": "TaoTellCommissionHub",
+  "source": "contracts/src/TaoTellCommissionHub.sol",
+  "compiler": "solc@0.8.28 (optimizer enabled)",
+  "network": {
+    "name": "Bittensor Subtensor EVM Testnet",
+    "chainId": 945,
+    "rpcUrl": "https://test.chain.opentensor.ai",
+    "subnetNetuid": 674
+  },
+  "address": "0xfd4841fd5CF17335Fd939bC829158999b22C6ae8",
+  "runtimeCodeBytes": 4038,
+  "deployment": {
+    "txHash": "0xd9f89deabbb351c547b880706ecdcfee41dfc30de9562eab47a065125ce0a0a7",
+    "blockNumber": 8734541,
+    "timestamp": 1798158720,
+    "gasUsed": "1066224",
+    "deployer": "0x0627a065e55D115706dbAA9A87fb8adAC4b5EDb8",
+    "fundingExtrinsic": "8734535-0006",
+    "constructorArgs": {
+      "burnVault": "0x000000000000000000000000000000000000dEaD",
+      "minerPool": "0xa09c9Ae127aAC47B2ed3ff95d9BD72A210B13101",
+      "treasury": "0x0627a065e55D115706dbAA9A87fb8adAC4b5EDb8",
+      "feePerRoundWei": "1000000000000000"
+    },
+    "feeSplitBp": {
+      "burnShareBp": 5000,
+      "minerPoolBp": 3000,
+      "treasuryBp": 2000
+    }
+  },
+  "verificationTest": {
+    "description": "Live commissionFamily(netuid=64, metric=0 moving_price, horizonHours=24, thresholdRao=50000000, startRound=25, durationRounds=28) with 0.05 TAO sent (0.028 TAO required, 0.022 TAO refunded)",
+    "txHash": "0xaddfd69a7e4bc2e8ef701fd9293d7da60a5f39d1719d6d7df196eecd01d4d1a7",
+    "blockNumber": 8734542,
+    "timestamp": 1798158732,
+    "gasUsed": "324927",
+    "commissionId": 1,
+    "activeAtRound25": true,
+    "activeAtRound53": false,
+    "routedAccountingWei": {
+      "totalBurnRoutedWei": "14000000000000000",
+      "totalMinerRoutedWei": "8400000000000000",
+      "totalTreasuryRoutedWei": "5600000000000000"
+    },
+    "minerPoolOnChainBalanceWei": "8399500000000000",
+    "subtensorEdNote": "Subtensor EVM deducts a 500 rao (5e11 wei) existential deposit on first funding of a brand-new EVM account; contract accounting totalMinerRoutedWei is exact (0.0084 TAO)."
+  },
+  "disclosure": "Testnet prototype deployed on Subtensor EVM Chain 945 using a dedicated testnet-only key. On mainnet (Chain 964), burnVault, minerPool, and treasury are configured as separate multisig/protocol addresses at deployment. Bittensor Subtensor (NetUID 674) remains the sole consensus and weight-setting layer."
+}

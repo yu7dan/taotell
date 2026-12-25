@@ -3,7 +3,7 @@ import { memo, useMemo } from "react";
 import { Ask, subnetsOf, type AskSelection } from "../../ask/Ask";
 import { nameOf, type RoundView } from "../../lib/data";
 import { FAMILIES } from "../../lib/format";
-import { Hints, type Shared } from "./shared";
+import type { Shared } from "./shared";
 
 interface Sample {
   label: string;
@@ -17,14 +17,8 @@ const NOUN: Record<string, string> = {
   tao_reserve: "reserve",
 };
 
-const amount = (percent: number): string => {
-  const size = Math.abs(percent);
-  const text = size >= 10 ? size.toFixed(0) : size.toFixed(1);
-  return text.replace(/\.0$/, "");
-};
-
 /** Three ready questions: in each family the level where the oracle and the reference disagree most, then the three families with the largest such gap, in different subnets where the round allows. */
-function samplesOf(round: RoundView, names: Record<string, string>, now: number): Sample[] {
+function samplesOf(round: RoundView, names: Record<string, string>): Sample[] {
   const subnets = subnetsOf(round);
   const candidates: { family: string; netuid: number; rung: number; gap: number }[] = [];
   for (const family of FAMILIES)
@@ -45,14 +39,9 @@ function samplesOf(round: RoundView, names: Record<string, string>, now: number)
     }
   return picked.map((item) => {
     const ladder = subnets.find((subnet) => subnet.netuid === item.netuid)!.ladders[item.family];
-    const base = Number(ladder.base_value);
-    const move = base ? ((Number(ladder.rungs[item.rung].threshold) - base) / base) * 100 : 0;
-    const hours = Math.round(ladder.horizon / 3600);
-    const ahead = Date.parse(ladder.resolves_at) > now;
-    const tail = hours === 24 && ahead ? "tomorrow" : `in ${hours}h`;
     const noun = NOUN[ladder.metric] ?? ladder.metric;
     const name = nameOf(names, item.netuid);
-    const label = move > 0 ? `${name} ${noun} up ${amount(move)}% ${tail}?` : move < 0 ? `${name} ${noun} holds within ${amount(move)}% ${tail}?` : `${name} ${noun} higher ${tail}?`;
+    const label = `SN${item.netuid} ${name} · ${noun}`;
     return { label, selection: { netuid: item.netuid, family: item.family, rung: item.rung } };
   });
 }
@@ -62,7 +51,7 @@ export const AskView = memo(function AskView({ app, hour, selection, onSelect }:
   const { index, latest, names, source } = app;
   // while another round loads the previous one stays; if it failed to load, nothing is passed off as it
   const round = app.round && (app.round.index === index || app.pending) ? app.round : null;
-  const samples = useMemo(() => (round ? samplesOf(round, names, hour) : []), [round, names, hour]);
+  const samples = useMemo(() => (round ? samplesOf(round, names) : []), [round, names, hour]);
   const past = round !== null && latest !== null && round.index !== latest;
 
   return (
@@ -71,8 +60,8 @@ export const AskView = memo(function AskView({ app, hour, selection, onSelect }:
         <div>
           <h1>Ask</h1>
           <p>
-            The probability that a subnet’s metric ends at or above a level. Move the level with <span className="kbd">←</span> <span className="kbd">→</span>, change subnet with{" "}
-            <span className="kbd">↑</span> <span className="kbd">↓</span>.
+            Interactive threshold playground &amp; API/MCP code generator. Pick any subnet and slide the level (<span className="kbd">←</span> <span className="kbd">→</span>, subnets{" "}
+            <span className="kbd">↑</span> <span className="kbd">↓</span>) to inspect its 5-rung probability curve and copy the exact request.
           </p>
         </div>
         <div className="vh-r">
@@ -89,11 +78,9 @@ export const AskView = memo(function AskView({ app, hour, selection, onSelect }:
         </div>
       </header>
       <div className="panel">
-        <div className="panel-bar" style={{ minHeight: 52 }}>
-          <Hints steps={["Pick a subnet", "Pick a metric and a level", "Read it, or call it"]} />
-          <span className="sp" />
-          <div className="samples">
-            <span className="micro">Try</span>
+        <div className="panel-bar" style={{ minHeight: 50, flexWrap: "wrap", rowGap: 8 }}>
+          <span className="micro">Quick examples</span>
+          <div className="samples" style={{ flexWrap: "wrap" }}>
             {samples.map((sample) => (
               <button
                 key={sample.label}
@@ -106,6 +93,8 @@ export const AskView = memo(function AskView({ app, hour, selection, onSelect }:
               </button>
             ))}
           </div>
+          <span className="sp" />
+          <span className="small dim">Exact at 5 rungs · linear in between</span>
         </div>
         {round && selection ? (
           <div className={app.pending ? "is-busy" : undefined}>
