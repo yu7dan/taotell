@@ -175,15 +175,15 @@
 .term .cur { display: inline-block; width: 7px; height: 14px; background: var(--ink-2); vertical-align: -2px; animation: blink 1s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 .vsteps { display: grid; gap: 6px; margin: 16px 0; }
-.vstep { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: center; height: 38px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--line); font-size: 13px; color: var(--ink-3); transition: all .25s; }
-.vstep .ic { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--ink-4); display: grid; place-items: center; }
-.vstep .ic svg { width: 10px; height: 10px; opacity: 0; }
-.vstep .m { font: 400 11px/1 var(--mono); color: var(--ink-4); }
-.vstep.is-run { color: var(--ink); border-color: var(--accent-line); background: var(--accent-soft); }
-.vstep.is-run .ic { border-color: var(--accent); border-right-color: transparent; animation: spin .7s linear infinite; }
-.vstep.is-done { color: var(--ink-2); }
-.vstep.is-done .ic { border-color: var(--good); background: var(--good); color: #04130c; }
-.vstep.is-done .ic svg { opacity: 1; }
+.vsteps .vstep { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; height: 38px; padding: 0 12px; margin-bottom: 0; border-radius: 9px; border: 1px solid var(--line); font-size: 13px; color: var(--ink-3); transition: all .25s; }
+.vsteps .vstep .ic { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--ink-4); display: grid; place-items: center; }
+.vsteps .vstep .ic svg { width: 10px; height: 10px; opacity: 0; }
+.vsteps .vstep .m { font: 400 11px/1 var(--mono); color: var(--ink-4); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.vsteps .vstep.is-run { color: var(--ink); border-color: var(--accent-line); background: var(--accent-soft); }
+.vsteps .vstep.is-run .ic { border-color: var(--accent); border-right-color: transparent; animation: spin .7s linear infinite; }
+.vsteps .vstep.is-done { color: var(--ink-2); }
+.vsteps .vstep.is-done .ic { border-color: var(--good); background: var(--good); color: #04130c; }
+.vsteps .vstep.is-done .ic svg { opacity: 1; }
 .vres { border-radius: 11px; padding: 13px 14px; border: 1px dashed var(--line-2); font-size: 13px; color: var(--ink-3); transition: all .3s; }
 .vres.is-ok { border: 1px solid var(--good-line); background: var(--good-soft); color: var(--ink); box-shadow: 0 18px 40px -26px var(--good); }
 .proofs { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-top: 20px; }
