@@ -123,9 +123,10 @@ export const Radar = memo(function Radar({ app }: { app: Shared }) {
               </div>
               <span className="small dim">Ranked by P(moving price drops &gt;0.8σ in 24h)</span>
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 12 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 12 }}>
               {risks.map((item) => {
                 const severe = item.pDrop08 >= 35;
+                const refBelowOpen = item.pBelowOpen + item.deltaPts;
                 return (
                   <button
                     key={item.netuid}
@@ -145,9 +146,11 @@ export const Radar = memo(function Radar({ app }: { app: Shared }) {
                     </p>
                     <div className="nums" style={{ marginTop: 10 }}>
                       <b>{item.pBelowOpen.toFixed(1)}%</b>
-                      <span>below open · −2.5σ tail {item.pDrop25.toFixed(1)}%</span>
+                      <span>
+                        P(below open) · −2.5σ tail {item.pDrop25.toFixed(1)}%
+                      </span>
                     </div>
-                    <Scale oracle={100 - item.pBelowOpen} reference={100 - (item.pBelowOpen + item.deltaPts)} />
+                    <Scale oracle={item.pBelowOpen} reference={refBelowOpen} />
                   </button>
                 );
               })}
@@ -228,21 +231,28 @@ export const Radar = memo(function Radar({ app }: { app: Shared }) {
                 <span className="micro">Consume automatically</span>
                 <h2 style={{ fontSize: 18, fontWeight: 500, marginTop: 4 }}>HTTP API, MCP tool &amp; Telegram/Discord alert bot</h2>
               </div>
-              <span className="small dim">MCP tool: <code>get_dtao_signals</code> at <code>/api/mcp</code></span>
+              <span className="small dim">
+                MCP tool: <code>get_dtao_signals</code> at <code>/api/mcp</code>
+              </span>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 12 }}>
-              <div className="code">
+              <div className="code" style={{ minWidth: 0 }}>
                 <CopyButton text={curlCmd} />
-                <pre>{curlCmd}</pre>
+                <pre style={{ overflowX: "auto" }}>{curlCmd}</pre>
               </div>
-              <div className="code">
+              <div className="code" style={{ minWidth: 0 }}>
                 <CopyButton text={botCmd} />
-                <pre>{botCmd}</pre>
+                <pre style={{ overflowX: "auto" }}>{botCmd}</pre>
               </div>
             </div>
-            <p className="small dim" style={{ marginTop: 10 }}>
-              <Icon name="info" /> Click any subnet card above to inspect its full 5-level distribution in Ask. Every probability comes from the same
-              publicly recomputable round bundle.
+            <p className="small dim" style={{ marginTop: 12, display: "flex", alignItems: "center", gap: 8 }}>
+              <span style={{ width: 15, height: 15, flex: "none", display: "inline-flex" }}>
+                <Icon name="info" />
+              </span>
+              <span>
+                Click any subnet card above to inspect its full 5-level distribution in Ask. Every probability comes from the same publicly recomputable round
+                bundle.
+              </span>
             </p>
           </section>
         </div>
