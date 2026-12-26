@@ -576,11 +576,12 @@ reproduced **190/190** bundle files and identical u16 weights
 
 #### Following epochs (through 2026-12-25 21:00 UTC)
 
-Four further epochs scored, each with no burn. The second validator had compared
-222 shared files with 0 differences by 2026-12-26 01:45 UTC
-(`/data/live/crosscheck.json`), and the latest vector was read back from chain
-after its commit-reveal reveal (`Weights[674][0]` at block 8742111:
-`[(1, 65535), (3, 6742), (4, 7419)]`):
+Five further epochs scored, each with no burn. The second validator had compared
+230 shared files with 0 differences by 2026-12-26 07:25 UTC
+(`/data/live/crosscheck.json`); the 21:00 vector was read back from chain after
+its commit-reveal reveal (`Weights[674][0]` at block 8742111:
+`[(1, 65535), (3, 6742), (4, 7419)]`, and the 03:00 vector at block 8743804:
+`[(1, 65535), (3, 6572), (4, 7455)]`):
 
 | epoch (UTC) | batches | questions | skill | burn | live weights (bp) | submitted u16 (first push block) |
 | --- | ---: | ---: | ---: | ---: | --- | --- |
@@ -588,6 +589,7 @@ after its commit-reveal reveal (`Weights[674][0]` at block 8742111:
 | 2026-12-25 09:00 | 22 | 7,840 | 10.36% | 0 | trend 7981, flow 1176, momentum 843 | `{1: 52303, 3: 7707, 4: 5525}` (8737157) |
 | 2026-12-25 15:00 | 23 | 8,240 | 10.36% | 0 | trend 8091, flow 977, momentum 932 | `{1: 53024, 3: 6403, 4: 6108}` (8738902) |
 | 2026-12-25 21:00 | 24 | 8,640 | 10.28% | 0 | trend 8223, momentum 931, flow 846 | `{1: 53889, 3: 5544, 4: 6101}` (8740741) |
+| 2026-12-26 03:00 | 25 | 9,040 | 10.23% | 0 | trend 8237, momentum 937, flow 826 | `{1: 53981, 3: 5413, 4: 6141}` (8742572) |
 
 `ema` was paid only in the first two post-gate epochs (1.46%, 1.91%) and ranked
 fourth from 09:00 on: still eligible (+26.07% own skill on moving price at
@@ -596,8 +598,8 @@ fourth from 09:00 on: still eligible (+26.07% own skill on moving price at
 weight in every epoch. Rounds 21-24 each closed with 11 sealed commitments, 10
 admitted sheets and the same replayed ciphertext rejected (20/20 for `replay`).
 The external miner `outside1` (UID 12, clean checkout, its own hotkey, syncing
-questions from the published bundle) grew from 4 to 8 answered batches and 640
-to 2,240 answers with positive own skill (+5.28% to +6.91%), still below the
+questions from the published bundle) grew from 4 to 9 answered batches and 640
+to 2,640 answers with positive own skill (+5.28% to +6.92%), still below the
 gate's significance threshold (`skill not significant`).
 
 ## 8. Parameters

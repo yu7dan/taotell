@@ -72,7 +72,7 @@ chain (`8733580-0006` / `8733886-0006`): `trend` 75.2%, `flow` 23.2%, `ema`
 1.5%, `momentum` 0.1%. In the same live epoch, the ±1% `jitter` adversary
 scored +9.14% (> `trend`'s +9.11%) and passed the gate yet received **0%**
 weight, `clone` was deduplicated to **0%**, `replay` was rejected 20/20 times,
-and a clean-checkout second validator reproduced **222/222** files byte for byte.
+and a clean-checkout second validator reproduced **230/230** files byte for byte.
 
 ## Market sizing (measured on Finney mainnet)
 
