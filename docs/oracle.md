@@ -574,6 +574,32 @@ paid it **0.00%** on real chain traffic. The clean-checkout second validator
 reproduced **190/190** bundle files and identical u16 weights
 (`/data/live/crosscheck.json`).
 
+#### Following epochs (through 2026-12-25 21:00 UTC)
+
+Four further epochs scored, each with no burn. The second validator had compared
+222 shared files with 0 differences by 2026-12-26 01:45 UTC
+(`/data/live/crosscheck.json`), and the latest vector was read back from chain
+after its commit-reveal reveal (`Weights[674][0]` at block 8742111:
+`[(1, 65535), (3, 6742), (4, 7419)]`):
+
+| epoch (UTC) | batches | questions | skill | burn | live weights (bp) | submitted u16 (first push block) |
+| --- | ---: | ---: | ---: | ---: | --- | --- |
+| 2026-12-25 03:00 | 21 | 7,440 | 10.70% | 0 | trend 7599, flow 2206, ema 191, momentum 4 | `{1: 49800, 2: 1252, 3: 14457, 4: 26}` (8735317) |
+| 2026-12-25 09:00 | 22 | 7,840 | 10.36% | 0 | trend 7981, flow 1176, momentum 843 | `{1: 52303, 3: 7707, 4: 5525}` (8737157) |
+| 2026-12-25 15:00 | 23 | 8,240 | 10.36% | 0 | trend 8091, flow 977, momentum 932 | `{1: 53024, 3: 6403, 4: 6108}` (8738902) |
+| 2026-12-25 21:00 | 24 | 8,640 | 10.28% | 0 | trend 8223, momentum 931, flow 846 | `{1: 53889, 3: 5544, 4: 6101}` (8740741) |
+
+`ema` was paid only in the first two post-gate epochs (1.46%, 1.91%) and ranked
+fourth from 09:00 on: still eligible (+26.07% own skill on moving price at
+21:00) but the residual had no moving-price information left after `trend`.
+`clone` stayed a duplicate of `trend` and `jitter` stayed eligible with 0.00%
+weight in every epoch. Rounds 21-24 each closed with 11 sealed commitments, 10
+admitted sheets and the same replayed ciphertext rejected (20/20 for `replay`).
+The external miner `outside1` (UID 12, clean checkout, its own hotkey, syncing
+questions from the published bundle) grew from 4 to 8 answered batches and 640
+to 2,240 answers with positive own skill (+5.28% to +6.91%), still below the
+gate's significance threshold (`skill not significant`).
+
 ## 8. Parameters
 
 | parameter | value | where |
