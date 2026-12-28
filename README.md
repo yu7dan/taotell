@@ -19,7 +19,7 @@
   <p>
     <a href="https://github.com/yu7dan/taotell/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/yu7dan/taotell/actions/workflows/ci.yml/badge.svg"></a>
     <img alt="Testnet NetUID 674" src="https://img.shields.io/badge/Bittensor%20Testnet-NetUID%20674-338ced?style=flat-square">
-    <img alt="Live Skill" src="https://img.shields.io/badge/Live%20Skill-%2B7.39%25%20%C2%B7%2026%25%20Burn-35d08a?style=flat-square">
+    <img alt="Live Skill" src="https://img.shields.io/badge/Live%20Skill-%2B7.07%25%20%C2%B7%2029%25%20Burn-35d08a?style=flat-square">
     <img alt="Chain 945 EVM" src="https://img.shields.io/badge/Subtensor%20EVM-Chain%20945%20Live-8fc1ff?style=flat-square">
     <img alt="Attack Lab" src="https://img.shields.io/badge/Attack%20Lab-19%2F19%20PASS-35d08a?style=flat-square">
     <img alt="MCP Tools" src="https://img.shields.io/badge/MCP%20Server-6%20Tools%20%C2%B7%20No%20Key-4f9dff?style=flat-square">
@@ -49,7 +49,7 @@
 
 | Live Season (`NetUID 674`) | Post-Gate Oracle Skill | Adversarial Resilience | On-Chain Commercialization |
 | :---: | :---: | :---: | :---: |
-| **37 Rounds · 14,710 Questions**<br><sub>12,980 resolved · 35 batches · 172 evidence files</sub> | **`+7.39%` Error Removed**<br><sub>`26.06%` burned · live weights `8760531-0007`</sub> | **`19 / 19` Attacks Neutralized**<br><sub>Live `jitter` copy paid **`0.00%`** weight</sub> | **Chain 945 Live EVM**<br><sub>`0xfd48…6ae8` · atomic 50 / 30 / 20 split</sub> |
+| **37 Rounds · 14,710 Questions**<br><sub>13,370 resolved · 36 batches · 177 evidence files</sub> | **`+7.07%` Error Removed**<br><sub>`29.23%` burned · live weights `8762366-0006`</sub> | **`19 / 19` Attacks Neutralized**<br><sub>Live `jitter` copy paid **`0.00%`** weight</sub> | **Chain 945 Live EVM**<br><sub>`0xfd48…6ae8` · atomic 50 / 30 / 20 split</sub> |
 
 Every six hours, TaoTell pins a **Bittensor mainnet** block and generates **400 yes-or-no questions** across the **16 highest-emission subnets**: will a subnet’s *moving price*, *spot price*, *emission*, or *TAO reserve* be at or above a volatility-scaled level 6h or 24h later? Miners pack all 400 probabilities into **441 bytes**, drand-timelock them on **NetUID 674**, and the chain resolves every outcome by direct storage read — producing a calibrated, publicly recomputable probability oracle consumable via **Web, REST API, MCP (6 AI-agent tools), and Telegram**.
 
@@ -227,12 +227,12 @@ Nothing in this repository asks you to trust a screenshot. Every claim below is 
 
 | Claim | Command / Action | Expected Result |
 | --- | --- | --- |
-| **Weights are a pure function of public files** | Open [`/app/verify`](https://taotell-site.vercel.app/app/verify) and click **Verify this epoch** | Browser downloads `172` live files (`5.34 MB`, `12,980` questions) or `289` replay files (`22,220` questions) and verifies **`IDENTICAL`** byte-for-byte |
+| **Weights are a pure function of public files** | Open [`/app/verify`](https://taotell-site.vercel.app/app/verify) and click **Verify this epoch** | Browser downloads `177` live files (`5.50 MB`, `13,370` questions) or `289` replay files (`22,220` questions) and verifies **`IDENTICAL`** byte-for-byte |
 | **Mechanism survives 19 adversarial attacks** | `uv run taotell prove-mechanism --compare` | Every row **`PASS`**; under two naive rules the exact same attackers capture `60–93%` of emission |
 | **Stickiness, ratchet & per-family walk** | `uv run taotell oracle experiment --only ratchet` & `--only per-family` | Promoting `ema` zeroes EMA copies & burns `50.4%`; per-family walk cuts HHI by `22%` (`0.58 → 0.46`) |
 | **Calibrated skill on real mainnet history** | `uv run taotell oracle backtest` (+ `--data data/oracle/backtest/finney-sections-60d.json.gz`) | `27d` replay (`8.06%` error removed) & `60d` extension (`89,960` Qs, `8.5%` error removed) with identical miner ranking |
 | **Live season rebuilds offline byte-for-byte** | `mkdir live && curl -sL https://taotell-site.vercel.app/data/live/bundle.tar.gz \| tar xz -C live && uv run taotell oracle recompute --data live` | `"ok": true` over pinned mainnet questions, drand-decrypted sheets, and exact `u16` weights |
-| **On-chain Testnet NetUID 674 receipts** | Extrinsics `8760531-0007` (latest live weights, Block `8760529`), `8696680-0006` (admitted seal), `8696684-0006` (replayed ciphertext rejected) | Non-zero post-gate `set_weights` (`+7.39%` skill, `26.06%` burn, `jitter` copycat weighted **`0%`**) |
+| **On-chain Testnet NetUID 674 receipts** | Extrinsics `8762366-0006` (latest live weights, Block `8762364`), `8696680-0006` (admitted seal), `8696684-0006` (replayed ciphertext rejected) | Non-zero post-gate `set_weights` (`+7.07%` skill, `29.23%` burn, `jitter` copycat weighted **`0%`**) |
 | **Live Subtensor EVM Chain 945 contract** | `0xfd4841fd5CF17335Fd939bC829158999b22C6ae8` ([`contracts/deployment-chain945.json`](contracts/deployment-chain945.json)) | Deploy tx `0xd9f89d…` (Block `8734541`) + live `commissionFamily` tx `0xaddfd6…` (Block `8734542`) proving atomic **50 / 30 / 20** split |
 
 > Setup for local CLI commands: `git clone https://github.com/yu7dan/taotell && cd taotell && uv sync --extra miner` (Python 3.11 / 3.12, [uv](https://docs.astral.sh/uv/)).
@@ -279,9 +279,9 @@ Full mathematical proofs, sensitivity sweeps, and failure modes live in [**`docs
 
 | Area | Verified State (`2026-12-25`) |
 | --- | --- |
-| **Live Season** | Testnet **NetUID 674** (genesis `2026-12-19 20:00 UTC`): **37 rounds** opened (`0..36`), **14,710 questions** asked, **12,980 resolved** across **35 batches**, `172` canonical evidence files (`5.34 MB`). Fifteen post-gate epochs scored (2026-12-24 21:00 through 2026-12-28 15:00 UTC): the first seven paid the full emission; a partial burn began on `2026-12-26 21:00` and widened to **`26.06%`** at `2026-12-28 15:00` as skill fell to `7.39%`. |
-| **Live Post-Gate Weights** | Crossed the 20-batch gate on `2026-12-24 21:00 UTC`. Latest epoch (`2026-12-28 15:00 UTC`): **`+7.39%` skill**, **`26.06%` burned**, live weights pushed at extrinsic **`8760531-0007`** (Block `8760529`) — `trend` `69.18%`, `momentum` `4.73%`, `ema` `0.03%`, burn `26.06%`; read back from chain after the commit-reveal reveal as `[(0, 24686), (1, 65535), (2, 29), (4, 4481)]` (Block `8762217`). Live proof: `jitter` (`±1%` copy of `trend`) cleared the gate yet ranked behind `trend` and earned **`0.00%`**; `flow` fell below the gate on `2026-12-28` (`skill not significant`); external miner `outside1` cleared the gate on `2026-12-27 09:00` and `15:00` UTC, ranked fifth, and earned **`0.00%`** (nothing left in the residual), then fell back below it. |
-| **Multi-Validator Parity** | Clean-checkout second validator (`oracle-s2`) independently reads the chain and reproduces **312 / 312** shared files byte-for-byte ([`/data/live/crosscheck.json`](https://taotell-site.vercel.app/data/live/crosscheck.json)). |
+| **Live Season** | Testnet **NetUID 674** (genesis `2026-12-19 20:00 UTC`): **37 rounds** opened (`0..36`), **14,710 questions** asked, **13,370 resolved** across **36 batches**, `177` canonical evidence files (`5.50 MB`). Sixteen post-gate epochs scored (2026-12-24 21:00 through 2026-12-28 21:00 UTC): the first seven paid the full emission; a partial burn began on `2026-12-26 21:00` and widened to **`29.23%`** at `2026-12-28 21:00` as skill fell to `7.07%`. |
+| **Live Post-Gate Weights** | Crossed the 20-batch gate on `2026-12-24 21:00 UTC`. Latest epoch (`2026-12-28 21:00 UTC`): **`+7.07%` skill**, **`29.23%` burned**, live weights pushed at extrinsic **`8762366-0006`** (Block `8762364`) — `trend` `66.79%`, `momentum` `3.83%`, `ema` `0.15%`, burn `29.23%`; read back from chain after the commit-reveal reveal as `[(0, 28681), (1, 65535), (2, 147), (4, 3758)]` (Block `8762489`). Live proof: `jitter` (`±1%` copy of `trend`) cleared the gate yet ranked behind `trend` and earned **`0.00%`**; `flow` fell below the gate on `2026-12-28` (`skill not significant` in all four epochs since); external miner `outside1` cleared the gate on `2026-12-27 09:00` and `15:00` UTC, ranked fifth, and earned **`0.00%`** (nothing left in the residual), then fell back below it. |
+| **Multi-Validator Parity** | Clean-checkout second validator (`oracle-s2`) independently reads the chain and reproduces **318 / 318** shared files byte-for-byte ([`/data/live/crosscheck.json`](https://taotell-site.vercel.app/data/live/crosscheck.json)). |
 | **Replay Track Record** | **27-day mainnet replay** (`82` rounds, `22,220` questions) on the site + **60-day extension** (`89,960` questions, `8.5%` error removed) in `data/oracle/backtest/`. |
 | **Fleet & Honest Limits** | 13 registered hotkeys (validator UID 0, 4 reference models, 7 declared adversaries, plus bundle-syncing miner UID 12). Most hotkeys and both validators are currently operator-run (plus early external/rehearsal runs); spot price is barely predictable and explicitly displayed as such. See [**Limits**](https://taotell-site.vercel.app/docs/limits). |
 
@@ -297,7 +297,7 @@ Full mathematical proofs, sensitivity sweeps, and failure modes live in [**`docs
 | **Technical Execution** | Chain-native drand commitments ([`chainio.py`](src/taotell/oracle/chainio.py)) · Bit-exact Python ↔ TypeScript scoring cores · In-browser verifier ([`/app/verify`](https://taotell-site.vercel.app/app/verify)) · 600+ Python tests & 17 Portal tests · Green CI |
 | **Market, Sustainability & GTM** | [`docs/pitch.md`](docs/pitch.md) · [`docs/TaoTell-Pitch-Deck.pdf`](docs/TaoTell-Pitch-Deck.pdf) · Live Chain 945 `TaoTellCommissionHub` (`50/30/20` fee routing) · REST API, 6-tool MCP Server, Telegram Bot `@taotell_radar_bot`, SVG Badges |
 | **Bittensor Fit** | The commodity *is* Bittensor’s own dTAO subnet economics; questions & outcomes are Subtensor storage reads; commitments & weights live natively on chain; unearned emission burns to UID 0 |
-| **Honesty & Reproducibility** | Explicit [Limits page](https://taotell-site.vercel.app/docs/limits) · Zero hidden timestamps · Offline `taotell oracle recompute` + `312/312` multi-validator crosscheck |
+| **Honesty & Reproducibility** | Explicit [Limits page](https://taotell-site.vercel.app/docs/limits) · Zero hidden timestamps · Offline `taotell oracle recompute` + `318/318` multi-validator crosscheck |
 
 ---
 

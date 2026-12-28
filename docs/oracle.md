@@ -576,16 +576,15 @@ reproduced **190/190** bundle files and identical u16 weights
 
 #### Following epochs (through 2026-12-25 21:00 UTC)
 
-Fifteen further epochs scored. The first seven paid the full emission; from
+Sixteen further epochs scored. The first seven paid the full emission; from
 2026-12-26 21:00 UTC skill sat below the 10% full-payout line and a partial burn
-began, widening to 26.06% at 2026-12-28 15:00 UTC as skill fell to 7.39%. The
-second validator had compared 312 shared files with 0 differences by
-2026-12-28 20:45 UTC (`/data/live/crosscheck.json`); the latest vector was read
+began, widening to 29.23% at 2026-12-28 21:00 UTC as skill fell to 7.07%. The
+second validator had compared 318 shared files with 0 differences by
+2026-12-28 21:25 UTC (`/data/live/crosscheck.json`); the latest vector was read
 back from chain after its commit-reveal reveal (`Weights[674][0]` at block
-8762217: `[(0, 24686), (1, 65535), (2, 29), (4, 4481)]`; earlier: block 8756093
-`[(0, 7550), (1, 65535), (3, 2325), (4, 7294)]`, block 8743804
-`[(1, 65535), (3, 6572), (4, 7455)]`, block 8742111
-`[(1, 65535), (3, 6742), (4, 7419)]`):
+8762489: `[(0, 28681), (1, 65535), (2, 147), (4, 3758)]`; earlier: block 8762217
+`[(0, 24686), (1, 65535), (2, 29), (4, 4481)]`, block 8756093
+`[(0, 7550), (1, 65535), (3, 2325), (4, 7294)]`, block 8743804, block 8742111):
 
 | epoch (UTC) | batches | questions | skill | burn | live weights (bp) | submitted u16 (first push block) |
 | --- | ---: | ---: | ---: | ---: | --- | --- |
@@ -604,26 +603,26 @@ back from chain after its commit-reveal reveal (`Weights[674][0]` at block
 | 2026-12-28 03:00 | 33 | 12,200 | 8.26% | 1740 | trend 7560, momentum 700; burn 1740 | `{0: 11403, 1: 49544, 4: 4587}` (8756952) |
 | 2026-12-28 09:00 | 34 | 12,590 | 7.99% | 2003 | trend 7381, momentum 615, ema 1; burn 2003 | `{0: 13127, 1: 48371, 2: 7, 4: 4030}` (8758688) |
 | 2026-12-28 15:00 | 35 | 12,980 | 7.39% | 2606 | trend 6918, momentum 473, ema 3; burn 2606 | `{0: 17078, 1: 45337, 2: 20, 4: 3100}` (8760529) |
+| 2026-12-28 21:00 | 36 | 13,370 | 7.07% | 2923 | trend 6679, momentum 383, ema 15; burn 2923 | `{0: 19156, 1: 43771, 2: 98, 4: 2510}` (8762364) |
 
 `ema` was paid only in the first two post-gate epochs (1.46%, 1.91%); from
 2026-12-25 09:00 it ranked fourth with coefficient 0 for six epochs, then a tiny
-coefficient (0.006-0.026) returned a 0-3 bp share on 2026-12-28; `jitter`
-ranked third with coefficient 0 and `clone` stayed a duplicate of `trend` in
-every epoch. `flow` was paid in every epoch through 2026-12-27 15:00 (501 bp at
-the end) and fell below the gate on 2026-12-28 (`skill not significant` in all
-three epochs). The burn appears on chain as weight on UID 0 (24686 of 65535 at
-12-28 15:00). Rounds 21-35 each closed with 11 sealed commitments, 10 admitted
-sheets and the replayed ciphertext rejected (35 rejections across 36 closed
-rounds; round 5 is the only round with none); round 36 was open at the time of
-this record.
+coefficient (0.006-0.057) returned a 0-15 bp share over the four epochs of
+2026-12-28; `jitter` ranked third with coefficient 0 and `clone` stayed a
+duplicate of `trend` in every epoch. `flow` was paid in every epoch through
+2026-12-27 15:00 (501 bp at the end) and fell below the gate on 2026-12-28
+(`skill not significant` in all four epochs since). The burn appears on chain as
+weight on UID 0 (28681 of 65535 at 12-28 21:00). Rounds 21-36 each closed with
+11 sealed commitments, 10 admitted sheets and the replayed ciphertext rejected
+(36 rejections across 37 rounds; round 5 is the only round with none).
 
 The external miner `outside1` (UID 12, clean checkout, its own hotkey, syncing
-questions from the published bundle) grew from 4 to 19 answered batches and
-640 to 6,580 answers. It cleared the gate at 2026-12-27 09:00 and 15:00 UTC
+questions from the published bundle) grew from 4 to 20 answered batches and
+640 to 6,970 answers. It cleared the gate at 2026-12-27 09:00 and 15:00 UTC
 (eligible, rank 5, coefficient and pay 0: ranked behind `jitter` and `ema`, and
 its deviation had no correlation left with the residual after `trend`), then
 fell back to `skill not significant` in every epoch since, own skill decaying
-from +7.02% to +3.48% over 19 batches.
+from +7.02% to +3.69% over 20 batches.
 
 ## 8. Parameters
 
