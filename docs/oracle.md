@@ -576,14 +576,16 @@ reproduced **190/190** bundle files and identical u16 weights
 
 #### Following epochs (through 2026-12-25 21:00 UTC)
 
-Twelve further epochs scored. The first seven paid the full emission; from
-2026-12-26 21:00 UTC skill sat just below the 10% full-payout line and a partial
-burn began (2.27%-9.13%). The second validator had compared 286 shared files
-with 0 differences by 2026-12-28 00:05 UTC (`/data/live/crosscheck.json`); the
-latest vector was read back from chain after its commit-reveal reveal
-(`Weights[674][0]` at block 8756093: `[(0, 7550), (1, 65535), (3, 2325),
-(4, 7294)]`; earlier: block 8743804 `[(1, 65535), (3, 6572), (4, 7455)]`, block
-8742111 `[(1, 65535), (3, 6742), (4, 7419)]`):
+Fifteen further epochs scored. The first seven paid the full emission; from
+2026-12-26 21:00 UTC skill sat below the 10% full-payout line and a partial burn
+began, widening to 26.06% at 2026-12-28 15:00 UTC as skill fell to 7.39%. The
+second validator had compared 312 shared files with 0 differences by
+2026-12-28 20:45 UTC (`/data/live/crosscheck.json`); the latest vector was read
+back from chain after its commit-reveal reveal (`Weights[674][0]` at block
+8762217: `[(0, 24686), (1, 65535), (2, 29), (4, 4481)]`; earlier: block 8756093
+`[(0, 7550), (1, 65535), (3, 2325), (4, 7294)]`, block 8743804
+`[(1, 65535), (3, 6572), (4, 7455)]`, block 8742111
+`[(1, 65535), (3, 6742), (4, 7419)]`):
 
 | epoch (UTC) | batches | questions | skill | burn | live weights (bp) | submitted u16 (first push block) |
 | --- | ---: | ---: | ---: | ---: | --- | --- |
@@ -599,22 +601,29 @@ latest vector was read back from chain after its commit-reveal reveal
 | 2026-12-27 09:00 | 30 | 11,025 | 9.71% | 287 | trend 8171, momentum 982, flow 560; burn 287 | `{0: 1881, 1: 53549, 3: 3670, 4: 6436}` (8751549) |
 | 2026-12-27 15:00 | 31 | 11,420 | 9.72% | 273 | trend 8241, momentum 985, flow 501; burn 273 | `{0: 1789, 1: 54007, 3: 3283, 4: 6455}` (8753287) |
 | 2026-12-27 21:00 | 32 | 11,810 | 9.08% | 913 | trend 7924, momentum 882, flow 281; burn 913 | `{0: 5983, 1: 51930, 3: 1842, 4: 5780}` (8755120) |
+| 2026-12-28 03:00 | 33 | 12,200 | 8.26% | 1740 | trend 7560, momentum 700; burn 1740 | `{0: 11403, 1: 49544, 4: 4587}` (8756952) |
+| 2026-12-28 09:00 | 34 | 12,590 | 7.99% | 2003 | trend 7381, momentum 615, ema 1; burn 2003 | `{0: 13127, 1: 48371, 2: 7, 4: 4030}` (8758688) |
+| 2026-12-28 15:00 | 35 | 12,980 | 7.39% | 2606 | trend 6918, momentum 473, ema 3; burn 2606 | `{0: 17078, 1: 45337, 2: 20, 4: 3100}` (8760529) |
 
-`ema` was paid only in the first two post-gate epochs (1.46%, 1.91%) and ranked
-fourth with coefficient 0 from 2026-12-25 09:00 on (still eligible, own skill
-about +26%); `jitter` ranked third with coefficient 0 and `clone` stayed a
-duplicate of `trend` in every epoch. The burn appears on chain as weight on
-UID 0 (5983 of 65535 at 12-27 21:00). Rounds 21-32 each closed with 11 sealed
-commitments, 10 admitted sheets and the replayed ciphertext rejected (32
-rejections across 33 rounds; round 5 is the only round with none).
+`ema` was paid only in the first two post-gate epochs (1.46%, 1.91%); from
+2026-12-25 09:00 it ranked fourth with coefficient 0 for six epochs, then a tiny
+coefficient (0.006-0.026) returned a 0-3 bp share on 2026-12-28; `jitter`
+ranked third with coefficient 0 and `clone` stayed a duplicate of `trend` in
+every epoch. `flow` was paid in every epoch through 2026-12-27 15:00 (501 bp at
+the end) and fell below the gate on 2026-12-28 (`skill not significant` in all
+three epochs). The burn appears on chain as weight on UID 0 (24686 of 65535 at
+12-28 15:00). Rounds 21-35 each closed with 11 sealed commitments, 10 admitted
+sheets and the replayed ciphertext rejected (35 rejections across 36 closed
+rounds; round 5 is the only round with none); round 36 was open at the time of
+this record.
 
 The external miner `outside1` (UID 12, clean checkout, its own hotkey, syncing
-questions from the published bundle) grew from 4 to 16 answered batches and
-640 to 5,410 answers (own skill +5.28% to +7.02%). It cleared the gate at
-2026-12-27 09:00 and 15:00 UTC (eligible, rank 5, coefficient and pay 0: ranked
-behind `jitter` and `ema`, and its deviation had no correlation left with the
-residual after `trend`), then fell back to `skill not significant` at 21:00
-(+5.96% on 16 batches).
+questions from the published bundle) grew from 4 to 19 answered batches and
+640 to 6,580 answers. It cleared the gate at 2026-12-27 09:00 and 15:00 UTC
+(eligible, rank 5, coefficient and pay 0: ranked behind `jitter` and `ema`, and
+its deviation had no correlation left with the residual after `trend`), then
+fell back to `skill not significant` in every epoch since, own skill decaying
+from +7.02% to +3.48% over 19 batches.
 
 ## 8. Parameters
 
