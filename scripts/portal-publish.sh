@@ -78,6 +78,11 @@ cd "$TMP"
 LOG="${TMPDIR:-/tmp}/taotell-deploy.log"
 if [ "$MODE" = "--prod" ] || [ "$MODE" = "--data" ]; then
   vercel deploy --prod --yes --name "$PROJECT" >"$LOG" 2>&1 || { tail -20 "$LOG"; exit 1; }
+  GH_BIN="$(command -v gh || ([ -x "$HOME/.local/bin/gh" ] && echo "$HOME/.local/bin/gh") || true)"
+  if [ -n "$GH_BIN" ] && [ -f "$DATA/live/bundle.tar.gz" ]; then
+    "$GH_BIN" release upload live-bundle "$DATA/live/bundle.tar.gz" --repo yu7dan/taotell --clobber >/dev/null 2>&1 \
+      && echo "mirrored  github release live-bundle/bundle.tar.gz" || true
+  fi
 else
   vercel deploy --yes --name "$PROJECT" >"$LOG" 2>&1 || { tail -20 "$LOG"; exit 1; }
 fi
