@@ -576,15 +576,16 @@ reproduced **190/190** bundle files and identical u16 weights
 
 #### Following epochs (through 2026-12-25 21:00 UTC)
 
-Twenty-four further epochs scored. The first seven paid the full emission; from
+Twenty-five further epochs scored. The first seven paid the full emission; from
 2026-12-26 21:00 UTC skill sat below the 10% full-payout line and a partial burn
 began, widening to 31.08% at 2026-12-30 03:00 UTC as skill fell to 6.89%, then
-moving through 31.27%, 28.84% and 28.50% while skill recovered to 7.15%. The
-second validator had compared 382 shared files with 0 differences by
-2026-12-31 00:05 UTC (`/data/live/crosscheck.json`); the latest vector was read
+moving through 31.27%, 28.84%, 28.50% and 29.27% while skill recovered from 6.87%
+to 7.07%-7.15%. The
+second validator had compared 390 shared files with 0 differences by
+2026-12-31 04:05 UTC (`/data/live/crosscheck.json`); the latest vector was read
 back from chain after its commit-reveal reveal (`Weights[674][0]` at block
-8777601: `[(0, 26708), (1, 65535), (2, 113), (4, 1358)]`; earlier: block
-8771555 `[(0, 30587), (1, 65535), (2, 69), (4, 2224)]`, block 8769726
+8778804: `[(0, 27672), (1, 65535), (2, 189), (4, 1144)]`; earlier: block
+8777601 `[(0, 26708), (1, 65535), (2, 113), (4, 1358)]`, block 8771555 `[(0, 30587), (1, 65535), (2, 69), (4, 2224)]`, block 8769726
 `[(0, 30474), (1, 65535), (2, 59), (4, 2971)]`, block 8767996, block 8766154,
 block 8764268, block 8762489, block 8762217, block 8756093, block 8743804,
 block 8742111):
@@ -615,35 +616,38 @@ block 8742111):
 | 2026-12-30 09:00 | 42 | 15,740 | 6.87% | 3127 | trend 6684, momentum 183, ema 6; burn 3127 | — (not pushed: validator stalled) |
 | 2026-12-30 15:00 | 43 | 16,140 | 7.11% | 2884 | trend 6923, momentum 190, ema 3; burn 2884 | — (not pushed: validator stalled) |
 | 2026-12-30 21:00 | 44 | 16,540 | 7.15% | 2850 | trend 6993, momentum 145, ema 12; burn 2850 | `{0: 18677, 1: 45829, 2: 79, 4: 950}` (8777556) |
+| 2026-12-31 03:00 | 45 | 16,940 | 7.07% | 2927 | trend 6932, momentum 121, ema 20; burn 2927 | `{0: 19182, 1: 45429, 2: 131, 4: 793}` (8778575) |
 
 `ema` was paid only in the first two post-gate epochs (1.46%, 1.91%); from
 2026-12-25 09:00 it ranked fourth with coefficient 0 for six epochs, then a tiny
-coefficient (0.006-0.057) returned a 0-15 bp share over the twelve epochs since
+coefficient (0.006-0.057) returned a 0-20 bp share over the thirteen epochs since
 2026-12-28 03:00; `jitter` ranked third with coefficient 0 and `clone` stayed a
 duplicate of `trend` in every epoch. `flow` was paid in every epoch through
 2026-12-27 15:00 (501 bp at the end) and fell below the gate on 2026-12-28
-(`skill not significant` in all twelve epochs since). The burn appears on chain
-as weight on UID 0 (26708 of 65535 at 12-30 21:00; 30587 of 65535 at
-12-30 03:00). Rounds 21-37 each closed with 11 sealed commitments, 10 admitted
+(`skill not significant` in all thirteen epochs since). The burn appears on chain
+as weight on UID 0 (27672 of 65535 at 12-31 03:00; 26708 of 65535 at 12-30 21:00;
+30587 of 65535 at 12-30 03:00). Rounds 21-37 each closed with 11 sealed commitments, 10 admitted
 sheets and the replayed ciphertext rejected; rounds 38 and 39 each closed with
 12 sealed and 11 admitted; rounds 40 and 41 returned to 11 sealed and 10
-admitted (41 rejections across the 42 rounds that had commitments; round 5 is
-the only round among them with none). Rounds 42-44 closed with 0 sealed
-commitments and 0 admitted sheets during the validator stall described below.
+admitted; round 45, the first after the stall, also closed with 11 sealed, 10
+admitted and the replay ciphertext rejected (42 rejections across the 43 rounds
+that had commitments; round 5 is the only round among them with none). Rounds
+42-44 closed with 0 sealed commitments and 0 admitted sheets during the
+validator stall described below.
 
 The external miner `outside1` (UID 12, clean checkout, its own hotkey, syncing
-questions from the published bundle) grew from 4 to 28 answered batches and
-640 to 9,980 answers. It cleared the gate at 2026-12-27 09:00 and 15:00 UTC
+questions from the published bundle) grew from 4 to 29 answered batches and
+640 to 10,300 answers. It cleared the gate at 2026-12-27 09:00 and 15:00 UTC
 (eligible, rank 5, coefficient and pay 0: ranked behind `jitter` and `ema`, and
 its deviation had no correlation left with the residual after `trend`), then
 fell back to `skill not significant` for twelve epochs (own skill from +4.19%
-to +4.57%), and cleared the gate again at 2026-12-30 21:00 (28 batches, own
-skill +5.05%, rank 5, coefficient and pay 0).
+to +4.57%), and cleared the gate again at 2026-12-30 21:00 and stayed eligible
+at 2026-12-31 03:00 (29 batches, own skill +5.26%, rank 5, coefficient and pay 0).
 
 Two more independent miners registered on 2026-12-29: UID 13 `ext-generalist`
 (Windows/WSL, block 8765223) and UID 14 `ext-regime` (native Windows, block
 8765330). `ext-regime` sealed and was admitted in rounds 38 and 39, the first
-sheets from a third-party node, and did not seal rounds 40-44. Its answers
+sheets from a third-party node, and did not seal rounds 40-45. Its answers
 total 795 across 4 batches (rounds 38 and 39 at both horizons) with own skill
 +15.32%, still `skill not significant` (four answered batches cannot clear the
 batch-clustered test). `ext-generalist` has registered but not yet sealed a
@@ -664,8 +668,9 @@ resolution and epoch files as the second validator byte-for-byte. The 09:00 and
 epoch was pushed at block 8777556 (extrinsic 8777558-0008). Because round
 documents for rounds 42-44 were only written after their commit windows (for
 round 44, in the catch-up pass), those rounds closed with zero sealed
-commitments; new commitments can start again in round 45, which opens
-2026-12-31 02:00 UTC.
+commitments; new commitments resumed in round 45 (opened 02:01 UTC), which
+closed with 11 sealed commitments, 10 admitted sheets and the replay copy
+rejected.
 
 ## 8. Parameters
 
