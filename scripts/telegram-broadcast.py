@@ -85,7 +85,7 @@ def format_broadcast(sig: dict, summary: dict) -> str:
         [
             "",
             "🔍 Radar: https://taotell-site.vercel.app/app/radar",
-            "✅ Verify weights in browser: https://taotell-site.vercel.app/app/verify",
+            "🏛 Evidence Room: https://taotell-site.vercel.app/evidence",
             "🤖 Query any subnet: @taotell_radar_bot",
         ]
     )

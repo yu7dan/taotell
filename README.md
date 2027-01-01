@@ -11,9 +11,10 @@
 
   <p>
     <a href="https://taotell-site.vercel.app"><img alt="Live Portal" src="https://img.shields.io/badge/Portal-Live%20App-0a0d12?style=for-the-badge&logo=vercel&logoColor=white"></a>
-    <a href="https://t.me/taotell_radar_bot"><img alt="Telegram Bot" src="https://img.shields.io/badge/Telegram-@taotell__radar__bot-26A5E4?style=for-the-badge&logo=telegram&logoColor=white"></a>
+    <a href="https://taotell-site.vercel.app/evidence"><img alt="Evidence Room" src="https://img.shields.io/badge/Evidence%20Room-Live%20Proofs-35d08a?style=for-the-badge&logo=checkmarx&logoColor=white"></a>
+    <a href="https://t.me/taotell_live"><img alt="Telegram Live Channel" src="https://img.shields.io/badge/Live%20Alerts-@taotell__live-26A5E4?style=for-the-badge&logo=telegram&logoColor=white"></a>
+    <a href="https://t.me/taotell_radar_bot"><img alt="Telegram Bot" src="https://img.shields.io/badge/Bot-@taotell__radar__bot-1a87bf?style=for-the-badge&logo=telegram&logoColor=white"></a>
     <a href="docs/TaoTell-Pitch-Deck.pdf"><img alt="Pitch Deck" src="https://img.shields.io/badge/Pitch%20Deck-10%20Slides%20PDF-4f9dff?style=for-the-badge&logo=adobeacrobatreader&logoColor=white"></a>
-    <a href="docs/oracle.md"><img alt="Mechanism Paper" src="https://img.shields.io/badge/Mechanism-Whitepaper-19202a?style=for-the-badge&logo=readthedocs&logoColor=white"></a>
   </p>
 
   <p>
@@ -28,12 +29,13 @@
 
   <p>
     <a href="https://taotell-site.vercel.app"><strong>Portal</strong></a> ·
+    <a href="https://taotell-site.vercel.app/evidence"><strong>Evidence Room</strong></a> ·
     <a href="https://taotell-site.vercel.app/app/radar">dTAO Radar</a> ·
     <a href="https://taotell-site.vercel.app/app/ask">Ask (NL Oracle)</a> ·
     <a href="https://taotell-site.vercel.app/app/simulator">Attack Simulator</a> ·
     <a href="https://taotell-site.vercel.app/app/verify">Verify in Browser</a> ·
     <a href="https://taotell-site.vercel.app/docs/mcp-server">MCP Server</a> ·
-    <a href="contracts/README.md">Chain 945 Contract</a>
+    <a href="https://t.me/taotell_live">@taotell_live</a>
   </p>
 </div>
 
@@ -95,8 +97,8 @@ Every card below is an animated live capture from [`taotell-site.vercel.app`](ht
         </picture>
       </a>
       <p align="center"><strong>3 · dTAO Risk Radar &amp; Alert Bots</strong><br>
-      <sub>24h deregistration downside watch for subnet owners, yield &amp; liquidity shifts for stakers, plus 1-click <a href="https://t.me/taotell_radar_bot">@taotell_radar_bot</a> &amp; Discord webhooks.</sub><br>
-      <a href="https://taotell-site.vercel.app/app/radar">Open Radar →</a> · <a href="https://t.me/taotell_radar_bot">Telegram Bot →</a></p>
+      <sub>24h deregistration downside watch for subnet owners, yield &amp; liquidity shifts for stakers, automated 6h broadcasts on <a href="https://t.me/taotell_live">@taotell_live</a>, plus <a href="https://t.me/taotell_radar_bot">@taotell_radar_bot</a> &amp; Discord webhooks.</sub><br>
+      <a href="https://taotell-site.vercel.app/app/radar">Open Radar →</a> · <a href="https://t.me/taotell_live">@taotell_live →</a> · <a href="https://t.me/taotell_radar_bot">Bot →</a></p>
     </td>
     <td width="50%" valign="top">
       <a href="https://taotell-site.vercel.app/docs/mcp-server">

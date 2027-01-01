@@ -13,6 +13,7 @@ import type { Shared } from "./shared";
    owners, emission yield shifts and pool depth flows for stakers and agents. */
 
 const TELEGRAM_BOT_URL = "https://t.me/taotell_radar_bot";
+const TELEGRAM_CHANNEL_URL = "https://t.me/taotell_live";
 
 const MCP_AGENTS: { id: string; name: string; icon: BrandName; title: string; code: string }[] = [
   {
@@ -162,6 +163,16 @@ export const Radar = memo(function Radar({ app }: { app: Shared }) {
             </span>
           )}
           <span className="tag is-good">no key</span>
+          <a
+            className="bot-pill is-tg"
+            href={TELEGRAM_CHANNEL_URL}
+            target="_blank"
+            rel="noreferrer"
+            data-tip="<b>Subscribe to @taotell_live on Telegram.</b><br>Automated 6-hour dTAO briefings posted on every revealed NetUID 674 round."
+          >
+            <BrandIcon name="telegram" size={16} />
+            <span>@taotell_live</span>
+          </a>
           <a
             className="bot-pill is-tg"
             href={TELEGRAM_BOT_URL}
@@ -363,22 +374,27 @@ export const Radar = memo(function Radar({ app }: { app: Shared }) {
                 </div>
               </div>
 
-              {/* Card 3: Alert Bots (Official Telegram + Discord logos) */}
+              {/* Card 3: Alert Bots & Live Broadcast Channel */}
               <div className="panel" style={{ padding: 18, display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                  <h3 style={{ fontSize: 15, fontWeight: 600 }}>3 · Alert Bots</h3>
+                  <h3 style={{ fontSize: 15, fontWeight: 600 }}>3 · Live Channel &amp; Alert Bots</h3>
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                     <BrandIcon name="telegram" size={15} />
                     <BrandIcon name="discord" size={15} />
                   </span>
                 </div>
                 <p className="small dim">
-                  Query <code>/signals</code>, <code>/watch</code>, or <code>/ask 64</code> in Telegram, or push scheduled alerts into a Discord channel.
+                  Subscribe to automated 6h briefings on <code>@taotell_live</code>, query <code>/signals</code> or <code>/ask 64</code> in{" "}
+                  <code>@taotell_radar_bot</code>, or push alerts to Discord.
                 </p>
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <a className="bot-pill is-tg" href={TELEGRAM_CHANNEL_URL} target="_blank" rel="noreferrer">
+                    <BrandIcon name="telegram" size={16} />
+                    <span>Join @taotell_live</span>
+                  </a>
                   <a className="bot-pill is-tg" href={TELEGRAM_BOT_URL} target="_blank" rel="noreferrer">
                     <BrandIcon name="telegram" size={16} />
-                    <span>Open @taotell_radar_bot</span>
+                    <span>@taotell_radar_bot</span>
                   </a>
                   <button type="button" className="bot-pill is-dc" aria-expanded={showDiscord} onClick={() => setShowDiscord((v) => !v)}>
                     <BrandIcon name="discord" size={16} />
@@ -387,7 +403,7 @@ export const Radar = memo(function Radar({ app }: { app: Shared }) {
                 </div>
                 {showDiscord && <Code title="bash · Discord webhook" text={discordCmd} />}
                 <p className="small dim" style={{ marginTop: "auto", paddingTop: 4 }}>
-                  Webhook endpoint: <code>/api/telegram</code> · CLI script: <code>examples/dtao_alert_bot.py</code>
+                  Public feed: <code>t.me/taotell_live</code> · Bot webhook: <code>/api/telegram</code>
                 </p>
               </div>
             </div>
