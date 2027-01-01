@@ -218,7 +218,7 @@ export const FlutedHero = memo(function FlutedHero({ live, summary, liveBlock, n
                 </svg>
                 {clock ? `${clock.left}` : `${utcStr} UTC`}
               </span>
-              <RollButton to="/app/ask" label="Launch Platform" variant="dark" />
+              <RollButton to="/app/forecasts" label="Launch Platform" variant="dark" />
             </div>
           </div>
         </div>
@@ -243,7 +243,7 @@ export const FlutedHero = memo(function FlutedHero({ live, summary, liveBlock, n
               verifiable in every browser.
             </h1>
             <div className="fh-cta-row">
-              <RollButton to="/app/ask" label="Launch Platform" variant="cobalt" large />
+              <RollButton to="/app/forecasts" label="Launch Platform" variant="cobalt" large />
               <Link className="fh-proof-badge" to="/evidence">
                 <BrandIcon name="bittensor" size={16} color="#2563eb" />
                 <span>{liveBlock ? `Mainnet #${liveBlock.toLocaleString("en-US")}` : "Bittensor Finney"}</span>
