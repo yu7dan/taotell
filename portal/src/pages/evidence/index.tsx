@@ -478,6 +478,7 @@ const SheetDecryptStage = memo(function SheetDecryptStage({ sheetRound }: { shee
   );
   const [minerKey, setMinerKey] = useState(sheetRound.order[0] ?? "trend");
   const [mode, setMode] = useState<"prob" | "gain">("prob");
+  const [locked, setLocked] = useState(false);
   const [sweepCol, setSweepCol] = useState(25);
   const [hiCell, setHiCell] = useState<number | null>(null);
   const [prog, setProg] = useState(0);
@@ -485,7 +486,8 @@ const SheetDecryptStage = memo(function SheetDecryptStage({ sheetRound }: { shee
   const [ripple, setRipple] = useState<{ x: number; y: number; seq: number }>({ x: 0, y: 0, seq: 0 });
 
   const stageRef = useRef<HTMLDivElement>(null);
-  const userHoverRef = useRef(false);
+  const lockedRef = useRef(false);
+  lockedRef.current = locked;
   const tickRef = useRef(0);
   const tourRef = useRef(0);
   const minerRef = useRef(minerKey);
@@ -507,7 +509,7 @@ const SheetDecryptStage = memo(function SheetDecryptStage({ sheetRound }: { shee
   }, [minerKey, triggerDecrypt]);
 
   const moveCursorTo = useCallback((el: Element | null, doClick: boolean) => {
-    if (!el || !stageRef.current || userHoverRef.current) return;
+    if (!el || !stageRef.current || lockedRef.current) return;
     const sr = stageRef.current.getBoundingClientRect();
     const er = el.getBoundingClientRect();
     const x = er.left - sr.left + er.width / 2;
@@ -515,7 +517,7 @@ const SheetDecryptStage = memo(function SheetDecryptStage({ sheetRound }: { shee
     setCursorPos({ x, y, visible: true, press: false });
     if (doClick) {
       window.setTimeout(() => {
-        if (userHoverRef.current) return;
+        if (lockedRef.current) return;
         setCursorPos((p) => ({ ...p, press: true }));
         setRipple((r) => ({ x, y, seq: r.seq + 1 }));
         window.setTimeout(() => setCursorPos((p) => ({ ...p, press: false })), 150);
@@ -525,7 +527,7 @@ const SheetDecryptStage = memo(function SheetDecryptStage({ sheetRound }: { shee
 
   useEffect(() => {
     const id = window.setInterval(() => {
-      if (userHoverRef.current) return;
+      if (lockedRef.current) return;
       tickRef.current += 50;
       const t = tickRef.current;
       setProg(Math.min(100, (t / SHEET_PERIOD_MS) * 100));
@@ -597,34 +599,37 @@ const SheetDecryptStage = memo(function SheetDecryptStage({ sheetRound }: { shee
             honest models, independent external nodes, copycat <b>jitter</b>, and rejected <b>replay</b>.
           </p>
         </div>
-        <div className="ev-seg">
-          <button type="button" aria-pressed={mode === "prob"} onClick={() => setMode("prob")}>
-            Probabilities
-          </button>
-          <button type="button" aria-pressed={mode === "gain"} onClick={() => setMode("gain")}>
-            Brier Gain vs Ref
-          </button>
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <div className="ev-seg">
+            <button type="button" aria-pressed={mode === "prob"} onClick={() => setMode("prob")}>
+              Probabilities
+            </button>
+            <button type="button" aria-pressed={mode === "gain"} onClick={() => setMode("gain")}>
+              Brier Gain vs Ref
+            </button>
+          </div>
+          {locked && (
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              onClick={() => {
+                setLocked(false);
+                tickRef.current = 0;
+              }}
+            >
+              ▶ Resume Auto
+            </button>
+          )}
         </div>
       </div>
 
       <div className="ev-split-sheet">
-        <div
-          className="ev-panel ev-sheet-stage"
-          ref={stageRef}
-          onPointerEnter={() => {
-            userHoverRef.current = true;
-            setCursorPos((p) => ({ ...p, visible: false }));
-          }}
-          onPointerLeave={() => {
-            userHoverRef.current = false;
-            setCursorPos((p) => ({ ...p, visible: true }));
-          }}
-        >
+        <div className="ev-panel ev-sheet-stage" ref={stageRef}>
           <div
-            className={`ev-vcursor${cursorPos.visible ? " is-on" : ""}${cursorPos.press ? " is-press" : ""}`}
+            className={`ev-vcursor${cursorPos.visible && !locked ? " is-on" : ""}${cursorPos.press ? " is-press" : ""}`}
             style={{ transform: `translate(${cursorPos.x}px, ${cursorPos.y}px)` }}
           />
-          {ripple.seq > 0 && (
+          {ripple.seq > 0 && !locked && (
             <div key={ripple.seq} className="ev-vripple is-pop" style={{ transform: `translate(${ripple.x}px, ${ripple.y}px)` }} />
           )}
 
@@ -639,6 +644,8 @@ const SheetDecryptStage = memo(function SheetDecryptStage({ sheetRound }: { shee
                     data-m={k}
                     aria-pressed={minerKey === k}
                     onClick={() => {
+                      setLocked(true);
+                      setCursorPos((p) => ({ ...p, visible: false }));
                       tickRef.current = 0;
                       setHiCell(null);
                       setMinerKey(k);
@@ -672,7 +679,7 @@ const SheetDecryptStage = memo(function SheetDecryptStage({ sheetRound }: { shee
                   </span>
                 </>
               ) : (
-                <span className="faint">Hover any of the {sheetRound.questions.length} cells to inspect its exact subnet, rung, forecast &amp; resolved Finney outcome</span>
+                <span className="faint">Click any of the {sheetRound.questions.length} cells or miner tabs to lock &amp; inspect — hovering never interrupts playback</span>
               )}
             </div>
 
@@ -691,7 +698,12 @@ const SheetDecryptStage = memo(function SheetDecryptStage({ sheetRound }: { shee
                       data-q={i}
                       className={`ev-scell${cipher ? " is-cipher" : ""}${miss ? " is-miss" : ""}${hiCell === i ? " is-hi" : ""}`}
                       style={{ background: bg }}
-                      onPointerEnter={() => !isRej && setHiCell(i)}
+                      onClick={() => {
+                        if (isRej) return;
+                        setLocked(true);
+                        setCursorPos((p) => ({ ...p, visible: false }));
+                        setHiCell(i);
+                      }}
                     >
                       {cipher ? hexPairs[i % hexPairs.length] : ""}
                     </div>
