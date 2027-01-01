@@ -6,6 +6,7 @@ import { DataContext, useNames, useNow, useSummary, type Data, type Source } fro
 import { ThemeProvider } from "./lib/theme";
 import { AppPage } from "./pages/app";
 import { Docs } from "./pages/docs";
+import { EvidencePage } from "./pages/evidence";
 import { Landing } from "./pages/landing";
 import { Loading, Nav, Unavailable } from "./site/chrome";
 import { installFeedback } from "./ui/feedback";
@@ -13,6 +14,7 @@ import "./styles/base.css";
 import "./styles/landing.css";
 import "./styles/app.css";
 import "./styles/docs.css";
+import "./styles/evidence.css";
 import "./styles/smoked-glass.css";
 
 /** Addresses from earlier versions of the site keep working. */
@@ -46,7 +48,14 @@ function Root() {
   // of mainnet history is the fuller picture, and the visitor can switch.
   const source: Source = sourceParam ?? (live.data?.epoch ? "live" : "replay");
   const selected = source === "live" ? live : replay;
-  const section = path === "/app" || path.startsWith("/app/") ? "app" : path === "/docs" || path.startsWith("/docs/") ? "docs" : "product";
+  const section =
+    path === "/app" || path.startsWith("/app/")
+      ? "app"
+      : path === "/docs" || path.startsWith("/docs/")
+        ? "docs"
+        : path === "/evidence" || path.startsWith("/evidence/")
+          ? "evidence"
+          : "product";
 
   const data = useMemo<Data | null>(
     () =>
@@ -60,6 +69,7 @@ function Root() {
   if (!data) page = selected.error ? <Unavailable what="The oracle read model" error={selected.error} /> : <Loading lines={6} />;
   else if (section === "app") page = <AppPage view={path.split("/")[2] ?? "forecasts"} />;
   else if (section === "docs") page = <Docs slug={path.split("/")[2] ?? "what-is-taotell"} />;
+  else if (section === "evidence") page = <EvidencePage />;
   else if (path === "/") page = <Landing />;
   else
     page = (

@@ -38,6 +38,9 @@ live() {
       printf '%s' "$cross" | "$PY" -c 'import json, sys, time; d = json.load(sys.stdin); d["checked_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()); d["first"] = "operator validator"; d["second"] = "second validator (clean checkout, own data directory)"; print(json.dumps(d, indent=1, sort_keys=True))' > "$DATA/live/crosscheck.json"
     fi
   fi
+  if [ -f "$ROOT/scripts/portal-evidence-live.py" ]; then
+    "$PY" "$ROOT/scripts/portal-evidence-live.py" "$TT_DATA" "$DATA/live" >/dev/null || true
+  fi
 }
 
 replay() {

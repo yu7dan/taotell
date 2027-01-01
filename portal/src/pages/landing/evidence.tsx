@@ -276,12 +276,6 @@ function VerifyCard({ scored }: { scored: Summary | null }) {
   );
 }
 
-const SHEET_PROOFS: { tag: string; label: string; id: string; text: string }[] = [
-  { tag: "tag is-good", label: "admitted", id: "8696680-0006", text: "A sealed sheet, committed on testnet with a hotkey signature and read back out of chain state." },
-  { tag: "tag is-bad", label: "rejected", id: "8696684-0006", text: "The same ciphertext, replayed by another hotkey. The sheet names its owner, so it opens and fails." },
-  { tag: "tag is-bad", label: "not read", id: "8696688-0006", text: "A seal that landed two blocks after the close block 8,696,686. It is not in that block’s state." },
-];
-
 export const EvidenceSection = memo(function EvidenceSection({ scored }: { scored: Summary | null }) {
   const lines = useMemo(() => termLines(scored), [scored]);
   const latestRound = scored?.rounds[scored.rounds.length - 1]?.index ?? null;
@@ -360,9 +354,8 @@ export const EvidenceSection = memo(function EvidenceSection({ scored }: { score
       displayId: "0xfd4841…C6ae8",
       text: chain945Text,
       chain: "evm",
-      link: { to: "/app/verify#chain945", label: "Inspect live Chain 945 hub →" },
+      link: { to: "/evidence#stage5", label: "Inspect live Chain 945 hub →" },
     },
-    ...SHEET_PROOFS.map((p) => ({ ...p, chain: "bittensor" as const })),
   ];
   return (
     <section className="sec" id="evidence">
@@ -398,7 +391,7 @@ export const EvidenceSection = memo(function EvidenceSection({ scored }: { score
           </div>
           <VerifyCard scored={scored} />
         </div>
-        <div className="proofs" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(245px, 1fr))" }}>
+        <div className="proofs" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
           {proofs.map((proof, index) => (
             <div className="card proof rv" style={delay(index * 55)} key={proof.label}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
@@ -441,6 +434,14 @@ export const EvidenceSection = memo(function EvidenceSection({ scored }: { score
               )}
             </div>
           ))}
+        </div>
+        <div style={{ marginTop: 18, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+          <p className="small dim" style={{ margin: 0 }}>
+            Inspect all 49 live epochs, interactive 395-question drand decryption, 19/19 attack benchmarks, 422/422 multi-validator parity, and every on-chain hash.
+          </p>
+          <Link to="/evidence" className="btn btn-primary">
+            Open Full Evidence Room <Icon name="arrow" />
+          </Link>
         </div>
       </div>
     </section>

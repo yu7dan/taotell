@@ -26,7 +26,7 @@ export function roundClock(live: Summary | null, now: number): { label: string; 
   return { label: `Round ${index + 1} opens in`, left: countdown(period - into), fraction: into / period, sealing: false };
 }
 
-export function Nav({ active, live, now }: { active: "product" | "app" | "docs"; live: Summary | null; now: number }) {
+export function Nav({ active, live, now }: { active: "product" | "evidence" | "app" | "docs"; live: Summary | null; now: number }) {
   const { location } = useApp();
   const [stuck, setStuck] = useState(false);
   const [open, setOpen] = useState(false);
@@ -66,6 +66,9 @@ export function Nav({ active, live, now }: { active: "product" | "app" | "docs";
           </Link>
           <Link className="nav-link" to="/#round">
             How it works
+          </Link>
+          <Link className={`nav-link${active === "evidence" ? " is-on" : ""}`} to="/evidence">
+            Evidence
           </Link>
           <Link className={`nav-link${active === "docs" ? " is-on" : ""}`} to="/docs">
             Docs
