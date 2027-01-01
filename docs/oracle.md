@@ -576,18 +576,18 @@ reproduced **190/190** bundle files and identical u16 weights
 
 #### Following epochs (through 2026-12-25 21:00 UTC)
 
-Thirty further epochs scored. The first seven paid the full emission; from
+Thirty-one further epochs scored. The first seven paid the full emission; from
 2026-12-26 21:00 UTC skill sat below the 10% full-payout line and a partial burn
 began, widening to 31.08% at 2026-12-30 03:00 UTC as skill fell to 6.89%, then
-moving through 31.27%, 28.84%, 28.50%, 29.27%, 30.77%, 31.71%, 32.78%, 32.83% and
-33.19% while skill stayed between 6.68% and 7.15%. The
-second validator had compared 430 shared files with 0 differences by
-2027-01-01 09:45 UTC (`/data/live/crosscheck.json`); the latest vector was read
+moving through 31.27%, 28.84%, 28.50%, 29.27%, 30.77%, 31.71%, 32.78%, 32.83%,
+33.19% and 33.91% while skill stayed between 6.60% and 7.15%. The
+second validator had compared 438 shared files with 0 differences by
+2027-01-01 15:45 UTC (`/data/live/crosscheck.json`); the latest vector was read
 back from chain after its commit-reveal reveal (`Weights[674][0]` at block
-8787781: `[(0, 33356), (1, 65535), (2, 130), (4, 1477)]`; earlier: block
-8785939 `[(0, 32768), (1, 65535), (2, 120), (4, 1387)]`, block 8784119
-`[(0, 32653), (1, 65535), (2, 140), (4, 1284)]`, block 8782387
-`[(0, 31100), (1, 65535), (2, 147), (4, 1295)]`, block 8769726
+8789523: `[(0, 34497), (1, 65535), (2, 92), (4, 1607)]`; earlier: block
+8787781 `[(0, 33356), (1, 65535), (2, 130), (4, 1477)]`, block 8785939
+`[(0, 32768), (1, 65535), (2, 120), (4, 1387)]`, block 8784119
+`[(0, 32653), (1, 65535), (2, 140), (4, 1284)]`, block 8769726
 `[(0, 30474), (1, 65535), (2, 59), (4, 2971)]`, block 8767996, block 8766154,
 block 8764268, block 8762489, block 8762217, block 8756093, block 8743804,
 block 8742111):
@@ -624,47 +624,48 @@ block 8742111):
 | 2026-12-31 21:00 | 48 | 18,140 | 6.72% | 3278 | trend 6579, momentum 129, ema 14; burn 3278 | `{0: 21482, 1: 43115, 2: 92, 4: 845}` (8783889) |
 | 2027-01-01 03:00 | 49 | 18,540 | 6.71% | 3283 | trend 6566, momentum 139, ema 12; burn 3283 | `{0: 21515, 1: 43030, 2: 79, 4: 911}` (8785709) |
 | 2027-01-01 09:00 | 50 | 18,940 | 6.68% | 3319 | trend 6521, momentum 147, ema 13; burn 3319 | `{0: 21751, 1: 42735, 2: 85, 4: 963}` (8787551) |
+| 2027-01-01 15:00 | 51 | 19,340 | 6.60% | 3391 | trend 6442, momentum 158, ema 9; burn 3391 | `{0: 22223, 1: 42218, 2: 59, 4: 1035}` (8789293) |
 
 `ema` was paid only in the first two post-gate epochs (1.46%, 1.91%); from
 2026-12-25 09:00 it ranked fourth with coefficient 0 for six epochs, then a tiny
-coefficient (0.006-0.057) returned a 0-20 bp share over the eighteen epochs since
+coefficient (0.006-0.057) returned a 0-20 bp share over the nineteen epochs since
 2026-12-28 03:00; `jitter` ranked third with coefficient 0 and `clone` stayed a
 duplicate of `trend` in every epoch. `flow` was paid in every epoch through
 2026-12-27 15:00 (501 bp at the end) and fell below the gate on 2026-12-28
-(`skill not significant` in all eighteen epochs since). The burn appears on chain
-as weight on UID 0 (33356 of 65535 at 01-01 09:00; 32768 of 65535 at 01-01 03:00;
-32653 of 65535 at 12-31 21:00; 31100 of 65535 at 12-31 15:00). Rounds 21-37 each closed with 11 sealed commitments, 10 admitted
+(`skill not significant` in all nineteen epochs since). The burn appears on chain
+as weight on UID 0 (34497 of 65535 at 01-01 15:00; 33356 of 65535 at 01-01 09:00;
+32768 of 65535 at 01-01 03:00; 32653 of 65535 at 12-31 21:00). Rounds 21-37 each closed with 11 sealed commitments, 10 admitted
 sheets and the replayed ciphertext rejected; rounds 38 and 39 each closed with
 12 sealed and 11 admitted; rounds 40 and 41 returned to 11 sealed and 10
 admitted; round 45, the first after the stall, also closed with 11 sealed, 10
 admitted and the replay ciphertext rejected; rounds 46 and 47 each closed with
 12 sealed and 11 admitted after `ext-generalist` sealed its first sheets, and
-rounds 48 and 49 each closed with 11 sealed and 10 admitted; round 50 closed
-with 12 sealed and 11 admitted again (47 rejections across the 48 rounds that
-had commitments; round 5 is the only round among them with none). Rounds
+rounds 48 and 49 each closed with 11 sealed and 10 admitted; rounds 50 and 51
+closed with 12 sealed and 11 admitted again (48 rejections across the 49 rounds
+that had commitments; round 5 is the only round among them with none). Rounds
 42-44 closed with 0 sealed commitments and 0 admitted sheets during the
 validator stall described below.
 
 The external miner `outside1` (UID 12, clean checkout, its own hotkey, syncing
-questions from the published bundle) grew from 4 to 34 answered batches and
-640 to 11,340 answers. It cleared the gate at 2026-12-27 09:00 and 15:00 UTC
+questions from the published bundle) grew from 4 to 35 answered batches and
+640 to 11,740 answers. It cleared the gate at 2026-12-27 09:00 and 15:00 UTC
 (eligible, rank 5, coefficient and pay 0: ranked behind `jitter` and `ema`, and
 its deviation had no correlation left with the residual after `trend`), then
 fell back to `skill not significant` for twelve epochs (own skill from +4.19%
 to +4.57%), and cleared the gate again at 2026-12-30 21:00 and stayed eligible
-through 2027-01-01 09:00 (34 batches, own skill +5.25%, rank 5, coefficient and
+through 2027-01-01 15:00 (35 batches, own skill +5.12%, rank 5, coefficient and
 pay 0).
 
 Two more independent miners registered on 2026-12-29: UID 13 `ext-generalist`
 (Windows/WSL, block 8765223) and UID 14 `ext-regime` (native Windows, block
 8765330). `ext-regime` sealed and was admitted in rounds 38 and 39, the first
-sheets from a third-party node, and did not seal rounds 40-50. Its answers
+sheets from a third-party node, and did not seal rounds 40-51. Its answers
 total 795 across 4 batches (rounds 38 and 39 at both horizons) with own skill
 +15.32%, still `skill not significant` (four answered batches cannot clear the
 batch-clustered test). `ext-generalist` registered on 2026-12-29 and sealed
-admitted sheets in rounds 46, 47 and 50 (none in rounds 48-49); its answers
-entered scoring at 2026-12-31 15:00 UTC and now total 480 across 3 batches (own
-skill +6.05%, `skill not significant`).
+admitted sheets in rounds 46, 47, 50 and 51 (none in rounds 48-49); its answers
+entered scoring at 2026-12-31 15:00 UTC and now total 880 across 4 batches (own
+skill +3.96%, `skill not significant`).
 
 On 2026-12-30 the operator validator stalled from about 08:00 UTC. A historical
 anchor read for a 09:00 resolution used `data.anchor`, which interpolates block
