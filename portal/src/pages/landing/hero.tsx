@@ -68,9 +68,15 @@ export const Hero = memo(function Hero({
               Questions from mainnet <b>#{thousands(liveBlock)}</b>
             </span>
           )}
-          <a className="chip" href="https://t.me/taotell_radar_bot" target="_blank" rel="noreferrer" data-tip="<b>Live Telegram Bot.</b><br>Query /signals, /watch, /ask 64, or /verify directly in Telegram.">
+          <a
+            className="chip"
+            href="https://t.me/taotell_live"
+            target="_blank"
+            rel="noreferrer"
+            data-tip="<b>Public Telegram Live Alerts Channel.</b><br>Automated 6-hour dTAO briefings posted on every revealed NetUID 674 round (plus @taotell_radar_bot for on-demand queries)."
+          >
             <BrandIcon name="telegram" size={13} />
-            <b>@taotell_radar_bot</b>
+            Live alerts <b>@taotell_live</b>
           </a>
           <a
             className="chip"
