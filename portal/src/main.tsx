@@ -16,6 +16,7 @@ import "./styles/app.css";
 import "./styles/docs.css";
 import "./styles/evidence.css";
 import "./styles/smoked-glass.css";
+import "./styles/home-fluted.css";
 
 /** Addresses from earlier versions of the site keep working. */
 const MOVED: Record<string, string> = {
@@ -83,7 +84,7 @@ function Root() {
 
   return (
     <>
-      <Nav active={section} live={live.data} now={now} />
+      {path !== "/" && <Nav active={section} live={live.data} now={now} />}
       {data ? <DataContext.Provider value={data}>{page}</DataContext.Provider> : page}
     </>
   );

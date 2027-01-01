@@ -64,7 +64,7 @@ export function Nav({ active, live, now }: { active: "product" | "evidence" | "a
           <Link className={`nav-link${active === "product" ? " is-on" : ""}`} to="/">
             Product
           </Link>
-          <Link className="nav-link" to="/#round">
+          <Link className="nav-link" to="/#verify">
             How it works
           </Link>
           <Link className={`nav-link${active === "evidence" ? " is-on" : ""}`} to="/evidence">
