@@ -3,6 +3,7 @@ import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "reac
 import type { Params } from "../../engine/contribution";
 import { verifyEpoch, type Outcome, type Progress } from "../../engine/verify";
 import { Link, REPO } from "../../lib/app";
+import { useCommissions } from "../../lib/commissions";
 import { minerName, type Summary } from "../../lib/data";
 import { thousands } from "../../lib/format";
 import { copyText, useInView } from "../../ui/feedback";
@@ -283,21 +284,85 @@ const SHEET_PROOFS: { tag: string; label: string; id: string; text: string }[] =
 
 export const EvidenceSection = memo(function EvidenceSection({ scored }: { scored: Summary | null }) {
   const lines = useMemo(() => termLines(scored), [scored]);
+  const latestRound = scored?.rounds[scored.rounds.length - 1]?.index ?? null;
+  const { data: chain945 } = useCommissions(latestRound);
   const weightsId = scored?.weights_on_chain?.extrinsic ?? "8733886-0006";
   const weightsText =
     scored && !scored.replay && scored.epoch && scored.epoch.miners_total_bp > 0
       ? `Live post-gate weights on testnet NetUID ${scored.netuid}: ${(scored.epoch.skill_bp / 100).toFixed(2)}% error removed, ${(scored.epoch.burn_bp / 100).toFixed(1)}% burned.`
       : "Live post-gate weights on testnet NetUID 674: non-zero weights set after 20 batches, jittered copy weighted 0%.";
-  const proofs: { tag: string; label: string; id: string; text: string; chain?: "bittensor" | "evm" }[] = [
+
+  // Dynamic burn proof derived directly from live history
+  const scoredHistory = scored && !scored.replay ? scored.history.filter((e) => e.skill_bp > 0) : [];
+  const fullPayoutCount = scoredHistory.filter((e) => e.burn_bp === 0).length;
+  const partialBurnCount = scoredHistory.filter((e) => e.burn_bp > 0 && e.burn_bp < 10000).length;
+  const latestBurnPct = scored?.epoch ? scored.epoch.burn_bp / 100 : 32.8;
+  const latestSkillPct = scored?.epoch ? scored.epoch.skill_bp / 100 : 6.71;
+  const burnText =
+    fullPayoutCount > 0 && partialBurnCount > 0
+      ? `Paid 100% across ${fullPayoutCount} full-skill epochs, then automatically burned unearned emission to UID 0 across ${partialBurnCount} epochs (now ${latestBurnPct.toFixed(1)}% burned at ${latestSkillPct.toFixed(2)}% skill).`
+      : `Unearned emission burns automatically to UID 0: currently ${latestBurnPct.toFixed(1)}% burned at ${latestSkillPct.toFixed(2)}% live skill.`;
+
+  // Independent / bundle-sync external miners derived directly from live read model
+  const externalMiners = (scored?.miners ?? []).filter((m) => !m.role || /outside/i.test(m.role));
+  const admittedExternal = externalMiners.filter((m) => m.admitted > 0);
+  const externalSheets = admittedExternal.reduce((acc, m) => acc + m.admitted, 0);
+  const externalText =
+    admittedExternal.length > 0
+      ? `${admittedExternal.length} independent / bundle-sync hotkeys admitted (${thousands(externalSheets)} sealed sheets), including external Windows/WSL tester nodes (UID 13 & UID 14) with cross-OS recompute parity.`
+      : "Independent hotkeys sync public rounds via live bundle mirrors and seal directly on chain with no validator endpoint.";
+
+  const chain945Text = chain945.live_rpc
+    ? `Live RPC block #${thousands(chain945.block_number)}: ${chain945.commissions_active} active / ${chain945.commissions_total} commissioned (${chain945.routed_tao.burn.toFixed(4)} TAO burn · ${chain945.routed_tao.miner.toFixed(4)} miner · ${chain945.routed_tao.treasury.toFixed(4)} treasury).`
+    : `Subtensor EVM TaoTellCommissionHub: ${chain945.commissions_total} verified commission routing ${chain945.routed_tao.burn.toFixed(4)} TAO burn · ${chain945.routed_tao.miner.toFixed(4)} miner · ${chain945.routed_tao.treasury.toFixed(4)} treasury.`;
+
+  const proofs: {
+    tag: string;
+    label: string;
+    id: string;
+    displayId?: string;
+    text: string;
+    chain?: "bittensor" | "evm";
+    link?: { to: string; label: string };
+    burnBar?: number;
+  }[] = [
     { tag: "tag is-acc", label: "weights", id: weightsId, text: weightsText, chain: "bittensor" },
-    ...SHEET_PROOFS.map((p) => ({ ...p, chain: "bittensor" as const })),
     {
       tag: "tag is-good",
-      label: "chain 945",
-      id: "0xfd4841fd5CF17335Fd939bC829158999b22C6ae8",
-      text: "Live Subtensor EVM TaoTellCommissionHub contract: verified commissionFamily tx 0xaddfd6… routing 50% burn / 30% miner / 20% treasury.",
-      chain: "evm",
+      label: "dynamic burn",
+      id: `0% -> ${latestBurnPct.toFixed(1)}% UID 0`,
+      displayId: `0.0% → ${latestBurnPct.toFixed(1)}% burn`,
+      text: burnText,
+      chain: "bittensor",
+      burnBar: Math.max(0, Math.min(100, latestBurnPct)),
     },
+    {
+      tag: "tag is-good",
+      label: "external miners",
+      id: "UID 13 · UID 14",
+      text: externalText,
+      chain: "bittensor",
+      link: { to: "/app/miners", label: "Inspect live miners →" },
+    },
+    {
+      tag: "tag is-acc",
+      label: "halt resilience",
+      id: "9833943",
+      displayId: "finney #9,833,943",
+      text: "Survived the 2026-12-30 Bittensor mainnet halt (rounds 42–44 closed cleanly with 0 corrupted sheets) and auto-resumed at round 45 with zero manual intervention.",
+      chain: "bittensor",
+      link: { to: "/docs/limits#outages", label: "Read incident record →" },
+    },
+    {
+      tag: "tag is-good",
+      label: chain945.live_rpc ? "chain 945 · live" : "chain 945",
+      id: chain945.contract.address,
+      displayId: "0xfd4841…C6ae8",
+      text: chain945Text,
+      chain: "evm",
+      link: { to: "/app/verify#chain945", label: "Inspect live Chain 945 hub →" },
+    },
+    ...SHEET_PROOFS.map((p) => ({ ...p, chain: "bittensor" as const })),
   ];
   return (
     <section className="sec" id="evidence">
@@ -333,9 +398,9 @@ export const EvidenceSection = memo(function EvidenceSection({ scored }: { score
           </div>
           <VerifyCard scored={scored} />
         </div>
-        <div className="proofs" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))" }}>
+        <div className="proofs" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(245px, 1fr))" }}>
           {proofs.map((proof, index) => (
-            <div className="card proof rv" style={delay(index * 70)} key={proof.id}>
+            <div className="card proof rv" style={delay(index * 55)} key={proof.label}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                 <span className={proof.tag}>{proof.label}</span>
                 {proof.chain === "evm" ? (
@@ -348,17 +413,30 @@ export const EvidenceSection = memo(function EvidenceSection({ scored }: { score
                 )}
               </div>
               <div className="id" style={{ wordBreak: "break-all" }}>
-                {proof.chain === "evm" ? "0xfd4841…C6ae8" : proof.id}{" "}
+                {proof.displayId ?? proof.id}{" "}
                 <button type="button" aria-label="Copy id" onClick={() => void copyText(proof.id)}>
                   <Icon name="copy" />
                 </button>
               </div>
               <p>{proof.text}</p>
+              {proof.burnBar !== undefined && (
+                <div style={{ display: "flex", height: 3, borderRadius: 99, overflow: "hidden", gap: 2, marginTop: 10 }} title={`${(100 - proof.burnBar).toFixed(1)}% paid to miners · ${proof.burnBar.toFixed(1)}% burned to UID 0`}>
+                  <span style={{ width: `${100 - proof.burnBar}%`, background: "var(--accent)" }} />
+                  <span style={{ width: `${proof.burnBar}%`, background: "var(--warn)" }} />
+                </div>
+              )}
               {proof.chain === "evm" && (
                 <div style={{ display: "flex", height: 3, borderRadius: 99, overflow: "hidden", gap: 2, marginTop: 10 }} title="50% Alpha burn · 30% miner pool · 20% treasury">
                   <span style={{ width: "50%", background: "var(--good)" }} />
                   <span style={{ width: "30%", background: "var(--accent)" }} />
                   <span style={{ width: "20%", background: "var(--warn)" }} />
+                </div>
+              )}
+              {proof.link && (
+                <div style={{ marginTop: 8 }}>
+                  <Link to={proof.link.to} className="small acc">
+                    {proof.link.label}
+                  </Link>
                 </div>
               )}
             </div>

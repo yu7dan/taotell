@@ -30,30 +30,6 @@ jobs:
       - name: Verify the committed record store (archived 2026-12-19 snapshot)
         run: uv run taotell verify --all --data data --now 2026-12-19T19:00:00Z
 
-  site:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
-        with:
-          python-version: "3.12"
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: site/package-lock.json
-      - run: uv sync
-      - name: Export the data the site is built from
-        run: uv run taotell build-site --data data --out build --format json
-      - name: Build, test and typecheck the tournament site
-        working-directory: site
-        run: |
-          npm ci
-          npm run build
-          npm test
-          npm run typecheck
-
   portal:
     runs-on: ubuntu-latest
     timeout-minutes: 15

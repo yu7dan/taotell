@@ -83,6 +83,9 @@ if [ "$MODE" = "--prod" ] || [ "$MODE" = "--data" ]; then
     "$GH_BIN" release upload live-bundle "$DATA/live/bundle.tar.gz" --repo yu7dan/taotell --clobber >/dev/null 2>&1 \
       && echo "mirrored  github release live-bundle/bundle.tar.gz" || true
   fi
+  if [ -f "$HOME/.config/taotell/telegram.env" ] && [ -f "$ROOT/scripts/telegram-broadcast.py" ]; then
+    "$PY" "$ROOT/scripts/telegram-broadcast.py" || true
+  fi
 else
   vercel deploy --yes --name "$PROJECT" >"$LOG" 2>&1 || { tail -20 "$LOG"; exit 1; }
 fi

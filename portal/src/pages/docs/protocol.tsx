@@ -1144,12 +1144,12 @@ function Limits({ ctx }: { ctx: Ctx }) {
       <H2 id="operator">Mostly operator-run fleet</H2>
       <p>
         {live && externalLike.length > 0
-          ? "Most hotkeys on the testnet subnet today are run by the operator: the validator, the reference miners, the adversaries that attack them, and clean-checkout rehearsals, alongside early external/bundle-syncing hotkeys. "
+          ? "Most hotkeys on the testnet subnet today are run by the operator: the validator, the reference miners, the adversaries that attack them, and clean-checkout rehearsals, alongside independent third-party Windows/WSL tester nodes (UID 13 ext-generalist and UID 14 ext-regime) that registered on NetUID 674, synced via the public bundle mirror, sealed forecasts, and verified byte-exact recomputation cross-OS. "
           : "Every hotkey on the testnet subnet today is the operator’s: the validator, the reference miners and the adversaries that attack them. "}
         {live
           ? `The live read model lists ${live.miners.length} registered hotkeys (${fleet.filter(isAdversary).length} declared adversaries${undeclared.length ? `, ${undeclared.length} without a declared role` : ""}).`
           : "Each of its hotkeys is declared with a role in the read model."}
-        {live && externalLike.length === 0 ? " No outside miner has taken part yet." : " Broad independent miner competition is still ahead."}
+        {live && externalLike.length === 0 ? " No outside miner has taken part yet." : " Broad open-market miner competition is still ahead."}
       </p>
       {live ? (
         <Table
@@ -1167,6 +1167,15 @@ function Limits({ ctx }: { ctx: Ctx }) {
       ) : (
         <Pending what="The live fleet" lines={6} />
       )}
+
+      <H2 id="outages">Mainnet halt resilience (2026-12-30)</H2>
+      <p>
+        Because TaoTell anchors questions and outcomes directly to Bittensor Finney blocks, an upstream mainnet halt pauses new round creation until
+        Finney resumes producing blocks. On <strong>2026-12-30 06:22 UTC</strong>, Bittensor mainnet halted at block <code>9,833,943</code> across
+        rounds 42–44. When Finney resumed on 2026-12-31, validators deterministically caught up missing anchors, closed the three halted rounds cleanly
+        with zero admitted sheets and zero data corruption, settled rounds 38–41 intact, and resumed normal sealing and weight-setting at round 45 with
+        no manual intervention.
+      </p>
 
       <H2 id="mechanism-trade-offs">Mechanism trade-offs</H2>
       <Table

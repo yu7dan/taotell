@@ -2,9 +2,11 @@ import { memo, useEffect, useRef, useState } from "react";
 
 import type { Params } from "../../engine/contribution";
 import { verifyEpoch, type Outcome, type Progress } from "../../engine/verify";
+import { useCommissions } from "../../lib/commissions";
 import { dataUrl, minerName } from "../../lib/data";
 import { shortKey, thousands, when } from "../../lib/format";
 import { BrandIcon } from "../../ui/brandIcons";
+import { copyText } from "../../ui/feedback";
 import { Icon } from "../../ui/icons";
 import { Hints, plural, words, type Shared } from "./shared";
 
@@ -291,9 +293,143 @@ export const Verify = memo(function Verify({ app }: { app: Shared }) {
           )}
         </div>
       </div>
+
+      <Chain945CommissionHub currentRound={summary.rounds[summary.rounds.length - 1]?.index ?? null} />
     </>
   );
 });
+
+function Chain945CommissionHub({ currentRound }: { currentRound: number | null }) {
+  const { data, loading, refresh } = useCommissions(currentRound);
+  const burnPct = (data.fee_split_bp.burn / 100).toFixed(0);
+  const minerPct = (data.fee_split_bp.miner / 100).toFixed(0);
+  const treasuryPct = (data.fee_split_bp.treasury / 100).toFixed(0);
+  const shortAddr = `${data.contract.address.slice(0, 10)}…${data.contract.address.slice(-6)}`;
+  const curlCheck = `curl -s "https://taotell-site.vercel.app/api/commissions${currentRound !== null ? `?round=${currentRound}` : ""}"`;
+
+  return (
+    <section id="chain945" className="panel" style={{ marginTop: 20, padding: "20px 22px" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 14 }}>
+        <div>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+            <BrandIcon name="solidity" size={14} />
+            <BrandIcon name="ethereum" size={14} />
+            <span className="micro">Subtensor EVM · Chain {data.network.chain_id}</span>
+            <span className={`tag ${data.live_rpc ? "is-good" : ""}`}>
+              {data.live_rpc ? `live rpc · block #${thousands(data.block_number)}` : "verified snapshot"}
+            </span>
+          </div>
+          <h2 style={{ fontSize: 18, margin: 0 }}>TaoTellCommissionHub · On-Chain Question Commissioning</h2>
+        </div>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+          <button
+            type="button"
+            className="chip mono"
+            style={{ cursor: "pointer" }}
+            onClick={() => void copyText(data.contract.address)}
+            title="Copy Chain 945 contract address"
+          >
+            <span>{shortAddr}</span>
+            <Icon name="copy" />
+          </button>
+          <button type="button" className="btn btn-sm" disabled={loading} onClick={() => void refresh()}>
+            {loading ? <span className="spin" /> : <Icon name="play" />}
+            {loading ? "Reading RPC…" : "Refresh Chain 945"}
+          </button>
+        </div>
+      </div>
+
+      <p className="small dim" style={{ margin: "0 0 16px", maxWidth: "78ch" }}>
+        Permissionless commercial primitive deployed on Bittensor Subtensor EVM Testnet (Chain 945). Sponsors fund custom probability
+        question families in native TAO; fees split atomically on-chain ({burnPct}% burn vault · {minerPct}% miner pool · {treasuryPct}% treasury)
+        while validators read active commissions directly from chain state.
+      </p>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))", gap: 10, marginBottom: 14 }}>
+        <div className="card" style={{ padding: "12px 14px" }}>
+          <div className="micro" style={{ color: "var(--good)" }}>Alpha Burn Vault ({burnPct}%)</div>
+          <div className="mono" style={{ fontSize: 18, fontWeight: 600, marginTop: 4 }}>{data.routed_tao.burn.toFixed(4)} TAO</div>
+          <div className="small faint mono" style={{ marginTop: 2 }}>{data.vaults.burn.slice(0, 8)}…{data.vaults.burn.slice(-4)}</div>
+        </div>
+        <div className="card" style={{ padding: "12px 14px" }}>
+          <div className="micro" style={{ color: "var(--accent)" }}>Miner Bounty Pool ({minerPct}%)</div>
+          <div className="mono" style={{ fontSize: 18, fontWeight: 600, marginTop: 4 }}>{data.routed_tao.miner.toFixed(4)} TAO</div>
+          <div className="small faint mono" style={{ marginTop: 2 }}>{data.vaults.miner_pool.slice(0, 8)}…{data.vaults.miner_pool.slice(-4)}</div>
+        </div>
+        <div className="card" style={{ padding: "12px 14px" }}>
+          <div className="micro" style={{ color: "var(--warn)" }}>Ops Treasury ({treasuryPct}%)</div>
+          <div className="mono" style={{ fontSize: 18, fontWeight: 600, marginTop: 4 }}>{data.routed_tao.treasury.toFixed(4)} TAO</div>
+          <div className="small faint mono" style={{ marginTop: 2 }}>{data.vaults.treasury.slice(0, 8)}…{data.vaults.treasury.slice(-4)}</div>
+        </div>
+        <div className="card" style={{ padding: "12px 14px" }}>
+          <div className="micro">On-Chain Commissions</div>
+          <div className="mono" style={{ fontSize: 18, fontWeight: 600, marginTop: 4 }}>
+            {data.commissions_active} active <span className="faint" style={{ fontSize: 13 }}>/ {data.commissions_total} total</span>
+          </div>
+          <div className="small faint mono" style={{ marginTop: 2 }}>
+            {data.fee_per_round_tao.toFixed(3)} TAO / round · {data.routed_tao.total.toFixed(4)} TAO routed
+          </div>
+        </div>
+      </div>
+
+      <div style={{ display: "flex", height: 5, borderRadius: 99, overflow: "hidden", gap: 2, marginBottom: 16 }} title={`${burnPct}% burn · ${minerPct}% miner pool · ${treasuryPct}% treasury`}>
+        <span style={{ width: `${burnPct}%`, background: "var(--good)" }} />
+        <span style={{ width: `${minerPct}%`, background: "var(--accent)" }} />
+        <span style={{ width: `${treasuryPct}%`, background: "var(--warn)" }} />
+      </div>
+
+      <div style={{ overflowX: "auto" }}>
+        <table className="cmp">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Subnet</th>
+              <th>Question Family</th>
+              <th>Threshold</th>
+              <th>Rounds</th>
+              <th>Paid</th>
+              <th>Sponsor</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.commissions.map((item) => (
+              <tr key={item.id}>
+                <td className="mono">#{item.id}</td>
+                <td className="mono">SN{item.netuid}</td>
+                <td className="mono">
+                  {item.metric} · {item.horizon_hours}h
+                </td>
+                <td className="mono">≥ {item.threshold_tao.toFixed(4)} TAO</td>
+                <td className="mono">
+                  {item.start_round}–{item.end_round} ({item.duration_rounds})
+                </td>
+                <td className="mono">{item.total_paid_tao.toFixed(4)} TAO</td>
+                <td className="mono faint">
+                  {item.sponsor.slice(0, 8)}…{item.sponsor.slice(-4)}
+                </td>
+                <td>
+                  <span className={`tag ${item.active_at_current_round ? "is-good" : ""}`}>
+                    {item.active_at_current_round ? "active" : item.active ? "scheduled" : "ended"}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="cmp-foot" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+        <span className="mono">
+          API: <span style={{ color: "var(--ink-2)" }}>{curlCheck}</span>
+        </span>
+        <button type="button" className="btn btn-sm" onClick={() => void copyText(curlCheck)}>
+          <Icon name="copy" /> Copy curl
+        </button>
+      </div>
+    </section>
+  );
+}
 
 /** Exactly what differs, one sentence each. */
 function differences(outcome: Outcome, nameOf: (hotkey: string) => string): string[] {
