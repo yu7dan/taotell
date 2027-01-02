@@ -14,10 +14,12 @@ import "./styles/docs.css";
 import "./styles/evidence.css";
 import "./styles/smoked-glass.css";
 import "./styles/home-fluted.css";
+import "./styles/deck.css";
 
 const AppPage = lazy(() => import("./pages/app").then((m) => ({ default: m.AppPage })));
 const Docs = lazy(() => import("./pages/docs").then((m) => ({ default: m.Docs })));
 const EvidencePage = lazy(() => import("./pages/evidence").then((m) => ({ default: m.EvidencePage })));
+const DeckPage = lazy(() => import("./pages/deck").then((m) => ({ default: m.DeckPage })));
 
 /** Addresses from earlier versions of the site keep working. */
 const MOVED: Record<string, string> = {
@@ -67,8 +69,11 @@ function Root() {
     [selected.data, source, setSourceParam, live.data, replay.data, names, now],
   );
 
+  const isDeck = path === "/deck" || path === "/deck/";
+
   let page;
-  if (!data) page = selected.error ? <Unavailable what="The oracle read model" error={selected.error} /> : <Loading lines={6} />;
+  if (isDeck) page = <DeckPage />;
+  else if (!data) page = selected.error ? <Unavailable what="The oracle read model" error={selected.error} /> : <Loading lines={6} />;
   else if (section === "app") page = <AppPage view={path.split("/")[2] ?? "forecasts"} />;
   else if (section === "docs") page = <Docs slug={path.split("/")[2] ?? "what-is-taotell"} />;
   else if (section === "evidence") page = <EvidencePage />;
@@ -85,8 +90,10 @@ function Root() {
 
   return (
     <>
-      {path !== "/" && <Nav active={section} live={live.data} now={now} />}
-      {data ? (
+      {path !== "/" && !isDeck && <Nav active={section} live={live.data} now={now} />}
+      {isDeck ? (
+        <Suspense fallback={<Loading lines={6} />}>{page}</Suspense>
+      ) : data ? (
         <DataContext.Provider value={data}>
           <Suspense fallback={<Loading lines={6} />}>{page}</Suspense>
         </DataContext.Provider>

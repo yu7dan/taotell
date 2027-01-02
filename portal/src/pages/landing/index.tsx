@@ -516,7 +516,7 @@ export function Landing() {
                 <Link to="/evidence">Live Evidence Room</Link>
                 <Link to="/app/verify">In-Browser Verify</Link>
                 <Link to="/app/simulator">Attack Simulator</Link>
-                <a href="/deck">Pitch Deck (10 Slides)</a>
+                <Link to="/deck">Pitch Deck (10 Slides)</Link>
               </div>
               <div className="footer-col">
                 <h5>Community</h5>

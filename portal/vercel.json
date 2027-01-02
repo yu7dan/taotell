@@ -7,9 +7,7 @@
   "cleanUrls": false,
   "trailingSlash": false,
   "rewrites": [
-    { "source": "/deck", "destination": "/deck/index.html" },
-    { "source": "/deck/", "destination": "/deck/index.html" },
-    { "source": "/((?!api/|data/|assets/|deck/|TaoTell-Pitch-Deck\\.pdf).*)", "destination": "/index.html" }
+    { "source": "/((?!api/|data/|assets/|TaoTell-Pitch-Deck\\.pdf|logo-ink\\.png).*)", "destination": "/index.html" }
   ],
   "headers": [
     {

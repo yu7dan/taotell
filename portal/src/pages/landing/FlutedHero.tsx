@@ -214,7 +214,7 @@ export const FlutedHero = memo(function FlutedHero({ live, summary, liveBlock, n
                 <a href="#surfaces">Products</a>
                 <Link to="/docs">Docs</Link>
                 <Link to="/evidence">Evidence</Link>
-                <a href="/deck">Deck</a>
+                <Link to="/deck">Deck</Link>
                 <a href={REPO} target="_blank" rel="noreferrer">
                   <BrandIcon name="github" size={14} />
                   GitHub
@@ -274,9 +274,9 @@ export const FlutedHero = memo(function FlutedHero({ live, summary, liveBlock, n
           <Link className="fh-mm-link" to="/evidence" onClick={() => setMenuOpen(false)}>
             Evidence Room
           </Link>
-          <a className="fh-mm-link" href="/deck" onClick={() => setMenuOpen(false)}>
+          <Link className="fh-mm-link" to="/deck" onClick={() => setMenuOpen(false)}>
             Pitch Deck (10 Slides)
-          </a>
+          </Link>
           <Link className="fh-mm-link" to="/docs" onClick={() => setMenuOpen(false)}>
             Documentation
           </Link>
