@@ -67,7 +67,10 @@ Every card below is an animated live capture from [`taotell-site.vercel.app`](ht
   <tr>
     <td width="50%" valign="top">
       <a href="https://taotell-site.vercel.app/#intro">
-        <img src="docs/assets/site-oracle.png" alt="TaoTell interactive dual-curve probability density explorer and live NetUID 674 telemetry card" width="100%">
+        <picture>
+          <source srcset="docs/assets/readme-features/probability-explorer.webp" type="image/webp">
+          <img src="docs/assets/readme-features/probability-explorer.poster.jpg" alt="TaoTell interactive dual-curve probability density explorer cycling across Bittensor's top subnets" width="100%">
+        </picture>
       </a>
       <p align="center"><strong>1 · Interactive Probability Explorer</strong><br>
       <sub>Scrub any 24h price threshold across Bittensor’s largest subnets to compare TaoTell’s calibrated density curve against the public reference baseline in real time.</sub><br>
@@ -75,7 +78,10 @@ Every card below is an animated live capture from [`taotell-site.vercel.app`](ht
     </td>
     <td width="50%" valign="top">
       <a href="https://taotell-site.vercel.app/evidence">
-        <img src="docs/assets/site-evidence.png" alt="TaoTell Live Evidence Room: 5-stage verifiable proofs, burn river, drand sheet decryptor, 19/19 attacks, Chain 945 RPC, and in-browser verification" width="100%">
+        <picture>
+          <source srcset="docs/assets/readme-features/evidence-room.webp" type="image/webp">
+          <img src="docs/assets/readme-features/evidence-room.poster.jpg" alt="TaoTell Live Evidence Room: auto-playing Burn River and Sequential Scoring Walk across all 52 live epochs" width="100%">
+        </picture>
       </a>
       <p align="center"><strong>2 · Live 5-Stage Evidence Room</strong><br>
       <sub>Auto-playing Burn River across all live epochs, 395-cell drand decryptor, 19/19 attack arena, external Windows nodes, Finney halt recovery, and real browser <code>0 bp</code> verification.</sub><br>
