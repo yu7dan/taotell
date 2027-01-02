@@ -163,8 +163,8 @@ export function RoundFigure({ ctx }: { ctx: Ctx }) {
 
 /* --- track record ----------------------------------------------------------- */
 
-const GRID = "rgba(255,255,255,.06)";
-const SERIES = "#338ced";
+const GRID = "var(--line)";
+const SERIES = "var(--oracle)";
 
 /** Forecast against observed frequency, one disc per bin, sized by how many questions fell in it. */
 export function CalibrationChart({ bins }: { bins: Summary["calibration"] }) {
@@ -183,16 +183,16 @@ export function CalibrationChart({ bins }: { bins: Summary["calibration"] }) {
         <g key={mark}>
           <line x1={x(mark)} x2={x(mark)} y1={y(0)} y2={y(10000)} stroke={GRID} />
           <line x1={x(0)} x2={x(10000)} y1={y(mark)} y2={y(mark)} stroke={GRID} />
-          <text x={x(mark)} y={size - pad + 18} textAnchor="middle" fontSize="10" fill="#535c69">
+          <text x={x(mark)} y={size - pad + 18} textAnchor="middle" fontSize="10" fill="var(--ink-3)">
             {mark / 100}
           </text>
-          <text x={pad - 9} y={y(mark) + 3.5} textAnchor="end" fontSize="10" fill="#535c69">
+          <text x={pad - 9} y={y(mark) + 3.5} textAnchor="end" fontSize="10" fill="var(--ink-3)">
             {mark / 100}
           </text>
         </g>
       ))}
-      <line x1={x(0)} y1={y(0)} x2={x(10000)} y2={y(10000)} stroke="#7b8696" strokeDasharray="4 5" />
-      <text x={x(8300)} y={y(9000)} fontSize="10" fill="#7e8895" textAnchor="end">
+      <line x1={x(0)} y1={y(0)} x2={x(10000)} y2={y(10000)} stroke="var(--ref)" strokeDasharray="4 5" />
+      <text x={x(8300)} y={y(9000)} fontSize="10" fill="var(--ink-3)" textAnchor="end">
         perfect
       </text>
       <path d={points.map((bin, index) => `${index ? "L" : "M"}${x(bin.mean_forecast_bp)} ${y(bin.observed_bp)}`).join(" ")} fill="none" stroke={SERIES} strokeWidth="2" />
@@ -204,7 +204,7 @@ export function CalibrationChart({ bins }: { bins: Summary["calibration"] }) {
           r={4 + 6 * Math.sqrt(bin.n / most)}
           fill={SERIES}
           fillOpacity=".9"
-          stroke="#0a0d12"
+          stroke="var(--s1)"
           strokeWidth="2"
           data-tip={tip(`Forecasts between ${bin.from_bp / 100}% and ${bin.to_bp / 100}%`, [
             ["said, on average", `${(bin.mean_forecast_bp / 100).toFixed(1)}%`],
@@ -243,22 +243,22 @@ export function HistoryChart({ history, target }: { history: EpochPoint[]; targe
       </defs>
       {[0, target / 2, target].map((mark) => (
         <g key={mark}>
-          <line x1="34" x2={width - 8} y1={y(mark)} y2={y(mark)} stroke={mark === target ? "#7b8696" : "rgba(255,255,255,.07)"} strokeDasharray={mark === target ? "4 5" : undefined} />
-          <text x="26" y={y(mark) + 3.5} textAnchor="end" fontSize="10" fill="#535c69">
+          <line x1="34" x2={width - 8} y1={y(mark)} y2={y(mark)} stroke={mark === target ? "var(--ref)" : "var(--line)"} strokeDasharray={mark === target ? "4 5" : undefined} />
+          <text x="26" y={y(mark) + 3.5} textAnchor="end" fontSize="10" fill="var(--ink-3)">
             {mark / 100}
           </text>
         </g>
       ))}
-      <text x={width - 8} y={y(target) - 6} textAnchor="end" fontSize="10" fill="#7e8895">
+      <text x={width - 8} y={y(target) - 6} textAnchor="end" fontSize="10" fill="var(--ink-3)">
         full payout
       </text>
       <path d={`${line} L${x(last)} ${y(0)} L${x(0)} ${y(0)} Z`} fill="url(#docs-history)" />
       <path d={line} fill="none" stroke={SERIES} strokeWidth="2" strokeLinejoin="round" />
-      <circle cx={x(last)} cy={y(history[last].skill_bp)} r="4.5" fill={SERIES} stroke="#0a0d12" strokeWidth="2" />
-      <text x="34" y={height - 4} fontSize="10" fill="#535c69">
+      <circle cx={x(last)} cy={y(history[last].skill_bp)} r="4.5" fill={SERIES} stroke="var(--s1)" strokeWidth="2" />
+      <text x="34" y={height - 4} fontSize="10" fill="var(--ink-3)">
         {history[0].batch.slice(5, 10)}
       </text>
-      <text x={width - 8} y={height - 4} textAnchor="end" fontSize="10" fill="#535c69">
+      <text x={width - 8} y={height - 4} textAnchor="end" fontSize="10" fill="var(--ink-3)">
         {history[last].batch.slice(5, 10)}
       </text>
       {history.map((epoch, index) => (

@@ -117,10 +117,10 @@ export function MiniLadder({ ladder, family }: { ladder: Ladder; family: string 
   const line = (values: number[]) => values.map((value, index) => `${index ? "L" : "M"}${x(index).toFixed(1)} ${y(value).toFixed(1)}`).join(" ");
   return (
     <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${FAMILY[family].short} ladder`}>
-      <line x1={L} x2={W - R} y1={y(5000)} y2={y(5000)} stroke="rgba(255,255,255,.07)" />
-      <line x1={L} x2={W - R} y1={y(0)} y2={y(0)} stroke="rgba(255,255,255,.1)" />
-      <path d={line(reference)} fill="none" stroke="#7b8696" strokeWidth="1.3" strokeDasharray="3 3" />
-      <path d={line(oracle)} fill="none" stroke="#338ced" strokeWidth="2" strokeLinejoin="round" />
+      <line x1={L} x2={W - R} y1={y(5000)} y2={y(5000)} stroke="var(--line)" />
+      <line x1={L} x2={W - R} y1={y(0)} y2={y(0)} stroke="var(--line-2)" />
+      <path d={line(reference)} fill="none" stroke="var(--ref)" strokeWidth="1.3" strokeDasharray="3 3" />
+      <path d={line(oracle)} fill="none" stroke="var(--oracle)" strokeWidth="2" strokeLinejoin="round" />
       {ladder.rungs.map((rung, index) => {
         const rows: [string, string][] = [
           ["oracle", rung.oracle_bp === null ? "sealed" : `${(rung.oracle_bp / 100).toFixed(1)}%`],
@@ -135,20 +135,20 @@ export function MiniLadder({ ladder, family }: { ladder: Ladder; family: string 
                 cx={x(index)}
                 cy={9}
                 r="3.3"
-                fill={rung.outcome === 1 ? "#b5bec9" : "none"}
-                stroke={rung.outcome === 1 ? "#b5bec9" : "#7e8895"}
+                fill={rung.outcome === 1 ? "var(--ink-2)" : "none"}
+                stroke={rung.outcome === 1 ? "var(--ink-2)" : "var(--ink-3)"}
                 strokeWidth="1.4"
                 data-tip={html}
               />
             )}
-            <circle cx={x(index)} cy={y(oracle[index])} r="3.6" fill="#338ced" stroke="#0a0d12" strokeWidth="1.6" data-tip={html} />
+            <circle cx={x(index)} cy={y(oracle[index])} r="3.6" fill="var(--oracle)" stroke="var(--s1)" strokeWidth="1.6" data-tip={html} />
           </g>
         );
       })}
-      <text x={L} y={H - 3} fontSize="9.5" fill="#535c69">
+      <text x={L} y={H - 3} fontSize="9.5" fill="var(--ink-3)">
         {val(ladder.rungs[0].threshold, family, false)}
       </text>
-      <text x={W - R} y={H - 3} textAnchor="end" fontSize="9.5" fill="#535c69">
+      <text x={W - R} y={H - 3} textAnchor="end" fontSize="9.5" fill="var(--ink-3)">
         {val(ladder.rungs[ladder.rungs.length - 1].threshold, family, false)}
       </text>
     </svg>

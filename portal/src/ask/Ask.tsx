@@ -287,38 +287,38 @@ function LadderChart({
     <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Probability that the value ends at or above each of five levels">
       <defs>
         <linearGradient id="ladder-area" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#338ced" stopOpacity=".22" />
-          <stop offset="1" stopColor="#338ced" stopOpacity="0" />
+          <stop offset="0" stopColor="#2563eb" stopOpacity=".20" />
+          <stop offset="1" stopColor="#2563eb" stopOpacity="0" />
         </linearGradient>
       </defs>
       {[0, 5000, 10000].map((grid) => (
         <g key={grid}>
-          <line x1={L} x2={W - R} y1={y(grid)} y2={y(grid)} stroke="rgba(255,255,255,.07)" />
-          <text x={L - 8} y={y(grid) + 3.5} textAnchor="end" fontSize="10" fill="#535c69">
+          <line x1={L} x2={W - R} y1={y(grid)} y2={y(grid)} stroke="var(--line)" />
+          <text x={L - 8} y={y(grid) + 3.5} textAnchor="end" fontSize="10" fill="var(--ink-3)">
             {grid / 100}
           </text>
         </g>
       ))}
-      <line x1={x(rung)} x2={x(rung)} y1={T} y2={H - B} stroke="rgba(79,157,255,.35)" strokeDasharray="2 3" />
+      <line x1={x(rung)} x2={x(rung)} y1={T} y2={H - B} stroke="var(--accent-line)" strokeDasharray="2 3" />
       <path d={`${line(oracle)} L${x(4)} ${y(0)} L${x(0)} ${y(0)} Z`} fill="url(#ladder-area)" />
-      <path d={line(reference)} fill="none" stroke="#7b8696" strokeWidth="1.5" strokeDasharray="4 4" />
-      <path d={line(oracle)} fill="none" stroke="#338ced" strokeWidth="2" strokeLinejoin="round" />
+      <path d={line(reference)} fill="none" stroke="var(--ref)" strokeWidth="1.5" strokeDasharray="4 4" />
+      <path d={line(oracle)} fill="none" stroke="var(--oracle)" strokeWidth="2.2" strokeLinejoin="round" />
       {reference.map((value, index) => (
-        <circle key={`r${index}`} cx={x(index)} cy={y(value)} r="3" fill="#06080b" stroke="#7b8696" strokeWidth="1.5" />
+        <circle key={`r${index}`} cx={x(index)} cy={y(value)} r="3" fill="var(--s1)" stroke="var(--ref)" strokeWidth="1.5" />
       ))}
       {oracle.map((value, index) => (
-        <circle key={`o${index}`} cx={x(index)} cy={y(value)} r={index === rung ? 6 : 4.5} fill="#338ced" stroke="#0a0d12" strokeWidth="2" />
+        <circle key={`o${index}`} cx={x(index)} cy={y(value)} r={index === rung ? 6 : 4.5} fill="var(--oracle)" stroke="var(--s1)" strokeWidth="2" />
       ))}
-      <text x={x(rung) + (rung === 4 ? -10 : 11)} y={clamp(y(oracle[rung]) - 11, 12, H - B - 6)} textAnchor={rung === 4 ? "end" : "start"} fontSize="11.5" fill="#f2f5f9">
+      <text x={x(rung) + (rung === 4 ? -10 : 11)} y={clamp(y(oracle[rung]) - 11, 12, H - B - 6)} textAnchor={rung === 4 ? "end" : "start"} fontSize="11.5" fill="var(--ink)" fontWeight="600">
         {percent(oracle[rung])}%
       </text>
       {RUNG_MULTIPLES.map((_, index) => (
         <g key={index} className="hit" onClick={() => onRung(index)}>
           <rect x={x(index) - 50} y="0" width="100" height={H} fill="transparent" />
-          <text x={x(index)} y={H - 24} textAnchor="middle" fontSize="11" fill={index === rung ? "#8fc1ff" : "#7e8895"}>
+          <text x={x(index)} y={H - 24} textAnchor="middle" fontSize="11" fill={index === rung ? "var(--accent-ink)" : "var(--ink-3)"}>
             {move(index)}
           </text>
-          <text x={x(index)} y={H - 9} textAnchor="middle" fontSize="9.5" fill={index === rung ? "#b5bec9" : "#535c69"}>
+          <text x={x(index)} y={H - 9} textAnchor="middle" fontSize="9.5" fill={index === rung ? "var(--ink)" : "var(--ink-4)"}>
             {val(ladder.rungs[index].threshold, family, false)}
           </text>
         </g>

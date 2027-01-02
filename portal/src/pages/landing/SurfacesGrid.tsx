@@ -6,7 +6,7 @@ import { Link } from "../../lib/app";
 import type { CommissionsSnapshot } from "../../lib/commissions";
 import { dataUrl, nameOf, type Evidence, type Ladder, type RoundView, type Source, type Summary } from "../../lib/data";
 import { BrandIcon, type BrandName } from "../../ui/brandIcons";
-import { ArrowIcon, TaoTellMark } from "./FlutedHero";
+import { ArrowIcon } from "./FlutedHero";
 
 const TELEGRAM_CHANNEL_URL = "https://t.me/taotell_live";
 
@@ -31,17 +31,17 @@ const SPARK_PATHS = {
   bad: {
     area: "M1 4 L12 6 L22 4 L34 10 L46 9 L58 15 L71 19 L71 22 L1 22 Z",
     line: "M1 4 L12 6 L22 4 L34 10 L46 9 L58 15 L71 19",
-    stroke: "#f87171",
+    stroke: "#dc2626",
   },
   warn: {
     area: "M1 5 L14 8 L25 7 L38 11 L49 14 L60 13 L71 18 L71 22 L1 22 Z",
     line: "M1 5 L14 8 L25 7 L38 11 L49 14 L60 13 L71 18",
-    stroke: "#ebb043",
+    stroke: "#d97706",
   },
   good: {
     area: "M1 16 L13 15 L25 12 L37 13 L49 9 L60 7 L71 4 L71 22 L1 22 Z",
     line: "M1 16 L13 15 L25 12 L37 13 L49 9 L60 7 L71 4",
-    stroke: "#3dd68c",
+    stroke: "#059669",
   },
 };
 
@@ -334,11 +334,11 @@ export const SurfacesGrid = memo(function SurfacesGrid({
                       </div>
                       <div className="rs-item">
                         <span>Elevated (&gt;50%)</span>
-                        <b style={{ color: elevatedCount > 0 ? "#fca5a5" : "#6ee7b7" }}>{elevatedCount} Alerts</b>
+                        <b style={{ color: elevatedCount > 0 ? "#dc2626" : "#059669" }}>{elevatedCount} Alerts</b>
                       </div>
                       <div className="rs-item">
                         <span>Peak Watch</span>
-                        <b style={{ color: "#fcd34d" }}>
+                        <b style={{ color: "#b45309" }}>
                           SN{peak.netuid} · {peak.pDrop08.toFixed(1)}%
                         </b>
                       </div>
@@ -387,7 +387,7 @@ export const SurfacesGrid = memo(function SurfacesGrid({
 
                     <div className="w-foot">
                       <span>&gt;0.8σ 24H DROP WATCH</span>
-                      <span style={{ color: "#93c5fd" }}>/API/SIGNALS?SOURCE=LIVE</span>
+                      <span style={{ color: "#2563eb", fontWeight: 500 }}>/API/SIGNALS?SOURCE=LIVE</span>
                     </div>
                   </div>
                 ) : (
@@ -396,37 +396,35 @@ export const SurfacesGrid = memo(function SurfacesGrid({
                       <div className="tg-top">
                         <div className="tg-id">
                           <div className="tg-av">
-                            <span style={{ width: 20, height: 15, color: "#fff" }}>
-                              <TaoTellMark />
-                            </span>
+                            <img src="/logo-ink.png" alt="TaoTell" />
                           </div>
                           <div>
-                            <div style={{ fontSize: 13, fontWeight: 600, color: "#fff" }}>TaoTell Live dTAO Alerts</div>
-                            <div className="mono" style={{ fontSize: 10.5, color: "#6d7789" }}>
+                            <div style={{ fontSize: 13, fontWeight: 600, color: "#0b0d12" }}>TaoTell Live dTAO Alerts</div>
+                            <div className="mono" style={{ fontSize: 10.5, color: "#64748b" }}>
                               @taotell_live · Automated 6h Channel
                             </div>
                           </div>
                         </div>
-                        <span className="mono" style={{ fontSize: 10.5, color: "var(--fh-good)" }}>
+                        <span className="mono" style={{ fontSize: 10.5, color: "#059669", fontWeight: 600 }}>
                           LIVE · R{roundIndex}
                         </span>
                       </div>
                       <div className="tg-msg">
-                        <b style={{ color: "#fff" }}>TaoTell Live dTAO Briefing — Round {roundIndex}</b>
+                        <b style={{ color: "#0b0d12" }}>TaoTell Live dTAO Briefing — Round {roundIndex}</b>
                         <br />
-                        Skill: <span style={{ color: "var(--fh-good)" }}>+{skillPct}%</span> · Burn to UID 0:{" "}
-                        <span style={{ color: "#93c5fd" }}>{burnPct}%</span> ({resolvedCount.toLocaleString("en-US")} Qs)
+                        Skill: <span style={{ color: "#059669", fontWeight: 600 }}>+{skillPct}%</span> · Burn to UID 0:{" "}
+                        <span style={{ color: "#2563eb", fontWeight: 600 }}>{burnPct}%</span> ({resolvedCount.toLocaleString("en-US")} Qs)
                         <br />
                         <br />
                         1) 24h Moving-Price Downside Watch:
-                        <br />• SN{rows[0].netuid}: <span style={{ color: "#fca5a5" }}>{rows[0].pDrop08.toFixed(1)}%</span> (&gt;0.8σ drop) ·{" "}
+                        <br />• SN{rows[0].netuid}: <span style={{ color: "#dc2626", fontWeight: 600 }}>{rows[0].pDrop08.toFixed(1)}%</span> (&gt;0.8σ drop) ·{" "}
                         {rows[0].pBelowOpen.toFixed(1)}% below open
-                        <br />• SN{rows[1].netuid}: <span style={{ color: "#fcd34d" }}>{rows[1].pDrop08.toFixed(1)}%</span> (&gt;0.8σ drop) ·{" "}
+                        <br />• SN{rows[1].netuid}: <span style={{ color: "#b45309", fontWeight: 600 }}>{rows[1].pDrop08.toFixed(1)}%</span> (&gt;0.8σ drop) ·{" "}
                         {rows[1].pBelowOpen.toFixed(1)}% below open
                       </div>
                       <div className="tg-meta">
                         <span>AUTO-BROADCAST EVERY 6H</span>
-                        <a href={TELEGRAM_CHANNEL_URL} target="_blank" rel="noreferrer" style={{ color: "#60a5fa" }}>
+                        <a href={TELEGRAM_CHANNEL_URL} target="_blank" rel="noreferrer" style={{ color: "#2563eb", fontWeight: 500 }}>
                           t.me/taotell_live →
                         </a>
                       </div>
@@ -455,7 +453,7 @@ export const SurfacesGrid = memo(function SurfacesGrid({
               <div className="obsidian-win">
                 <div className="w-bar">
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                    <BrandIcon name="mcp" size={13} color="#52a0ff" />
+                    <BrandIcon name="mcp" size={13} color="#2563eb" />
                     ZERO-KEY API · 6 MCP TOOLS
                   </span>
                   <div className="w-tabs">
@@ -512,8 +510,8 @@ export const SurfacesGrid = memo(function SurfacesGrid({
                 </div>
 
                 <div className="w-foot">
-                  <span style={{ color: devRunning ? "#52a0ff" : "var(--fh-good)" }}>{devStatus}</span>
-                  <button type="button" onClick={() => void handleReplay()} style={{ color: "#93c5fd" }}>
+                  <span style={{ color: devRunning ? "#2563eb" : "#059669", fontWeight: 500 }}>{devStatus}</span>
+                  <button type="button" onClick={() => void handleReplay()} style={{ color: "#2563eb", fontWeight: 600 }}>
                     ▷ Replay
                   </button>
                 </div>
@@ -542,7 +540,7 @@ export const SurfacesGrid = memo(function SurfacesGrid({
                     <BrandIcon name="ethereum" size={13} />
                     SUBTENSOR EVM · CHAIN 945
                   </span>
-                  <span style={{ color: "var(--fh-good)" }}>
+                  <span style={{ color: "#059669", fontWeight: 600 }}>
                     {commissions.live_rpc ? "LIVE RPC" : "VERIFIED RPC"} · #{commissions.block_number.toLocaleString("en-US")}
                   </span>
                 </div>
@@ -550,7 +548,7 @@ export const SurfacesGrid = memo(function SurfacesGrid({
                   <svg className="schem-svg" viewBox="0 0 580 245" fill="none" aria-label="Chain 945 50/30/20 atomic split">
                     <defs>
                       <filter id="fh-glow-c" x="-50%" y="-50%" width="200%" height="200%">
-                        <feGaussianBlur stdDeviation="3" result="b" />
+                        <feGaussianBlur stdDeviation="2.2" result="b" />
                         <feMerge>
                           <feMergeNode in="b" />
                           <feMergeNode in="SourceGraphic" />
@@ -561,83 +559,83 @@ export const SurfacesGrid = memo(function SurfacesGrid({
                       <path id="fh-p-mine" d="M362 128 L414 128" />
                       <path id="fh-p-trsy" d="M362 154 C388 154 386 198 414 198" />
                     </defs>
-                    <rect x="190" y="10" width="380" height="224" rx="8" fill="rgba(82,160,255,0.025)" stroke="rgba(255,255,255,0.14)" strokeDasharray="4 4" />
-                    <text x="204" y="27" fill="#6d7789" fontFamily="Geist Mono Variable, Geist Mono, monospace" fontSize="9.5" letterSpacing="0.08em">
+                    <rect x="190" y="10" width="380" height="224" rx="10" fill="rgba(37,99,235,0.032)" stroke="rgba(37,99,235,0.22)" strokeDasharray="4 4" />
+                    <text x="204" y="27" fill="#64748b" fontFamily="Geist Mono Variable, Geist Mono, monospace" fontSize="9.5" letterSpacing="0.08em">
                       ATOMIC EVM SETTLEMENT · ZERO CUSTODY
                     </text>
 
-                    <rect x="10" y="88" width="138" height="80" rx="8" fill="#06080d" stroke="rgba(255,255,255,0.22)" />
-                    <text x="24" y="110" fill="#6d7789" fontFamily="Geist Mono Variable, Geist Mono, monospace" fontSize="9.5">
+                    <rect x="10" y="88" width="138" height="80" rx="10" fill="#ffffff" stroke="#cbd5e1" strokeWidth="1.2" />
+                    <text x="24" y="110" fill="#64748b" fontFamily="Geist Mono Variable, Geist Mono, monospace" fontSize="9.5">
                       ORDER #{order?.id ?? 1} · LIVE
                     </text>
-                    <text x="24" y="134" fill="#ffffff" fontFamily="Geist Mono Variable, Geist Mono, monospace" fontSize="15" fontWeight="500">
+                    <text x="24" y="134" fill="#0b0d12" fontFamily="Geist Mono Variable, Geist Mono, monospace" fontSize="15" fontWeight="600">
                       {commissions.routed_tao.total.toFixed(4)} TAO
                     </text>
-                    <text x="24" y="152" fill="#9ba5b7" fontFamily="Geist Mono Variable, Geist Mono, monospace" fontSize="10">
+                    <text x="24" y="152" fill="#475569" fontFamily="Geist Mono Variable, Geist Mono, monospace" fontSize="10">
                       SN{order?.netuid ?? 64} · {order?.duration_rounds ?? 28} rounds
                     </text>
 
-                    <use href="#fh-p-in" stroke="rgba(96,165,250,0.48)" strokeWidth="1.5" />
-                    <use href="#fh-p-burn" stroke="rgba(61,214,140,0.48)" strokeWidth="1.5" />
-                    <use href="#fh-p-mine" stroke="rgba(96,165,250,0.48)" strokeWidth="1.5" />
-                    <use href="#fh-p-trsy" stroke="rgba(235,176,67,0.48)" strokeWidth="1.5" />
+                    <use href="#fh-p-in" stroke="rgba(37,99,235,0.42)" strokeWidth="1.6" />
+                    <use href="#fh-p-burn" stroke="rgba(5,150,105,0.46)" strokeWidth="1.6" />
+                    <use href="#fh-p-mine" stroke="rgba(37,99,235,0.46)" strokeWidth="1.6" />
+                    <use href="#fh-p-trsy" stroke="rgba(217,119,6,0.46)" strokeWidth="1.6" />
 
-                    <circle r="3.2" fill="#60a5fa" filter="url(#fh-glow-c)">
+                    <circle r="3.4" fill="#2563eb" filter="url(#fh-glow-c)">
                       <animateMotion dur="1.7s" repeatCount="indefinite">
                         <mpath href="#fh-p-in" />
                       </animateMotion>
                     </circle>
-                    <circle r="3" fill="#3dd68c" filter="url(#fh-glow-c)">
+                    <circle r="3.2" fill="#059669" filter="url(#fh-glow-c)">
                       <animateMotion dur="1.9s" begin="0.3s" repeatCount="indefinite">
                         <mpath href="#fh-p-burn" />
                       </animateMotion>
                     </circle>
-                    <circle r="3" fill="#60a5fa" filter="url(#fh-glow-c)">
+                    <circle r="3.2" fill="#2563eb" filter="url(#fh-glow-c)">
                       <animateMotion dur="1.9s" begin="0.6s" repeatCount="indefinite">
                         <mpath href="#fh-p-mine" />
                       </animateMotion>
                     </circle>
-                    <circle r="3" fill="#ebb043" filter="url(#fh-glow-c)">
+                    <circle r="3.2" fill="#d97706" filter="url(#fh-glow-c)">
                       <animateMotion dur="1.9s" begin="0.9s" repeatCount="indefinite">
                         <mpath href="#fh-p-trsy" />
                       </animateMotion>
                     </circle>
 
-                    <rect x="206" y="80" width="156" height="96" rx="8" fill="#080e1a" stroke="#52a0ff" />
-                    <text x="220" y="103" fill="#93c5fd" fontFamily="Geist Mono Variable, Geist Mono, monospace" fontSize="9.5">
+                    <rect x="206" y="80" width="156" height="96" rx="10" fill="#eff6ff" stroke="#2563eb" strokeWidth="1.4" />
+                    <text x="220" y="103" fill="#2563eb" fontFamily="Geist Mono Variable, Geist Mono, monospace" fontSize="9.5" fontWeight="600">
                       CHAIN 945 CONTRACT
                     </text>
-                    <text x="220" y="126" fill="#ffffff" fontFamily="Geist Variable, Geist, sans-serif" fontSize="14" fontWeight="600">
+                    <text x="220" y="126" fill="#0b0d12" fontFamily="Geist Variable, Geist, sans-serif" fontSize="14.5" fontWeight="600">
                       CommissionHub
                     </text>
-                    <text x="220" y="146" fill="#cbd5e1" fontFamily="Geist Mono Variable, Geist Mono, monospace" fontSize="10">
+                    <text x="220" y="146" fill="#334155" fontFamily="Geist Mono Variable, Geist Mono, monospace" fontSize="10">
                       0xfd4841…C6ae8
                     </text>
-                    <text x="220" y="162" fill="#6d7789" fontFamily="Geist Mono Variable, Geist Mono, monospace" fontSize="9.5">
+                    <text x="220" y="162" fill="#64748b" fontFamily="Geist Mono Variable, Geist Mono, monospace" fontSize="9.5">
                       commissionFamily()
                     </text>
 
-                    <rect x="414" y="36" width="144" height="46" rx="8" fill="#05080d" stroke="rgba(61,214,140,0.48)" />
-                    <text x="428" y="54" fill="#6ee7b7" fontFamily="Geist Mono Variable, Geist Mono, monospace" fontSize="9.5">
+                    <rect x="414" y="36" width="144" height="46" rx="10" fill="#ffffff" stroke="rgba(5,150,105,0.45)" strokeWidth="1.2" />
+                    <text x="428" y="54" fill="#059669" fontFamily="Geist Mono Variable, Geist Mono, monospace" fontSize="9.5" fontWeight="600">
                       50% ALPHA BURN
                     </text>
-                    <text x="428" y="72" fill="#ffffff" fontFamily="Geist Mono Variable, Geist Mono, monospace" fontSize="12.5" fontWeight="500">
+                    <text x="428" y="72" fill="#0b0d12" fontFamily="Geist Mono Variable, Geist Mono, monospace" fontSize="12.5" fontWeight="600">
                       {commissions.routed_tao.burn.toFixed(4)} TAO
                     </text>
 
-                    <rect x="414" y="105" width="144" height="46" rx="8" fill="#05080d" stroke="rgba(96,165,250,0.48)" />
-                    <text x="428" y="123" fill="#93c5fd" fontFamily="Geist Mono Variable, Geist Mono, monospace" fontSize="9.5">
+                    <rect x="414" y="105" width="144" height="46" rx="10" fill="#ffffff" stroke="rgba(37,99,235,0.45)" strokeWidth="1.2" />
+                    <text x="428" y="123" fill="#2563eb" fontFamily="Geist Mono Variable, Geist Mono, monospace" fontSize="9.5" fontWeight="600">
                       30% MINER POOL
                     </text>
-                    <text x="428" y="141" fill="#ffffff" fontFamily="Geist Mono Variable, Geist Mono, monospace" fontSize="12.5" fontWeight="500">
+                    <text x="428" y="141" fill="#0b0d12" fontFamily="Geist Mono Variable, Geist Mono, monospace" fontSize="12.5" fontWeight="600">
                       {commissions.routed_tao.miner.toFixed(4)} TAO
                     </text>
 
-                    <rect x="414" y="174" width="144" height="46" rx="8" fill="#05080d" stroke="rgba(235,176,67,0.48)" />
-                    <text x="428" y="192" fill="#fcd34d" fontFamily="Geist Mono Variable, Geist Mono, monospace" fontSize="9.5">
+                    <rect x="414" y="174" width="144" height="46" rx="10" fill="#ffffff" stroke="rgba(217,119,6,0.45)" strokeWidth="1.2" />
+                    <text x="428" y="192" fill="#b45309" fontFamily="Geist Mono Variable, Geist Mono, monospace" fontSize="9.5" fontWeight="600">
                       20% TREASURY
                     </text>
-                    <text x="428" y="210" fill="#ffffff" fontFamily="Geist Mono Variable, Geist Mono, monospace" fontSize="12.5" fontWeight="500">
+                    <text x="428" y="210" fill="#0b0d12" fontFamily="Geist Mono Variable, Geist Mono, monospace" fontSize="12.5" fontWeight="600">
                       {commissions.routed_tao.treasury.toFixed(4)} TAO
                     </text>
                   </svg>
@@ -672,13 +670,13 @@ export const SurfacesGrid = memo(function SurfacesGrid({
                 <div className="ev-body">
                   <div className="ev-stats">
                     <div className="ev-tile">
-                      <strong style={{ color: "#93c5fd" }}>
+                      <strong style={{ color: "#2563eb" }}>
                         {parityCount}/{parityCount}
                       </strong>
                       <span>Dual-validator parity</span>
                     </div>
                     <div className="ev-tile">
-                      <strong style={{ color: "var(--fh-good)" }}>
+                      <strong style={{ color: "#059669" }}>
                         {labPassed} / {labTotal}
                       </strong>
                       <span>Attacks held at 0%</span>

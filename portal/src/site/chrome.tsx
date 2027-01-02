@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { Link, REPO, useApp } from "../lib/app";
 import type { Summary } from "../lib/data";
 import { countdown } from "../lib/format";
-import { ThemeToggle } from "../lib/theme";
 import { BrandIcon } from "../ui/brandIcons";
 import { Icon } from "../ui/icons";
 
@@ -26,127 +25,150 @@ export function roundClock(live: Summary | null, now: number): { label: string; 
   return { label: `Round ${index + 1} opens in`, left: countdown(period - into), fraction: into / period, sealing: false };
 }
 
-export function Nav({ active, live, now }: { active: "product" | "evidence" | "app" | "docs"; live: Summary | null; now: number }) {
+export function Nav({
+  active,
+  live,
+  now,
+  actions,
+}: {
+  active: "product" | "evidence" | "app" | "docs" | "deck";
+  live: Summary | null;
+  now: number;
+  actions?: ReactNode;
+}) {
   const { location } = useApp();
-  const [stuck, setStuck] = useState(false);
-  const [open, setOpen] = useState(false);
-  const menu = useRef<HTMLDivElement>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
+  useEffect(() => setDrawerOpen(false), [location.path]);
   useEffect(() => {
-    const onScroll = () => setStuck(window.scrollY > 12);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: Event) => {
-      if (event instanceof KeyboardEvent ? event.key === "Escape" : !menu.current?.contains(event.target as Node)) setOpen(false);
+    if (!drawerOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDrawerOpen(false);
     };
-    document.addEventListener("click", close);
-    document.addEventListener("keydown", close);
-    return () => {
-      document.removeEventListener("click", close);
-      document.removeEventListener("keydown", close);
-    };
-  }, [open]);
-  useEffect(() => setOpen(false), [location.path]);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [drawerOpen]);
 
   const clock = roundClock(live, now);
   return (
-    <header className={`nav${stuck || active !== "product" ? " is-stuck" : ""}`}>
-      <div className="wrap-wide nav-in">
-        <Link className="brand" to="/">
-          <img className="brand-logo" src="/logo-white.png" alt="" width={44} height={32} />
-          taotell
-        </Link>
-        <nav className="nav-links" aria-label="Site">
-          <Link className={`nav-link${active === "product" ? " is-on" : ""}`} to="/">
-            Product
+    <>
+      <header className="nav snav is-stuck">
+        <div className="wrap-wide nav-in">
+          <Link className="brand" to="/">
+            <img className="brand-logo" src="/logo-ink.png" alt="TaoTell" />
+            taotell
           </Link>
-          <Link className="nav-link" to="/#verify">
-            How it works
-          </Link>
-          <Link className={`nav-link${active === "evidence" ? " is-on" : ""}`} to="/evidence">
-            Evidence
-          </Link>
-          <Link className="nav-link" to="/deck">
-            Deck
-          </Link>
-          <Link className={`nav-link${active === "docs" ? " is-on" : ""}`} to="/docs">
-            Docs
-          </Link>
-          <a className="nav-link" href={REPO} target="_blank" rel="noreferrer">
-            <Icon name="github" />
-            GitHub
-          </a>
-        </nav>
-        <div className="nav-right">
-          {clock && (
-            <Link
-              className="ticker"
-              to="/app/forecasts"
-              data-tip="<b>The live season on testnet NetUID 674.</b><br>A round opens every six hours. Miners have one hour to seal their sheets."
-            >
-              <span className="dot live" />
-              <span>{clock.label}</span>
-              <span className="bar hide-s">
-                <i style={{ width: `${(clock.fraction * 100).toFixed(1)}%`, background: clock.sealing ? "var(--warn)" : "var(--good)" }} />
-              </span>
-              <b className="num">{clock.left}</b>
+          <nav className="nav-links" aria-label="Site">
+            <Link className={`nav-link${active === "product" ? " is-on" : ""}`} to="/">
+              Home
             </Link>
-          )}
-          <div className={`menu${open ? " is-open" : ""}`} ref={menu}>
-            <button type="button" className="btn btn-sm" aria-haspopup="true" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-              Try <Icon name="chevron" />
+            <Link className={`nav-link${active === "app" ? " is-on" : ""}`} to="/app/forecasts">
+              Platform
+            </Link>
+            <Link className={`nav-link${active === "evidence" ? " is-on" : ""}`} to="/evidence">
+              Evidence
+            </Link>
+            <Link className={`nav-link${active === "deck" ? " is-on" : ""}`} to="/deck">
+              Deck
+            </Link>
+            <Link className={`nav-link${active === "docs" ? " is-on" : ""}`} to="/docs">
+              Docs
+            </Link>
+          </nav>
+
+          <div className="nav-right">
+            {clock && (
+              <Link
+                className="ticker"
+                to="/app/forecasts"
+                data-tip="<b>The live season on testnet NetUID 674.</b><br>A round opens every six hours. Miners have one hour to seal their sheets."
+              >
+                <span className="dot live" />
+                <span className="hide-s">{clock.label}</span>
+                <b className="num">{clock.left}</b>
+              </Link>
+            )}
+
+            {actions ?? (
+              <>
+                <a className="snav-ico" href={REPO} target="_blank" rel="noreferrer" aria-label="GitHub" title="GitHub Repository">
+                  <BrandIcon name="github" size={16} />
+                </a>
+                {active !== "app" && (
+                  <Link className="snav-cta" to="/app/forecasts">
+                    Launch Platform <Icon name="arrow" />
+                  </Link>
+                )}
+              </>
+            )}
+
+            <button
+              type="button"
+              className="snav-menu-btn"
+              aria-label={drawerOpen ? "Close menu" : "Open menu"}
+              aria-expanded={drawerOpen}
+              onClick={() => setDrawerOpen((v) => !v)}
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" aria-hidden="true">
+                <path d={drawerOpen ? "M6 6l12 12M18 6L6 18" : "M4 6h16M4 12h16M4 18h16"} />
+              </svg>
+              <span>{drawerOpen ? "Close" : "Menu"}</span>
             </button>
-            <div className="menu-pop" role="menu">
-              <MenuItem to="/app/radar" icon="radar" title="dTAO risk radar" text="Deregistration risk, yield shifts and reserve flows." />
-              <MenuItem to="/app/ask" icon="ask" title="Ask a question" text="Pick a subnet and a level. Get a probability." />
-              <MenuItem to="/app/simulator" icon="swords" title="Attack the mechanism" text="Bring 60 identities. See what they earn." />
-              <MenuItem to="/app/verify" icon="shield" title="Verify an epoch" text="Recompute the weights in your browser." />
-            </div>
           </div>
-          <Link className="btn btn-sm btn-ghost nav-docs" to="/docs">
-            Docs
+        </div>
+      </header>
+
+      {/* Mobile Navigation Drawer */}
+      <div className={`snav-mm${drawerOpen ? " open" : ""}`} aria-hidden={!drawerOpen}>
+        <div className="snav-mm-bd" onClick={() => setDrawerOpen(false)} />
+        <div className="snav-mm-sheet" role="dialog" aria-label="Navigation menu">
+          <div className="snav-mm-top">
+            <span className="snav-mm-pill mono">
+              <span className="dot live" />
+              NetUID {live?.netuid ?? 674} {clock ? `· ${clock.left}` : ""}
+            </span>
+            <button type="button" className="snav-mm-close" onClick={() => setDrawerOpen(false)} aria-label="Close">
+              ×
+            </button>
+          </div>
+          <Link className="snav-mm-link" to="/" onClick={() => setDrawerOpen(false)}>
+            Home
           </Link>
-          <Link className={`btn btn-sm${active === "app" ? "" : " btn-accent"}`} to="/app">
-            {active === "app" ? "App" : "Launch app"} <Icon name="arrow" />
+          <Link className="snav-mm-link" to="/app/forecasts" onClick={() => setDrawerOpen(false)}>
+            Platform (Forecasts · Ask · Radar)
           </Link>
+          <Link className="snav-mm-link" to="/evidence" onClick={() => setDrawerOpen(false)}>
+            Evidence Room
+          </Link>
+          <Link className="snav-mm-link" to="/deck" onClick={() => setDrawerOpen(false)}>
+            Pitch Deck (10 Slides)
+          </Link>
+          <Link className="snav-mm-link" to="/docs" onClick={() => setDrawerOpen(false)}>
+            Documentation
+          </Link>
+          <a className="snav-mm-link" href={REPO} target="_blank" rel="noreferrer" onClick={() => setDrawerOpen(false)}>
+            GitHub Repository
+          </a>
         </div>
       </div>
-    </header>
+    </>
   );
 }
 
-function MenuItem({ to, icon, title, text }: { to: string; icon: "radar" | "ask" | "swords" | "shield"; title: string; text: string }) {
-  return (
-    <Link className="menu-item" to={to} role="menuitem">
-      <span className="ic">
-        <Icon name={icon} />
-      </span>
-      <span>
-        <b>{title}</b>
-        <span>{text}</span>
-      </span>
-    </Link>
-  );
-}
-
-/** Frosted-glass footer panel floating over the living halftone dot field. */
+/** Studio footer panel shared across inner pages. */
 export function FooterPanel({ updated }: { updated?: string }) {
   return (
     <footer className="sf-foot">
       <div>
         <Link className="sf-brand" to="/" aria-label="TaoTell">
-          <img src="/logo-white.png" alt="" width={44} height={32} />
+          <img src="/logo-ink.png" alt="TaoTell" />
           taotell
         </Link>
-        <p className="sf-tag">A probability oracle for Bittensor. Sealed forecasts, resolved by the chain, paid by error removed.</p>
+        <p className="sf-tag">Chain-native probability oracle infrastructure for Bittensor dTAO markets. Sealed forecasts, resolved by Subtensor, paid strictly for marginal error removed.</p>
         <div className="sf-status">
           <span className="sf-pill">
             <span className="live-dot" />
-            <BrandIcon name="bittensor" size={12} />
+            <BrandIcon name="bittensor" size={12} color="#2563eb" />
             testnet <b>NetUID 674</b>
           </span>
           <a className="sf-pill" href={`${REPO}/blob/main/contracts/deployment-chain945.json`} target="_blank" rel="noreferrer">
@@ -159,7 +181,7 @@ export function FooterPanel({ updated }: { updated?: string }) {
           <a href={REPO} target="_blank" rel="noreferrer" aria-label="GitHub" title="GitHub">
             <BrandIcon name="github" size={16} />
           </a>
-          <a className="is-tg" href="https://t.me/taotell_radar_bot" target="_blank" rel="noreferrer" aria-label="Telegram Bot" title="Telegram @taotell_radar_bot">
+          <a className="is-tg" href="https://t.me/taotell_live" target="_blank" rel="noreferrer" aria-label="Telegram Live Channel" title="Telegram @taotell_live">
             <BrandIcon name="telegram" size={16} />
           </a>
           <Link className="is-dc" to="/app/radar" aria-label="Discord Webhook" title="Discord Alerts">
@@ -179,11 +201,11 @@ export function FooterPanel({ updated }: { updated?: string }) {
       <div className="sf-right">
         <div className="sf-links">
           <div>
-            <h3>Product</h3>
+            <h3>Platform</h3>
             <ul>
               <li><Link to="/app/forecasts">Forecasts</Link></li>
               <li><Link to="/app/radar">dTAO Radar</Link></li>
-              <li><Link to="/app/ask">Ask</Link></li>
+              <li><Link to="/app/ask">Ask Workbench</Link></li>
               <li><Link to="/app/miners">Miners</Link></li>
               <li><Link to="/app/simulator">Simulator</Link></li>
               <li><Link to="/app/verify">Verify</Link></li>
@@ -196,24 +218,20 @@ export function FooterPanel({ updated }: { updated?: string }) {
               <li><Link to="/docs/quickstart-ask">Quickstart</Link></li>
               <li><Link to="/docs/scoring">Scoring</Link></li>
               <li><Link to="/docs/http-api">HTTP API</Link></li>
-              <li><Link to="/docs/mcp-server">MCP server</Link></li>
+              <li><Link to="/docs/mcp-server">MCP Server</Link></li>
             </ul>
           </div>
           <div>
-            <h3>Project</h3>
+            <h3>Proofs &amp; Links</h3>
             <ul>
-              <li><a href={REPO} target="_blank" rel="noreferrer">GitHub</a></li>
-              <li><a href="https://t.me/taotell_radar_bot" target="_blank" rel="noreferrer">Telegram Bot</a></li>
+              <li><Link to="/evidence">Live Evidence Room</Link></li>
+              <li><Link to="/deck">Pitch Deck (10 Slides)</Link></li>
+              <li><a href="https://t.me/taotell_live" target="_blank" rel="noreferrer">@taotell_live Channel</a></li>
               <li><a href={`${REPO}/blob/main/contracts/deployment-chain945.json`} target="_blank" rel="noreferrer">Chain 945 Contract</a></li>
-              <li><a href={`${REPO}/blob/main/docs/TaoTell-Pitch-Deck.pdf`} target="_blank" rel="noreferrer">Pitch Deck (PDF)</a></li>
               <li><Link to="/docs/limits">Limits</Link></li>
-              <li><Link to="/docs/attacks">Attack table</Link></li>
+              <li><a href={REPO} target="_blank" rel="noreferrer">GitHub</a></li>
             </ul>
           </div>
-        </div>
-        <div className="sf-theme-slot">
-          <span className="sf-theme-lbl">Theme</span>
-          <ThemeToggle />
         </div>
       </div>
     </footer>

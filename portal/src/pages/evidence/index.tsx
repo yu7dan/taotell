@@ -165,12 +165,12 @@ const ADV_VECTORS: Record<string, string> = {
 };
 
 function colorForMiner(name: string, kind: string): string {
-  if (name === "trend") return "#4f9dff";
-  if (name === "momentum") return "#a78bfa";
-  if (name === "ema") return "#35d08a";
-  if (name === "flow") return "#60a5fa";
-  if (kind === "outside") return "#38bdf8";
-  return "#5c6675";
+  if (name === "trend") return "#2563eb";
+  if (name === "momentum") return "#7c3aed";
+  if (name === "ema") return "#059669";
+  if (name === "flow") return "#0284c7";
+  if (kind === "outside") return "#0284c7";
+  return "#64748b";
 }
 
 function cleanReason(r: WalkRow): string {
@@ -181,17 +181,17 @@ function cleanReason(r: WalkRow): string {
 }
 
 function cellBg(byte: number, q: [number, string, number, string, number, number], mode: "prob" | "gain"): string {
-  if (byte === 0) return "#10151d";
+  if (byte === 0) return "#edf2f8";
   const p = byte / 200;
   const y = q[5];
-  if (mode === "prob") return `rgba(79, 157, 255, ${(0.14 + p * 0.78).toFixed(2)})`;
+  if (mode === "prob") return `rgba(37, 99, 235, ${(0.1 + p * 0.78).toFixed(2)})`;
   const pr = q[4] / 10000;
   const g = (pr - y) ** 2 - (p - y) ** 2;
-  if (g >= 0.03) return "rgba(53, 208, 138, 0.80)";
-  if (g > 0.002) return "rgba(53, 208, 138, 0.34)";
-  if (g <= -0.03) return "rgba(255, 107, 107, 0.68)";
-  if (g < -0.002) return "rgba(255, 107, 107, 0.28)";
-  return "#161d28";
+  if (g >= 0.03) return "rgba(5, 150, 105, 0.80)";
+  if (g > 0.002) return "rgba(5, 150, 105, 0.30)";
+  if (g <= -0.03) return "rgba(220, 38, 38, 0.72)";
+  if (g < -0.002) return "rgba(220, 38, 38, 0.26)";
+  return "#e6ecf5";
 }
 
 /* ==================== STAGE 01: BURN RIVER <-> WATERFALL (AUTO-LOOP, CLICK-TO-LOCK ONLY) ==================== */
@@ -335,40 +335,40 @@ const EconomicsStage = memo(function EconomicsStage({ walkHistory }: { walkHisto
             <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="Live emission paid vs UID 0 burn and oracle skill">
               <defs>
                 <pattern id="evBurnHatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                  <line x1="0" y1="0" x2="0" y2="6" stroke="rgba(242,178,51,.28)" strokeWidth="1.5" />
+                  <line x1="0" y1="0" x2="0" y2="6" stroke="rgba(217,119,6,.26)" strokeWidth="1.5" />
                 </pattern>
                 <linearGradient id="evPaidGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#4f9dff" stopOpacity=".42" />
-                  <stop offset="100%" stopColor="#4f9dff" stopOpacity=".08" />
+                  <stop offset="0%" stopColor="#2563eb" stopOpacity=".24" />
+                  <stop offset="100%" stopColor="#2563eb" stopOpacity=".03" />
                 </linearGradient>
               </defs>
               {[0, 25, 50, 75, 100].map((g) => (
                 <g key={g}>
-                  <line x1={PL} x2={W - PR} y1={y(g)} y2={y(g)} stroke="rgba(255,255,255,.06)" />
-                  <text x={PL - 8} y={y(g) + 3.5} textAnchor="end" fontSize="10" fontFamily="var(--mono)" fill="#66707f">
+                  <line x1={PL} x2={W - PR} y1={y(g)} y2={y(g)} stroke="rgba(11,13,18,.07)" />
+                  <text x={PL - 8} y={y(g) + 3.5} textAnchor="end" fontSize="10" fontFamily="var(--mono)" fill="#64748b">
                     {g}%
                   </text>
                 </g>
               ))}
-              <line x1={PL} x2={W - PR} y1={ySk(10)} y2={ySk(10)} stroke="rgba(255,255,255,.28)" strokeDasharray="4 4" />
-              <text x={W - PR - 4} y={ySk(10) - 5} textAnchor="end" fontSize="9.5" fontFamily="var(--mono)" fill="#b4becb">
+              <line x1={PL} x2={W - PR} y1={ySk(10)} y2={ySk(10)} stroke="rgba(11,13,18,.24)" strokeDasharray="4 4" />
+              <text x={W - PR - 4} y={ySk(10) - 5} textAnchor="end" fontSize="9.5" fontFamily="var(--mono)" fill="#475569">
                 10.0% skill full-payout line
               </text>
               <path d={areaBurn} fill="url(#evBurnHatch)" />
               <path d={areaPaid} fill="url(#evPaidGrad)" />
-              <path d={linePaid} fill="none" stroke="#4f9dff" strokeWidth="2" strokeLinejoin="round" />
-              <path d={skLine} fill="none" stroke="#f2f5f9" strokeWidth="1.85" strokeLinejoin="round" />
+              <path d={linePaid} fill="none" stroke="#2563eb" strokeWidth="2.1" strokeLinejoin="round" />
+              <path d={skLine} fill="none" stroke="#0b0d12" strokeWidth="1.85" strokeLinejoin="round" />
               {markers.map((m) => (
                 <g key={m.t}>
-                  <line x1={x(m.i)} x2={x(m.i)} y1={PT} y2={PT + ih} stroke="rgba(255,255,255,.22)" strokeDasharray="2 3" />
-                  <text x={x(m.i) + 4} y={PT + 11} fontSize="9.5" fontFamily="var(--mono)" fill="#9aa4b2">
+                  <line x1={x(m.i)} x2={x(m.i)} y1={PT} y2={PT + ih} stroke="rgba(11,13,18,.18)" strokeDasharray="2 3" />
+                  <text x={x(m.i) + 4} y={PT + 11} fontSize="9.5" fontFamily="var(--mono)" fill="#475569">
                     {m.t}
                   </text>
                 </g>
               ))}
-              <line x1={ax} x2={ax} y1={PT} y2={PT + ih} stroke="#ffffff" strokeWidth="1.25" strokeOpacity=".8" />
-              <circle cx={ax} cy={y(100 - burnPct)} r="4.3" fill="#4f9dff" stroke="#06080b" strokeWidth="1.8" />
-              <circle cx={ax} cy={ySk(skillPct)} r="3.6" fill="#ffffff" stroke="#06080b" strokeWidth="1.5" />
+              <line x1={ax} x2={ax} y1={PT} y2={PT + ih} stroke="#0b0d12" strokeWidth="1.25" strokeOpacity=".72" />
+              <circle cx={ax} cy={y(100 - burnPct)} r="4.5" fill="#2563eb" stroke="#ffffff" strokeWidth="1.8" />
+              <circle cx={ax} cy={ySk(skillPct)} r="3.8" fill="#0b0d12" stroke="#ffffff" strokeWidth="1.6" />
               {dateIndices.map((i, k) => (
                 <text
                   key={i}
@@ -377,7 +377,7 @@ const EconomicsStage = memo(function EconomicsStage({ walkHistory }: { walkHisto
                   textAnchor={k === dateIndices.length - 1 ? "end" : k === 0 ? "start" : "middle"}
                   fontSize="10"
                   fontFamily="var(--mono)"
-                  fill="#66707f"
+                  fill="#64748b"
                 >
                   {walkHistory[i].batch.slice(5, 10)} (B{walkHistory[i].batches})
                 </text>
@@ -390,7 +390,7 @@ const EconomicsStage = memo(function EconomicsStage({ walkHistory }: { walkHisto
               trend &amp; paid miners
               <i className="ev-sw" style={{ background: "var(--warn)", marginLeft: 10 }} />
               UID 0 burn
-              <i className="ev-sw" style={{ background: "#fff", marginLeft: 10 }} />
+              <i className="ev-sw" style={{ background: "#0b0d12", marginLeft: 10 }} />
               oracle skill (×10)
             </span>
             <span className="mono">
@@ -437,7 +437,7 @@ const EconomicsStage = memo(function EconomicsStage({ walkHistory }: { walkHisto
                     {r.name}
                   </span>
                   <div className="ev-wf-track">
-                    <div className="ev-wf-fill" style={{ width: `${Math.min(100, pct)}%`, background: col, opacity: 0.45 }} />
+                    <div className="ev-wf-fill" style={{ width: `${Math.min(100, pct)}%`, background: col, opacity: 0.22 }} />
                     <span className="ev-wf-note">{note}</span>
                   </div>
                   <span className="ev-wf-pct">{pct.toFixed(1)}%</span>
@@ -691,7 +691,7 @@ const SheetDecryptStage = memo(function SheetDecryptStage({ sheetRound }: { shee
                   const byte = isRej || !activeMiner.answers ? 0 : activeMiner.answers[i] ?? 0;
                   const p = byte / 200;
                   const miss = !isRej && !cipher && byte > 0 && ((p >= 0.5 && q[5] === 0) || (p < 0.5 && q[5] === 1));
-                  const bg = isRej || cipher ? "#10151d" : cellBg(byte, q, mode);
+                  const bg = isRej || cipher ? "#e2e8f0" : cellBg(byte, q, mode);
                   return (
                     <div
                       key={i}
@@ -895,8 +895,8 @@ const AttackArenaStage = memo(function AttackArenaStage({
                 <span style={{ color: "var(--bad)" }}>{prop.toFixed(1)}%</span>
               </div>
               <div className="ev-race-track">
-                <div className="ev-race-fill prop" style={{ width: `${Math.max(4, prop).toFixed(1)}%` }}>
-                  {prop > 15 ? `${prop.toFixed(1)}% leaked` : `${prop.toFixed(1)}%`}
+                <div className="ev-race-fill prop" style={{ width: `${Math.max(2, prop).toFixed(1)}%` }}>
+                  {prop >= 15 ? `${prop.toFixed(1)}% leaked` : ""}
                 </div>
               </div>
             </div>
@@ -906,8 +906,8 @@ const AttackArenaStage = memo(function AttackArenaStage({
                 <span style={{ color: "var(--attack)" }}>{flr.toFixed(1)}%</span>
               </div>
               <div className="ev-race-track">
-                <div className="ev-race-fill floor" style={{ width: `${Math.max(4, flr).toFixed(1)}%` }}>
-                  {flr > 15 ? `${flr.toFixed(1)}% leaked` : `${flr.toFixed(1)}%`}
+                <div className="ev-race-fill floor" style={{ width: `${Math.max(2, flr).toFixed(1)}%` }}>
+                  {flr >= 15 ? `${flr.toFixed(1)}% leaked` : ""}
                 </div>
               </div>
             </div>
@@ -1081,18 +1081,18 @@ const CalibrationAndExternalStage = memo(function CalibrationAndExternalStage({
             <svg viewBox={`0 0 ${S} ${S}`} style={{ width: "100%", maxWidth: 270 }} role="img" aria-label="Live reliability calibration plot">
               {[0, 2500, 5000, 7500, 10000].map((g) => (
                 <g key={g}>
-                  <line x1={gx(g)} x2={gx(g)} y1={gy(0)} y2={gy(10000)} stroke="rgba(255,255,255,.06)" />
-                  <line x1={gx(0)} x2={gx(10000)} y1={gy(g)} y2={gy(g)} stroke="rgba(255,255,255,.06)" />
-                  <text x={gx(g)} y={S - P + 15} textAnchor="middle" fontSize="9.5" fontFamily="var(--mono)" fill="#66707f">
+                  <line x1={gx(g)} x2={gx(g)} y1={gy(0)} y2={gy(10000)} stroke="rgba(11,13,18,.07)" />
+                  <line x1={gx(0)} x2={gx(10000)} y1={gy(g)} y2={gy(g)} stroke="rgba(11,13,18,.07)" />
+                  <text x={gx(g)} y={S - P + 15} textAnchor="middle" fontSize="9.5" fontFamily="var(--mono)" fill="#64748b">
                     {g / 100}%
                   </text>
-                  <text x={P - 7} y={gy(g) + 3} textAnchor="end" fontSize="9.5" fontFamily="var(--mono)" fill="#66707f">
+                  <text x={P - 7} y={gy(g) + 3} textAnchor="end" fontSize="9.5" fontFamily="var(--mono)" fill="#64748b">
                     {g / 100}%
                   </text>
                 </g>
               ))}
-              <line x1={gx(0)} y1={gy(0)} x2={gx(10000)} y2={gy(10000)} stroke="rgba(255,255,255,.28)" strokeDasharray="4 4" />
-              {bins.length > 1 && <path d={calPath} fill="none" stroke="#4f9dff" strokeWidth="2" />}
+              <line x1={gx(0)} y1={gy(0)} x2={gx(10000)} y2={gy(10000)} stroke="rgba(11,13,18,.26)" strokeDasharray="4 4" />
+              {bins.length > 1 && <path d={calPath} fill="none" stroke="#2563eb" strokeWidth="2.1" />}
               {bins.map((b, i) => {
                 const hi = i === calIdx % bins.length;
                 const r = 3.5 + 5.5 * Math.sqrt(b.n / maxN);
@@ -1102,10 +1102,10 @@ const CalibrationAndExternalStage = memo(function CalibrationAndExternalStage({
                     cx={gx(b.mean_forecast_bp!)}
                     cy={gy(b.observed_bp!)}
                     r={hi ? r + 2 : r}
-                    fill={hi ? "#35d08a" : "#4f9dff"}
-                    fillOpacity={hi ? 1 : 0.82}
-                    stroke={hi ? "#ffffff" : "#06080b"}
-                    strokeWidth={hi ? 2 : 1.5}
+                    fill={hi ? "#059669" : "#2563eb"}
+                    fillOpacity={hi ? 1 : 0.85}
+                    stroke="#ffffff"
+                    strokeWidth={hi ? 2 : 1.6}
                     style={{ cursor: "pointer" }}
                     onPointerEnter={() => setCalIdx(i)}
                   />
@@ -1435,79 +1435,79 @@ const ParityAndChain945Stage = memo(function ParityAndChain945Stage({
 
           <svg
             viewBox="0 0 620 146"
-            style={{ width: "100%", height: "auto", marginBottom: 10, background: "var(--inset-bg, #070a0f)", border: "1px solid var(--line)", borderRadius: "var(--r-sm)" }}
+            style={{ width: "100%", height: "auto", marginBottom: 10, background: "var(--inset-bg, #f3f6fc)", border: "1px solid var(--line)", borderRadius: "var(--r-sm)" }}
             role="img"
             aria-label="Chain 945 atomic 50/30/20 fee routing diagram"
           >
-            <path id="evFIn" d="M 134 73 L 222 73" fill="none" stroke="rgba(143,193,255,.35)" strokeWidth="1.6" />
-            <path id="evFBurn" d="M 384 73 C 422 73, 422 28, 456 28" fill="none" stroke="rgba(53,208,138,.55)" strokeWidth="1.6" />
-            <path id="evFMiner" d="M 384 73 L 456 73" fill="none" stroke="rgba(79,157,255,.55)" strokeWidth="1.6" />
-            <path id="evFTreas" d="M 384 73 C 422 73, 422 118, 456 118" fill="none" stroke="rgba(242,178,51,.55)" strokeWidth="1.6" />
+            <path id="evFIn" d="M 134 73 L 222 73" fill="none" stroke="rgba(37,99,235,.42)" strokeWidth="1.6" />
+            <path id="evFBurn" d="M 384 73 C 422 73, 422 28, 456 28" fill="none" stroke="rgba(5,150,105,.5)" strokeWidth="1.6" />
+            <path id="evFMiner" d="M 384 73 L 456 73" fill="none" stroke="rgba(37,99,235,.5)" strokeWidth="1.6" />
+            <path id="evFTreas" d="M 384 73 C 422 73, 422 118, 456 118" fill="none" stroke="rgba(217,119,6,.5)" strokeWidth="1.6" />
 
-            <circle r="3" fill="#8fc1ff" className="ev-pulse-dot">
+            <circle r="3.2" fill="#2563eb" className="ev-pulse-dot">
               <animateMotion dur="2.2s" repeatCount="indefinite">
                 <mpath href="#evFIn" />
               </animateMotion>
             </circle>
-            <circle r="3" fill="#35d08a" className="ev-pulse-dot">
+            <circle r="3.2" fill="#059669" className="ev-pulse-dot">
               <animateMotion dur="2.4s" begin="0.3s" repeatCount="indefinite">
                 <mpath href="#evFBurn" />
               </animateMotion>
             </circle>
-            <circle r="2.8" fill="#4f9dff" className="ev-pulse-dot">
+            <circle r="3" fill="#2563eb" className="ev-pulse-dot">
               <animateMotion dur="2.4s" begin="0.6s" repeatCount="indefinite">
                 <mpath href="#evFMiner" />
               </animateMotion>
             </circle>
-            <circle r="2.6" fill="#f2b233" className="ev-pulse-dot">
+            <circle r="2.8" fill="#d97706" className="ev-pulse-dot">
               <animateMotion dur="2.4s" begin="0.9s" repeatCount="indefinite">
                 <mpath href="#evFTreas" />
               </animateMotion>
             </circle>
 
-            <rect x="12" y="44" width="122" height="58" rx="4" fill="#0d121a" stroke="rgba(255,255,255,.14)" />
-            <text x="22" y="64" fontFamily="var(--mono)" fontSize="9" fill="#7d8796">
+            <rect x="12" y="44" width="122" height="58" rx="6" fill="#ffffff" stroke="#cbd5e1" />
+            <text x="22" y="64" fontFamily="var(--mono)" fontSize="9" fill="#64748b">
               SPONSOR
             </text>
-            <text x="22" y="81" fontFamily="var(--mono)" fontSize="12" fontWeight="600" fill="#f2f5f9">
+            <text x="22" y="81" fontFamily="var(--mono)" fontSize="12" fontWeight="600" fill="#0b0d12">
               {c945.routed_tao.total.toFixed(4)} TAO
             </text>
-            <text x="22" y="94" fontFamily="var(--mono)" fontSize="9" fill="#8fc1ff">
+            <text x="22" y="94" fontFamily="var(--mono)" fontSize="9" fill="#2563eb">
               SN64 · 28 rds
             </text>
 
-            <rect x="222" y="38" width="162" height="70" rx="4" fill="#101722" stroke="rgba(79,157,255,.45)" />
-            <text x="234" y="57" fontFamily="var(--mono)" fontSize="9" fill="#8fc1ff">
+            <rect x="222" y="38" width="162" height="70" rx="6" fill="#eff6ff" stroke="#2563eb" strokeWidth="1.2" />
+            <text x="234" y="57" fontFamily="var(--mono)" fontSize="9" fontWeight="600" fill="#2563eb">
               CHAIN 945 CONTRACT
             </text>
-            <text x="234" y="75" fontFamily="var(--sans)" fontSize="12.5" fontWeight="600" fill="#f2f5f9">
+            <text x="234" y="75" fontFamily="var(--sans)" fontSize="12.5" fontWeight="600" fill="#0b0d12">
               CommissionHub
             </text>
-            <text x="234" y="93" fontFamily="var(--mono)" fontSize="9.5" fill="#b4becb">
+            <text x="234" y="93" fontFamily="var(--mono)" fontSize="9.5" fill="#475569">
               0xfd4841…C6ae8
             </text>
 
-            <rect x="456" y="10" width="152" height="36" rx="4" fill="rgba(53,208,138,.07)" stroke="rgba(53,208,138,.36)" />
-            <text x="466" y="25" fontFamily="var(--mono)" fontSize="8.5" fill="#35d08a">
+            <rect x="456" y="10" width="152" height="36" rx="6" fill="#ffffff" stroke="rgba(5,150,105,.45)" />
+            <text x="466" y="25" fontFamily="var(--mono)" fontSize="8.5" fontWeight="600" fill="#059669">
               50% BURN VAULT
             </text>
-            <text x="466" y="39" fontFamily="var(--mono)" fontSize="11" fontWeight="600" fill="#f2f5f9">
+            <text x="466" y="39" fontFamily="var(--mono)" fontSize="11" fontWeight="600" fill="#0b0d12">
               {c945.routed_tao.burn.toFixed(4)} TAO
             </text>
 
-            <rect x="456" y="55" width="152" height="36" rx="4" fill="rgba(79,157,255,.07)" stroke="rgba(79,157,255,.36)" />
-            <text x="466" y="70" fontFamily="var(--mono)" fontSize="8.5" fill="#8fc1ff">
+            <rect x="456" y="55" width="152" height="36" rx="6" fill="#ffffff" stroke="rgba(37,99,235,.45)" />
+            <text x="466" y="70" fontFamily="var(--mono)" fontSize="8.5" fontWeight="600" fill="#2563eb">
               30% MINER POOL
             </text>
-            <text x="466" y="84" fontFamily="var(--mono)" fontSize="11" fontWeight="600" fill="#f2f5f9">
+            <text x="466" y="84" fontFamily="var(--mono)" fontSize="11" fontWeight="600" fill="#0b0d12">
               {c945.routed_tao.miner.toFixed(4)} TAO
             </text>
 
-            <rect x="456" y="100" width="152" height="36" rx="4" fill="rgba(242,178,51,.07)" stroke="rgba(242,178,51,.36)" />
-            <text x="466" y="115" fontFamily="var(--mono)" fontSize="8.5" fill="#f2b233">
+            <rect x="456" y="100" width="152" height="36" rx="6" fill="#ffffff" stroke="rgba(217,119,6,.45)" />
+            <text x="466" y="115" fontFamily="var(--mono)" fontSize="8.5" fontWeight="600" fill="#b45309">
               20% TREASURY
             </text>
-            <text x="466" y="129" fontFamily="var(--mono)" fontSize="11" fontWeight="600" fill="#f2f5f9">
+            <text x="466" y="129" fontFamily="var(--mono)" fontSize="11" fontWeight="600" fill="#0b0d12">
               {c945.routed_tao.treasury.toFixed(4)} TAO
             </text>
           </svg>

@@ -284,7 +284,7 @@ export const ProbabilityExplorer = memo(function ProbabilityExplorer({
       const toY = (dens: number) => baseY - (dens / peakMax) * plotH;
 
       // Subtle architectural grid
-      ctx.strokeStyle = "rgba(255,255,255,0.045)";
+      ctx.strokeStyle = "rgba(11,13,18,0.06)";
       ctx.lineWidth = 1;
       for (let i = 1; i <= 3; i += 1) {
         const y = padT + (i / 4) * plotH;
@@ -293,7 +293,7 @@ export const ProbabilityExplorer = memo(function ProbabilityExplorer({
         ctx.lineTo(W - padR, y);
         ctx.stroke();
       }
-      ctx.strokeStyle = "rgba(255,255,255,0.12)";
+      ctx.strokeStyle = "rgba(11,13,18,0.16)";
       ctx.beginPath();
       ctx.moveTo(padL, baseY);
       ctx.lineTo(W - padR, baseY);
@@ -302,17 +302,17 @@ export const ProbabilityExplorer = memo(function ProbabilityExplorer({
       const xOpen = toX(0);
       ctx.save();
       ctx.setLineDash([2, 4]);
-      ctx.strokeStyle = "rgba(255,255,255,0.16)";
+      ctx.strokeStyle = "rgba(11,13,18,0.18)";
       ctx.beginPath();
       ctx.moveTo(xOpen, padT + 4);
       ctx.lineTo(xOpen, baseY);
       ctx.stroke();
       ctx.restore();
 
-      ctx.font = '400 9.5px "Geist Mono Variable", "Geist Mono", monospace';
+      ctx.font = '500 9.5px "Geist Mono Variable", "Geist Mono", monospace';
       ctx.textAlign = "center";
       RUNG_ZS.forEach((rz, idx) => {
-        ctx.fillStyle = idx === 2 ? "rgba(255,255,255,0.72)" : "rgba(255,255,255,0.34)";
+        ctx.fillStyle = idx === 2 ? "#0b0d12" : "#64748b";
         ctx.fillText(idx === 2 ? "OPEN (0σ)" : d.rungs[idx].code, toX(rz), H - 9);
       });
 
@@ -328,8 +328,8 @@ export const ProbabilityExplorer = memo(function ProbabilityExplorer({
       // Dashed public reference distribution
       ctx.save();
       ctx.setLineDash([4, 4]);
-      ctx.strokeStyle = "rgba(255,255,255,0.28)";
-      ctx.lineWidth = 1.25;
+      ctx.strokeStyle = "rgba(100,116,139,0.52)";
+      ctx.lineWidth = 1.3;
       ctx.beginPath();
       ptsRef.forEach(([x, y], i) => {
         if (i === 0) ctx.moveTo(x, y);
@@ -341,14 +341,14 @@ export const ProbabilityExplorer = memo(function ProbabilityExplorer({
       const tx = toX(s.dispZ);
       const ty = toY(pdfVal(s.dispZ, s.curMu, s.curSd));
 
-      // Left-of-threshold muted obsidian fill
+      // Left-of-threshold muted slate fill
       ctx.save();
       ctx.beginPath();
       ctx.rect(padL, padT - 10, Math.max(0, tx - padL), plotH + 12);
       ctx.clip();
       const leftGrad = ctx.createLinearGradient(0, padT, 0, baseY);
-      leftGrad.addColorStop(0, "rgba(255,255,255,0.08)");
-      leftGrad.addColorStop(1, "rgba(255,255,255,0.01)");
+      leftGrad.addColorStop(0, "rgba(15,23,42,0.08)");
+      leftGrad.addColorStop(1, "rgba(15,23,42,0.01)");
       ctx.fillStyle = leftGrad;
       ctx.beginPath();
       ctx.moveTo(ptsOracle[0][0], baseY);
@@ -364,9 +364,9 @@ export const ProbabilityExplorer = memo(function ProbabilityExplorer({
       ctx.rect(tx, padT - 10, Math.max(0, W - padR - tx), plotH + 12);
       ctx.clip();
       const rightGrad = ctx.createLinearGradient(0, padT, 0, baseY);
-      rightGrad.addColorStop(0, "rgba(82,160,255,0.44)");
-      rightGrad.addColorStop(0.55, "rgba(82,160,255,0.16)");
-      rightGrad.addColorStop(1, "rgba(82,160,255,0.02)");
+      rightGrad.addColorStop(0, "rgba(37,99,235,0.28)");
+      rightGrad.addColorStop(0.55, "rgba(37,99,235,0.11)");
+      rightGrad.addColorStop(1, "rgba(37,99,235,0.01)");
       ctx.fillStyle = rightGrad;
       ctx.beginPath();
       ctx.moveTo(ptsOracle[0][0], baseY);
@@ -376,12 +376,12 @@ export const ProbabilityExplorer = memo(function ProbabilityExplorer({
       ctx.fill();
       ctx.restore();
 
-      // Curve stroke (left silver, right glowing cobalt)
+      // Curve stroke (left slate, right crisp cobalt)
       ctx.save();
       ctx.beginPath();
       ctx.rect(padL, 0, Math.max(0, tx - padL), H);
       ctx.clip();
-      ctx.strokeStyle = "rgba(255,255,255,0.46)";
+      ctx.strokeStyle = "rgba(100,116,139,0.58)";
       ctx.lineWidth = 1.8;
       ctx.beginPath();
       ptsOracle.forEach(([x, y], i) => {
@@ -395,10 +395,10 @@ export const ProbabilityExplorer = memo(function ProbabilityExplorer({
       ctx.beginPath();
       ctx.rect(tx, 0, Math.max(0, W - padR - tx), H);
       ctx.clip();
-      ctx.shadowColor = "rgba(82,160,255,0.75)";
-      ctx.shadowBlur = 12;
-      ctx.strokeStyle = "#6bb5ff";
-      ctx.lineWidth = 2.2;
+      ctx.shadowColor = "rgba(37,99,235,0.34)";
+      ctx.shadowBlur = 8;
+      ctx.strokeStyle = "#2563eb";
+      ctx.lineWidth = 2.3;
       ctx.beginPath();
       ptsOracle.forEach(([x, y], i) => {
         if (i === 0) ctx.moveTo(x, y);
@@ -407,10 +407,10 @@ export const ProbabilityExplorer = memo(function ProbabilityExplorer({
       ctx.stroke();
       ctx.restore();
 
-      // Vertical threshold scrubber + intersection pearl + price pill
+      // Vertical threshold scrubber + intersection pearl + crisp white price pill
       const lineGrad = ctx.createLinearGradient(0, padT - 12, 0, baseY);
-      lineGrad.addColorStop(0, "rgba(255,255,255,0.92)");
-      lineGrad.addColorStop(1, "rgba(82,160,255,0.35)");
+      lineGrad.addColorStop(0, "rgba(11,13,18,0.82)");
+      lineGrad.addColorStop(1, "rgba(37,99,235,0.35)");
       ctx.strokeStyle = lineGrad;
       ctx.lineWidth = 1.25;
       ctx.beginPath();
@@ -418,31 +418,35 @@ export const ProbabilityExplorer = memo(function ProbabilityExplorer({
       ctx.lineTo(tx, baseY);
       ctx.stroke();
 
-      ctx.fillStyle = "rgba(82,160,255,0.34)";
+      ctx.fillStyle = "rgba(37,99,235,0.22)";
       ctx.beginPath();
-      ctx.arc(tx, ty, 8, 0, Math.PI * 2);
+      ctx.arc(tx, ty, 8.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
-      ctx.arc(tx, ty, 3.6, 0, Math.PI * 2);
+      ctx.arc(tx, ty, 5.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#2563eb";
+      ctx.beginPath();
+      ctx.arc(tx, ty, 3.2, 0, Math.PI * 2);
       ctx.fill();
 
       const lbl = `≥ ${zToPrice(d, s.dispZ).toFixed(5)} τ`;
-      ctx.font = '500 10.5px "Geist Mono Variable", "Geist Mono", monospace';
+      ctx.font = '600 10.5px "Geist Mono Variable", "Geist Mono", monospace';
       const tw = ctx.measureText(lbl).width + 14;
       const bx = Math.max(padL, Math.min(W - padR - tw, tx - tw * 0.5));
       const by = 8;
 
       if (hintRef.current) hintRef.current.style.opacity = bx < 210 ? "0" : "1";
 
-      ctx.fillStyle = "#0b0f17";
-      ctx.strokeStyle = "rgba(255,255,255,0.22)";
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = "rgba(11,13,18,0.18)";
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.roundRect(bx, by, tw, 20, 4);
+      ctx.roundRect(bx, by, tw, 20, 5);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = "#ffffff";
+      ctx.fillStyle = "#0b0d12";
       ctx.textAlign = "center";
       ctx.fillText(lbl, bx + tw * 0.5, by + 13.5);
     };
@@ -520,7 +524,7 @@ export const ProbabilityExplorer = memo(function ProbabilityExplorer({
             {subnetLocked && (
               <button
                 type="button"
-                style={{ color: "#52a0ff", fontSize: 11 }}
+                style={{ color: "#2563eb", fontSize: 11, fontWeight: 600 }}
                 onClick={() => {
                   setSubnetLocked(false);
                   setThresholdLocked(false);
@@ -586,7 +590,7 @@ export const ProbabilityExplorer = memo(function ProbabilityExplorer({
 
         <div className="rung-strip">
           {current.rungs.map((r, idx) => {
-            const col = r.z ? "#52a0ff" : r.o >= 70 ? "#3dd68c" : r.o <= 25 ? "#ebb043" : "#52a0ff";
+            const col = r.z ? "#2563eb" : r.o >= 70 ? "#059669" : r.o <= 25 ? "#d97706" : "#2563eb";
             return (
               <button
                 key={r.code}

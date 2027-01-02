@@ -11,7 +11,7 @@ export function TaoTellMark() {
       <path d="M8 6V38H56" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" />
       <path d="M12 10C26 12 34 22 52 23" stroke="currentColor" strokeWidth="2.4" strokeDasharray="4 4" opacity=".55" />
       <path d="M12 34C26 31 36 25 52 23" stroke="currentColor" strokeWidth="2.4" strokeDasharray="4 4" opacity=".55" />
-      <path d="M11 30C16 28 19 16 26 17C32 18 33 25 40 23.5C44 22.8 48 23 52 23" stroke="#ffffff" strokeWidth="3.2" strokeLinecap="round" />
+      <path d="M11 30C16 28 19 16 26 17C32 18 33 25 40 23.5C44 22.8 48 23 52 23" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" />
       <circle cx="53" cy="23" r="4.2" fill="#60a5fa" />
     </svg>
   );
@@ -210,11 +210,10 @@ export const FlutedHero = memo(function FlutedHero({ live, summary, liveBlock, n
                 <span className="fh-brand-name">taotell</span>
               </Link>
               <div className="fh-links">
-                <a href="#intro">Oracle</a>
-                <a href="#surfaces">Products</a>
-                <Link to="/docs">Docs</Link>
+                <Link to="/app/forecasts">Platform</Link>
                 <Link to="/evidence">Evidence</Link>
                 <Link to="/deck">Deck</Link>
+                <Link to="/docs">Docs</Link>
                 <a href={REPO} target="_blank" rel="noreferrer">
                   <BrandIcon name="github" size={14} />
                   GitHub
@@ -265,12 +264,9 @@ export const FlutedHero = memo(function FlutedHero({ live, summary, liveBlock, n
               ×
             </button>
           </div>
-          <a className="fh-mm-link" href="#intro" onClick={() => setMenuOpen(false)}>
-            Oracle
-          </a>
-          <a className="fh-mm-link" href="#surfaces" onClick={() => setMenuOpen(false)}>
-            Products
-          </a>
+          <Link className="fh-mm-link" to="/app/forecasts" onClick={() => setMenuOpen(false)}>
+            Platform
+          </Link>
           <Link className="fh-mm-link" to="/evidence" onClick={() => setMenuOpen(false)}>
             Evidence Room
           </Link>

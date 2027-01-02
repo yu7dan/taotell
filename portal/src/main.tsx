@@ -15,6 +15,7 @@ import "./styles/evidence.css";
 import "./styles/smoked-glass.css";
 import "./styles/home-fluted.css";
 import "./styles/deck.css";
+import "./styles/studio-theme.css";
 
 const AppPage = lazy(() => import("./pages/app").then((m) => ({ default: m.AppPage })));
 const Docs = lazy(() => import("./pages/docs").then((m) => ({ default: m.Docs })));
@@ -72,7 +73,7 @@ function Root() {
   const isDeck = path === "/deck" || path === "/deck/";
 
   let page;
-  if (isDeck) page = <DeckPage />;
+  if (isDeck) page = <DeckPage live={live.data} now={now} />;
   else if (!data) page = selected.error ? <Unavailable what="The oracle read model" error={selected.error} /> : <Loading lines={6} />;
   else if (section === "app") page = <AppPage view={path.split("/")[2] ?? "forecasts"} />;
   else if (section === "docs") page = <Docs slug={path.split("/")[2] ?? "what-is-taotell"} />;

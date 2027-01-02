@@ -1,6 +1,8 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 
 import { Link } from "../../lib/app";
+import type { Summary } from "../../lib/data";
+import { Nav } from "../../site/chrome";
 import { DECK_SLIDES, type DeckSlide } from "./slidesData";
 
 const ScaledSlide = memo(function ScaledSlide({ slide }: { slide: DeckSlide }) {
@@ -33,7 +35,7 @@ const ScaledSlide = memo(function ScaledSlide({ slide }: { slide: DeckSlide }) {
   );
 });
 
-export function DeckPage() {
+export function DeckPage({ live, now }: { live: Summary | null; now: number }) {
   const [activeIdx, setActiveIdx] = useState(0);
   const [presentIdx, setPresentIdx] = useState<number | null>(null);
   const [presentScale, setPresentScale] = useState(0.85);
@@ -115,35 +117,22 @@ export function DeckPage() {
 
   return (
     <div className="deck-page">
-      {/* Unified Sticky Studio Top Bar */}
-      <header className="deck-nav">
-        <div className="deck-nav-in">
-          <div className="deck-nav-left">
-            <Link className="deck-brand" to="/">
-              <img src="/logo-ink.png" alt="TaoTell" />
-              <span>taotell</span>
-            </Link>
-            <nav className="deck-links" aria-label="Deck navigation">
-              <Link to="/">Home</Link>
-              <Link to="/app/forecasts">Forecasts</Link>
-              <Link to="/evidence">Evidence</Link>
-              <Link to="/deck" className="is-on">
-                Deck
-              </Link>
-              <Link to="/docs">Docs</Link>
-            </nav>
-          </div>
-
-          <div className="deck-nav-right">
+      {/* Shared Unified Studio Top Bar (pixel-identical across /app, /evidence, /deck, /docs) */}
+      <Nav
+        active="deck"
+        live={live}
+        now={now}
+        actions={
+          <>
             <button type="button" className="deck-btn hide-m" onClick={() => setPresentIdx(activeIdx)}>
               ▶ Present
             </button>
             <a className="deck-btn primary" href="/TaoTell-Pitch-Deck.pdf" download="TaoTell-Pitch-Deck.pdf">
               ↓ Download PDF
             </a>
-          </div>
-        </div>
-      </header>
+          </>
+        }
+      />
 
       {/* Compact Editorial Intro Header */}
       <div className="deck-head">
