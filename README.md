@@ -41,7 +41,7 @@
 
 <p align="center">
   <a href="https://taotell-site.vercel.app">
-    <img src="docs/assets/site-hero.png" alt="TaoTell live portal: calibrated Bittensor probabilities, live NetUID 674 and Chain 945 badges, and the interactive Ask console" width="100%">
+    <img src="docs/assets/site-hero.png" alt="TaoTell live portal: fluted-glass Bittensor probability infrastructure homepage with live NetUID 674 status, Mainnet block pin, and 6 AI agent MCP tools" width="100%">
   </a>
 </p>
 
@@ -66,13 +66,31 @@ Every card below is an animated live capture from [`taotell-site.vercel.app`](ht
 <table>
   <tr>
     <td width="50%" valign="top">
+      <a href="https://taotell-site.vercel.app/#intro">
+        <img src="docs/assets/site-oracle.png" alt="TaoTell interactive dual-curve probability density explorer and live NetUID 674 telemetry card" width="100%">
+      </a>
+      <p align="center"><strong>1 · Interactive Probability Explorer</strong><br>
+      <sub>Scrub any 24h price threshold across Bittensor’s largest subnets to compare TaoTell’s calibrated density curve against the public reference baseline in real time.</sub><br>
+      <a href="https://taotell-site.vercel.app/#intro">Explore Live Curve →</a> · <a href="https://taotell-site.vercel.app/app/forecasts">All 16 Subnets →</a></p>
+    </td>
+    <td width="50%" valign="top">
+      <a href="https://taotell-site.vercel.app/evidence">
+        <img src="docs/assets/site-evidence.png" alt="TaoTell Live Evidence Room: 5-stage verifiable proofs, burn river, drand sheet decryptor, 19/19 attacks, Chain 945 RPC, and in-browser verification" width="100%">
+      </a>
+      <p align="center"><strong>2 · Live 5-Stage Evidence Room</strong><br>
+      <sub>Auto-playing Burn River across all live epochs, 395-cell drand decryptor, 19/19 attack arena, external Windows nodes, Finney halt recovery, and real browser <code>0 bp</code> verification.</sub><br>
+      <a href="https://taotell-site.vercel.app/evidence">Open Evidence Room →</a></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
       <a href="https://taotell-site.vercel.app/app/forecasts">
         <picture>
           <source srcset="docs/assets/readme-features/forecasts.webp" type="image/webp">
           <img src="docs/assets/readme-features/forecasts.poster.jpg" alt="Forecasts Board: 16 subnets ranked by emission with expandable 5-family probability ladder curves" width="100%">
         </picture>
       </a>
-      <p align="center"><strong>1 · Forecasts Board</strong><br>
+      <p align="center"><strong>3 · Forecasts Board</strong><br>
       <sub>Browse all 16 covered subnets, sort by emission or oracle disagreement, and expand any row to inspect all five volatility-scaled probability curves.</sub><br>
       <a href="https://taotell-site.vercel.app/app/forecasts">Open Forecasts →</a></p>
     </td>
@@ -83,7 +101,7 @@ Every card below is an animated live capture from [`taotell-site.vercel.app`](ht
           <img src="docs/assets/readme-features/ask.poster.jpg" alt="Natural-language Ask Oracle workbench synced live to the 3-column threshold dashboard" width="100%">
         </picture>
       </a>
-      <p align="center"><strong>2 · Natural-Language Ask Workbench</strong><br>
+      <p align="center"><strong>4 · Natural-Language Ask Workbench</strong><br>
       <sub>Ask in plain English or Chinese (forecast interpolation, risk ranking, 2-subnet compare) — deterministic zero-LLM answers synced live to the 5-rung ladder &amp; code panel.</sub><br>
       <a href="https://taotell-site.vercel.app/app/ask">Try Ask →</a></p>
     </td>
@@ -96,7 +114,7 @@ Every card below is an animated live capture from [`taotell-site.vercel.app`](ht
           <img src="docs/assets/readme-features/radar.poster.jpg" alt="dTAO Risk Radar: 24h moving-price downside watch, emission yield shifts, pool reserve flows, and Telegram/Discord bots" width="100%">
         </picture>
       </a>
-      <p align="center"><strong>3 · dTAO Risk Radar &amp; Alert Bots</strong><br>
+      <p align="center"><strong>5 · dTAO Risk Radar &amp; Alert Bots</strong><br>
       <sub>24h deregistration downside watch for subnet owners, yield &amp; liquidity shifts for stakers, automated 6h broadcasts on <a href="https://t.me/taotell_live">@taotell_live</a>, plus <a href="https://t.me/taotell_radar_bot">@taotell_radar_bot</a> &amp; Discord webhooks.</sub><br>
       <a href="https://taotell-site.vercel.app/app/radar">Open Radar →</a> · <a href="https://t.me/taotell_live">@taotell_live →</a> · <a href="https://t.me/taotell_radar_bot">Bot →</a></p>
     </td>
@@ -107,7 +125,7 @@ Every card below is an animated live capture from [`taotell-site.vercel.app`](ht
           <img src="docs/assets/readme-features/mcp-api.poster.jpg" alt="Zero-key REST HTTP API and 6-tool remote MCP server across Claude Code, Codex, Cursor, Claude Desktop, Windsurf, and Gemini CLI" width="100%">
         </picture>
       </a>
-      <p align="center"><strong>4 · Connect MCP (6 AI Agents) &amp; REST API</strong><br>
+      <p align="center"><strong>6 · Connect MCP (6 AI Agents) &amp; REST API</strong><br>
       <sub>Attach 6 oracle tools to Claude Code, Codex, Cursor, Claude Desktop, Windsurf, or Gemini CLI in one command — or query zero-key REST JSON directly.</sub><br>
       <a href="https://taotell-site.vercel.app/docs/mcp-server">MCP Docs →</a> · <a href="https://taotell-site.vercel.app/docs/http-api">HTTP API →</a></p>
     </td>
@@ -120,7 +138,7 @@ Every card below is an animated live capture from [`taotell-site.vercel.app`](ht
           <img src="docs/assets/readme-features/mine-stake.poster.jpg" alt="Live NetUID 674 miners leaderboard, weight explanations, and 3-step miner quickstart to register, backtest, and seal 441-byte sheets" width="100%">
         </picture>
       </a>
-      <p align="center"><strong>5 · Mine, Stake &amp; Seal Forecasts</strong><br>
+      <p align="center"><strong>7 · Mine, Stake &amp; Seal Forecasts</strong><br>
       <sub>Zero stake at risk, zero GPU, zero open ports: inspect live NetUID 674 weights and run your own strategy via <code>taotell oracle miner</code> in 3 steps.</sub><br>
       <a href="https://taotell-site.vercel.app/app/miners">Live Miners →</a> · <a href="https://taotell-site.vercel.app/docs/quickstart-mine">Miner Quickstart →</a></p>
     </td>
@@ -131,9 +149,9 @@ Every card below is an animated live capture from [`taotell-site.vercel.app`](ht
           <img src="docs/assets/readme-features/scoring-attacks.poster.jpg" alt="Interactive Attack Defense Simulator comparing Score above a floor, Gate then share by skill, and TaoTell against 60 Sybils and leader copies" width="100%">
         </picture>
       </a>
-      <p align="center"><strong>6 · Attack Defense Simulator</strong><br>
+      <p align="center"><strong>8 · Attack Defense Simulator</strong><br>
       <sub>Inject 10–60 Sybil clones, ±3–10% jitter, or leader copies in real time — watch naive rules leak 85–93% while <strong>TaoTell pays the copycat 0.0%</strong>.</sub><br>
-      <a href="https://taotell-site.vercel.app/app/simulator">Attack Simulator →</a> · <a href="https://taotell-site.vercel.app/#scoring">Scoring Walk →</a></p>
+      <a href="https://taotell-site.vercel.app/app/simulator">Attack Simulator →</a> · <a href="https://taotell-site.vercel.app/evidence#stage3">Attack Arena →</a></p>
     </td>
   </tr>
   <tr>
@@ -144,8 +162,8 @@ Every card below is an animated live capture from [`taotell-site.vercel.app`](ht
           <img src="docs/assets/readme-features/verify.poster.jpg" alt="Zero-trust in-browser byte-for-byte epoch verification matching Python validator weights" width="100%">
         </picture>
       </a>
-      <p align="center"><strong>7 · Zero-Trust In-Browser Verification</strong><br>
-      <sub>TypeScript port of the integer scoring core fetches 102 public files, checks every SHA-256 digest, and reproduces weights byte-for-byte in ~9.5s.</sub><br>
+      <p align="center"><strong>9 · Zero-Trust In-Browser Verification</strong><br>
+      <sub>TypeScript port of the integer scoring core fetches public bundle files, checks every SHA-256 digest, and reproduces weights byte-for-byte directly in your browser.</sub><br>
       <a href="https://taotell-site.vercel.app/app/verify">Verify an Epoch →</a></p>
     </td>
     <td width="50%" valign="top">
@@ -155,7 +173,7 @@ Every card below is an animated live capture from [`taotell-site.vercel.app`](ht
           <img src="docs/assets/readme-features/code-workflow.poster.jpg" alt="End-to-end Python user workflow pulling zero-key /api/signals, guarding against 24h deregistration risk, querying /api/ask interpolation, and settling via Chain 945 EVM" width="100%">
         </picture>
       </a>
-      <p align="center"><strong>8 · End-to-End Code &amp; SDK Workflow</strong><br>
+      <p align="center"><strong>10 · End-to-End Code &amp; SDK Workflow</strong><br>
       <sub>Pull zero-key <code>/api/signals</code>, auto-hedge 24h drop risk, interpolate custom thresholds via <code>/api/ask</code>, and verify against Chain 945 EVM (<code>0xfd48…6ae8</code>).</sub><br>
       <a href="https://taotell-site.vercel.app/docs/http-api">HTTP API →</a> · <a href="contracts/README.md">Chain 945 EVM →</a></p>
     </td>

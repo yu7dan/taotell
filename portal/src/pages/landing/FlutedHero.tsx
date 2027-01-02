@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 
 import { Link, REPO } from "../../lib/app";
 import type { Summary } from "../../lib/data";
@@ -61,6 +61,21 @@ interface HeroProps {
 export const FlutedHero = memo(function FlutedHero({ live, summary, liveBlock, now }: HeroProps) {
   const heroRef = useRef<HTMLElement>(null);
   const cvRef = useRef<HTMLCanvasElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
 
   useEffect(() => {
     const heroEl = heroRef.current;
@@ -219,10 +234,56 @@ export const FlutedHero = memo(function FlutedHero({ live, summary, liveBlock, n
                 {clock ? `${clock.left}` : `${utcStr} UTC`}
               </span>
               <RollButton to="/app/forecasts" label="Launch Platform" variant="dark" />
+              <button
+                type="button"
+                className="fh-menu-btn"
+                aria-label={menuOpen ? "Close menu" : "Open menu"}
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen((v) => !v)}
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" aria-hidden="true">
+                  <path d={menuOpen ? "M6 6l12 12M18 6L6 18" : "M4 6h16M4 12h16M4 18h16"} />
+                </svg>
+                <span>{menuOpen ? "Close" : "Menu"}</span>
+              </button>
             </div>
           </div>
         </div>
       </nav>
+
+      {/* Mobile Bottom Sheet Menu Drawer (≤768px) */}
+      <div className={`fh-mm${menuOpen ? " open" : ""}`} aria-hidden={!menuOpen}>
+        <div className="fh-mm-bd" onClick={() => setMenuOpen(false)} />
+        <div className="fh-mm-sheet" role="dialog" aria-label="Navigation menu">
+          <div className="fh-mm-top">
+            <span className="fh-mm-pill mono">
+              <span className="fh-live-dot" />
+              NetUID {netuid} · R{latestRound} {clock ? `· ${clock.left}` : ""}
+            </span>
+            <button type="button" className="fh-mm-close" onClick={() => setMenuOpen(false)} aria-label="Close">
+              ×
+            </button>
+          </div>
+          <a className="fh-mm-link" href="#intro" onClick={() => setMenuOpen(false)}>
+            Oracle
+          </a>
+          <a className="fh-mm-link" href="#surfaces" onClick={() => setMenuOpen(false)}>
+            Products
+          </a>
+          <Link className="fh-mm-link" to="/evidence" onClick={() => setMenuOpen(false)}>
+            Evidence Room
+          </Link>
+          <Link className="fh-mm-link" to="/docs" onClick={() => setMenuOpen(false)}>
+            Documentation
+          </Link>
+          <a className="fh-mm-link" href={REPO} target="_blank" rel="noreferrer" onClick={() => setMenuOpen(false)}>
+            GitHub
+          </a>
+          <div style={{ marginTop: 18 }}>
+            <RollButton to="/app/forecasts" label="Launch Platform" variant="cobalt" large />
+          </div>
+        </div>
+      </div>
 
       <div className="fh-hero-c">
         <div className="fh-hero-in">

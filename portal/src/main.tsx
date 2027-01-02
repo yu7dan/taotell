@@ -1,12 +1,9 @@
-import { StrictMode, useEffect, useMemo } from "react";
+import { lazy, StrictMode, Suspense, useEffect, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 
 import { AppProvider, useApp } from "./lib/app";
 import { DataContext, useNames, useNow, useSummary, type Data, type Source } from "./lib/data";
 import { ThemeProvider } from "./lib/theme";
-import { AppPage } from "./pages/app";
-import { Docs } from "./pages/docs";
-import { EvidencePage } from "./pages/evidence";
 import { Landing } from "./pages/landing";
 import { Loading, Nav, Unavailable } from "./site/chrome";
 import { installFeedback } from "./ui/feedback";
@@ -17,6 +14,10 @@ import "./styles/docs.css";
 import "./styles/evidence.css";
 import "./styles/smoked-glass.css";
 import "./styles/home-fluted.css";
+
+const AppPage = lazy(() => import("./pages/app").then((m) => ({ default: m.AppPage })));
+const Docs = lazy(() => import("./pages/docs").then((m) => ({ default: m.Docs })));
+const EvidencePage = lazy(() => import("./pages/evidence").then((m) => ({ default: m.EvidencePage })));
 
 /** Addresses from earlier versions of the site keep working. */
 const MOVED: Record<string, string> = {
@@ -85,7 +86,13 @@ function Root() {
   return (
     <>
       {path !== "/" && <Nav active={section} live={live.data} now={now} />}
-      {data ? <DataContext.Provider value={data}>{page}</DataContext.Provider> : page}
+      {data ? (
+        <DataContext.Provider value={data}>
+          <Suspense fallback={<Loading lines={6} />}>{page}</Suspense>
+        </DataContext.Provider>
+      ) : (
+        page
+      )}
     </>
   );
 }
