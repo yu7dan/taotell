@@ -14,7 +14,7 @@
     <a href="https://taotell-site.vercel.app/evidence"><img alt="Evidence Room" src="https://img.shields.io/badge/Evidence%20Room-Live%20Proofs-35d08a?style=for-the-badge&logo=checkmarx&logoColor=white"></a>
     <a href="https://t.me/taotell_live"><img alt="Telegram Live Channel" src="https://img.shields.io/badge/Live%20Alerts-@taotell__live-26A5E4?style=for-the-badge&logo=telegram&logoColor=white"></a>
     <a href="https://t.me/taotell_radar_bot"><img alt="Telegram Bot" src="https://img.shields.io/badge/Bot-@taotell__radar__bot-1a87bf?style=for-the-badge&logo=telegram&logoColor=white"></a>
-    <a href="docs/TaoTell-Pitch-Deck.pdf"><img alt="Pitch Deck" src="https://img.shields.io/badge/Pitch%20Deck-10%20Slides%20PDF-4f9dff?style=for-the-badge&logo=adobeacrobatreader&logoColor=white"></a>
+    <a href="https://taotell-site.vercel.app/deck"><img alt="Pitch Deck" src="https://img.shields.io/badge/Pitch%20Deck-10%20Slides%20Live-4f9dff?style=for-the-badge&logo=slides&logoColor=white"></a>
   </p>
 
   <p>
@@ -30,6 +30,7 @@
   <p>
     <a href="https://taotell-site.vercel.app"><strong>Portal</strong></a> ·
     <a href="https://taotell-site.vercel.app/evidence"><strong>Evidence Room</strong></a> ·
+    <a href="https://taotell-site.vercel.app/deck"><strong>Pitch Deck</strong></a> ·
     <a href="https://taotell-site.vercel.app/app/radar">dTAO Radar</a> ·
     <a href="https://taotell-site.vercel.app/app/ask">Ask (NL Oracle)</a> ·
     <a href="https://taotell-site.vercel.app/app/simulator">Attack Simulator</a> ·
@@ -323,7 +324,7 @@ Full mathematical proofs, sensitivity sweeps, and failure modes live in [**`docs
 | --- | --- |
 | **Mechanism Design** | [`docs/oracle.md`](docs/oracle.md) · 19-scenario Attack Lab ([`lab.py`](src/taotell/oracle/lab.py)) · Interactive browser [Attack Simulator](https://taotell-site.vercel.app/app/simulator) |
 | **Technical Execution** | Chain-native drand commitments ([`chainio.py`](src/taotell/oracle/chainio.py)) · Bit-exact Python ↔ TypeScript scoring cores · In-browser verifier ([`/app/verify`](https://taotell-site.vercel.app/app/verify)) · 600+ Python tests & 17 Portal tests · Green CI |
-| **Market, Sustainability & GTM** | [`docs/pitch.md`](docs/pitch.md) · [`docs/TaoTell-Pitch-Deck.pdf`](docs/TaoTell-Pitch-Deck.pdf) · Live Chain 945 `TaoTellCommissionHub` (`50/30/20` fee routing) · REST API, 6-tool MCP Server, Telegram Bot `@taotell_radar_bot`, SVG Badges |
+| **Market, Sustainability & GTM** | [`docs/pitch.md`](docs/pitch.md) · [Interactive Pitch Deck](https://taotell-site.vercel.app/deck) ([PDF](docs/TaoTell-Pitch-Deck.pdf)) · Live Chain 945 `TaoTellCommissionHub` (`50/30/20` fee routing) · REST API, 6-tool MCP Server, Telegram [`@taotell_live`](https://t.me/taotell_live) &amp; `@taotell_radar_bot`, SVG Badges |
 | **Bittensor Fit** | The commodity *is* Bittensor’s own dTAO subnet economics; questions & outcomes are Subtensor storage reads; commitments & weights live natively on chain; unearned emission burns to UID 0 |
 | **Honesty & Reproducibility** | Explicit [Limits page](https://taotell-site.vercel.app/docs/limits) · Zero hidden timestamps · Offline `taotell oracle recompute` + `446/446` multi-validator crosscheck |
 

@@ -516,9 +516,7 @@ export function Landing() {
                 <Link to="/evidence">Live Evidence Room</Link>
                 <Link to="/app/verify">In-Browser Verify</Link>
                 <Link to="/app/simulator">Attack Simulator</Link>
-                <a href={`${REPO}/blob/main/docs/TaoTell-Pitch-Deck.pdf`} target="_blank" rel="noreferrer">
-                  Pitch Deck (PDF)
-                </a>
+                <a href="/deck">Pitch Deck (10 Slides)</a>
               </div>
               <div className="footer-col">
                 <h5>Community</h5>

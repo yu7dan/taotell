@@ -1,0 +1,1045 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>TaoTell — Bittensor Probability Oracle · Pitch Deck (10 Slides)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --sans: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+    --serif: "Instrument Serif", Georgia, serif;
+    --mono: "JetBrains Mono", ui-monospace, monospace;
+    --ink: #0B0D12;
+    --muted: #475569;
+    --soft: #94A3B8;
+    --line: #E5E7EB;
+    --cobalt: #2563EB;
+    --teal: #0D9488;
+    --amber: #B45309;
+    --red: #DC2626;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%;
+    background: #101217;
+    font-family: var(--sans);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+
+  .viewport {
+    width: 100vw; height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .stage {
+    width: 1280px; height: 720px;
+    position: relative;
+    transform-origin: center center;
+    box-shadow: 0 36px 100px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.08);
+    overflow: hidden;
+    background: #FFFFFF;
+  }
+
+  /* Grid overview mode (press G) */
+  body.is-grid { overflow: auto; }
+  body.is-grid .viewport {
+    height: auto; min-height: 100vh;
+    padding: 36px 40px 84px;
+    display: grid; grid-template-columns: repeat(2, 600px); gap: 28px;
+    justify-content: center; align-content: start;
+  }
+  body.is-grid .stage { display: contents; width: 100%; height: auto; box-shadow: none; transform: none !important; }
+  body.is-grid .slide {
+    display: flex !important; position: relative !important;
+    width: 1280px; height: 720px; zoom: 0.46875;
+    cursor: pointer; border-radius: 10px;
+    box-shadow: 0 16px 44px rgba(0,0,0,0.45), 0 0 0 2px rgba(255,255,255,0.14);
+  }
+  body.is-grid .slide:hover { box-shadow: 0 20px 54px rgba(37,99,235,0.42), 0 0 0 3px #60A5FA; }
+
+  .slide {
+    position: absolute; inset: 0;
+    width: 1280px; height: 720px;
+    display: none; overflow: hidden;
+    background: #FFFFFF;
+    color: var(--ink);
+  }
+  .slide.is-on { display: flex; }
+
+  /* Standard Gallery-White Slide (Slides 02-09) */
+  .g-slide {
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 44px 66px 38px;
+    background: #FFFFFF;
+  }
+  .g-top {
+    display: flex; align-items: center; justify-content: space-between;
+    font-family: var(--mono); font-size: 11px; letter-spacing: 0.09em;
+    text-transform: uppercase; color: var(--soft);
+    flex: none;
+  }
+  .g-foot {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-top: 14px; border-top: 1px solid #ECEEF2;
+    font-family: var(--mono); font-size: 11px; color: var(--soft);
+    flex: none;
+  }
+  .g-foot b { color: var(--ink); font-weight: 600; }
+
+  /* Editorial Split Bookends (Slides 01 & 10) */
+  .c-split { flex-direction: row; background: #FFFFFF; }
+  .c-cobalt {
+    background:
+      radial-gradient(80% 65% at 80% 18%, rgba(96, 165, 250, 0.52) 0%, rgba(29, 78, 216, 0) 64%),
+      linear-gradient(155deg, #0D2F9E 0%, #1D4ED8 48%, #071952 100%);
+    color: #FFFFFF;
+    position: relative; overflow: hidden;
+  }
+  .c-flute {
+    position: absolute; inset: -140px; transform: rotate(-12deg);
+    background: repeating-linear-gradient(
+      90deg,
+      rgba(255,255,255,0) 0px,
+      rgba(255,255,255,0.09) 7px,
+      rgba(255,255,255,0.16) 13px,
+      rgba(4,10,32,0.22) 18px,
+      rgba(255,255,255,0) 30px
+    );
+    mix-blend-mode: overlay; pointer-events: none;
+  }
+
+  /* Shared Typography */
+  .mono { font-family: var(--mono); }
+  .serif { font-family: var(--serif); font-weight: 400; }
+  .micro { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.09em; text-transform: uppercase; font-weight: 600; }
+  .bico { display: inline-flex; align-items: center; justify-content: center; flex: none; vertical-align: middle; }
+  .mark { width: 22px; height: 22px; display: inline-flex; }
+
+  .h2 {
+    font-size: 46px; line-height: 1.07; font-weight: 500;
+    letter-spacing: -0.038em; color: var(--ink);
+  }
+  .h2 em {
+    font-family: var(--serif); font-style: italic; font-weight: 400;
+    font-size: 53px; color: var(--cobalt); letter-spacing: -0.015em;
+  }
+  .lead {
+    font-size: 16.5px; line-height: 1.55; color: var(--muted);
+  }
+
+  /* Hairline Tables on Pure White */
+  table.clean-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.clean-tbl th {
+    text-align: left; font-family: var(--mono); font-size: 10px; font-weight: 600;
+    letter-spacing: 0.08em; text-transform: uppercase; color: var(--soft);
+    padding: 0 10px 10px 0; border-bottom: 1px solid var(--line);
+  }
+  table.clean-tbl td {
+    padding: 11px 10px 11px 0; border-bottom: 1px solid #F1F5F9;
+    color: var(--ink); vertical-align: middle;
+  }
+  table.clean-tbl tr:last-child td { border-bottom: none; }
+  table.clean-tbl .num { text-align: right; font-family: var(--mono); font-weight: 600; }
+
+  /* Floating interactive HUD (hidden in PDF print) */
+  .hud {
+    position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+    z-index: 9999; display: flex; align-items: center; gap: 8px;
+    background: rgba(11, 13, 18, 0.9); backdrop-filter: blur(14px);
+    border: 1px solid rgba(255,255,255,0.14); border-radius: 999px;
+    padding: 6px 10px; color: #E2E8F0; font-family: var(--mono); font-size: 11px;
+    box-shadow: 0 14px 36px rgba(0,0,0,0.45);
+    max-width: calc(100vw - 20px);
+  }
+  .hud a, .hud button {
+    display: inline-flex; align-items: center; gap: 5px;
+    text-decoration: none;
+    border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.07);
+    color: #FFFFFF; padding: 5px 11px; border-radius: 999px;
+    font-family: var(--mono); font-size: 11px; cursor: pointer;
+    transition: background .15s ease, border-color .15s ease;
+    white-space: nowrap;
+  }
+  .hud a:hover, .hud button:hover { background: rgba(255,255,255,0.16); }
+  .hud .hud-dl {
+    background: #2563EB; border-color: #3B82F6; font-weight: 600;
+  }
+  .hud .hud-dl:hover { background: #1D4ED8; }
+  .hud .hud-sep { width: 1px; height: 14px; background: rgba(255,255,255,0.14); flex: none; }
+  @media (max-width: 720px) {
+    .hud .hide-m { display: none; }
+    .hud { gap: 5px; padding: 5px 8px; }
+    .hud a, .hud button { padding: 5px 9px; font-size: 10.5px; }
+  }
+
+  /* Exact 16:9 Full-Bleed Vector PDF Export */
+  @page { size: 1280px 720px; margin: 0; }
+  @media print {
+    html, body { width: 1280px; height: auto; background: #FFFFFF; overflow: visible !important; }
+    .hud { display: none !important; }
+    .viewport { display: block !important; width: 1280px; height: auto; }
+    .stage {
+      width: 1280px; height: auto; transform: none !important;
+      box-shadow: none !important; overflow: visible !important;
+    }
+    .slide {
+      display: flex !important; position: relative !important;
+      width: 1280px !important; height: 720px !important;
+      page-break-after: always; break-after: page;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    .slide:last-child { page-break-after: auto; break-after: auto; }
+  }
+</style>
+</head>
+<body>
+
+<div class="viewport">
+  <div class="stage" id="stage">
+
+    <!-- ==================== SLIDE 01 · COVER (DIRECTION C SIGNATURE BOOKEND) ==================== -->
+    <section class="slide c-split is-on" data-slide="1">
+      <div style="width:58%; height:100%; padding:48px 58px 40px; display:flex; flex-direction:column; justify-content:space-between; background:#FFFFFF;">
+        <div style="display:flex; align-items:center; justify-content:space-between;">
+          <span style="display:inline-flex; align-items:center; gap:9px; font-weight:700; font-size:15.5px; letter-spacing:-0.025em;">
+            <span class="mark"><svg viewBox="0 0 28 28" fill="none" width="100%" height="100%" aria-hidden="true">
+  <path d="M3 20C9 20 12 8 23 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".34"/>
+  <path d="M3 9C9 9 13 20 23 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".34"/>
+  <path d="M3 15C10 17 15 11 23 14" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+  <circle cx="23.5" cy="14" r="2.5" fill="#2563EB"/>
+</svg></span> taotell
+          </span>
+          <span class="micro" style="color:var(--soft);">BITTENSOR HACKATHON · TRACK 1</span>
+        </div>
+
+        <div>
+          <div class="micro" style="color:var(--cobalt); margin-bottom:20px;">NETUID 674 · PROBABILITY INFRASTRUCTURE</div>
+          <h1 class="serif" style="font-size:84px; line-height:0.94; letter-spacing:-0.025em; color:var(--ink);">
+            Tomorrow’s Bittensor,<br>priced in <em style="color:var(--cobalt);">probabilities.</em>
+          </h1>
+          <p class="lead" style="margin-top:26px; max-width:540px;">
+            Miners seal 400 dTAO forecasts on chain with drand timelock every six hours. Subtensor resolves every outcome, emission pays strictly for marginal error removed — and copies earn <strong style="color:var(--ink);">0.00%</strong>.
+          </p>
+        </div>
+
+        <div style="display:flex; align-items:center; justify-content:space-between; padding-top:16px; border-top:1px solid #ECEEF2; font-family:var(--mono); font-size:11px; color:var(--soft);">
+          <span style="display:inline-flex; align-items:center; gap:14px;">
+            <span>taotell-site.vercel.app</span>
+            <span>@taotell_live</span>
+            <span>Chain 945 EVM</span>
+          </span>
+          <span>Apache-2.0</span>
+        </div>
+      </div>
+
+      <div class="c-cobalt" style="width:42%; height:100%; padding:48px 46px 40px; display:flex; flex-direction:column; justify-content:space-between;">
+        <div class="c-flute"></div>
+        <div style="position:relative; z-index:2; display:flex; justify-content:space-between; align-items:center;">
+          <span class="micro" style="color:rgba(255,255,255,0.75);">LIVE SEASON TELEMETRY</span>
+          <span class="micro" style="color:#93C5FD;">● ROUND 53</span>
+        </div>
+
+        <div style="position:relative; z-index:2; display:flex; flex-direction:column; gap:26px;">
+          <div style="border-bottom:1px solid rgba(255,255,255,0.18); padding-bottom:19px;">
+            <div class="serif" style="font-size:66px; line-height:0.95;">19,740</div>
+            <div class="micro" style="color:rgba(219,234,254,0.82); margin-top:6px;">RESOLVED LIVE FINNEY QUESTIONS</div>
+          </div>
+          <div style="border-bottom:1px solid rgba(255,255,255,0.18); padding-bottom:19px;">
+            <div class="serif" style="font-size:66px; line-height:0.95; color:#93C5FD;">+6.69%</div>
+            <div class="micro" style="color:rgba(219,234,254,0.82); margin-top:6px;">POST-GATE SKILL · 33.1% BURNED</div>
+          </div>
+          <div style="border-bottom:1px solid rgba(255,255,255,0.18); padding-bottom:19px;">
+            <div class="serif" style="font-size:66px; line-height:0.95;">19 / 19</div>
+            <div class="micro" style="color:rgba(219,234,254,0.82); margin-top:6px;">ATTACKS NEUTRALIZED · LIVE JITTER 0%</div>
+          </div>
+          <div>
+            <div class="serif" style="font-size:66px; line-height:0.95;">446/446</div>
+            <div class="micro" style="color:rgba(219,234,254,0.82); margin-top:6px;">DUAL-VALIDATOR BYTE-EXACT PARITY</div>
+          </div>
+        </div>
+
+        <div class="micro" style="position:relative; z-index:2; color:rgba(255,255,255,0.62); text-align:right;">01 / 10</div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 02 · PROBLEM & MEASURED FINNEY MARKET (A GALLERY WHITE) ==================== -->
+    <section class="slide g-slide" data-slide="2">
+      <div class="g-top">
+        <span>01 · Problem &amp; Measured Market</span>
+        <span>Measured on Finney Block #9,758,205</span>
+      </div>
+
+      <div style="display:grid; grid-template-columns: 1.05fr 1fr; gap:72px; align-items:center; margin:auto 0;">
+        <div>
+          <div class="micro" style="color:var(--cobalt); margin-bottom:14px;">THE dTAO BLIND SPOT</div>
+          <h2 class="h2">Explorers show the past.<br>Capital moves on <em>tomorrow.</em></h2>
+          <p class="lead" style="margin-top:18px;">
+            Every dTAO subnet now trades in its own AMM pool, yet not a single accountable probability oracle prices tomorrow’s deregistration risk, emission shift, or exit liquidity.
+          </p>
+          <div style="margin-top:32px; display:flex; flex-direction:column; gap:18px;">
+            <div style="padding-top:16px; border-top:1px solid var(--line); display:flex; justify-content:space-between; align-items:baseline; gap:16px;">
+              <strong style="font-size:15px;">Subnet Owners</strong>
+              <span style="font-size:13.5px; color:var(--muted);">Guard ~192 τ registration burn against deregistration</span>
+            </div>
+            <div style="padding-top:16px; border-top:1px solid var(--line); display:flex; justify-content:space-between; align-items:baseline; gap:16px;">
+              <strong style="font-size:15px;">Stakers &amp; Allocators</strong>
+              <span style="font-size:13.5px; color:var(--muted);">Price 24h emission yield &amp; AMM pool slippage</span>
+            </div>
+            <div style="padding-top:16px; border-top:1px solid var(--line); display:flex; justify-content:space-between; align-items:baseline; gap:16px;">
+              <strong style="font-size:15px;">AI Agents &amp; Dashboards</strong>
+              <span style="font-size:13.5px; color:var(--muted);">Machine-readable probability with verifiable Brier score</span>
+            </div>
+          </div>
+        </div>
+
+        <div style="padding-left:44px; border-left:1px solid var(--line);">
+          <div class="micro" style="color:var(--soft);">FINNEY ON-CHAIN ECONOMY</div>
+          <div class="mono" style="font-size:84px; font-weight:600; letter-spacing:-0.05em; line-height:1; margin:12px 0 8px;">1.83M<span style="color:var(--cobalt); font-size:54px;"> τ</span></div>
+          <div style="font-size:15px; color:var(--muted); margin-bottom:36px;">Locked across <strong>140 active subnets</strong> · receiving <strong>~1,424 τ/day</strong> (~520k TAO/yr)</div>
+
+          <div style="display:flex; flex-direction:column; gap:24px;">
+            <div>
+              <div style="display:flex; justify-content:space-between; font-size:13.5px; margin-bottom:8px;">
+                <span style="color:var(--muted);">Daily emission covered by TaoTell Top-16</span>
+                <span class="mono" style="font-weight:700; color:var(--cobalt);">58.5%</span>
+              </div>
+              <div style="height:6px; background:#EFF2F7; border-radius:99px; overflow:hidden;"><div style="width:58.5%; height:100%; background:var(--cobalt);"></div></div>
+            </div>
+            <div>
+              <div style="display:flex; justify-content:space-between; font-size:13.5px; margin-bottom:8px;">
+                <span style="color:var(--muted);">Subnet pool TAO covered (701.9k τ)</span>
+                <span class="mono" style="font-weight:700; color:var(--ink);">38.4%</span>
+              </div>
+              <div style="height:6px; background:#EFF2F7; border-radius:99px; overflow:hidden;"><div style="width:38.4%; height:100%; background:var(--ink);"></div></div>
+            </div>
+            <div style="padding-top:20px; border-top:1px solid var(--line); display:flex; align-items:baseline; gap:18px;">
+              <span class="mono" style="font-size:44px; font-weight:600; color:var(--red); letter-spacing:-0.04em;">0</span>
+              <span style="font-size:14.5px; color:var(--muted);">Accountable on-chain dTAO forecast oracles before TaoTell</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="g-foot">
+        <span>Source: <b>data/oracle/backtest/finney-sections-60d.json.gz</b> (Block #9,758,205) · SAM ~$300k–$900k/yr</span>
+        <span>02 / 10</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 03 · ONE ORACLE. FOUR LIVE SURFACES (A GALLERY WHITE) ==================== -->
+    <section class="slide g-slide" data-slide="3">
+      <div class="g-top">
+        <span>02 · The Product</span>
+        <span>400 Questions / 6h · 4 Live Zero-Key Interfaces</span>
+      </div>
+
+      <div style="margin-top:10px;">
+        <h2 class="h2">One oracle, delivered where <em>humans and agents</em> act.</h2>
+      </div>
+
+      <div style="display:grid; grid-template-columns: 1.05fr 1fr; gap:56px; align-items:center; margin:auto 0;">
+        <!-- Left: Gallery-White Dual Curve + 4-Family Storage Skill Table -->
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px;">
+            <span class="micro" style="color:var(--cobalt);">SN64 CHUTES · 24H CALIBRATED DENSITY CURVE</span>
+            <span class="mono" style="font-size:10.5px; color:var(--soft);">— Oracle · --- Public ref</span>
+          </div>
+          <div style="height:204px;"><svg viewBox="0 0 480 214" width="100%" height="100%" style="display:block">
+  <defs>
+    <linearGradient id="gPdfFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="rgba(37,99,235,0.24)"/>
+      <stop offset="100%" stop-color="rgba(37,99,235,0.02)"/>
+    </linearGradient>
+  </defs>
+  <line x1="16" y1="188" x2="464" y2="188" stroke="#CBD5E1" stroke-width="1.2"/>
+  <path d="M16.0 185.8 L20.5 185.4 L25.0 184.9 L29.4 184.4 L33.9 183.7 L38.4 183.0 L42.9 182.2 L47.4 181.3 L51.8 180.3 L56.3 179.1 L60.8 177.8 L65.3 176.4 L69.8 174.8 L74.2 173.1 L78.7 171.1 L83.2 169.0 L87.7 166.7 L92.2 164.3 L96.6 161.6 L101.1 158.8 L105.6 155.7 L110.1 152.5 L114.6 149.1 L119.0 145.6 L123.5 141.8 L128.0 138.0 L132.5 134.0 L137.0 129.9 L141.4 125.8 L145.9 121.6 L150.4 117.4 L154.9 113.1 L159.4 109.0 L163.8 104.9 L168.3 100.9 L172.8 97.1 L177.3 93.4 L181.8 90.0 L186.2 86.8 L190.7 83.9 L195.2 81.3 L199.7 79.1 L204.2 77.2 L208.6 75.7 L213.1 74.6 L217.6 74.0 L222.1 73.7 L226.6 73.9 L231.0 74.5 L235.5 75.5 L240.0 76.9 L244.5 78.7 L249.0 80.9 L253.4 83.4 L257.9 86.2 L262.4 89.4 L266.9 92.8 L271.4 96.4 L275.8 100.2 L280.3 104.1 L284.8 108.2 L289.3 112.4 L293.8 116.6 L298.2 120.8 L302.7 125.0 L307.2 129.2 L311.7 133.3 L316.2 137.3 L320.6 141.1 L325.1 144.9 L329.6 148.5 L334.1 151.9 L338.6 155.1 L343.0 158.2 L347.5 161.1 L352.0 163.8 L356.5 166.3 L361.0 168.6 L365.4 170.8 L369.9 172.7 L374.4 174.5 L378.9 176.1 L383.4 177.6 L387.8 178.9 L392.3 180.1 L396.8 181.1 L401.3 182.1 L405.8 182.9 L410.2 183.6 L414.7 184.3 L419.2 184.8 L423.7 185.3 L428.2 185.7 L432.6 186.1 L437.1 186.4 L441.6 186.7 L446.1 186.9 L450.6 187.1 L455.0 187.2 L459.5 187.4 L464.0 187.5" fill="none" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <path d="M240.0 188.0 L240.0 52.9 L240.0 52.9 L244.5 49.8 L249.0 47.5 L253.4 45.9 L257.9 45.2 L262.4 45.3 L266.9 46.2 L271.4 48.0 L275.8 50.5 L280.3 53.7 L284.8 57.7 L289.3 62.2 L293.8 67.3 L298.2 72.9 L302.7 78.8 L307.2 85.1 L311.7 91.5 L316.2 98.1 L320.6 104.7 L325.1 111.2 L329.6 117.7 L334.1 124.0 L338.6 130.0 L343.0 135.8 L347.5 141.3 L352.0 146.4 L356.5 151.2 L361.0 155.7 L365.4 159.7 L369.9 163.4 L374.4 166.8 L378.9 169.7 L383.4 172.4 L387.8 174.8 L392.3 176.8 L396.8 178.6 L401.3 180.2 L405.8 181.5 L410.2 182.6 L414.7 183.6 L419.2 184.4 L423.7 185.1 L428.2 185.7 L432.6 186.1 L437.1 186.5 L441.6 186.8 L446.1 187.1 L450.6 187.3 L455.0 187.4 L459.5 187.6 L464.0 187.7 L464.0 188.0 Z" fill="url(#gPdfFill)"/>
+  <path d="M16.0 188.0 L20.5 188.0 L25.0 188.0 L29.4 187.9 L33.9 187.9 L38.4 187.9 L42.9 187.8 L47.4 187.8 L51.8 187.7 L56.3 187.6 L60.8 187.5 L65.3 187.4 L69.8 187.2 L74.2 187.0 L78.7 186.7 L83.2 186.4 L87.7 186.0 L92.2 185.5 L96.6 184.9 L101.1 184.2 L105.6 183.4 L110.1 182.4 L114.6 181.2 L119.0 179.8 L123.5 178.2 L128.0 176.3 L132.5 174.2 L137.0 171.8 L141.4 169.0 L145.9 166.0 L150.4 162.5 L154.9 158.7 L159.4 154.6 L163.8 150.1 L168.3 145.2 L172.8 139.9 L177.3 134.4 L181.8 128.5 L186.2 122.4 L190.7 116.1 L195.2 109.6 L199.7 103.0 L204.2 96.4 L208.6 89.9 L213.1 83.5 L217.6 77.3 L222.1 71.5 L226.6 66.0 L231.0 61.0 L235.5 56.6 L240.0 52.9 L244.5 49.8 L249.0 47.5 L253.4 45.9 L257.9 45.2 L262.4 45.3 L266.9 46.2 L271.4 48.0 L275.8 50.5 L280.3 53.7 L284.8 57.7 L289.3 62.2 L293.8 67.3 L298.2 72.9 L302.7 78.8 L307.2 85.1 L311.7 91.5 L316.2 98.1 L320.6 104.7 L325.1 111.2 L329.6 117.7 L334.1 124.0 L338.6 130.0 L343.0 135.8 L347.5 141.3 L352.0 146.4 L356.5 151.2 L361.0 155.7 L365.4 159.7 L369.9 163.4 L374.4 166.8 L378.9 169.7 L383.4 172.4 L387.8 174.8 L392.3 176.8 L396.8 178.6 L401.3 180.2 L405.8 181.5 L410.2 182.6 L414.7 183.6 L419.2 184.4 L423.7 185.1 L428.2 185.7 L432.6 186.1 L437.1 186.5 L441.6 186.8 L446.1 187.1 L450.6 187.3 L455.0 187.4 L459.5 187.6 L464.0 187.7" fill="none" stroke="#2563EB" stroke-width="2.4"/>
+  <line x1="240.0" y1="22" x2="240.0" y2="188" stroke="#0B0D12" stroke-width="1.2"/>
+  <circle cx="240.0" cy="52.9" r="5" fill="#2563EB" stroke="#FFFFFF" stroke-width="2"/>
+  <text x="240.0" y="14" text-anchor="middle" fill="#0B0D12" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="600">P(≥ 0.05663 τ) = 55.0%  vs  ref 40.2%</text>
+  <text x="65.0" y="208" text-anchor="middle" fill="#94A3B8" font-size="9.5" font-family="JetBrains Mono, monospace">-2.5σ</text>
+  <text x="184.0" y="208" text-anchor="middle" fill="#94A3B8" font-size="9.5" font-family="JetBrains Mono, monospace">-0.8σ</text>
+  <text x="240.0" y="208" text-anchor="middle" fill="#0B0D12" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="600">OPEN (0σ)</text>
+  <text x="296.0" y="208" text-anchor="middle" fill="#94A3B8" font-size="9.5" font-family="JetBrains Mono, monospace">+0.8σ</text>
+  <text x="415.0" y="208" text-anchor="middle" fill="#94A3B8" font-size="9.5" font-family="JetBrains Mono, monospace">+2.5σ</text>
+</svg></div>
+
+          <table class="clean-tbl" style="margin-top:14px; font-size:12px;">
+            <thead>
+              <tr><th>Question Family (×16)</th><th>Subtensor Storage</th><th class="num">Replay Skill</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Moving Price (24h)</strong></td><td class="mono" style="font-size:11px; color:var(--cobalt);">SubnetMovingPrice</td><td class="num" style="color:var(--teal);">+24.7%</td></tr>
+              <tr><td><strong>TAO Reserve (24h)</strong></td><td class="mono" style="font-size:11px; color:var(--cobalt);">SubnetTAO</td><td class="num" style="color:var(--teal);">+6.0%</td></tr>
+              <tr><td><strong>TAO Emission (6h / 24h)</strong></td><td class="mono" style="font-size:11px; color:var(--cobalt);">SubnetTaoInEmission</td><td class="num" style="color:var(--teal);">+3.6% / +4.8%</td></tr>
+              <tr><td><strong>Spot Price (24h)</strong></td><td class="mono" style="font-size:11px; color:var(--soft);">TAO / AlphaIn</td><td class="num" style="color:var(--soft);">+0.4% (honest)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Right: 4 Hairline Live Product Surfaces (Zero Boxes) -->
+        <div style="border-left:1px solid var(--line); padding-left:44px; display:flex; flex-direction:column; gap:20px;">
+          <div>
+            <div class="micro" style="color:var(--cobalt);">01 · PROBABILITY EXPLORER &amp; NL ASK</div>
+            <div style="font-size:16px; font-weight:600; margin-top:4px;">Scrub any price threshold in real time</div>
+            <div style="font-size:13px; color:var(--muted); margin-top:3px; line-height:1.48;">Linear interpolation across 5 σ-scaled rungs; deterministic zero-LLM natural-language workbench at <span class="mono" style="font-size:11.5px;">/app/ask</span>.</div>
+          </div>
+
+          <div style="padding-top:18px; border-top:1px solid var(--line);">
+            <div style="display:flex; align-items:center; justify-content:space-between;">
+              <span class="micro" style="color:var(--amber);">02 · dTAO RISK RADAR &amp; LIVE CHANNEL</span>
+              <span class="bico" style="width:15px;height:15px;color:#26A5E4"><svg viewBox="0 0 24 24" fill="#26A5E4" width="100%" height="100%" aria-hidden="true"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg></span>
+            </div>
+            <div style="font-size:16px; font-weight:600; margin-top:4px;">@taotell_live &amp; @taotell_radar_bot</div>
+            <div style="font-size:13px; color:var(--muted); margin-top:3px; line-height:1.48;">Automated 6h deregistration downside briefings, yield shifts, reserve flows, plus Discord webhooks.</div>
+          </div>
+
+          <div style="padding-top:18px; border-top:1px solid var(--line);">
+            <div style="display:flex; align-items:center; justify-content:space-between;">
+              <span class="micro" style="color:#6D28D9;">03 · ZERO-KEY REST API &amp; 6-TOOL MCP</span>
+              <span style="display:inline-flex; align-items:center; gap:9px;">
+                <span class="bico" style="width:15px;height:15px;color:currentColor"><svg style="flex:none;line-height:1" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"><title>Claude Code</title><path clip-rule="evenodd" d="M20.998 10.949H24v3.102h-3v3.028h-1.487V20H18v-2.921h-1.487V20H15v-2.921H9V20H7.488v-2.921H6V20H4.487v-2.921H3V14.05H0V10.95h3V5h17.998v5.949zM6 10.949h1.488V8.102H6v2.847zm10.51 0H18V8.102h-1.49v2.847z" fill="#D97757" fill-rule="evenodd"></path></svg></span> <span class="bico" style="width:15px;height:15px;color:currentColor"><svg style="flex:none;line-height:1" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"><title>Codex</title><path d="M19.503 0H4.496A4.496 4.496 0 000 4.496v15.007A4.496 4.496 0 004.496 24h15.007A4.496 4.496 0 0024 19.503V4.496A4.496 4.496 0 0019.503 0z" fill="#fff"></path><path d="M9.064 3.344a4.578 4.578 0 012.285-.312c1 .115 1.891.54 2.673 1.275.01.01.024.017.037.021a.09.09 0 00.043 0 4.55 4.55 0 013.046.275l.047.022.116.057a4.581 4.581 0 012.188 2.399c.209.51.313 1.041.315 1.595a4.24 4.24 0 01-.134 1.223.123.123 0 00.03.115c.594.607.988 1.33 1.183 2.17.289 1.425-.007 2.71-.887 3.854l-.136.166a4.548 4.548 0 01-2.201 1.388.123.123 0 00-.081.076c-.191.551-.383 1.023-.74 1.494-.9 1.187-2.222 1.846-3.711 1.838-1.187-.006-2.239-.44-3.157-1.302a.107.107 0 00-.105-.024c-.388.125-.78.143-1.204.138a4.441 4.441 0 01-1.945-.466 4.544 4.544 0 01-1.61-1.335c-.152-.202-.303-.392-.414-.617a5.81 5.81 0 01-.37-.961 4.582 4.582 0 01-.014-2.298.124.124 0 00.006-.056.085.085 0 00-.027-.048 4.467 4.467 0 01-1.034-1.651 3.896 3.896 0 01-.251-1.192 5.189 5.189 0 01.141-1.6c.337-1.112.982-1.985 1.933-2.618.212-.141.413-.251.601-.33.215-.089.43-.164.646-.227a.098.098 0 00.065-.066 4.51 4.51 0 01.829-1.615 4.535 4.535 0 011.837-1.388zm3.482 10.565a.637.637 0 000 1.272h3.636a.637.637 0 100-1.272h-3.636zM8.462 9.23a.637.637 0 00-1.106.631l1.272 2.224-1.266 2.136a.636.636 0 101.095.649l1.454-2.455a.636.636 0 00.005-.64L8.462 9.23z" fill="url(#lobe-icons-codex-_R_0_)"></path><defs><linearGradient gradientUnits="userSpaceOnUse" id="lobe-icons-codex-_R_0_" x1="12" x2="12" y1="3" y2="21"><stop stop-color="#B1A7FF"></stop><stop offset=".5" stop-color="#7A9DFF"></stop><stop offset="1" stop-color="#3941FF"></stop></linearGradient></defs></svg></span> <span class="bico" style="width:15px;height:15px;color:#0B0D12"><svg fill="currentColor" fill-rule="evenodd" style="flex:none;line-height:1" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"><title>Cursor</title><path d="M22.106 5.68L12.5.135a.998.998 0 00-.998 0L1.893 5.68a.84.84 0 00-.419.726v11.186c0 .3.16.577.42.727l9.607 5.547a.999.999 0 00.998 0l9.608-5.547a.84.84 0 00.42-.727V6.407a.84.84 0 00-.42-.726zm-.603 1.176L12.228 22.92c-.063.108-.228.064-.228-.061V12.34a.59.59 0 00-.295-.51l-9.11-5.26c-.107-.062-.063-.228.062-.228h18.55c.264 0 .428.286.296.514z"></path></svg></span> <span class="bico" style="width:15px;height:15px;color:currentColor"><svg style="flex:none;line-height:1" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"><title>Claude</title><path d="M4.709 15.955l4.72-2.647.08-.23-.08-.128H9.2l-.79-.048-2.698-.073-2.339-.097-2.266-.122-.571-.121L0 11.784l.055-.352.48-.321.686.06 1.52.103 2.278.158 1.652.097 2.449.255h.389l.055-.157-.134-.098-.103-.097-2.358-1.596-2.552-1.688-1.336-.972-.724-.491-.364-.462-.158-1.008.656-.722.881.06.225.061.893.686 1.908 1.476 2.491 1.833.365.304.145-.103.019-.073-.164-.274-1.355-2.446-1.446-2.49-.644-1.032-.17-.619a2.97 2.97 0 01-.104-.729L6.283.134 6.696 0l.996.134.42.364.62 1.414 1.002 2.229 1.555 3.03.456.898.243.832.091.255h.158V9.01l.128-1.706.237-2.095.23-2.695.08-.76.376-.91.747-.492.584.28.48.685-.067.444-.286 1.851-.559 2.903-.364 1.942h.212l.243-.242.985-1.306 1.652-2.064.73-.82.85-.904.547-.431h1.033l.76 1.129-.34 1.166-1.064 1.347-.881 1.142-1.264 1.7-.79 1.36.073.11.188-.02 2.856-.606 1.543-.28 1.841-.315.833.388.091.395-.328.807-1.969.486-2.309.462-3.439.813-.042.03.049.061 1.549.146.662.036h1.622l3.02.225.79.522.474.638-.079.485-1.215.62-1.64-.389-3.829-.91-1.312-.329h-.182v.11l1.093 1.068 2.006 1.81 2.509 2.33.127.578-.322.455-.34-.049-2.205-1.657-.851-.747-1.926-1.62h-.128v.17l.444.649 2.345 3.521.122 1.08-.17.353-.608.213-.668-.122-1.374-1.925-1.415-2.167-1.143-1.943-.14.08-.674 7.254-.316.37-.729.28-.607-.461-.322-.747.322-1.476.389-1.924.315-1.53.286-1.9.17-.632-.012-.042-.14.018-1.434 1.967-2.18 2.945-1.726 1.845-.414.164-.717-.37.067-.662.401-.589 2.388-3.036 1.44-1.882.93-1.086-.006-.158h-.055L4.132 18.56l-1.13.146-.487-.456.061-.746.231-.243 1.908-1.312-.006.006z" fill="#D97757" fill-rule="nonzero"></path></svg></span> <span class="bico" style="width:15px;height:15px;color:#0B0D12"><svg fill="currentColor" fill-rule="evenodd" style="flex:none;line-height:1" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"><title>Windsurf</title><path clip-rule="evenodd" d="M23.78 5.004h-.228a2.187 2.187 0 00-2.18 2.196v4.912c0 .98-.804 1.775-1.76 1.775a1.818 1.818 0 01-1.472-.773L13.168 5.95a2.197 2.197 0 00-1.81-.95c-1.134 0-2.154.972-2.154 2.173v4.94c0 .98-.797 1.775-1.76 1.775-.57 0-1.136-.289-1.472-.773L.408 5.098C.282 4.918 0 5.007 0 5.228v4.284c0 .216.066.426.188.604l5.475 7.889c.324.466.8.812 1.351.938 1.377.316 2.645-.754 2.645-2.117V11.89c0-.98.787-1.775 1.76-1.775h.002c.586 0 1.135.288 1.472.773l4.972 7.163a2.15 2.15 0 001.81.95c1.158 0 2.151-.973 2.151-2.173v-4.939c0-.98.787-1.775 1.76-1.775h.194c.122 0 .22-.1.22-.222V5.225a.221.221 0 00-.22-.222z"></path></svg></span> <span class="bico" style="width:15px;height:15px;color:currentColor"><svg style="flex:none;line-height:1" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"><title>Gemini CLI</title><path d="M0 4.391A4.391 4.391 0 014.391 0h15.217A4.391 4.391 0 0124 4.391v15.217A4.391 4.391 0 0119.608 24H4.391A4.391 4.391 0 010 19.608V4.391z" fill="url(#lobe-icons-gemini-cli-_R_0_)"></path><path clip-rule="evenodd" d="M19.74 1.444a2.816 2.816 0 012.816 2.816v15.48a2.816 2.816 0 01-2.816 2.816H4.26a2.816 2.816 0 01-2.816-2.816V4.26A2.816 2.816 0 014.26 1.444h15.48zM7.236 8.564l7.752 3.728-7.752 3.727v2.802l9.557-4.596v-3.866L7.236 5.763v2.801z" fill="#1E1E2E" fill-rule="evenodd"></path><defs><linearGradient gradientUnits="userSpaceOnUse" id="lobe-icons-gemini-cli-_R_0_" x1="24" x2="0" y1="6.587" y2="16.494"><stop stop-color="#EE4D5D"></stop><stop offset=".328" stop-color="#B381DD"></stop><stop offset=".476" stop-color="#207CFE"></stop></linearGradient></defs></svg></span>
+              </span>
+            </div>
+            <div style="font-size:16px; font-weight:600; margin-top:4px;">One-command attach to 6 AI agents</div>
+            <div style="font-size:13px; color:var(--muted); margin-top:3px; line-height:1.48;"><span class="mono" style="font-size:11.5px;">/api/forecast</span>, <span class="mono" style="font-size:11.5px;">/api/signals</span>, and remote JSON-RPC <span class="mono" style="font-size:11.5px;">/api/mcp</span>.</div>
+          </div>
+
+          <div style="padding-top:18px; border-top:1px solid var(--line);">
+            <div class="micro" style="color:var(--teal);">04 · ZERO-TRUST EVIDENCE ROOM</div>
+            <div style="font-size:16px; font-weight:600; margin-top:4px;">Browser recompute → 0 bp diff</div>
+            <div style="font-size:13px; color:var(--muted); margin-top:3px; line-height:1.48;">TypeScript integer engine fetches 257 public files and reproduces Python <span class="mono" style="font-size:11.5px;">u16</span> weights directly in your browser.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="g-foot">
+        <span>Free to read · No API key · Live at <b>taotell-site.vercel.app</b> &amp; <b>t.me/taotell_live</b></span>
+        <span>03 / 10</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 04 · CHAIN-NATIVE ARCHITECTURE (A GALLERY WHITE) ==================== -->
+    <section class="slide g-slide" data-slide="4">
+      <div class="g-top">
+        <span>03 · Bittensor Fit &amp; Architecture</span>
+        <span>The Chain Is The Only Channel</span>
+      </div>
+
+      <div style="margin-top:12px;">
+        <h2 class="h2">Zero validator inbox. <em>Pure function</em> of public data.</h2>
+        <p class="lead" style="margin-top:8px;">Miners never connect to a validator server — one 441-byte drand commitment per round eliminates censorship and selective reveal.</p>
+      </div>
+
+      <!-- 5-Step Architectural Horizontal Timeline (Pure Hairlines, Zero Boxes) -->
+      <div style="margin:auto 0;">
+        <div style="display:grid; grid-template-columns:repeat(5,1fr); gap:24px; padding:26px 0 24px; border-top:1px solid var(--ink); border-bottom:1px solid var(--line);">
+          <div>
+            <div class="mono" style="font-size:11px; color:var(--cobalt); font-weight:700;">01 · OPEN</div>
+            <div style="font-size:16px; font-weight:600; margin:6px 0 6px;">Pin Mainnet Block</div>
+            <div style="font-size:12.5px; color:var(--muted); line-height:1.48;">Top-16 Finney subnets deterministically generate 400 σ-scaled questions.</div>
+          </div>
+          <div style="border-left:1px solid var(--line); padding-left:20px;">
+            <div class="mono" style="font-size:11px; color:var(--cobalt); font-weight:700;">02 · SEAL</div>
+            <div style="font-size:16px; font-weight:600; margin:6px 0 6px;">441B + drand TLE</div>
+            <div style="font-size:12.5px; color:var(--muted); line-height:1.48;">400 probs + 32B owner hotkey timelocked in 1 <span class="mono" style="font-size:11px;">set_commitment</span> tx.</div>
+          </div>
+          <div style="border-left:1px solid var(--line); padding-left:20px;">
+            <div class="mono" style="font-size:11px; color:var(--cobalt); font-weight:700;">03 · UNLOCK</div>
+            <div style="font-size:16px; font-weight:600; margin:6px 0 6px;">+60s Public Beacon</div>
+            <div style="font-size:12.5px; color:var(--muted); line-height:1.48;">One drand BLS signature opens all close-block sheets; replays fail hotkey check.</div>
+          </div>
+          <div style="border-left:1px solid var(--line); padding-left:20px;">
+            <div class="mono" style="font-size:11px; color:var(--teal); font-weight:700;">04 · RESOLVE</div>
+            <div style="font-size:16px; font-weight:600; margin:6px 0 6px;">Storage Reads</div>
+            <div style="font-size:12.5px; color:var(--muted); line-height:1.48;">Direct Finney reads at +6h &amp; +24h blocks. Zero human voting or disputes.</div>
+          </div>
+          <div style="border-left:1px solid var(--line); padding-left:20px;">
+            <div class="mono" style="font-size:11px; color:var(--teal); font-weight:700;">05 · SCORE</div>
+            <div style="font-size:16px; font-weight:600; margin:6px 0 6px;">Integer Weights</div>
+            <div style="font-size:12.5px; color:var(--muted); line-height:1.48;">Bit-exact Python ↔ TS core sets <span class="mono" style="font-size:11px;">u16</span> weights &amp; burns shortfall to UID 0.</div>
+          </div>
+        </div>
+
+        <!-- Clean 441-Byte Wire Bar -->
+        <div style="display:flex; align-items:center; gap:8px; margin:20px 0 28px; font-family:var(--mono); font-size:11px;">
+          <span style="color:var(--soft); margin-right:6px;">WIRE PACKET (441B):</span>
+          <span style="background:#F1F5F9; color:var(--ink); padding:6px 12px; font-weight:600;">9B Header</span>
+          <span style="background:#CCFBF1; color:#0F766E; padding:6px 16px; font-weight:600;">32B Hotkey Binding (anti-replay)</span>
+          <span style="background:#DBEAFE; color:#1D4ED8; padding:6px 20px; font-weight:600; flex:1; text-align:center;">400B Quantized Probabilities (0.5% step · 0 = abstain)</span>
+        </div>
+
+        <!-- Bottom 2 Editorial Columns -->
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:56px;">
+          <div>
+            <div class="micro" style="color:var(--soft); margin-bottom:8px;">SECURITY PROVEN LIVE ON NETUID 674</div>
+            <div style="font-size:14px; color:var(--muted); line-height:1.6;">
+              <strong style="color:var(--ink);">Zero endpoints &amp; zero selective reveal:</strong> Nobody inspects rival sheets before close or withholds losses after close. Live <span class="mono" style="font-size:12px;">replay</span> adversary was rejected <strong style="color:var(--ink);">49 / 49</strong> times (tx <span class="mono" style="font-size:12px;">8696684-0006</span>).
+            </div>
+          </div>
+          <div style="border-left:1px solid var(--line); padding-left:44px;">
+            <div class="micro" style="color:var(--soft); margin-bottom:8px;">WHY A SUBNET BEATS ANY CENTRALIZED API</div>
+            <div style="font-size:14px; color:var(--muted); line-height:1.6;">
+              <strong style="color:var(--ink);">Open quant market, zero self-grading:</strong> Any quant plugs in via <span class="mono" style="font-size:12px;">--mode plugin:my_strategy.py</span> (zero GPU). Second clean validator reproduces <strong style="color:var(--ink);">446 / 446</strong> files byte-for-byte.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="g-foot">
+        <span>Bit-exact dual engine verified in CI: <b>src/taotell/oracle/contribution.py</b> ↔ <b>portal/src/engine/contribution.ts</b></span>
+        <span>04 / 10</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 05 · INCENTIVE MECHANISM (30% WEIGHT · A GALLERY WHITE) ==================== -->
+    <section class="slide g-slide" data-slide="5">
+      <div class="g-top">
+        <span>04 · Incentive Mechanism Design (30% Weight)</span>
+        <span>Sequential Orthogonal Walk</span>
+      </div>
+
+      <div style="margin-top:12px;">
+        <h2 class="h2">Copies earn <em>nothing.</em> Not by heuristic — by geometry.</h2>
+      </div>
+
+      <div style="display:grid; grid-template-columns: 0.8fr 1.2fr; gap:64px; align-items:center; margin:auto 0;">
+        <div>
+          <div style="display:flex; align-items:baseline; gap:18px;">
+            <span class="mono" style="font-size:66px; font-weight:500; color:#CBD5E1; text-decoration:line-through; letter-spacing:-0.05em;">93%</span>
+            <span class="mono" style="font-size:80px; font-weight:600; color:var(--cobalt); letter-spacing:-0.05em;">0%</span>
+          </div>
+          <div style="font-size:15px; color:var(--muted); line-height:1.55; margin-top:10px;">
+            40 jittered Sybil copies steal <strong style="color:var(--ink);">93.2%</strong> under proportional Brier scoring. Under TaoTell’s sequential walk, extra copies capture <strong style="color:var(--ink);">zero marginal credit</strong>.
+          </div>
+          <div style="margin-top:26px; padding-top:18px; border-top:1px solid var(--line); font-family:var(--mono); font-size:12px; color:var(--ink); line-height:1.85;">
+            <span style="color:var(--cobalt); font-weight:700;">01</span> Gate (clustered Z ≥ 3.54, ≥20 batches)<br>
+            <span style="color:var(--cobalt); font-weight:700;">02</span> Seniority Rank (+5% &amp; Z ≥ 2 to pass)<br>
+            <span style="color:var(--cobalt); font-weight:700;">03</span> c_i = clamp(&lt;d_i,res&gt;/&lt;d_i,d_i&gt;, 0, 1)<br>
+            <span style="color:var(--teal); font-weight:700;">04</span> Burn shortfall below 10% skill → UID 0
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:20px;">
+          <div style="display:flex; justify-content:space-between; font-family:var(--mono); font-size:11px; color:var(--soft); border-bottom:1px solid var(--line); padding-bottom:10px;">
+            <span>19 / 19 ADVERSARIAL CI SCENARIOS PASS</span>
+            <span>NAIVE LEAK → TAOTELL</span>
+          </div>
+          <div>
+            <div style="display:flex; justify-content:space-between; font-size:14px; margin-bottom:7px;">
+              <span style="font-weight:500;">40× Sybil copies (±3% jitter)</span>
+              <span class="mono"><span style="color:var(--soft);">93.2%</span> → <strong style="color:var(--cobalt);">23.8% (0.94×)</strong></span>
+            </div>
+            <div style="height:5px; background:#F1F5F9; margin-bottom:4px;"><div style="width:93.2%; height:100%; background:#FCA5A5;"></div></div>
+            <div style="height:5px; background:#F1F5F9;"><div style="width:23.8%; height:100%; background:var(--cobalt);"></div></div>
+          </div>
+          <div>
+            <div style="display:flex; justify-content:space-between; font-size:14px; margin-bottom:7px;">
+              <span style="font-weight:500;">100× public reference + random noise</span>
+              <span class="mono"><span style="color:var(--soft);">90.1%</span> → <strong style="color:var(--teal);">0.0%</strong></span>
+            </div>
+            <div style="height:5px; background:#F1F5F9; margin-bottom:4px;"><div style="width:90.1%; height:100%; background:#FCA5A5;"></div></div>
+            <div style="height:5px; background:#F1F5F9;"><div style="width:1%; height:100%; background:var(--teal);"></div></div>
+          </div>
+          <div>
+            <div style="display:flex; justify-content:space-between; font-size:14px; margin-bottom:7px;">
+              <span style="font-weight:500;">10× exact Sybil copies of one model</span>
+              <span class="mono"><span style="color:var(--soft);">78.2%</span> → <strong style="color:var(--cobalt);">25.2% (1.00×)</strong></span>
+            </div>
+            <div style="height:5px; background:#F1F5F9; margin-bottom:4px;"><div style="width:78.2%; height:100%; background:#FCA5A5;"></div></div>
+            <div style="height:5px; background:#F1F5F9;"><div style="width:25.2%; height:100%; background:var(--cobalt);"></div></div>
+          </div>
+          <div>
+            <div style="display:flex; justify-content:space-between; font-size:14px; margin-bottom:7px;">
+              <span style="font-weight:500;">5 latecomers copying best miner’s sheets</span>
+              <span class="mono"><span style="color:var(--soft);">72.4%</span> → <strong style="color:var(--teal);">0.0%</strong></span>
+            </div>
+            <div style="height:5px; background:#F1F5F9; margin-bottom:4px;"><div style="width:72.4%; height:100%; background:#FCA5A5;"></div></div>
+            <div style="height:5px; background:#F1F5F9;"><div style="width:1%; height:100%; background:var(--teal);"></div></div>
+          </div>
+          <div style="padding-top:10px; border-top:1px solid var(--line); font-size:12.5px; color:var(--muted);">
+            <strong style="color:var(--ink);">Why sequential over joint least squares?</strong> On 27d Finney replay, a ±1% jittered copy stole <strong style="color:var(--red);">86%</strong> of credit via noise overfitting. Sequential walk cuts it to <strong style="color:var(--teal);">0.00%</strong> (honest baseline = 25.2%).
+          </div>
+        </div>
+      </div>
+
+      <div class="g-foot">
+        <span>Reproduce: <b>uv run taotell prove-mechanism --compare</b> · Interactive simulator: <b>taotell-site.vercel.app/app/simulator</b></span>
+        <span>05 / 10</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 06 · LIVE NETUID 674 PRODUCTION PROOF (A GALLERY WHITE) ==================== -->
+    <section class="slide g-slide" data-slide="6">
+      <div class="g-top">
+        <span>05 · Live Production Proof · NetUID 674</span>
+        <span>53 Rounds · 52 Batches · 33 Post-Gate Epochs</span>
+      </div>
+
+      <div style="margin-top:10px;">
+        <h2 class="h2">Unearned emission <em>burns live</em> on chain.</h2>
+      </div>
+
+      <div style="display:grid; grid-template-columns: 1.52fr 0.88fr; gap:52px; align-items:center; margin:auto 0;">
+        <div>
+          <div style="display:flex; gap:20px; font-family:var(--mono); font-size:11px; color:var(--muted); margin-bottom:8px;">
+            <span><strong style="color:var(--cobalt);">■</strong> Paid Miners (66.94%)</span>
+            <span><strong style="color:var(--amber);">▨</strong> UID 0 Burn (33.06%)</span>
+            <span><strong style="color:var(--ink);">—</strong> Live Skill ×10 (+6.69%)</span>
+          </div>
+          <div style="height:348px;"><svg viewBox="0 0 740 356" width="100%" height="100%" style="display:block">
+  <defs>
+    <pattern id="bh_v2" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <line x1="0" y1="0" x2="0" y2="8" stroke="rgba(217,119,6,0.19)" stroke-width="2"/>
+    </pattern>
+    <linearGradient id="pg_v2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="rgba(37,99,235,0.20)"/>
+      <stop offset="100%" stop-color="rgba(37,99,235,0.02)"/>
+    </linearGradient>
+  </defs>
+  <line x1="44" y1="34.0" x2="722" y2="34.0" stroke="rgba(11,13,18,0.08)"/>
+  <line x1="44" y1="92.4" x2="722" y2="92.4" stroke="rgba(11,13,18,0.22)" stroke-dasharray="4 4"/>
+  <line x1="44" y1="180.0" x2="722" y2="180.0" stroke="rgba(11,13,18,0.08)"/>
+  <line x1="44" y1="326.0" x2="722" y2="326.0" stroke="rgba(11,13,18,0.24)"/>
+  <text x="35" y="37.0" text-anchor="end" fill="#64748B" font-size="9.5" font-family="JetBrains Mono, monospace">100%</text>
+  <text x="35" y="183.0" text-anchor="end" fill="#64748B" font-size="9.5" font-family="JetBrains Mono, monospace">50%</text>
+  <text x="35" y="329.0" text-anchor="end" fill="#64748B" font-size="9.5" font-family="JetBrains Mono, monospace">0%</text>
+  <path d="M44.0 34.0 L722.0 34.0 L722.0 130.5 L708.7 133.0 L695.4 130.9 L682.1 129.9 L668.8 129.7 L655.5 126.6 L642.2 123.8 L628.9 119.5 L615.6 117.2 L602.4 118.2 L589.1 125.3 L575.8 124.8 L562.5 123.8 L549.2 123.5 L535.9 122.5 L522.6 122.8 L509.3 119.4 L496.0 110.1 L482.7 92.5 L469.4 84.8 L456.1 60.7 L442.8 42.0 L429.5 42.4 L416.2 40.6 L402.9 44.6 L389.6 34.0 L376.4 34.0 L363.1 34.0 L349.8 34.0 L336.5 34.0 L323.2 34.0 L309.9 34.0 L296.6 34.0 L283.3 326.0 L270.0 326.0 L256.7 326.0 L243.4 326.0 L230.1 326.0 L216.8 326.0 L203.5 326.0 L190.2 326.0 L176.9 326.0 L163.6 326.0 L150.4 326.0 L137.1 326.0 L123.8 326.0 L110.5 326.0 L97.2 326.0 L83.9 326.0 L70.6 326.0 L57.3 326.0 L44.0 326.0 Z" fill="url(#bh_v2)"/>
+  <path d="M44.0 326.0 L57.3 326.0 L70.6 326.0 L83.9 326.0 L97.2 326.0 L110.5 326.0 L123.8 326.0 L137.1 326.0 L150.4 326.0 L163.6 326.0 L176.9 326.0 L190.2 326.0 L203.5 326.0 L216.8 326.0 L230.1 326.0 L243.4 326.0 L256.7 326.0 L270.0 326.0 L283.3 326.0 L296.6 34.0 L309.9 34.0 L323.2 34.0 L336.5 34.0 L349.8 34.0 L363.1 34.0 L376.4 34.0 L389.6 34.0 L402.9 44.6 L416.2 40.6 L429.5 42.4 L442.8 42.0 L456.1 60.7 L469.4 84.8 L482.7 92.5 L496.0 110.1 L509.3 119.4 L522.6 122.8 L535.9 122.5 L549.2 123.5 L562.5 123.8 L575.8 124.8 L589.1 125.3 L602.4 118.2 L615.6 117.2 L628.9 119.5 L642.2 123.8 L655.5 126.6 L668.8 129.7 L682.1 129.9 L695.4 130.9 L708.7 133.0 L722.0 130.5 L722.0 326.0 L44.0 326.0 Z" fill="url(#pg_v2)"/>
+  <path d="M44.0 326.0 L57.3 326.0 L70.6 326.0 L83.9 326.0 L97.2 326.0 L110.5 326.0 L123.8 326.0 L137.1 326.0 L150.4 326.0 L163.6 326.0 L176.9 326.0 L190.2 326.0 L203.5 326.0 L216.8 326.0 L230.1 326.0 L243.4 326.0 L256.7 326.0 L270.0 326.0 L283.3 326.0 L296.6 34.0 L309.9 34.0 L323.2 34.0 L336.5 34.0 L349.8 34.0 L363.1 34.0 L376.4 34.0 L389.6 34.0 L402.9 44.6 L416.2 40.6 L429.5 42.4 L442.8 42.0 L456.1 60.7 L469.4 84.8 L482.7 92.5 L496.0 110.1 L509.3 119.4 L522.6 122.8 L535.9 122.5 L549.2 123.5 L562.5 123.8 L575.8 124.8 L589.1 125.3 L602.4 118.2 L615.6 117.2 L628.9 119.5 L642.2 123.8 L655.5 126.6 L668.8 129.7 L682.1 129.9 L695.4 130.9 L708.7 133.0 L722.0 130.5" fill="none" stroke="#2563EB" stroke-width="2.5"/>
+  <path d="M44.0 326.0 L57.3 326.0 L70.6 326.0 L83.9 326.0 L97.2 326.0 L110.5 326.0 L123.8 326.0 L137.1 326.0 L150.4 326.0 L163.6 326.0 L176.9 326.0 L190.2 326.0 L203.5 326.0 L216.8 326.0 L230.1 326.0 L243.4 326.0 L256.7 326.0 L270.0 326.0 L283.3 326.0 L296.6 70.9 L309.9 76.0 L323.2 84.0 L336.5 84.0 L349.8 85.9 L363.1 87.0 L376.4 89.8 L389.6 92.4 L402.9 101.0 L416.2 97.8 L429.5 99.2 L442.8 98.9 L456.1 113.9 L469.4 133.0 L482.7 139.4 L496.0 153.4 L509.3 160.8 L522.6 163.4 L535.9 163.2 L549.2 164.1 L562.5 164.3 L575.8 165.0 L589.1 165.5 L602.4 159.9 L615.6 159.0 L628.9 160.8 L642.2 164.3 L655.5 166.7 L668.8 169.0 L682.1 169.3 L695.4 170.0 L708.7 171.8 L722.0 169.7" fill="none" stroke="#0B0D12" stroke-width="1.65"/>
+  <line x1="296.6" y1="30" x2="296.6" y2="326.0" stroke="#2563EB" stroke-opacity=".42" stroke-dasharray="3 3" stroke-width="1.1"/><text x="299.6" y="24" fill="#2563EB" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="600" letter-spacing="0.05em">GATE 20</text><line x1="402.9" y1="30" x2="402.9" y2="326.0" stroke="#B45309" stroke-opacity=".42" stroke-dasharray="3 3" stroke-width="1.1"/><text x="405.9" y="24" fill="#B45309" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="600" letter-spacing="0.05em">BURN BEGINS</text><line x1="575.8" y1="30" x2="575.8" y2="326.0" stroke="#6D28D9" stroke-opacity=".42" stroke-dasharray="3 3" stroke-width="1.1"/><text x="578.8" y="24" fill="#6D28D9" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="600" letter-spacing="0.05em">FINNEY HALT</text>
+  <text x="722" y="86.4" text-anchor="end" fill="#64748B" font-size="9" font-family="JetBrains Mono, monospace">10% skill full-payout line</text>
+  <circle cx="722.0" cy="130.5" r="5.2" fill="#2563EB" stroke="#FFFFFF" stroke-width="2"/>
+  <circle cx="722.0" cy="169.7" r="3.6" fill="#0B0D12" stroke="#FFFFFF" stroke-width="1.6"/>
+  <text x="44.0" y="348" fill="#64748B" font-size="9.5" font-family="JetBrains Mono, monospace">B1 · DEC 20</text>
+  <text x="296.6" y="348" text-anchor="middle" fill="#64748B" font-size="9.5" font-family="JetBrains Mono, monospace">B20 · DEC 24</text>
+  <text x="509.3" y="348" text-anchor="middle" fill="#64748B" font-size="9.5" font-family="JetBrains Mono, monospace">B36 · DEC 28</text>
+  <text x="722.0" y="348" text-anchor="end" fill="#2563EB" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="600">B52 · JAN 01</text>
+</svg></div>
+        </div>
+
+        <div style="border-left:1px solid var(--line); padding-left:38px; display:flex; flex-direction:column; gap:22px;">
+          <div>
+            <div class="micro" style="color:var(--soft);">EPOCH BATCH #52 (8791131-0007)</div>
+            <div class="mono" style="font-size:38px; font-weight:600; color:var(--cobalt); letter-spacing:-0.04em; margin-top:4px;">33.06% <span style="font-size:16px; color:var(--amber); font-weight:600;">burned</span></div>
+            <div style="font-size:13px; color:var(--muted); margin-top:4px; line-height:1.5;">
+              <span class="mono" style="font-size:12px; color:var(--ink);">trend 65.25%</span> · <span class="mono" style="font-size:12px;">momentum 1.58%</span> · <span class="mono" style="font-size:12px;">ema 0.11%</span><br>
+              Live <span class="mono" style="font-size:12px; color:var(--teal); font-weight:600;">jitter ±1% → 0.00%</span> (cleared gate, 0% residual)
+            </div>
+          </div>
+
+          <div style="padding-top:18px; border-top:1px solid var(--line);">
+            <div class="micro" style="color:var(--soft);">EXTERNAL WINDOWS NODES (DEC 29 → JAN 01)</div>
+            <div class="mono" style="font-size:32px; font-weight:600; color:var(--ink); letter-spacing:-0.03em; margin-top:4px;">+15.3% <span style="color:var(--soft); font-size:20px;">/ +4.0%</span></div>
+            <div style="font-size:13px; color:var(--muted); margin-top:4px; line-height:1.45;">
+              <span class="mono" style="font-size:12px; color:var(--ink);">ext-regime</span> (Native Win11 · 795 Qs) &amp; <span class="mono" style="font-size:12px; color:var(--ink);">ext-generalist</span> (WSL1 · 960 Qs) · Cross-OS <strong>0 diff</strong>
+            </div>
+          </div>
+
+          <div style="padding-top:18px; border-top:1px solid var(--line);">
+            <div class="micro" style="color:var(--soft);">DEC-30 FINNEY HALT &amp; PARITY</div>
+            <div class="mono" style="font-size:32px; font-weight:600; color:var(--teal); letter-spacing:-0.03em; margin-top:4px;">446 / 446</div>
+            <div style="font-size:13px; color:var(--muted); margin-top:4px; line-height:1.45;">
+              Clean-checkout 2nd validator agreed byte-for-byte through stall catch-up &amp; resumption.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="g-foot">
+        <span>19,740 resolved live Qs · Chain weights readback Block #8,791,359 · Inspect at <b>taotell-site.vercel.app/evidence</b></span>
+        <span>06 / 10</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 07 · SEASON-2 MECHANISM UPGRADES (A GALLERY WHITE) ==================== -->
+    <section class="slide g-slide" data-slide="7">
+      <div class="g-top">
+        <span>06 · Season-2 Sustainability Upgrades</span>
+        <span>Benchmarked on 60-Day Finney · Zero Breaking Change to NetUID 674</span>
+      </div>
+
+      <div style="margin-top:10px;">
+        <h2 class="h2">Solving baseline decay &amp; crowding <em>before</em> mainnet.</h2>
+        <p class="lead" style="margin-top:8px;">Two surgical upgrades already implemented in code and benchmarked across 89,960 real mainnet questions.</p>
+      </div>
+
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:64px; align-items:start; margin:auto 0;">
+        <!-- Left: Reference Ratchet -->
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:baseline; padding-bottom:12px; border-bottom:1px solid var(--ink);">
+            <span class="micro" style="color:var(--cobalt);">01 · REFERENCE RATCHET</span>
+            <span class="mono" style="font-size:11px; color:var(--soft);">--only ratchet</span>
+          </div>
+          <p style="font-size:14px; color:var(--muted); line-height:1.55; margin:14px 0 24px;">
+            Promote Season 1’s best open baseline into Season 2’s public reference. Copies of that formula drop immediately to <strong style="color:var(--ink);">0% weight</strong> and unearned emission burns until new signal arrives.
+          </p>
+
+          <div style="display:flex; flex-direction:column; gap:18px;">
+            <div>
+              <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px;">
+                <span><strong class="mono">base_rate (S1)</strong> <span style="color:var(--soft);">· skill 9.74%</span></span>
+                <span class="mono" style="color:var(--teal); font-weight:600;">Burn 2.55%</span>
+              </div>
+              <div style="height:6px; background:#F1F5F9;"><div style="width:2.6%; height:100%; background:#F59E0B;"></div></div>
+            </div>
+            <div>
+              <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px;">
+                <span><strong class="mono">ema promoted</strong> <span style="color:var(--soft);">· ema weight → 0%</span></span>
+                <span class="mono" style="color:var(--amber); font-weight:600;">Burn 50.38%</span>
+              </div>
+              <div style="height:6px; background:#F1F5F9;"><div style="width:50.4%; height:100%; background:#F59E0B;"></div></div>
+            </div>
+            <div>
+              <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px;">
+                <span><strong class="mono">trend promoted</strong> <span style="color:var(--soft);">· skill 2.87%</span></span>
+                <span class="mono" style="color:var(--amber); font-weight:600;">Burn 71.28%</span>
+              </div>
+              <div style="height:6px; background:#F1F5F9;"><div style="width:71.3%; height:100%; background:#EA580C;"></div></div>
+            </div>
+            <div>
+              <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px;">
+                <span><strong class="mono">generalist promoted</strong> <span style="color:var(--soft);">· zero new edge</span></span>
+                <span class="mono" style="color:var(--red); font-weight:700;">Burn 100.00%</span>
+              </div>
+              <div style="height:6px; background:#F1F5F9;"><div style="width:100%; height:100%; background:var(--red);"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Per-Family Walk -->
+        <div style="border-left:1px solid var(--line); padding-left:52px;">
+          <div style="display:flex; justify-content:space-between; align-items:baseline; padding-bottom:12px; border-bottom:1px solid var(--ink);">
+            <span class="micro" style="color:var(--teal);">02 · PER-FAMILY WALK</span>
+            <span class="mono" style="font-size:11px; color:var(--soft);">--only per-family</span>
+          </div>
+          <div style="display:flex; align-items:baseline; gap:14px; margin:16px 0 8px;">
+            <span class="mono" style="font-size:48px; font-weight:600; color:var(--teal); letter-spacing:-0.04em;">-22%</span>
+            <span style="font-size:14px; color:var(--muted);">Mean HHI concentration cut (0.5837 → 0.4552) while restoring domain specialists.</span>
+          </div>
+
+          <table class="clean-tbl" style="margin-top:12px; font-size:12.5px;">
+            <thead>
+              <tr><th>60-Day Mainnet Replay</th><th class="num">Global Walk</th><th class="num">Per-Family</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Mean top miner share</td><td class="num" style="color:var(--soft);">62.74%</td><td class="num" style="color:var(--teal);">50.97%</td></tr>
+              <tr><td><strong>ema</strong> (moving-price specialist)</td><td class="num" style="color:var(--red);">0.00%</td><td class="num" style="color:var(--cobalt);">51.84%</td></tr>
+              <tr><td><strong>flow</strong> (reserve/emission specialist)</td><td class="num" style="color:var(--soft);">0.43%</td><td class="num" style="color:var(--cobalt);">12.42%</td></tr>
+              <tr><td>generalist share</td><td class="num" style="color:var(--soft);">96.94%</td><td class="num">19.31%</td></tr>
+            </tbody>
+          </table>
+
+          <div style="margin-top:14px; font-size:12px; color:var(--soft); line-height:1.45;">
+            <strong style="color:var(--ink);">Honest trade-off:</strong> Combined skill dips slightly (9.73% → 8.43%) because weak families like spot price must clear the gate independently.
+          </div>
+        </div>
+      </div>
+
+      <div class="g-foot">
+        <span>Reproduce: <b>uv run taotell oracle experiment --only ratchet &amp;&amp; uv run taotell oracle experiment --only per-family</b></span>
+        <span>07 / 10</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 08 · TECHNICAL EXECUTION & CALIBRATION (25% WEIGHT · A GALLERY WHITE) ==================== -->
+    <section class="slide g-slide" data-slide="8">
+      <div class="g-top">
+        <span>07 · Technical Execution &amp; Track Record (25% Weight)</span>
+        <span>Every Claim Is A Reproducible Command</span>
+      </div>
+
+      <div style="margin-top:10px;">
+        <h2 class="h2">600+ tests, bit-exact engines, <em>60 days</em> of mainnet proof.</h2>
+      </div>
+
+      <div style="display:grid; grid-template-columns: 1fr 1.05fr; gap:60px; align-items:center; margin:auto 0;">
+        <!-- Left: Real 10-Bin Calibration Curve SVG -->
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px;">
+            <span class="micro" style="color:var(--cobalt);">10-DECILE CALIBRATION CURVE (FINNEY REPLAY)</span>
+            <span class="mono" style="font-size:10.5px; color:var(--soft);">--- Ideal · — TaoTell</span>
+          </div>
+          <div style="height:292px;"><svg viewBox="0 0 440 290" width="100%" height="100%" style="display:block">
+  <line x1="44" y1="20.0" x2="422" y2="20.0" stroke="#ECEEF2"/>
+  <line x1="44" y1="138.0" x2="422" y2="138.0" stroke="#ECEEF2"/>
+  <line x1="44" y1="256.0" x2="422" y2="256.0" stroke="#CBD5E1"/>
+  <line x1="233.0" y1="256.0" x2="233.0" y2="20.0" stroke="#ECEEF2"/>
+  <line x1="44.0" y1="256.0" x2="422.0" y2="20.0" stroke="#94A3B8" stroke-dasharray="4 4" stroke-width="1.3"/>
+  <path d="M62.9 246.1 L100.7 223.4 L138.5 199.1 L176.3 174.3 L214.1 151.7 L251.9 123.6 L289.7 95.8 L327.5 76.2 L365.3 52.1 L403.1 31.1" fill="none" stroke="#2563EB" stroke-width="2.4"/>
+  <circle cx="62.9" cy="246.1" r="3.8" fill="#2563EB" stroke="#FFFFFF" stroke-width="2"/><circle cx="100.7" cy="223.4" r="3.8" fill="#2563EB" stroke="#FFFFFF" stroke-width="2"/><circle cx="138.5" cy="199.1" r="3.8" fill="#2563EB" stroke="#FFFFFF" stroke-width="2"/><circle cx="176.3" cy="174.3" r="3.8" fill="#2563EB" stroke="#FFFFFF" stroke-width="2"/><circle cx="214.1" cy="151.7" r="3.8" fill="#2563EB" stroke="#FFFFFF" stroke-width="2"/><circle cx="251.9" cy="123.6" r="3.8" fill="#2563EB" stroke="#FFFFFF" stroke-width="2"/><circle cx="289.7" cy="95.8" r="6" fill="#0D9488" stroke="#FFFFFF" stroke-width="2"/><circle cx="327.5" cy="76.2" r="3.8" fill="#2563EB" stroke="#FFFFFF" stroke-width="2"/><circle cx="365.3" cy="52.1" r="3.8" fill="#2563EB" stroke="#FFFFFF" stroke-width="2"/><circle cx="403.1" cy="31.1" r="3.8" fill="#2563EB" stroke="#FFFFFF" stroke-width="2"/>
+  <text x="279.7" y="85.8" text-anchor="end" fill="#0D9488" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700">60–70% bin → 67.9% realized</text>
+  <text x="36" y="23.0" text-anchor="end" fill="#64748B" font-size="9.5" font-family="JetBrains Mono, monospace">100%</text>
+  <text x="36" y="141.0" text-anchor="end" fill="#64748B" font-size="9.5" font-family="JetBrains Mono, monospace">50%</text>
+  <text x="36" y="259.0" text-anchor="end" fill="#64748B" font-size="9.5" font-family="JetBrains Mono, monospace">0%</text>
+  <text x="44.0" y="280" fill="#64748B" font-size="9.5" font-family="JetBrains Mono, monospace">0%</text>
+  <text x="233.0" y="280" text-anchor="middle" fill="#64748B" font-size="9.5" font-family="JetBrains Mono, monospace">50% predicted</text>
+  <text x="422.0" y="280" text-anchor="end" fill="#64748B" font-size="9.5" font-family="JetBrains Mono, monospace">100%</text>
+</svg></div>
+          <div style="margin-top:10px; font-size:13px; color:var(--muted);">
+            Custom 31-line plugin <span class="mono" style="font-size:11.5px; color:var(--ink);">examples/strategy_regime.py</span> lifts own skill from +6.5% → <strong style="color:var(--teal);">+8.6%</strong> out of the box.
+          </div>
+        </div>
+
+        <!-- Right: 60-Day Extension Numbers + Engineering Verification Matrix -->
+        <div style="border-left:1px solid var(--line); padding-left:48px;">
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:24px; padding-bottom:22px; border-bottom:1px solid var(--line);">
+            <div>
+              <div class="micro" style="color:var(--soft);">60-DAY MAINNET EXTENSION</div>
+              <div class="mono" style="font-size:40px; font-weight:600; letter-spacing:-0.04em; margin-top:4px; color:var(--cobalt);">89,960</div>
+              <div style="font-size:13px; color:var(--muted);">Resolved Qs · 232 rounds · <strong>+8.47%</strong> skill</div>
+            </div>
+            <div>
+              <div class="micro" style="color:var(--soft);">MOVING PRICE (24H)</div>
+              <div class="mono" style="font-size:40px; font-weight:600; letter-spacing:-0.04em; margin-top:4px; color:var(--teal);">-26%</div>
+              <div style="font-size:13px; color:var(--muted);">Reference Brier error removed (best ref)</div>
+            </div>
+          </div>
+
+          <div style="margin-top:22px; display:flex; flex-direction:column; gap:15px;">
+            <div style="display:flex; gap:12px; align-items:baseline;">
+              <span class="mono" style="color:var(--teal); font-weight:700;">✓</span>
+              <div style="font-size:13.5px; color:var(--muted); line-height:1.48;"><strong style="color:var(--ink);">600+ Python &amp; 17 Portal tests</strong>, 11 bit-exact Python↔TS parity vectors, green GitHub CI on every commit.</div>
+            </div>
+            <div style="display:flex; gap:12px; align-items:baseline;">
+              <span class="mono" style="color:var(--teal); font-weight:700;">✓</span>
+              <div style="font-size:13.5px; color:var(--muted); line-height:1.48;"><strong style="color:var(--ink);">Zero floating-point drift:</strong> Pure integer basis-point arithmetic with explicit <span class="mono" style="font-size:12px;">floor_div</span> replicated in TypeScript.</div>
+            </div>
+            <div style="display:flex; gap:12px; align-items:baseline;">
+              <span class="mono" style="color:var(--teal); font-weight:700;">✓</span>
+              <div style="font-size:13.5px; color:var(--muted); line-height:1.48;"><strong style="color:var(--ink);">In-browser zero-trust recompute:</strong> Live 5-stage <span class="mono" style="font-size:12px;">/evidence</span> room verifies 257 files (7.93 MB) → <strong>IDENTICAL · 0 bp diff</strong>.</div>
+            </div>
+            <div style="display:flex; gap:12px; align-items:baseline;">
+              <span class="mono" style="color:var(--teal); font-weight:700;">✓</span>
+              <div style="font-size:13.5px; color:var(--muted); line-height:1.48;"><strong style="color:var(--ink);">24/7 autonomous ops:</strong> Dual-validator launchd supervision, automated 6h Telegram briefings, 50% lighter lazy-split portal.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="g-foot">
+        <span>Offline verify: <b>curl -sL taotell-site.vercel.app/data/live/bundle.tar.gz | tar xz &amp;&amp; uv run taotell oracle recompute</b></span>
+        <span>08 / 10</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 09 · COMMERCIALIZATION, CHAIN 945 EVM & SCALING (A GALLERY WHITE) ==================== -->
+    <section class="slide g-slide" data-slide="9">
+      <div class="g-top">
+        <span>08 · Commercialization, Chain 945 EVM &amp; Scaling</span>
+        <span>Subtensor EVM Chain 945 · 0xfd48…6ae8</span>
+      </div>
+
+      <div style="margin-top:10px;">
+        <h2 class="h2">Free oracle builds trust. <em>Chain 945</em> routes revenue.</h2>
+        <p class="lead" style="margin-top:6px;">Reading the public forecast stays free forever; revenue comes from commissioned survival ladders, low-latency push SLAs, and bulk history.</p>
+      </div>
+
+      <!-- Giant Architectural 50 / 30 / 20 Split Band -->
+      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:42px; padding:24px 0; border-top:1px solid var(--ink); border-bottom:1px solid var(--line); margin:auto 0;">
+        <div>
+          <div style="display:flex; align-items:baseline; gap:10px;">
+            <span class="mono" style="font-size:60px; font-weight:600; color:var(--cobalt); letter-spacing:-0.05em; line-height:1;">50%</span>
+            <span class="mono" style="font-size:11px; color:var(--soft);">0.0140 τ → 0x…dEaD</span>
+          </div>
+          <div style="font-size:15.5px; font-weight:600; margin-top:8px;">Alpha Burn</div>
+          <div style="font-size:13px; color:var(--muted); margin-top:3px; line-height:1.48;">Atomic burn vault share executed on chain for every commissioned subnet family.</div>
+        </div>
+        <div style="border-left:1px solid var(--line); padding-left:34px;">
+          <div style="display:flex; align-items:baseline; gap:10px;">
+            <span class="mono" style="font-size:60px; font-weight:600; color:var(--ink); letter-spacing:-0.05em; line-height:1;">30%</span>
+            <span class="mono" style="font-size:11px; color:var(--soft);">0.0084 τ → 0xa09c…</span>
+          </div>
+          <div style="font-size:15.5px; font-weight:600; margin-top:8px;">Miner Reward Pool</div>
+          <div style="font-size:13px; color:var(--muted); margin-top:3px; line-height:1.48;">Supplements TAO emission with real B2B fees paid to winning quant models.</div>
+        </div>
+        <div style="border-left:1px solid var(--line); padding-left:34px;">
+          <div style="display:flex; align-items:baseline; gap:10px;">
+            <span class="mono" style="font-size:60px; font-weight:600; color:var(--muted); letter-spacing:-0.05em; line-height:1;">20%</span>
+            <span class="mono" style="font-size:11px; color:var(--soft);">0.0056 τ → 0x0627…</span>
+          </div>
+          <div style="font-size:15.5px; font-weight:600; margin-top:8px;">Protocol Treasury</div>
+          <div style="font-size:13px; color:var(--muted); margin-top:3px; line-height:1.48;">Funds ops &amp; audits. Zero-GPU validator costs <strong>$15–30/mo</strong>; break-even at 1–2 subs.</div>
+        </div>
+      </div>
+
+      <!-- Bottom: 3 Commercial Offers + Scaling & Year-1 Target -->
+      <div style="display:grid; grid-template-columns:1.25fr 1fr; gap:52px; margin-bottom:4px;">
+        <div>
+          <div class="micro" style="color:var(--cobalt); margin-bottom:10px;">THREE CONCRETE COMMERCIAL OFFERS (Y1 TARGET: ~$102K ARR · &gt;85% GM)</div>
+          <div style="display:flex; flex-direction:column; gap:8px; font-size:13px; color:var(--muted); line-height:1.45;">
+            <div><strong style="color:var(--ink);">1. Commissioned Families ($250/mo):</strong> Custom deregistration &amp; KPI ladders via Chain 945 hub.</div>
+            <div><strong style="color:var(--ink);">2. Push &amp; SLA Delivery ($300/mo):</strong> Unlock-instant webhooks, high-rate API, dedicated Telegram/Discord alerts.</div>
+            <div><strong style="color:var(--ink);">3. Institutional Bulk History ($1k/mo):</strong> Complete resolved forecast + per-miner sheet dataset (<span class="mono" style="font-size:11.5px;">history.jsonl</span>).</div>
+          </div>
+        </div>
+        <div style="border-left:1px solid var(--line); padding-left:38px;">
+          <div class="micro" style="color:var(--teal); margin-bottom:10px;">TWO-TIER SCALING (400 → 10,000+ QUESTIONS)</div>
+          <div style="font-size:13px; color:var(--muted); line-height:1.52;">
+            <strong style="color:var(--ink);">Tier 1 (Live):</strong> Top-16 subnets (58.5% emission) fit inside pure 441B on-chain drand commitments.<br>
+            <strong style="color:var(--ink);">Tier 2 (140+ subnets):</strong> Staggered sharding + 68B sealed root commitments (<span class="mono" style="font-size:11.5px;">drand_tle(sha256+cid)</span>).
+          </div>
+        </div>
+      </div>
+
+      <div class="g-foot">
+        <span>Verified live Chain 945 tx <b>0xaddfd6…</b> (Block #8,734,542) · Disclosure: testnet prototype, zero signed mainnet customers today</span>
+        <span>09 / 10</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 10 · MAINNET GATES, HONEST LIMITS & ASK (DIRECTION C BOOKEND) ==================== -->
+    <section class="slide c-split" data-slide="10">
+      <div class="c-cobalt" style="width:40%; height:100%; padding:48px 46px 40px; display:flex; flex-direction:column; justify-content:space-between;">
+        <div class="c-flute"></div>
+        <div style="position:relative; z-index:2; display:flex; justify-content:space-between; align-items:center;">
+          <span class="micro" style="color:rgba(255,255,255,0.75);">CHECKABLE LAUNCH GATES</span>
+          <span class="micro" style="color:#93C5FD;">MAINNET ROADMAP</span>
+        </div>
+
+        <div style="position:relative; z-index:2; display:flex; flex-direction:column; gap:26px;">
+          <div style="border-bottom:1px solid rgba(255,255,255,0.18); padding-bottom:20px;">
+            <div class="micro" style="color:#93C5FD;">GATE 01 · VALIDATOR</div>
+            <div class="serif" style="font-size:36px; line-height:1.05; margin-top:4px;">Independent External Host</div>
+            <div style="font-size:12.5px; color:rgba(219,234,254,0.82); margin-top:5px; line-height:1.45;">Move 2nd validator (446/446 parity today) onto a third-party host publishing live hashes.</div>
+          </div>
+          <div style="border-bottom:1px solid rgba(255,255,255,0.18); padding-bottom:20px;">
+            <div class="micro" style="color:#93C5FD;">GATE 02 · TRACK RECORD</div>
+            <div class="serif" style="font-size:36px; line-height:1.05; margin-top:4px;">60-Day Live Calibration</div>
+            <div style="font-size:12.5px; color:rgba(219,234,254,0.82); margin-top:5px; line-height:1.45;">Keep NetUID 674 running unbroken through judging and onward to 60 full days.</div>
+          </div>
+          <div>
+            <div class="micro" style="color:#93C5FD;">GATE 03 · DECENTRALIZATION</div>
+            <div class="serif" style="font-size:36px; line-height:1.05; margin-top:4px;">&gt;50% External Miner Weight</div>
+            <div style="font-size:12.5px; color:rgba(219,234,254,0.82); margin-top:5px; line-height:1.45;">Grow from 2 Windows nodes to 10+ outside quants → activate Season-2 Ratchet.</div>
+          </div>
+        </div>
+
+        <div class="micro" style="position:relative; z-index:2; color:rgba(255,255,255,0.62);">NETUID 674 · CHAIN 945</div>
+      </div>
+
+      <div style="width:60%; height:100%; padding:48px 58px 40px; display:flex; flex-direction:column; justify-content:space-between; background:#FFFFFF;">
+        <div style="display:flex; align-items:center; justify-content:space-between;">
+          <span style="display:inline-flex; align-items:center; gap:9px; font-weight:700; font-size:15.5px; letter-spacing:-0.025em;">
+            <span class="mark"><svg viewBox="0 0 28 28" fill="none" width="100%" height="100%" aria-hidden="true">
+  <path d="M3 20C9 20 12 8 23 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".34"/>
+  <path d="M3 9C9 9 13 20 23 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".34"/>
+  <path d="M3 15C10 17 15 11 23 14" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+  <circle cx="23.5" cy="14" r="2.5" fill="#2563EB"/>
+</svg></span> taotell
+          </span>
+          <span class="micro" style="color:var(--soft);">09 · HONEST LIMITS &amp; ASK</span>
+        </div>
+
+        <div>
+          <h2 class="serif" style="font-size:58px; line-height:0.98; letter-spacing:-0.02em; color:var(--ink);">
+            Built to be <em style="color:var(--cobalt);">checked,</em><br>never trusted blindly.
+          </h2>
+
+          <div style="margin-top:30px; padding-top:20px; border-top:1px solid var(--ink);">
+            <div class="micro" style="color:var(--amber); margin-bottom:10px;">HONEST LIMITS STATED UPFRONT (/DOCS/LIMITS)</div>
+            <div style="display:flex; flex-direction:column; gap:7px; font-size:13.5px; color:var(--muted); line-height:1.48;">
+              <div>• Most hotkeys &amp; both validators are still operator-run today; external Win11 miners (UID 13/14) are warming toward the 20-batch gate.</div>
+              <div>• Spot price is barely predictable (+0.4% skill) and published transparently as such.</div>
+              <div>• Chain 945 CommissionHub is verified on testnet; zero signed mainnet paying customers yet.</div>
+            </div>
+          </div>
+
+          <div style="margin-top:24px; padding-top:20px; border-top:1px solid var(--line);">
+            <div class="micro" style="color:var(--cobalt); margin-bottom:10px;">HACKATHON &amp; BITSTARTER INCUBATION ASK</div>
+            <div style="display:flex; flex-direction:column; gap:7px; font-size:13.5px; color:var(--ink); line-height:1.48;">
+              <div>• <strong>Mainnet registration &amp; launchpad support</strong> once all three verifiable gates clear.</div>
+              <div>• <strong>Warm intros to 5–10 subnet owners</strong> (deregistration watch pilots) &amp; dTAO staking dashboards.</div>
+              <div>• <strong>Quant miner distribution</strong> for our zero-GPU <span class="mono" style="font-size:12px;">--mode plugin:</span> open competition.</div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex; align-items:center; justify-content:space-between; padding-top:16px; border-top:1px solid #ECEEF2; font-family:var(--mono); font-size:11px; color:var(--soft);">
+          <span><b>taotell-site.vercel.app</b> · /evidence · @taotell_live · github.com/yu7dan/taotell</span>
+          <span>10 / 10</span>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<div class="hud">
+  <a href="/" title="Back to TaoTell">← TaoTell</a>
+  <span class="hud-sep"></span>
+  <button id="prevBtn" aria-label="Previous slide">←</button>
+  <span id="counter" style="min-width:52px;text-align:center;">01 / 10</span>
+  <button id="nextBtn" aria-label="Next slide">→</button>
+  <button id="gridBtn" class="hide-m">Grid (G)</button>
+  <button id="fsBtn" class="hide-m">Fullscreen</button>
+  <span class="hud-sep"></span>
+  <a class="hud-dl" href="/TaoTell-Pitch-Deck.pdf" download="TaoTell-Pitch-Deck.pdf">↓ Download PDF</a>
+</div>
+
+<script>
+  const slides = [...document.querySelectorAll(".slide")];
+  const stage = document.getElementById("stage");
+  const counter = document.getElementById("counter");
+  let idx = 0;
+
+  function fit() {
+    if (document.body.classList.contains("is-grid")) return;
+    const padX = window.innerWidth < 720 ? 16 : 36;
+    const padY = window.innerWidth < 720 ? 84 : 78;
+    const scale = Math.min((window.innerWidth - padX) / 1280, (window.innerHeight - padY) / 720, 1.35);
+    stage.style.transform = `scale(${Math.max(0.24, scale)})`;
+  }
+  function show(n) {
+    idx = (n + slides.length) % slides.length;
+    slides.forEach((s, i) => s.classList.toggle("is-on", i === idx));
+    counter.textContent = `${String(idx + 1).padStart(2, "0")} / ${slides.length}`;
+  }
+  function toggleGrid(force) {
+    document.body.classList.toggle("is-grid", force);
+    document.getElementById("gridBtn").textContent = document.body.classList.contains("is-grid") ? "Slide (G)" : "Grid (G)";
+    fit();
+  }
+  document.getElementById("prevBtn").onclick = () => show(idx - 1);
+  document.getElementById("nextBtn").onclick = () => show(idx + 1);
+  document.getElementById("gridBtn").onclick = () => toggleGrid();
+  document.getElementById("fsBtn").onclick = () => {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+    else document.exitFullscreen?.();
+  };
+  slides.forEach((s, i) => s.addEventListener("click", () => {
+    if (document.body.classList.contains("is-grid")) { show(i); toggleGrid(false); }
+  }));
+  let touchX = null;
+  window.addEventListener("touchstart", (e) => { touchX = e.touches[0]?.clientX ?? null; }, { passive: true });
+  window.addEventListener("touchend", (e) => {
+    if (touchX === null || document.body.classList.contains("is-grid")) return;
+    const dx = (e.changedTouches[0]?.clientX ?? touchX) - touchX;
+    if (Math.abs(dx) > 48) show(dx < 0 ? idx + 1 : idx - 1);
+    touchX = null;
+  }, { passive: true });
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") { e.preventDefault(); show(idx + 1); }
+    else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); show(idx - 1); }
+    else if (e.key.toLowerCase() === "g") toggleGrid();
+    else if (e.key.toLowerCase() === "f") document.getElementById("fsBtn").click();
+    else if (e.key >= "1" && e.key <= "9") show(parseInt(e.key, 10) - 1);
+    else if (e.key === "0") show(9);
+  });
+  window.addEventListener("resize", fit);
+  const sp = new URLSearchParams(location.search);
+  if (sp.has("slide")) show(Math.max(0, parseInt(sp.get("slide"), 10) - 1));
+  if (sp.has("clean")) document.querySelector(".hud").style.display = "none";
+  fit();
+</script>
+</body>
+</html>
