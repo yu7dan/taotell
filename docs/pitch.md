@@ -66,26 +66,26 @@ the conclusions where they were: same ranking, the oracle removes 8.5% instead
 of 8.1% of the reference loss, trend +7.2% instead of +6.5%.
 
 On **live testnet NetUID 674** (started 2026-12-19 20:00 UTC), the season has
-opened **53 rounds** (**21,100 questions**, **19,740 resolved** across **52
-batches**, `257` canonical evidence files, `7.93 MB`) and scored **33
-post-gate epochs** through `2027-01-01 21:00 UTC`:
+opened **54 rounds** (**21,500 questions**, **20,140 resolved** across **53
+batches**, `262` canonical evidence files, `8.09 MB`) and scored **34
+post-gate epochs** through `2027-01-02 03:00 UTC`:
 
 - After crossing the 20-batch gate on `2026-12-24 21:00 UTC` (`+10.92%` skill,
   `0%` burned), the first seven post-gate epochs paid full emission; as market
   predictability eased, the **skill-gated burn** automatically engaged on
-  `2026-12-26` and now burns **`33.06%`** to UID 0 at **`+6.69%`** live skill
-  (latest weights extrinsic `8791131-0007`, Block `8791130`: `trend` `65.25%`,
-  `momentum` `1.58%`, `ema` `0.11%`, burn `33.06%`).
-- Across all 33 live epochs, the `±1%` `jitter` adversary cleared the gate yet
+  `2026-12-26` and now burns **`32.98%`** to UID 0 at **`+6.70%`** live skill
+  (latest weights extrinsic `8792961-0006`, Block `8792959`: `trend` `65.26%`,
+  `momentum` `1.67%`, `ema` `0.09%`, burn `32.98%`).
+- Across all 34 live epochs, the `±1%` `jitter` adversary cleared the gate yet
   received **`0.00%`** weight (`0%` residual left behind `trend`), `clone` was
-  deduplicated to **`0.00%`**, and `replay` was rejected **49 / 49** times.
+  deduplicated to **`0.00%`**, and `replay` was rejected **50 / 50** times.
 - Two independent third-party Windows nodes (`ext-regime` UID 14 on Native
   Windows 11 at **`+15.32%`** own skill across 795 Qs; `ext-generalist` UID 13
   on Windows/WSL1 at **`+4.01%`** across 960 Qs) sealed admitted sheets and
   reproduced the bundle with **cross-OS `0 diff`** (still warming toward the
   20-batch gate).
 - A clean-checkout second validator (`oracle-s2`) independently reads the chain
-  and reproduces **446 / 446** shared files byte-for-byte — including full
+  and reproduces **454 / 454** shared files byte-for-byte — including full
   catch-up parity after the `2026-12-30` Finney anchor stall. Every proof is
   live-inspectable in the [Evidence Room](https://taotell-site.vercel.app/evidence).
 
